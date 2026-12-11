@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Status-bar icon: the MoneyTrack "M" monogram. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="40" android:viewportHeight="40">
+  <group android:translateX="-35" android:translateY="-34">
+    <path android:fillColor="#FFFFFFFF" android:pathData="M40.4,40.2 L41.8,40.2 L41.8,68 L40.4,68 Z"/>
+    <path android:fillColor="#FFFFFFFF" android:pathData="M40.4,39 L45.2,39 L55.8,66.4 L54.3,69.2 Z"/>
+    <path android:fillColor="#FFFFFFFF" android:pathData="M52.9,66.4 L66.4,39 L67.9,39 L54.3,69.2 Z"/>
+    <path android:fillColor="#FFFFFFFF" android:pathData="M65.6,39 L70.0,39 L70.0,69 L65.6,69 Z"/>
+    <path android:fillColor="#FFFFFFFF" android:pathData="M36.8,39 L45.2,39 L45.2,40.2 L36.8,40.2 Z"/>
+    <path android:fillColor="#FFFFFFFF" android:pathData="M65.6,39 L73.4,39 L73.4,40.2 L65.6,40.2 Z"/>
+    <path android:fillColor="#FFFFFFFF" android:pathData="M37.6,67.8 L44.6,67.8 L44.6,69 L37.6,69 Z"/>
+    <path android:fillColor="#FFFFFFFF" android:pathData="M62.6,67.8 L73.4,67.8 L73.4,69 L62.6,69 Z"/>
+  </group>
+</vector>

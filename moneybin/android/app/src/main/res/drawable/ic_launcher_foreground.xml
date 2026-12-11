@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- MoneyTrack monogram: serif "M" inside a fine double ring. Generated. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+  <path android:strokeColor="@color/launcher_gold" android:strokeWidth="1.5" android:fillColor="#00000000" android:pathData="M23.0,54 a31.0,31.0 0 1,0 62.0,0 a31.0,31.0 0 1,0 -62.0,0"/>
+  <path android:strokeColor="@color/launcher_gold" android:strokeWidth="0.5" android:fillColor="#00000000" android:pathData="M25.8,54 a28.2,28.2 0 1,0 56.4,0 a28.2,28.2 0 1,0 -56.4,0"/>
+  <path android:fillColor="@color/launcher_gold" android:pathData="M40.4,40.2 L41.8,40.2 L41.8,68 L40.4,68 Z"/>
+  <path android:fillColor="@color/launcher_gold" android:pathData="M40.4,39 L45.2,39 L55.8,66.4 L54.3,69.2 Z"/>
+  <path android:fillColor="@color/launcher_gold" android:pathData="M52.9,66.4 L66.4,39 L67.9,39 L54.3,69.2 Z"/>
+  <path android:fillColor="@color/launcher_gold" android:pathData="M65.6,39 L70.0,39 L70.0,69 L65.6,69 Z"/>
+  <path android:fillColor="@color/launcher_gold" android:pathData="M36.8,39 L45.2,39 L45.2,40.2 L36.8,40.2 Z"/>
+  <path android:fillColor="@color/launcher_gold" android:pathData="M65.6,39 L73.4,39 L73.4,40.2 L65.6,40.2 Z"/>
+  <path android:fillColor="@color/launcher_gold" android:pathData="M37.6,67.8 L44.6,67.8 L44.6,69 L37.6,69 Z"/>
+  <path android:fillColor="@color/launcher_gold" android:pathData="M62.6,67.8 L73.4,67.8 L73.4,69 L62.6,69 Z"/>
+</vector>

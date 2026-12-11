@@ -10,6 +10,7 @@ import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 import org.json.JSONObject
+import com.moneybin.notify.PaymentPrompt
 
 class PaymentNotificationListener : NotificationListenerService() {
 
@@ -45,7 +46,14 @@ class PaymentNotificationListener : NotificationListenerService() {
               .put("occurred_at", isoUtc(sbn.postTime))
               .put("status", parsed.status.wire)
               .put("parser_version", PaymentParser.PARSER_VERSION)
-      CaptureQueue.enqueue(applicationContext, event, isoUtc(System.currentTimeMillis()))
+      val added = CaptureQueue.enqueue(applicationContext, event, isoUtc(System.currentTimeMillis()))
+      if (added) {
+        try {
+          PaymentPrompt.onCaptured(applicationContext, event)
+        } catch (e: Exception) {
+          Log.w(TAG, "Payment prompt failed: ${e.javaClass.simpleName}")
+        }
+      }
     } catch (e: Exception) {
       Log.w(TAG, "Failed to capture notification from $pkg: ${e.javaClass.simpleName}")
     }
