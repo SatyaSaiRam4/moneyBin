@@ -53,7 +53,14 @@ export type ErrorCode =
   | 'unauthorized'
   | 'forbidden'
   | 'conflict'
-  | 'bad_request';
+  | 'bad_request'
+  // auth
+  | 'email_taken'
+  | 'email_not_verified'
+  | 'invalid_credentials'
+  | 'invalid_code'
+  | 'rate_limited'
+  | 'email_send_failed';
 
 export interface Page<T> {
   items: T[];

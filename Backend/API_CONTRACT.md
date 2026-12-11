@@ -6,7 +6,7 @@ Base URL: `https://moneybin.onrender.com` (prod). All endpoints under `/v1` exce
 - JSON, snake_case keys.
 - Money is ALWAYS integer paise: field names end in `_paise` (e.g. `amount_paise: 500000` = ₹5,000). Currency field `currency` = `"INR"`.
 - IDs are UUID strings. Timestamps are ISO-8601 UTC strings (`occurred_at`, `created_at`, `updated_at`). Clients display in Asia/Kolkata.
-- Auth: `Authorization: Bearer <supabase access_token>`. The backend verifies the Supabase JWT and uses `sub` as `owner_id`. Owner is never taken from the request body.
+- Auth: `Authorization: Bearer <access_token from /v1/auth>`. The backend verifies its own JWT (see Authentication section) and uses `sub` as `owner_id`. Owner is never taken from the request body.
 - Lists: `?limit=50&offset=0` → `{ "items": [...], "total": int, "limit": int, "offset": int }`.
 - Errors: `{ "error": { "code": "not_found" | "validation_error" | "unauthorized" | "forbidden" | "conflict" | "bad_request", "message": str, "details": any } }` with matching HTTP status.
 - Health: `GET /health` → `{status:"ok"}`; `GET /v1/ready` → `{status:"ready", database:"ok"}`.
@@ -134,3 +134,51 @@ Import: `{id, filename, status:"preview"|"confirmed"|"failed", row_count, error_
 | POST | /v1/devices | `{token, platform}` |
 | POST | /v1/support | `{type:"missing_payment"|"bug"|"feedback"|"other", message, transaction_id?}` |
 | DELETE | /v1/account | creates deletion_request, returns `{status:"scheduled"}` |
+
+---
+
+# Authentication (v1) — backend-owned (replaces Supabase Auth)
+
+The backend issues its own tokens. Emails (verification / password reset codes) are sent via Brevo. Google SSO uses a Google ID token obtained on-device (Android Credential Manager) and verified server-side.
+
+## Env vars (Render)
+| Var | Use |
+|---|---|
+| `JWT_SECRET` | HS256 signing key for access tokens (≥32 random chars). If missing, server derives one from DATABASE_URL and logs a warning. |
+| `GOOGLE_CLIENT_IDS` | Comma-separated Google OAuth client IDs accepted as ID-token audience. Optional `GOOGLE_WEB_CLIENT_ID` = the Web client ID the app passes to Google as serverClientId (defaults to first entry of GOOGLE_CLIENT_IDS). |
+| `BREVO_API_KEY` | Brevo transactional email HTTP API (primary). |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` | SMTP fallback if Brevo API fails/missing. |
+| `EMAIL_FROM` | Sender, `email@x.com` or `Name <email@x.com>` (must be a verified Brevo sender). |
+| `SUPPORT_EMAIL` (optional) | Reply-to / shown in emails. |
+
+## Tokens
+- Access token: JWT HS256, `iss="moneytrack"`, `aud="moneytrack-app"`, `sub=<user uuid>`, `email`, `exp` = 15 min.
+- Refresh token: opaque random (≥32 bytes, urlsafe), stored hashed (sha256) server-side, 60-day expiry, **rotated** on every refresh (old one revoked; reuse of a revoked token revokes the whole family).
+- Token response (`TokenPair`): `{access_token, refresh_token, token_type:"bearer", expires_in: 900, user: AuthUser}`
+- `AuthUser`: `{id, email, name|null, email_verified: bool, providers: ["password"|"google"], avatar_url|null}`
+
+## Endpoints (all under /v1/auth, no bearer needed except /me and /logout-all)
+| Method | Path | Body | Response |
+|---|---|---|---|
+| GET | /config | — | `{google_web_client_id: str|null, email_enabled: bool, password_min_length: 8}` |
+| POST | /signup | `{email, password, name?}` | 201 `{status:"verification_sent", email}` (if email exists and verified → 409 conflict `email_taken`; if exists unverified → resend code, same 201) |
+| POST | /verify-email | `{email, code}` | `TokenPair` (marks email verified) |
+| POST | /resend-code | `{email, purpose:"verify_email"|"reset_password"}` | `{status:"sent"}` always (no user enumeration); 429 `rate_limited` if <60 s since last code |
+| POST | /login | `{email, password}` | `TokenPair`; wrong creds → 401 `invalid_credentials`; unverified → 403 code `email_not_verified` (and a fresh code is sent); locked → 429 `rate_limited` |
+| POST | /google | `{id_token}` | `TokenPair`; creates user or links to existing account with same verified email |
+| POST | /password/forgot | `{email}` | `{status:"sent"}` always |
+| POST | /password/reset | `{email, code, new_password}` | `TokenPair`; revokes all other refresh tokens |
+| POST | /refresh | `{refresh_token}` | `TokenPair` (rotated) ; invalid → 401 |
+| POST | /logout | `{refresh_token}` | `{status:"ok"}` |
+| GET | /me | bearer | `AuthUser` |
+| PATCH | /me | bearer `{name}` | `AuthUser` |
+| POST | /password/change | bearer `{current_password, new_password}` | `{status:"ok"}` |
+
+Rules: email normalized lowercase/trimmed; password ≥ 8 chars; codes are 6 digits, valid 10 min, max 5 wrong attempts then invalid; at most 1 code per 60 s per email+purpose; login lockout 15 min after 10 consecutive failures; passwords hashed with argon2id. Error codes add: `email_taken`, `email_not_verified`, `invalid_credentials`, `invalid_code`, `rate_limited`, `email_send_failed`.
+
+Implementation notes (add-only, backend v1):
+- HTTP statuses: `invalid_code` → 400; `email_taken` → 409; `email_not_verified` → 403; `invalid_credentials` → 401 (also for a rejected Google token); `rate_limited` → 429 with `details: {retry_after: seconds}`; `email_send_failed` → 503; bad/expired/reused refresh token → 401 `unauthorized`; password shorter than 8 → 422 `validation_error`.
+- `POST /v1/auth/logout-all` (bearer) → `{status:"ok"}`, revokes every refresh token of the user.
+- `POST /v1/auth/password/change`: for a Google-only account (no password yet) omit `current_password` to set one.
+- `GET /v1/me` additionally returns `name` (users.name, else profile.display_name).
+- Signup on an existing *unverified* email replaces its password (the latest signup wins; verification proves ownership). Google sign-in on an unverified email account clears that unverified password.

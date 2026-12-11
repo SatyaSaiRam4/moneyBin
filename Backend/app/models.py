@@ -1,4 +1,4 @@
-"""SQLAlchemy models. Every user-owned table carries ``owner_id`` (the Supabase user id)."""
+"""SQLAlchemy models. Every user-owned table carries ``owner_id`` (= ``users.id``; legacy Supabase ids also work)."""
 
 from __future__ import annotations
 
@@ -467,4 +467,75 @@ class DeletionRequest(Base):
     owner_id: Mapped[uuid.UUID] = _owner()
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="scheduled", server_default="scheduled")
     scheduled_for: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    created_at: Mapped[datetime] = _created()
+
+
+# ---------------- authentication (backend-owned) ----------------
+AUTH_CODE_PURPOSES = ("verify_email", "reset_password")
+IDENTITY_PROVIDERS = ("google",)
+
+
+class User(Base):
+    """An account. ``users.id`` is the ``owner_id`` used by every user-owned table."""
+
+    __tablename__ = "users"
+    __table_args__ = (CheckConstraint("email = lower(email)", name="ck_users_email_lower"),)
+    id: Mapped[uuid.UUID] = _pk()
+    email: Mapped[str] = mapped_column(String(320), nullable=False, unique=True)
+    name: Mapped[Optional[str]] = mapped_column(String(200))
+    password_hash: Mapped[Optional[str]] = mapped_column(String(255))
+    email_verified: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
+    avatar_url: Mapped[Optional[str]] = mapped_column(String(1000))
+    failed_login_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default=text("0"))
+    locked_until: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = _created()
+    updated_at: Mapped[datetime] = _updated()
+    last_login_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    identities: Mapped[list["UserIdentity"]] = relationship(
+        back_populates="user", cascade="all, delete-orphan", lazy="selectin")
+
+
+class UserIdentity(Base):
+    __tablename__ = "user_identities"
+    __table_args__ = (
+        UniqueConstraint("provider", "provider_subject", name="uq_user_identities_provider_subject"),
+        _in("provider", IDENTITY_PROVIDERS, "ck_user_identities_provider"),
+    )
+    id: Mapped[uuid.UUID] = _pk()
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    provider: Mapped[str] = mapped_column(String(20), nullable=False)
+    provider_subject: Mapped[str] = mapped_column(String(255), nullable=False)
+    email: Mapped[Optional[str]] = mapped_column(String(320))
+    created_at: Mapped[datetime] = _created()
+    user: Mapped[User] = relationship(back_populates="identities")
+
+
+class RefreshToken(Base):
+    __tablename__ = "refresh_tokens"
+    id: Mapped[uuid.UUID] = _pk()
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    token_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+    family_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False, index=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    revoked_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    replaced_by_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True))
+    created_at: Mapped[datetime] = _created()
+    user_agent: Mapped[Optional[str]] = mapped_column(String(500))
+
+
+class AuthCode(Base):
+    """One-time 6-digit codes (stored hashed) for email verification and password reset."""
+
+    __tablename__ = "auth_codes"
+    __table_args__ = (
+        _in("purpose", AUTH_CODE_PURPOSES, "ck_auth_codes_purpose"),
+        Index("ix_auth_codes_email_purpose_created", "email", "purpose", "created_at"),
+    )
+    id: Mapped[uuid.UUID] = _pk()
+    email: Mapped[str] = mapped_column(String(320), nullable=False)
+    purpose: Mapped[str] = mapped_column(String(30), nullable=False)
+    code_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default=text("0"))
+    consumed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = _created()

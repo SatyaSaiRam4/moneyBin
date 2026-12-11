@@ -11,19 +11,12 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import {
-  Button,
-  Card,
-  Icon,
-  InfoNote,
-  SegmentedControl,
-  TextField,
-} from '../../components';
-import { isSupabaseConfigured } from '../../config';
+import { Button, Card, Icon, InfoNote } from '../../components';
 import { LANGUAGES } from '../../i18n';
 import { notificationCapture } from '../../native/notificationCapture';
 import { usePrefs } from '../../state/PrefsContext';
 import { useSession } from '../../state/SessionContext';
+import { AuthFlow } from '../auth/AuthFlow';
 import {
   MIN_TOUCH,
   radii,
@@ -142,7 +135,7 @@ export function Onboarding({
           {step === 'language' ? (
             <Language onNext={() => go(session ? 'privacy' : 'login')} />
           ) : null}
-          {step === 'login' ? <Login /> : null}
+          {step === 'login' ? <AuthFlow /> : null}
           {step === 'privacy' ? (
             <Privacy onNext={() => go('notification')} />
           ) : null}
@@ -221,129 +214,6 @@ function Language({ onNext }: { onNext: () => void }) {
         onPress={onNext}
         style={styles.mtXL}
         testID="language-continue"
-      />
-    </>
-  );
-}
-
-function Login() {
-  const styles = useStyles(makeStyles);
-  const { signIn, signUp, startDemo } = useSession();
-  const { t } = usePrefs();
-  const { colors } = useTheme();
-  const [mode, setMode] = useState<'in' | 'up'>('in');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const [info, setInfo] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const configured = isSupabaseConfigured();
-  const emailOk = /^\S+@\S+\.\S+$/.test(email.trim());
-
-  const submit = async () => {
-    setError(null);
-    setInfo(null);
-    setBusy(true);
-    try {
-      if (mode === 'in') {
-        await signIn(email, password);
-      } else {
-        const ok = await signUp(email, password);
-        if (!ok) {
-          setInfo('Check your email to confirm your account, then sign in.');
-          setMode('in');
-        }
-      }
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <>
-      <Text style={styles.h1} accessibilityRole="header">
-        {mode === 'in' ? t('login.title') : t('login.signup')}
-      </Text>
-      <Card variant="gold" style={styles.demoCard}>
-        <Text style={[type.heading, { color: colors.text }]}>
-          See it with sample money
-        </Text>
-        <Text
-          style={[
-            type.small,
-            { color: colors.textMuted, marginTop: spacing.xs },
-          ]}
-        >
-          {t('login.demoSub')}
-        </Text>
-        <Button
-          label={t('login.demo')}
-          onPress={startDemo}
-          style={styles.mtL}
-          testID="explore-demo"
-        />
-      </Card>
-      <View style={styles.orRow}>
-        <View style={[styles.orLine, { backgroundColor: colors.border }]} />
-        <Text
-          style={[
-            type.label,
-            { color: colors.textFaint, marginHorizontal: spacing.md },
-          ]}
-        >
-          or use your account
-        </Text>
-        <View style={[styles.orLine, { backgroundColor: colors.border }]} />
-      </View>
-      {!configured ? (
-        <InfoNote
-          tone="warning"
-          text="Sign-in isn't configured in this build yet (Supabase URL and key are empty in src/config.ts). Demo mode works fully."
-        />
-      ) : null}
-      <SegmentedControl
-        options={[
-          { value: 'in', label: t('login.title') },
-          { value: 'up', label: t('login.signup') },
-        ]}
-        value={mode}
-        onChange={setMode}
-      />
-      <View style={styles.mtL} />
-      <TextField
-        label="Email"
-        value={email}
-        onChangeText={setEmail}
-        keyboardType="email-address"
-        autoCapitalize="none"
-        placeholder="you@example.com"
-      />
-      <TextField
-        label="Password"
-        value={password}
-        onChangeText={setPassword}
-        secureTextEntry
-        autoCapitalize="none"
-        placeholder={mode === 'up' ? 'At least 8 characters' : ''}
-        error={
-          mode === 'up' && password && password.length < 8
-            ? 'Use at least 8 characters'
-            : null
-        }
-        onSubmitEditing={submit}
-      />
-      {error ? <InfoNote tone="warning" text={error} /> : null}
-      {info ? <InfoNote tone="gold" text={info} /> : null}
-      <Button
-        label={mode === 'in' ? t('login.title') : t('login.signup')}
-        variant="outline"
-        onPress={submit}
-        loading={busy}
-        disabled={
-          !configured || !emailOk || password.length < (mode === 'up' ? 8 : 1)
-        }
       />
     </>
   );
@@ -650,13 +520,6 @@ const makeStyles = (c: Palette) =>
       borderRadius: 5,
       backgroundColor: c.gold,
     },
-    demoCard: { marginTop: spacing.lg },
-    orRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      marginVertical: spacing.xl,
-    },
-    orLine: { flex: 1, height: StyleSheet.hairlineWidth },
     bullet: { marginTop: spacing.sm },
     mbL: { marginBottom: spacing.lg },
     mtL: { marginTop: spacing.lg },

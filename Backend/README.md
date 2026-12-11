@@ -11,12 +11,15 @@ config.py            loads DATABASE_URL (.env locally, Render env in prod)
 connections.py       engine, SessionLocal, Base, get_db
 app/models.py        SQLAlchemy models (each user table has owner_id)
 app/schemas.py       Pydantic v2 request/response models
-app/auth.py          Supabase JWT verification, current_user, profile and category seeding
+app/auth.py          access-token verification (own JWT, then legacy Supabase), current_user, profile seeding
+app/routers/auth.py  /v1/auth/* (signup, codes, login, Google, refresh, password reset)
 app/errors.py        error shape {"error": {code, message, details}}
 app/services/        finance.py (pure money rules), ledger.py (obligations/FIFO),
-                     csv_import.py, analytics.py, transactions.py, common.py
+                     csv_import.py, analytics.py, transactions.py, common.py,
+                     passwords.py (argon2id), tokens.py (JWT + refresh rotation),
+                     email.py (Brevo API / SMTP), google_auth.py (ID-token check)
 app/routers/         endpoint modules
-alembic/             migrations (initial revision 3b3493e3ef84)
+alembic/             migrations (3b3493e3ef84 initial, b6865b828bba auth tables)
 tests/               pytest suite
 ```
 
@@ -31,7 +34,7 @@ myenv/bin/alembic upgrade head
 ALLOW_DEV_AUTH=true myenv/bin/uvicorn main:app --reload
 ```
 
-To call the API locally without a Supabase token, start the server with `ALLOW_DEV_AUTH=true` and send `X-Dev-User: <any uuid>`:
+To call the API locally without a token, start the server with `ALLOW_DEV_AUTH=true` and send `X-Dev-User: <any uuid>`:
 
 ```bash
 curl -H "X-Dev-User: 11111111-1111-1111-1111-111111111111" localhost:8000/v1/me
@@ -42,12 +45,32 @@ curl -H "X-Dev-User: 11111111-1111-1111-1111-111111111111" localhost:8000/v1/me
 | Variable | Required | Description |
 |---|---|---|
 | `DATABASE_URL` | yes | Postgres URL. `postgres://` and `postgresql://` are rewritten to use psycopg 3. |
-| `SUPABASE_URL` | one of these two | e.g. `https://xyz.supabase.co`. Tokens signed with ES256 or RS256 are verified against `{SUPABASE_URL}/auth/v1/.well-known/jwks.json`. The keys are cached. |
-| `SUPABASE_JWT_SECRET` | one of these two | The legacy HS256 JWT secret. Tokens signed with HS256 are verified with it. The audience must be `authenticated`. |
+| `JWT_SECRET` | strongly recommended | HS256 key for access tokens (32+ random characters, e.g. `python -c "import secrets;print(secrets.token_urlsafe(48))"`). If unset, a key is derived from `DATABASE_URL` and a warning is logged. Changing it signs everyone out of their access tokens (refresh tokens keep working). |
+| `BREVO_API_KEY` | yes, for email (or SMTP) | Brevo transactional email HTTP API key. Tried first. |
+| `EMAIL_FROM` | yes, for email | Sender, `you@domain` or `MoneyTrack <you@domain>`. Must be a verified Brevo sender. The name defaults to `MoneyTrack`. |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` | no | SMTP fallback when Brevo fails or is not set. Port 465 uses implicit TLS, anything else uses STARTTLS (default 587). Render free instances may block outbound SMTP, which is why the HTTP API comes first. |
+| `SUPPORT_EMAIL` | no | Reply-To and help line in emails. |
+| `GOOGLE_CLIENT_IDS` | yes, for Google sign-in | Comma-separated OAuth client IDs accepted as the ID token `aud` (the Web client ID, plus Android client IDs if tokens are minted for them). |
+| `GOOGLE_WEB_CLIENT_ID` | no | Web client ID returned by `/v1/auth/config` for the app to use as `serverClientId`. Defaults to the first `GOOGLE_CLIENT_IDS` entry. |
+| `SUPABASE_URL` | no (legacy) | Still accepted: ES256/RS256 Supabase tokens are verified against `{SUPABASE_URL}/auth/v1/.well-known/jwks.json`. |
+| `SUPABASE_JWT_SECRET` | no (legacy) | Legacy Supabase HS256 secret (audience `authenticated`). |
 | `ALLOW_DEV_AUTH` | no (default off) | Set to `true` to accept an `X-Dev-User: <uuid>` header in place of a JWT. **Never enable this in production.** |
 | `CORS_ORIGINS` | no (default `*`) | A comma-separated list of allowed origins. |
 
+With no email provider configured, signup, resend and password reset return 503 `email_send_failed`; `GET /v1/auth/config` reports `email_enabled: false`.
+
 On first access for a user, the backend creates a profile and seeds 16 system categories.
+
+## Authentication
+
+The backend owns accounts (see the Authentication section of `API_CONTRACT.md`). `users.id` is the `owner_id` of every user-owned row.
+
+- Email + password: `POST /v1/auth/signup` emails a 6-digit code; `POST /v1/auth/verify-email` returns a token pair. Passwords are hashed with argon2id.
+- Google: the app gets an ID token on-device and posts it to `/v1/auth/google`. The token's signature, expiry, issuer, `aud` (must be in `GOOGLE_CLIENT_IDS`) and `email_verified` are checked. Accounts are matched by Google subject, then by email (linking), else created.
+- Access tokens: HS256 JWT, `iss=moneytrack`, `aud=moneytrack-app`, 15 minutes. Refresh tokens: random, stored as sha256, 60 days, rotated on every use. Reusing a rotated token revokes its whole family. Password reset revokes all refresh tokens.
+- Codes: stored as HMAC-SHA256 (peppered with a key derived from `JWT_SECRET`), valid 10 minutes, 5 wrong tries, one per 60 s per email and purpose. Forgot/resend answer the same for unknown emails.
+- Login lockout: 10 consecutive wrong passwords lock the account for 15 minutes (429 `rate_limited`).
+- `current_user` accepts `X-Dev-User` when `ALLOW_DEV_AUTH=true`, otherwise a bearer token: ours first, then legacy Supabase tokens.
 
 ## Migrations
 
@@ -68,6 +91,7 @@ myenv/bin/python -m pytest -q
 ```
 
 - `tests/test_finance.py` contains pure unit tests for the money rules, the CSV parser and UPI masking.
+- `tests/test_auth.py` covers the auth flows with real tokens. Outgoing email is monkeypatched to capture codes, Google verification is faked, and created users, codes and tokens are deleted afterwards.
 - `tests/test_api.py` contains API tests. They use FastAPI's TestClient and run against the database in `DATABASE_URL` with `ALLOW_DEV_AUTH=true`. Each test uses fresh random owner UUIDs. All rows for those owners are deleted at teardown.
 - Run the migrations before running the tests. Use a database dedicated to this app.
 

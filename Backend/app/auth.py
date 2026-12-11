@@ -1,4 +1,8 @@
-"""Supabase JWT verification and the ``current_user`` dependency."""
+"""Access-token verification and the ``current_user`` dependency.
+
+Order: MoneyTrack's own HS256 tokens (iss=moneytrack), then legacy Supabase tokens, plus the
+``X-Dev-User`` bypass when ``ALLOW_DEV_AUTH=true``.
+"""
 
 from __future__ import annotations
 
@@ -17,7 +21,8 @@ from sqlalchemy.orm import Session
 from connections import get_db
 
 from .errors import unauthorized
-from .models import Category, Profile
+from .models import Category, Profile, User
+from .services import tokens as own_tokens
 
 SYSTEM_CATEGORIES = [
     "Food", "Groceries", "Petrol", "Rent", "Shopping", "Bills", "Travel", "Health",
@@ -42,7 +47,19 @@ def _jwks_client(url: str) -> jwt.PyJWKClient:
 
 
 def verify_token(token: str) -> dict:
-    """Verify a Supabase access token. Raises AppError(401) on any failure."""
+    """Verify an access token (ours first, then Supabase). Raises AppError(401) on any failure."""
+    if own_tokens.is_own_token(token):
+        try:
+            return own_tokens.decode_access_token(token)
+        except jwt.ExpiredSignatureError:
+            raise unauthorized("token expired")
+        except jwt.PyJWTError:
+            raise unauthorized("invalid token")
+    return verify_supabase_token(token)
+
+
+def verify_supabase_token(token: str) -> dict:
+    """Verify a legacy Supabase access token. Raises AppError(401) on any failure."""
     supabase_url = _env("SUPABASE_URL").rstrip("/")
     secret = _env("SUPABASE_JWT_SECRET")
     if not supabase_url and not secret:
@@ -73,9 +90,12 @@ def ensure_profile(db: Session, user: CurrentUser) -> None:
     exists = db.execute(select(Profile.id).where(Profile.owner_id == user.user_id)).first()
     if exists:
         return
+    account = db.execute(select(User.email, User.name).where(User.id == user.user_id)).first()
+    email = (account.email if account else None) or user.email
+    name = account.name if account else None
     db.execute(
         pg_insert(Profile)
-        .values(id=uuid.uuid4(), owner_id=user.user_id, email=user.email, preferences={})
+        .values(id=uuid.uuid4(), owner_id=user.user_id, email=email, display_name=name, preferences={})
         .on_conflict_do_nothing(index_elements=["owner_id"])
     )
     db.execute(

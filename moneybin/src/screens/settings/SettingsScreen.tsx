@@ -30,7 +30,7 @@ import { ConfirmSheet } from '../shared/Pickers';
 export function SettingsScreen() {
   const nav = useNav();
   const { prefs, update } = usePrefs();
-  const { session, api, signOut } = useSession();
+  const { session, api, signOut, user } = useSession();
   const { colors } = useTheme();
   const { show } = useToast();
   const mutate = useMutate();
@@ -45,9 +45,8 @@ export function SettingsScreen() {
 
   const demo = session?.mode === 'demo';
   const displayName =
-    me.data?.profile.display_name ?? (demo ? 'Demo user' : 'You');
-  const email =
-    me.data?.email ?? (session?.mode === 'real' ? session.email : null);
+    user?.name || me.data?.profile.display_name || (demo ? 'Demo user' : 'You');
+  const email = user?.email ?? me.data?.email ?? null;
 
   const exportAll = async () => {
     if (!api) {
@@ -70,10 +69,14 @@ export function SettingsScreen() {
         variant="gold"
         style={styles.profile}
         onPress={() => {
+          if (!demo) {
+            nav.push('Account');
+            return;
+          }
           setName(me.data?.profile.display_name ?? '');
           setSheet('profile');
         }}
-        accessibilityLabel={`Profile, ${displayName}. Edit`}
+        accessibilityLabel={`Account, ${displayName}. Open`}
       >
         <Avatar name={displayName} size={56} />
         <View style={styles.profileText}>
@@ -85,13 +88,42 @@ export function SettingsScreen() {
           </Text>
           <View style={styles.mtXs}>
             <Badge
-              label={demo ? 'Demo mode — sample data' : '✓ Signed in'}
-              tone={demo ? 'warning' : 'in'}
+              label={
+                demo
+                  ? 'Demo mode — sample data'
+                  : user && !user.email_verified
+                  ? '! Email not verified'
+                  : '✓ Signed in'
+              }
+              tone={demo || (user && !user.email_verified) ? 'warning' : 'in'}
             />
           </View>
         </View>
         <Icon name="chevronRight" size={14} color={colors.textMuted} />
       </Card>
+
+      {!demo ? (
+        <>
+          <SectionHeader title="Account" />
+          <Card padded={false} style={styles.listCard}>
+            <ListRow
+              title="Account & sign-in"
+              subtitle={
+                user
+                  ? `${user.providers
+                      .map(p =>
+                        p === 'google' ? 'Google' : 'Email & password',
+                      )
+                      .join(' · ')}`
+                  : 'Name, password, sign-in methods'
+              }
+              chevron
+              onPress={() => nav.push('Account')}
+              divider={false}
+            />
+          </Card>
+        </>
+      ) : null}
 
       <SectionHeader title="Payment capture" />
       <Card padded={false} style={styles.listCard}>

@@ -68,6 +68,7 @@ class ProfileOut(Out):
 class MeOut(Out):
     user_id: uuid.UUID
     email: Optional[str]
+    name: Optional[str] = None
     profile: ProfileOut
 
 
@@ -584,3 +585,101 @@ class SupportOut(Out):
     transaction_id: Optional[uuid.UUID]
     status: str
     created_at: UTCDateTime
+
+
+# ---------------- auth ----------------
+import re as _re  # noqa: E402
+
+_EMAIL_RE = _re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+def _norm_email(v: str) -> str:
+    v = v.strip().lower()
+    if not _EMAIL_RE.match(v) or len(v) > 320:
+        raise ValueError("invalid email address")
+    return v
+
+
+Email = Annotated[str, AfterValidator(_norm_email)]
+Password = Annotated[str, Field(max_length=256)]
+Code = Annotated[str, Field(min_length=1, max_length=12)]
+
+
+class AuthConfigOut(BaseModel):
+    google_web_client_id: Optional[str]
+    email_enabled: bool
+    password_min_length: int
+
+
+class SignupIn(In):
+    email: Email
+    password: Password
+    name: Optional[str] = Field(None, max_length=200)
+
+
+class SignupOut(BaseModel):
+    status: str
+    email: str
+
+
+class EmailCodeIn(In):
+    email: Email
+    code: Code
+
+
+class ResendCodeIn(In):
+    email: Email
+    purpose: Literal["verify_email", "reset_password"]
+
+
+class LoginIn(In):
+    email: Email
+    password: Password
+
+
+class GoogleIn(In):
+    id_token: str = Field(min_length=10, max_length=8192)
+
+
+class ForgotIn(In):
+    email: Email
+
+
+class ResetIn(In):
+    email: Email
+    code: Code
+    new_password: Password
+
+
+class RefreshIn(In):
+    refresh_token: str = Field(min_length=1, max_length=512)
+
+
+class AuthMePatch(In):
+    name: Optional[str] = Field(None, max_length=200)
+
+
+class PasswordChangeIn(In):
+    current_password: Optional[Password] = None
+    new_password: Password
+
+
+class StatusOut(BaseModel):
+    status: str
+
+
+class AuthUserOut(BaseModel):
+    id: uuid.UUID
+    email: str
+    name: Optional[str]
+    email_verified: bool
+    providers: list[str]
+    avatar_url: Optional[str]
+
+
+class TokenPairOut(BaseModel):
+    access_token: str
+    refresh_token: str
+    token_type: str = "bearer"
+    expires_in: int
+    user: AuthUserOut

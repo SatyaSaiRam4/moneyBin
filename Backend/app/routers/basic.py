@@ -16,7 +16,7 @@ from ..auth import CurrentUser, current_user
 from ..errors import AppError, conflict, validation_error
 from ..models import (
     Account, Category, Consent, DeletionRequest, DeviceToken, Goal, Profile, RecurringItem, Refund,
-    SupportTicket, Transaction,
+    SupportTicket, Transaction, User,
 )
 from ..services.common import check_owned, get_owned, paginate
 
@@ -45,7 +45,9 @@ def ready(db: Session = Depends(get_db)):
 # ---------------- me ----------------
 def _me(db: Session, user: CurrentUser) -> dict:
     prof = db.execute(select(Profile).where(Profile.owner_id == user.user_id)).scalar_one()
-    return {"user_id": user.user_id, "email": user.email or prof.email, "profile": prof}
+    name = db.execute(select(User.name).where(User.id == user.user_id)).scalar()
+    return {"user_id": user.user_id, "email": user.email or prof.email, "name": name or prof.display_name,
+            "profile": prof}
 
 
 @router.get("/me", response_model=schemas.MeOut, tags=["me"])

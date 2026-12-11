@@ -10,66 +10,80 @@ import React, {
 import type { Api } from '../api/Api';
 import { createMockApi } from '../api/mock/mockApi';
 import { createRealApi } from '../api/realApi';
+import { googleSignIn } from '../native/googleSignIn';
 import { secureStore } from '../native/secureStore';
 import {
-  refreshSession,
-  signInWithPassword,
-  signUp as authSignUp,
-  type AuthSession,
+  createAuthClient,
+  isAuthTokens,
+  SessionManager,
+  toTokens,
+  type AuthClient,
+  type AuthTokens,
+  type AuthUser,
+  type CodePurpose,
+  type TokenPair,
 } from './auth';
 
-export type Session = { mode: 'demo' } | ({ mode: 'real' } & AuthSession);
+export type Session = { mode: 'demo' } | ({ mode: 'real' } & AuthTokens);
 
-const KEY = 'mt.session.v1';
+const KEY = 'mt.session.v2';
+const LEGACY_KEYS = ['mt.session.v1'];
 
 interface SessionValue {
   session: Session | null;
   hydrated: boolean;
   api: Api | null;
   online: boolean;
+  /** Signed-in account (real mode only). */
+  user: AuthUser | null;
+  /** Raw auth client (config, resend, forgot…). */
+  auth: AuthClient;
   startDemo: () => void;
+  /** Throws ApiError; `email_not_verified` means a code was sent — go verify. */
   signIn: (email: string, password: string) => Promise<void>;
-  /** Resolves true when signed in, false when email confirmation is required. */
-  signUp: (email: string, password: string) => Promise<boolean>;
+  /** Creates the account and sends a verification code. */
+  signUp: (name: string, email: string, password: string) => Promise<void>;
+  verifyEmail: (email: string, code: string) => Promise<void>;
+  resendCode: (email: string, purpose: CodePurpose) => Promise<void>;
+  /** Shows the Google picker, exchanges the ID token. Throws GoogleSignInError | ApiError. */
+  signInWithGoogle: (webClientId: string) => Promise<void>;
+  forgotPassword: (email: string) => Promise<void>;
+  resetPassword: (
+    email: string,
+    code: string,
+    newPassword: string,
+  ) => Promise<void>;
+  updateName: (name: string) => Promise<void>;
+  changePassword: (current: string, next: string) => Promise<void>;
+  /** Signs out locally; server revocation is best-effort. */
   signOut: () => Promise<void>;
 }
 
 const Ctx = createContext<SessionValue | null>(null);
 
+const tokensOf = (s: { mode: 'real' } & AuthTokens): AuthTokens => ({
+  access_token: s.access_token,
+  refresh_token: s.refresh_token,
+  expires_at: s.expires_at,
+  user: s.user,
+});
+
 export function SessionProvider({
   children,
   initialSession,
+  authClient,
 }: {
   children: React.ReactNode;
   /** Pass to skip secure-store hydration (tests, previews). */
   initialSession?: Session | null;
+  /** Override the auth client (tests). */
+  authClient?: AuthClient;
 }) {
   const [session, setSession] = useState<Session | null>(
     initialSession ?? null,
   );
   const [hydrated, setHydrated] = useState(initialSession !== undefined);
   const [online, setOnline] = useState(true);
-  const sessionRef = useRef(session);
-  sessionRef.current = session;
-
-  useEffect(() => {
-    if (initialSession !== undefined) {
-      return;
-    }
-    let alive = true;
-    secureStore
-      .getItem(KEY)
-      .then(raw => {
-        if (alive && raw) {
-          setSession(JSON.parse(raw));
-        }
-      })
-      .catch(() => undefined)
-      .finally(() => alive && setHydrated(true));
-    return () => {
-      alive = false;
-    };
-  }, [initialSession]);
 
   const persist = useCallback((s: Session | null) => {
     setSession(s);
@@ -79,49 +93,122 @@ export function SessionProvider({
     ).catch(() => undefined);
   }, []);
 
-  const refreshing = useRef<Promise<boolean> | null>(null);
-  const tryRefresh = useCallback(async (): Promise<boolean> => {
-    const s = sessionRef.current;
-    if (!s || s.mode !== 'real') {
-      return false;
+  // One manager + client for the provider's lifetime.
+  const managerRef = useRef<SessionManager | null>(null);
+  const authRef = useRef<AuthClient | null>(null);
+  if (!authRef.current) {
+    authRef.current =
+      authClient ??
+      createAuthClient({
+        getToken: () => managerRef.current?.getAccessToken() ?? null,
+        onUnauthorized: () =>
+          managerRef.current?.refresh() ?? Promise.resolve(false),
+      });
+  }
+  const auth = authRef.current;
+  if (!managerRef.current) {
+    managerRef.current = new SessionManager({
+      client: auth,
+      onChange: t => persist(t ? { mode: 'real', ...t } : null),
+    });
+    if (initialSession && initialSession.mode === 'real') {
+      managerRef.current.set(tokensOf(initialSession));
     }
-    if (!refreshing.current) {
-      refreshing.current = refreshSession(s.refresh_token)
-        .then(next => {
-          const merged: Session = {
-            mode: 'real',
-            ...next,
-            email: next.email ?? s.email,
-          };
-          sessionRef.current = merged;
-          persist(merged);
-          return true;
-        })
-        .catch(() => false)
-        .finally(() => {
-          refreshing.current = null;
-        });
-    }
-    return refreshing.current;
-  }, [persist]);
+  }
+  const manager = managerRef.current;
 
+  useEffect(() => {
+    if (initialSession !== undefined) {
+      return;
+    }
+    let alive = true;
+    LEGACY_KEYS.forEach(k => secureStore.removeItem(k).catch(() => undefined));
+    secureStore
+      .getItem(KEY)
+      .then(raw => {
+        if (!alive || !raw) {
+          return;
+        }
+        const parsed = JSON.parse(raw);
+        if (parsed?.mode === 'demo') {
+          setSession({ mode: 'demo' });
+        } else if (parsed?.mode === 'real' && isAuthTokens(parsed)) {
+          const real = parsed as { mode: 'real' } & AuthTokens;
+          manager.set(tokensOf(real));
+          setSession(real);
+        }
+      })
+      .catch(() => undefined)
+      .finally(() => alive && setHydrated(true));
+    return () => {
+      alive = false;
+    };
+  }, [initialSession, manager]);
+
+  const establish = useCallback(
+    (pair: TokenPair) => {
+      const t = toTokens(pair);
+      manager.set(t);
+      persist({ mode: 'real', ...t });
+    },
+    [manager, persist],
+  );
+
+  const setUser = useCallback(
+    (user: AuthUser) => {
+      manager.setUser(user);
+      const t = manager.current();
+      if (t) {
+        persist({ mode: 'real', ...t });
+      }
+    },
+    [manager, persist],
+  );
+
+  // Refresh the cached profile once per signed-in launch (verified flag, name…).
   const mode = session?.mode ?? null;
+  useEffect(() => {
+    if (mode !== 'real' || !hydrated) {
+      return;
+    }
+    let alive = true;
+    auth
+      .me()
+      .then(u => alive && manager.current() && setUser(u))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [mode, hydrated, auth, manager, setUser]);
+
   const api = useMemo<Api | null>(() => {
     if (mode === 'demo') {
       return createMockApi();
     }
     if (mode === 'real') {
       return createRealApi({
-        getToken: () => {
-          const s = sessionRef.current;
-          return s && s.mode === 'real' ? s.access_token : null;
-        },
-        onUnauthorized: tryRefresh,
+        getToken: () => manager.getAccessToken(),
+        onUnauthorized: () => manager.refresh(),
         onConnectivity: setOnline,
       });
     }
     return null;
-  }, [mode, tryRefresh]);
+  }, [mode, manager]);
+
+  const signOut = useCallback(async () => {
+    const t = manager.current();
+    manager.set(null);
+    persist(null);
+    if (t) {
+      // Best effort: the local sign-out already happened.
+      auth.logout(t.refresh_token).catch(() => undefined);
+      if (t.user.providers.includes('google')) {
+        googleSignIn.signOut().catch(() => undefined);
+      }
+    }
+  }, [auth, manager, persist]);
+
+  const user = session?.mode === 'real' ? session.user : null;
 
   const value = useMemo<SessionValue>(
     () => ({
@@ -129,24 +216,56 @@ export function SessionProvider({
       hydrated,
       api,
       online: mode === 'demo' ? true : online,
-      startDemo: () => persist({ mode: 'demo' }),
+      user,
+      auth,
+      startDemo: () => {
+        manager.set(null);
+        persist({ mode: 'demo' });
+      },
       signIn: async (email, password) => {
-        const s = await signInWithPassword(email.trim(), password);
-        persist({ mode: 'real', ...s });
+        establish(await auth.login(email, password));
       },
-      signUp: async (email, password) => {
-        const s = await authSignUp(email.trim(), password);
-        if (s) {
-          persist({ mode: 'real', ...s });
-          return true;
-        }
-        return false;
+      signUp: async (name, email, password) => {
+        await auth.signup(email, password, name);
       },
-      signOut: async () => {
-        persist(null);
+      verifyEmail: async (email, code) => {
+        establish(await auth.verifyEmail(email, code));
       },
+      resendCode: async (email, purpose) => {
+        await auth.resendCode(email, purpose);
+      },
+      signInWithGoogle: async webClientId => {
+        const idToken = await googleSignIn.signIn(webClientId);
+        establish(await auth.google(idToken));
+      },
+      forgotPassword: async email => {
+        await auth.forgotPassword(email);
+      },
+      resetPassword: async (email, code, newPassword) => {
+        establish(await auth.resetPassword(email, code, newPassword));
+      },
+      updateName: async name => {
+        setUser(await auth.updateMe({ name: name.trim() }));
+      },
+      changePassword: async (current, next) => {
+        await auth.changePassword(current, next);
+      },
+      signOut,
     }),
-    [session, hydrated, api, online, mode, persist],
+    [
+      session,
+      hydrated,
+      api,
+      online,
+      mode,
+      user,
+      auth,
+      manager,
+      persist,
+      establish,
+      setUser,
+      signOut,
+    ],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

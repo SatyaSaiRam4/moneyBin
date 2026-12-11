@@ -13,6 +13,7 @@ class MoneyTrackPackage : BaseReactPackage() {
       when (name) {
         NotificationCaptureModule.NAME -> NotificationCaptureModule(reactContext)
         SecureStoreModule.NAME -> SecureStoreModule(reactContext)
+        GoogleSignInModule.NAME -> GoogleSignInModule(reactContext)
         else -> null
       }
 
@@ -20,6 +21,7 @@ class MoneyTrackPackage : BaseReactPackage() {
     listOf(
             NotificationCaptureModule.NAME to NotificationCaptureModule::class.java.name,
             SecureStoreModule.NAME to SecureStoreModule::class.java.name,
+            GoogleSignInModule.NAME to GoogleSignInModule::class.java.name,
         )
         .associate { (name, cls) ->
           name to

@@ -15,6 +15,7 @@ import {
   SafeToSpendScreen,
 } from '../screens/plan/PlanTools';
 import { ReviewScreen } from '../screens/review/ReviewScreen';
+import { AccountScreen } from '../screens/settings/AccountScreen';
 import { SettingsScreen } from '../screens/settings/SettingsScreen';
 import {
   AboutScreen,
@@ -54,6 +55,7 @@ const SCREENS: ScreenMap = {
   Reports: ReportsScreen,
   Import: ImportScreen,
   Settings: SettingsScreen,
+  Account: AccountScreen,
   Accounts: AccountsScreen,
   Categories: CategoriesScreen,
   NotificationSettings: NotificationSettingsScreen,

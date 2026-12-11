@@ -50,7 +50,8 @@ export interface RequestOptions {
 
 export interface ClientDeps {
   baseUrl?: string;
-  getToken: () => string | null;
+  /** Bearer token for the request. May be async (e.g. proactively refreshing a token about to expire). */
+  getToken: () => string | null | Promise<string | null>;
   /** Called on 401; return true if the token was refreshed and the request should retry once. */
   onUnauthorized?: () => Promise<boolean>;
   /** Connectivity observer — called with false when a request fails at network level, true on success. */
@@ -80,6 +81,12 @@ const KNOWN_CODES: ErrorCode[] = [
   'forbidden',
   'conflict',
   'bad_request',
+  'email_taken',
+  'email_not_verified',
+  'invalid_credentials',
+  'invalid_code',
+  'rate_limited',
+  'email_send_failed',
 ];
 
 function codeFromStatus(status: number): ClientErrorCode {
@@ -96,6 +103,8 @@ function codeFromStatus(status: number): ClientErrorCode {
       return 'conflict';
     case 422:
       return 'validation_error';
+    case 429:
+      return 'rate_limited';
     default:
       return status >= 500 ? 'server' : 'unknown';
   }
@@ -149,7 +158,8 @@ export class HttpClient {
         const err =
           e instanceof ApiError ? e : new ApiError('unknown', String(e));
         if (
-          err.code === 'unauthorized' &&
+          err.status === 401 &&
+          err.code !== 'invalid_credentials' &&
           !refreshed &&
           this.deps.onUnauthorized
         ) {
@@ -178,7 +188,7 @@ export class HttpClient {
     const headers: Record<string, string> = {
       Accept: opts.rawText ? 'text/csv' : 'application/json',
     };
-    const token = this.deps.getToken();
+    const token = await this.deps.getToken();
     if (token) {
       headers.Authorization = `Bearer ${token}`;
     }

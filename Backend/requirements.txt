@@ -23,3 +23,14 @@ python-multipart==0.0.34
 tzdata==2026.6
 httpx==0.29.0
 pytest==9.2.0
+argon2-cffi==25.1.0
+argon2-cffi-bindings==26.2.0
+cffi==2.1.1
+pycparser==3.12
+google-auth==2.63.5
+pyasn1==0.6.5
+pyasn1_modules==0.4.2
+requests==2.34.2
+certifi==2026.11.20
+charset-normalizer==3.5.3
+urllib3==2.8.0
