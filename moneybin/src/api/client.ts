@@ -1,0 +1,251 @@
+import { API_BASE_URL, REQUEST_TIMEOUT_MS } from '../config';
+import type { ErrorCode } from './types';
+
+export type ClientErrorCode =
+  | ErrorCode
+  | 'network'
+  | 'timeout'
+  | 'server'
+  | 'unknown';
+
+export class ApiError extends Error {
+  code: ClientErrorCode;
+  status: number;
+  details: unknown;
+
+  constructor(
+    code: ClientErrorCode,
+    message: string,
+    status = 0,
+    details?: unknown,
+  ) {
+    super(message);
+    this.name = 'ApiError';
+    this.code = code;
+    this.status = status;
+    this.details = details;
+  }
+
+  /** True when the failure looks like no connectivity (or the server never answered). */
+  get isOffline(): boolean {
+    return this.code === 'network' || this.code === 'timeout';
+  }
+}
+
+export type QueryValue = string | number | boolean | undefined | null;
+
+export interface RequestOptions {
+  method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
+  query?: Record<string, QueryValue>;
+  body?: unknown;
+  form?: FormData;
+  /** Pre-encoded body with explicit content type (e.g. hand-built multipart). */
+  rawBody?: { contentType: string; body: string };
+  /** Return response text instead of parsing JSON (e.g. CSV exports). */
+  rawText?: boolean;
+  timeoutMs?: number;
+  /** Retries on network failure (not on HTTP errors). Defaults: 2 for GET, 0 otherwise. */
+  retries?: number;
+}
+
+export interface ClientDeps {
+  baseUrl?: string;
+  getToken: () => string | null;
+  /** Called on 401; return true if the token was refreshed and the request should retry once. */
+  onUnauthorized?: () => Promise<boolean>;
+  /** Connectivity observer — called with false when a request fails at network level, true on success. */
+  onConnectivity?: (online: boolean) => void;
+  fetchImpl?: typeof fetch;
+}
+
+export function buildQuery(query?: Record<string, QueryValue>): string {
+  if (!query) {
+    return '';
+  }
+  const parts: string[] = [];
+  Object.keys(query).forEach(k => {
+    const v = query[k];
+    if (v === undefined || v === null || v === '') {
+      return;
+    }
+    parts.push(`${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`);
+  });
+  return parts.length ? `?${parts.join('&')}` : '';
+}
+
+const KNOWN_CODES: ErrorCode[] = [
+  'not_found',
+  'validation_error',
+  'unauthorized',
+  'forbidden',
+  'conflict',
+  'bad_request',
+];
+
+function codeFromStatus(status: number): ClientErrorCode {
+  switch (status) {
+    case 400:
+      return 'bad_request';
+    case 401:
+      return 'unauthorized';
+    case 403:
+      return 'forbidden';
+    case 404:
+      return 'not_found';
+    case 409:
+      return 'conflict';
+    case 422:
+      return 'validation_error';
+    default:
+      return status >= 500 ? 'server' : 'unknown';
+  }
+}
+
+/** Parse a contract error body `{error:{code,message,details}}` (tolerates FastAPI `{detail}`). */
+export function parseErrorBody(status: number, text: string): ApiError {
+  try {
+    const json = JSON.parse(text);
+    if (json && json.error && typeof json.error.message === 'string') {
+      const code: ClientErrorCode = KNOWN_CODES.includes(json.error.code)
+        ? json.error.code
+        : codeFromStatus(status);
+      return new ApiError(code, json.error.message, status, json.error.details);
+    }
+    if (json && json.detail) {
+      const msg =
+        typeof json.detail === 'string' ? json.detail : 'Request was not valid';
+      return new ApiError(codeFromStatus(status), msg, status, json.detail);
+    }
+  } catch {
+    // not JSON
+  }
+  return new ApiError(
+    codeFromStatus(status),
+    status >= 500
+      ? 'The server had a problem. Please try again.'
+      : `Request failed (${status})`,
+    status,
+  );
+}
+
+const sleep = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
+
+export class HttpClient {
+  private deps: ClientDeps;
+
+  constructor(deps: ClientDeps) {
+    this.deps = deps;
+  }
+
+  async request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
+    const method = opts.method ?? 'GET';
+    const retries = opts.retries ?? (method === 'GET' ? 2 : 0);
+    let attempt = 0;
+    let refreshed = false;
+    for (;;) {
+      try {
+        return await this.once<T>(path, method, opts);
+      } catch (e) {
+        const err =
+          e instanceof ApiError ? e : new ApiError('unknown', String(e));
+        if (
+          err.code === 'unauthorized' &&
+          !refreshed &&
+          this.deps.onUnauthorized
+        ) {
+          refreshed = true;
+          if (await this.deps.onUnauthorized()) {
+            continue;
+          }
+        }
+        if (err.isOffline && attempt < retries) {
+          attempt += 1;
+          await sleep(400 * attempt);
+          continue;
+        }
+        throw err;
+      }
+    }
+  }
+
+  private async once<T>(
+    path: string,
+    method: string,
+    opts: RequestOptions,
+  ): Promise<T> {
+    const base = this.deps.baseUrl ?? API_BASE_URL;
+    const url = `${base}${path}${buildQuery(opts.query)}`;
+    const headers: Record<string, string> = {
+      Accept: opts.rawText ? 'text/csv' : 'application/json',
+    };
+    const token = this.deps.getToken();
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
+    }
+    let body: string | FormData | undefined;
+    if (opts.rawBody) {
+      headers['Content-Type'] = opts.rawBody.contentType;
+      body = opts.rawBody.body;
+    } else if (opts.form) {
+      body = opts.form;
+    } else if (opts.body !== undefined) {
+      headers['Content-Type'] = 'application/json';
+      body = JSON.stringify(opts.body);
+    }
+
+    const controller = new AbortController();
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, opts.timeoutMs ?? REQUEST_TIMEOUT_MS);
+
+    const fetchImpl = this.deps.fetchImpl ?? fetch;
+    let res: Response;
+    try {
+      res = await fetchImpl(url, {
+        method,
+        headers,
+        body,
+        signal: controller.signal,
+      });
+    } catch {
+      clearTimeout(timer);
+      this.deps.onConnectivity?.(false);
+      if (timedOut) {
+        throw new ApiError(
+          'timeout',
+          'The request timed out. Check your connection.',
+        );
+      }
+      throw new ApiError('network', 'You appear to be offline.');
+    }
+    clearTimeout(timer);
+    this.deps.onConnectivity?.(true);
+
+    const text = await res.text();
+    if (!res.ok) {
+      throw parseErrorBody(res.status, text);
+    }
+    if (opts.rawText) {
+      return text as unknown as T;
+    }
+    if (!text) {
+      return undefined as unknown as T;
+    }
+    try {
+      return JSON.parse(text) as T;
+    } catch {
+      throw new ApiError(
+        'server',
+        'Unexpected response from server',
+        res.status,
+      );
+    }
+  }
+}
+
+/** Unwrap `{items:[...]}` list responses (tolerates bare arrays). */
+export function unwrapList<T>(res: { items: T[] } | T[]): T[] {
+  return Array.isArray(res) ? res : res.items ?? [];
+}

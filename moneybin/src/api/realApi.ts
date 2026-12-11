@@ -1,0 +1,29 @@
+import type { Api } from './Api';
+import { HttpClient, type ClientDeps } from './client';
+import { meResource } from './resources/me';
+import { accountsResource, categoriesResource } from './resources/accounts';
+import { transactionsResource } from './resources/transactions';
+import { personsResource } from './resources/persons';
+import { obligationsResource } from './resources/obligations';
+import { importsResource } from './resources/imports';
+import { insightsResource } from './resources/insights';
+import { planningResource } from './resources/planning';
+import { miscResource } from './resources/misc';
+
+/** HTTP implementation of the Api interface against Backend/API_CONTRACT.md. */
+export function createRealApi(deps: ClientDeps): Api {
+  const http = new HttpClient(deps);
+  return {
+    mode: 'real',
+    ...meResource(http),
+    ...accountsResource(http),
+    ...categoriesResource(http),
+    ...transactionsResource(http),
+    ...personsResource(http),
+    ...obligationsResource(http),
+    ...importsResource(http),
+    ...insightsResource(http),
+    ...planningResource(http),
+    ...miscResource(http),
+  };
+}

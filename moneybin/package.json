@@ -12,11 +12,9 @@
   },
   "dependencies": {
     "@react-native/new-app-screen": "0.89.0",
-    "@tailwindcss/vite": "^4.3.5",
     "react": "19.3.0",
     "react-native": "0.89.0",
-    "react-native-safe-area-context": "^5.5.2",
-    "tailwindcss": "^4.3.5"
+    "react-native-safe-area-context": "^5.5.2"
   },
   "devDependencies": {
     "@babel/core": "^7.25.2",

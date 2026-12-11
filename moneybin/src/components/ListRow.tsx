@@ -1,0 +1,102 @@
+import React from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { MIN_TOUCH, spacing, type, useStyles, useTheme } from '../theme';
+import type { Palette } from '../theme';
+import { Icon } from './Icon';
+
+interface Props {
+  title: string;
+  subtitle?: string | null;
+  left?: React.ReactNode;
+  right?: React.ReactNode;
+  onPress?: () => void;
+  chevron?: boolean;
+  accessibilityLabel?: string;
+  divider?: boolean;
+  danger?: boolean;
+  onLongPress?: () => void;
+}
+
+export function ListRow({
+  title,
+  subtitle,
+  left,
+  right,
+  onPress,
+  chevron,
+  accessibilityLabel,
+  divider = true,
+  danger,
+  onLongPress,
+}: Props) {
+  const styles = useStyles(makeStyles);
+  const { colors } = useTheme();
+  const body = (
+    <>
+      {left ? <View style={styles.left}>{left}</View> : null}
+      <View style={styles.mid}>
+        <Text
+          style={[styles.title, danger && { color: colors.moneyOut }]}
+          numberOfLines={1}
+        >
+          {title}
+        </Text>
+        {subtitle ? (
+          <Text style={styles.subtitle} numberOfLines={2}>
+            {subtitle}
+          </Text>
+        ) : null}
+      </View>
+      {right ? <View style={styles.right}>{right}</View> : null}
+      {chevron ? (
+        <Icon name="chevronRight" size={14} color={colors.textMuted} />
+      ) : null}
+    </>
+  );
+  if (!onPress) {
+    return (
+      <View
+        style={[styles.row, divider && styles.divider]}
+        accessible
+        accessibilityLabel={accessibilityLabel}
+      >
+        {body}
+      </View>
+    );
+  }
+  return (
+    <Pressable
+      onPress={onPress}
+      onLongPress={onLongPress}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? title}
+      style={({ pressed }) => [
+        styles.row,
+        divider && styles.divider,
+        pressed && styles.pressed,
+      ]}
+    >
+      {body}
+    </Pressable>
+  );
+}
+
+const makeStyles = (c: Palette) =>
+  StyleSheet.create({
+    row: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      minHeight: MIN_TOUCH + 12,
+      paddingVertical: spacing.md,
+    },
+    divider: {
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: c.border,
+    },
+    pressed: { opacity: 0.7 },
+    left: { marginRight: spacing.md },
+    mid: { flex: 1, minWidth: 0 },
+    right: { marginLeft: spacing.md, alignItems: 'flex-end' },
+    title: { ...type.body, color: c.text },
+    subtitle: { ...type.caption, color: c.textMuted, marginTop: 2 },
+  });

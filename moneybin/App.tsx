@@ -1,45 +1,112 @@
 /**
- * Sample React Native App
- * https://github.com/facebook/react-native
+ * MoneyTrack — every rupee, every person, every reason.
  *
  * @format
  */
 
-import { NewAppScreen } from '@react-native/new-app-screen';
-import { StatusBar, StyleSheet, useColorScheme, View } from 'react-native';
+import React, { useState } from 'react';
 import {
+  ActivityIndicator,
+  StatusBar,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import {
+  initialWindowMetrics,
   SafeAreaProvider,
-  useSafeAreaInsets,
 } from 'react-native-safe-area-context';
+import { MainApp } from './src/navigation/AppNavigator';
+import {
+  Onboarding,
+  type StartAction,
+} from './src/screens/onboarding/Onboarding';
+import { DataProvider } from './src/state/DataContext';
+import { PrefsProvider, usePrefs, type Prefs } from './src/state/PrefsContext';
+import {
+  SessionProvider,
+  useSession,
+  type Session,
+} from './src/state/SessionContext';
+import { ToastProvider } from './src/state/ToastContext';
+import { ThemeProvider, type, useTheme } from './src/theme';
 
-function App() {
-  const isDarkMode = useColorScheme() === 'dark';
+export interface AppProps {
+  /** Skip secure-store hydration with a fixed session (tests / previews). */
+  initialSession?: Session | null;
+  initialPrefs?: Partial<Prefs>;
+}
 
+function App({ initialSession, initialPrefs }: AppProps) {
   return (
-    <SafeAreaProvider>
-      <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} />
-      <AppContent />
+    <SafeAreaProvider initialMetrics={initialWindowMetrics}>
+      <PrefsProvider initial={initialPrefs}>
+        <SessionProvider initialSession={initialSession}>
+          <Themed />
+        </SessionProvider>
+      </PrefsProvider>
     </SafeAreaProvider>
   );
 }
 
-function AppContent() {
-  const safeAreaInsets = useSafeAreaInsets();
+function Themed() {
+  const { prefs } = usePrefs();
+  return (
+    <ThemeProvider name={prefs.theme}>
+      <Root />
+    </ThemeProvider>
+  );
+}
+
+function Root() {
+  const { prefs, hydrated: prefsReady, update } = usePrefs();
+  const { session, hydrated: sessionReady } = useSession();
+  const { colors } = useTheme();
+  const [startAction, setStartAction] = useState<StartAction | null>(null);
+
+  let content: React.ReactNode;
+  if (!prefsReady || !sessionReady) {
+    content = (
+      <View style={[styles.splash, { backgroundColor: colors.bg }]}>
+        <Text style={[type.display, { color: colors.gold }]}>MoneyTrack</Text>
+        <ActivityIndicator color={colors.gold} style={styles.spinner} />
+      </View>
+    );
+  } else if (!session || !prefs.onboarded) {
+    content = (
+      <Onboarding
+        key={session ? 'in' : 'out'}
+        initialStep={
+          !session ? (prefs.onboarded ? 'login' : 'welcome') : 'privacy'
+        }
+        onFinish={action => {
+          setStartAction(action);
+          update({ onboarded: true });
+        }}
+      />
+    );
+  } else {
+    content = (
+      <DataProvider key={session.mode}>
+        <ToastProvider>
+          <MainApp initialAction={startAction} />
+        </ToastProvider>
+      </DataProvider>
+    );
+  }
 
   return (
-    <View style={styles.container}>
-      <NewAppScreen
-        templateFileName="App.tsx"
-        safeAreaInsets={safeAreaInsets}
-      />
+    <View style={[styles.root, { backgroundColor: colors.bg }]}>
+      <StatusBar barStyle={colors.statusBar} />
+      {content}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
+  root: { flex: 1 },
+  splash: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  spinner: { marginTop: 24 },
 });
 
 export default App;

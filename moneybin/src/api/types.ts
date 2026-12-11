@@ -1,0 +1,479 @@
+/**
+ * Types mirroring Backend/API_CONTRACT.md exactly (snake_case, money in paise).
+ */
+
+export type UUID = string;
+export type ISODateTime = string;
+
+export type Direction = 'out' | 'in';
+export type TxnStatus =
+  | 'pending'
+  | 'success'
+  | 'failed'
+  | 'reversed'
+  | 'refunded';
+export type TxnKind =
+  | 'expense'
+  | 'income'
+  | 'self_transfer'
+  | 'loan_given'
+  | 'loan_taken'
+  | 'repayment_received'
+  | 'repayment_made'
+  | 'gift_given'
+  | 'gift_received'
+  | 'shared_expense'
+  | 'purchase'
+  | 'refund'
+  | 'investment'
+  | 'card_payment'
+  | 'fee'
+  | 'unclassified';
+export type TxnSource =
+  | 'manual'
+  | 'notification'
+  | 'csv_import'
+  | 'pdf_import'
+  | 'sms';
+export type AppSource =
+  | 'phonepe'
+  | 'gpay'
+  | 'paytm'
+  | 'bank'
+  | 'cash'
+  | 'other';
+export type AccountType = 'bank' | 'wallet' | 'cash' | 'credit_card';
+export type ObligationDirection = 'receivable' | 'payable';
+export type ObligationState = 'open' | 'settled' | 'written_off' | 'disputed';
+export type BudgetPeriod = 'monthly' | 'weekly';
+export type AliasType = 'upi_id' | 'name' | 'phone' | 'account';
+export type ErrorCode =
+  | 'not_found'
+  | 'validation_error'
+  | 'unauthorized'
+  | 'forbidden'
+  | 'conflict'
+  | 'bad_request';
+
+export interface Page<T> {
+  items: T[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+export interface ApiErrorBody {
+  error: { code: ErrorCode; message: string; details?: unknown };
+}
+
+export interface Profile {
+  locale: string;
+  timezone: string;
+  display_name: string | null;
+  preferences: Record<string, unknown>;
+}
+
+export interface Me {
+  user_id: UUID;
+  email: string | null;
+  profile: Profile;
+}
+
+export interface Account {
+  id: UUID;
+  type: AccountType;
+  label: string;
+  masked_number: string | null;
+  currency: string;
+  opening_balance_paise: number;
+  created_at: ISODateTime;
+}
+
+export interface Category {
+  id: UUID;
+  name: string;
+  icon: string | null;
+  color: string | null;
+  is_system: boolean;
+}
+
+export interface Alias {
+  id: UUID;
+  alias_type: AliasType;
+  value: string;
+  confirmed: boolean;
+}
+
+export interface Person {
+  id: UUID;
+  display_name: string;
+  contact_ref: string | null;
+  note: string | null;
+  aliases: Alias[];
+  created_at: ISODateTime;
+}
+
+export interface Split {
+  id: UUID;
+  category_id: UUID;
+  amount_paise: number;
+  note: string | null;
+}
+
+export interface Transaction {
+  id: UUID;
+  account_id: UUID | null;
+  person_id: UUID | null;
+  person_name: string | null;
+  amount_paise: number;
+  currency: string;
+  direction: Direction;
+  kind: TxnKind;
+  status: TxnStatus;
+  occurred_at: ISODateTime;
+  reference: string | null;
+  counterparty_raw: string | null;
+  note: string | null;
+  source_memo: string | null;
+  category_id: UUID | null;
+  category_name: string | null;
+  tags: string[];
+  source: TxnSource;
+  app_source: AppSource | null;
+  needs_review: boolean;
+  merged_into_id: UUID | null;
+  splits: Split[];
+  created_at: ISODateTime;
+  updated_at: ISODateTime;
+}
+
+export interface Obligation {
+  id: UUID;
+  person_id: UUID;
+  person_name: string;
+  direction: ObligationDirection;
+  principal_paise: number;
+  allocated_paise: number;
+  outstanding_paise: number;
+  due_date: string | null;
+  state: ObligationState;
+  note: string | null;
+  origin_transaction_id: UUID | null;
+  created_at: ISODateTime;
+}
+
+export interface KindTotal {
+  kind: TxnKind;
+  direction: Direction;
+  total_paise: number;
+  count: number;
+}
+
+export interface PersonSummary {
+  person: Person;
+  total_sent_paise: number;
+  total_received_paise: number;
+  net_outgoing_paise: number;
+  transaction_count: number;
+  receivable_outstanding_paise: number;
+  payable_outstanding_paise: number;
+  unclassified_count: number;
+  unclassified_paise: number;
+  by_kind: KindTotal[];
+  obligations: Obligation[];
+}
+
+export interface Dashboard {
+  period: { from: string; to: string };
+  income_paise: number;
+  expense_paise: number;
+  cash_flow_paise: number;
+  budget_total_paise: number | null;
+  budget_spent_paise: number;
+  budget_remaining_paise: number | null;
+  receivable_paise: number;
+  payable_paise: number;
+  top_categories: {
+    category_id: UUID | null;
+    name: string;
+    total_paise: number;
+  }[];
+  recent: Transaction[];
+  review_count: number;
+  last_sync_at: ISODateTime | null;
+  daily_spend: { date: string; total_paise: number }[];
+}
+
+export type ReportGroupBy = 'category' | 'merchant' | 'day' | 'week' | 'month';
+
+export interface Report {
+  from: string;
+  to: string;
+  income_paise: number;
+  expense_paise: number;
+  rows: { key: string; label: string; total_paise: number; count: number }[];
+}
+
+export interface Budget {
+  id: UUID;
+  name: string;
+  period: BudgetPeriod;
+  category_id: UUID | null;
+  category_name: string | null;
+  limit_paise: number;
+  spent_paise: number;
+  alert_percent: number;
+  created_at: ISODateTime;
+}
+
+export interface Goal {
+  id: UUID;
+  name: string;
+  target_paise: number;
+  saved_paise: number;
+  target_date: string | null;
+  created_at: ISODateTime;
+}
+
+export interface SafeToSpend {
+  available_paise: number;
+  essentials_paise: number;
+  obligations_paise: number;
+  savings_paise: number;
+  buffer_paise: number;
+  remaining_days: number;
+  safe_daily_paise: number;
+  assumptions: string[];
+}
+
+export type Cadence = 'monthly' | 'weekly' | 'yearly';
+
+export interface Recurring {
+  id: UUID;
+  name: string;
+  amount_paise: number;
+  cadence: Cadence;
+  next_due: string;
+  category_id: UUID | null;
+  active: boolean;
+}
+
+export type RefundState = 'expected' | 'received' | 'partial' | 'lost';
+
+export interface Refund {
+  id: UUID;
+  original_transaction_id: UUID;
+  expected_paise: number;
+  matched_transaction_id: UUID | null;
+  state: RefundState;
+  note: string;
+}
+
+export interface DuplicateCandidate {
+  a: Transaction;
+  b: Transaction;
+  reason: string;
+}
+
+export interface ReviewInbox {
+  missing_purpose: Transaction[];
+  uncertain_person: Transaction[];
+  duplicate_candidates: DuplicateCandidate[];
+  unmatched_refunds: Refund[];
+  pending_too_long: Transaction[];
+}
+
+export interface ImportRowData {
+  occurred_at: string | null;
+  amount_paise: number | null;
+  direction: Direction | null;
+  counterparty_raw: string | null;
+  reference: string | null;
+  note: string | null;
+}
+
+export interface ImportRow {
+  row_number: number;
+  data: ImportRowData;
+  error: string | null;
+  duplicate_of_id: UUID | null;
+}
+
+export interface ImportJob {
+  id: UUID;
+  filename: string;
+  status: 'preview' | 'confirmed' | 'failed';
+  row_count: number;
+  error_count: number;
+  duplicate_count: number;
+  created_at: ISODateTime;
+  rows: ImportRow[];
+}
+
+export interface ImportMapping {
+  date?: string;
+  amount?: string;
+  debit?: string;
+  credit?: string;
+  description?: string;
+  reference?: string;
+}
+
+export interface EventIn {
+  event_key: string;
+  source: 'notification';
+  app_source: AppSource;
+  package_name?: string;
+  amount_paise: number;
+  direction: Direction;
+  counterparty_raw?: string | null;
+  reference?: string | null;
+  occurred_at: ISODateTime;
+  status?: TxnStatus;
+  parser_version: string;
+}
+
+export interface EventBatchResult {
+  accepted: number;
+  duplicates: number;
+  transactions: Transaction[];
+}
+
+export type ConsentScope = 'notification_capture' | 'analytics' | 'ai';
+
+export interface Consent {
+  scope: ConsentScope;
+  granted: boolean;
+  version: string;
+  created_at?: ISODateTime;
+}
+
+export type SupportType = 'missing_payment' | 'bug' | 'feedback' | 'other';
+
+// ---------- Request bodies ----------
+
+export interface TransactionCreate {
+  amount_paise: number;
+  direction: Direction;
+  kind?: TxnKind;
+  status?: TxnStatus;
+  occurred_at: ISODateTime;
+  account_id?: UUID | null;
+  person_id?: UUID | null;
+  person_name?: string | null;
+  note?: string | null;
+  category_id?: UUID | null;
+  tags?: string[];
+  reference?: string | null;
+  app_source?: AppSource | null;
+}
+
+export type TransactionPatch = Partial<
+  Pick<
+    Transaction,
+    | 'amount_paise'
+    | 'direction'
+    | 'kind'
+    | 'status'
+    | 'occurred_at'
+    | 'account_id'
+    | 'person_id'
+    | 'person_name'
+    | 'note'
+    | 'category_id'
+    | 'tags'
+    | 'reference'
+    | 'app_source'
+    | 'needs_review'
+  >
+>;
+
+export interface TransactionFilters {
+  q?: string;
+  person_id?: UUID;
+  category_id?: UUID;
+  kind?: TxnKind;
+  direction?: Direction;
+  status?: TxnStatus;
+  source?: TxnSource;
+  app_source?: AppSource;
+  from?: string;
+  to?: string;
+  min_paise?: number;
+  max_paise?: number;
+  needs_review?: boolean;
+  limit?: number;
+  offset?: number;
+}
+
+export interface AccountCreate {
+  type: AccountType;
+  label: string;
+  masked_number?: string | null;
+  opening_balance_paise?: number;
+}
+
+export interface PersonCreate {
+  display_name: string;
+  contact_ref?: string | null;
+  note?: string | null;
+}
+
+export interface ObligationCreate {
+  person_id: UUID;
+  direction: ObligationDirection;
+  principal_paise: number;
+  due_date?: string | null;
+  note?: string | null;
+  origin_transaction_id?: UUID | null;
+}
+
+export interface ObligationPatch {
+  state?: ObligationState;
+  due_date?: string | null;
+  note?: string | null;
+}
+
+export interface BudgetCreate {
+  name: string;
+  period: BudgetPeriod;
+  category_id?: UUID | null;
+  limit_paise: number;
+  alert_percent?: number;
+}
+
+export interface GoalCreate {
+  name: string;
+  target_paise: number;
+  target_date?: string | null;
+}
+
+export interface RecurringCreate {
+  name: string;
+  amount_paise: number;
+  cadence: Cadence;
+  next_due: string;
+  category_id?: UUID | null;
+  active?: boolean;
+}
+
+export interface RefundCreate {
+  original_transaction_id: UUID;
+  expected_paise: number;
+  note?: string;
+}
+
+export interface ExportRequest {
+  type: 'person' | 'transactions';
+  person_id?: UUID;
+  from?: string;
+  to?: string;
+  format: 'csv';
+}
+
+export interface SafeToSpendParams {
+  available_paise: number;
+  essentials_paise: number;
+  savings_paise: number;
+  buffer_paise: number;
+}

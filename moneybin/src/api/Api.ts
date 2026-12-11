@@ -1,0 +1,166 @@
+import type {
+  Account,
+  AccountCreate,
+  Alias,
+  AliasType,
+  Budget,
+  BudgetCreate,
+  Category,
+  Consent,
+  Dashboard,
+  EventBatchResult,
+  EventIn,
+  ExportRequest,
+  Goal,
+  GoalCreate,
+  ImportJob,
+  ImportMapping,
+  Me,
+  Obligation,
+  ObligationCreate,
+  ObligationPatch,
+  ObligationState,
+  Page,
+  Person,
+  PersonCreate,
+  PersonSummary,
+  Profile,
+  Recurring,
+  RecurringCreate,
+  Refund,
+  RefundCreate,
+  Report,
+  ReportGroupBy,
+  ReviewInbox,
+  SafeToSpend,
+  SafeToSpendParams,
+  SupportType,
+  Transaction,
+  TransactionCreate,
+  TransactionFilters,
+  TransactionPatch,
+  UUID,
+} from './types';
+
+/**
+ * The single data interface used by every screen. Implemented by
+ * `realApi` (HTTP, src/api/realApi.ts) and `mockApi` (in-memory demo mode,
+ * src/api/mock/mockApi.ts).
+ */
+export interface Api {
+  readonly mode: 'real' | 'demo';
+
+  // me
+  getMe(): Promise<Me>;
+  updateMe(patch: Partial<Profile>): Promise<Me>;
+
+  // accounts
+  listAccounts(): Promise<Account[]>;
+  createAccount(body: AccountCreate): Promise<Account>;
+  updateAccount(id: UUID, patch: Partial<AccountCreate>): Promise<Account>;
+  deleteAccount(id: UUID): Promise<void>;
+
+  // categories
+  listCategories(): Promise<Category[]>;
+  createCategory(body: {
+    name: string;
+    icon?: string | null;
+    color?: string | null;
+  }): Promise<Category>;
+
+  // transactions
+  listTransactions(filters?: TransactionFilters): Promise<Page<Transaction>>;
+  getTransaction(id: UUID): Promise<Transaction>;
+  createTransaction(body: TransactionCreate): Promise<Transaction>;
+  updateTransaction(id: UUID, patch: TransactionPatch): Promise<Transaction>;
+  deleteTransaction(id: UUID): Promise<void>;
+  setSplits(
+    id: UUID,
+    splits: { category_id: UUID; amount_paise: number; note?: string | null }[],
+  ): Promise<Transaction>;
+  mergeTransactions(keep_id: UUID, merge_id: UUID): Promise<Transaction>;
+  unmergeTransaction(id: UUID): Promise<Transaction>;
+
+  // capture events
+  postEvents(events: EventIn[]): Promise<EventBatchResult>;
+
+  // persons
+  listPersons(q?: string): Promise<Person[]>;
+  getPerson(id: UUID): Promise<Person>;
+  createPerson(body: PersonCreate): Promise<Person>;
+  updatePerson(id: UUID, patch: Partial<PersonCreate>): Promise<Person>;
+  deletePerson(id: UUID): Promise<void>;
+  addAlias(
+    personId: UUID,
+    body: { alias_type: AliasType; value: string; confirmed: boolean },
+  ): Promise<Alias>;
+  mergePersons(personId: UUID, otherId: UUID): Promise<Person>;
+  getPersonSummary(
+    id: UUID,
+    range?: { from?: string; to?: string },
+  ): Promise<PersonSummary>;
+  listPersonTransactions(
+    id: UUID,
+    params?: { limit?: number; offset?: number; from?: string; to?: string },
+  ): Promise<Page<Transaction>>;
+
+  // obligations
+  listObligations(filter?: {
+    person_id?: UUID;
+    state?: ObligationState;
+  }): Promise<Obligation[]>;
+  createObligation(body: ObligationCreate): Promise<Obligation>;
+  updateObligation(id: UUID, patch: ObligationPatch): Promise<Obligation>;
+  addSettlement(
+    id: UUID,
+    body: { transaction_id: UUID; amount_paise: number },
+  ): Promise<Obligation>;
+
+  // imports
+  createImport(csvText: string, mapping?: ImportMapping): Promise<ImportJob>;
+  getImport(id: UUID): Promise<ImportJob>;
+  confirmImport(id: UUID, skip_rows: number[]): Promise<ImportJob>;
+
+  // insights
+  getReconciliation(): Promise<ReviewInbox>;
+  getDashboard(month: string): Promise<Dashboard>;
+  getReport(params: {
+    from: string;
+    to: string;
+    group_by: ReportGroupBy;
+  }): Promise<Report>;
+
+  // planning
+  listBudgets(): Promise<Budget[]>;
+  createBudget(body: BudgetCreate): Promise<Budget>;
+  updateBudget(id: UUID, patch: Partial<BudgetCreate>): Promise<Budget>;
+  deleteBudget(id: UUID): Promise<void>;
+  listGoals(): Promise<Goal[]>;
+  createGoal(body: GoalCreate): Promise<Goal>;
+  updateGoal(id: UUID, patch: Partial<GoalCreate>): Promise<Goal>;
+  deleteGoal(id: UUID): Promise<void>;
+  contributeGoal(id: UUID, amount_paise: number): Promise<Goal>;
+  getSafeToSpend(params: SafeToSpendParams): Promise<SafeToSpend>;
+  listRefunds(): Promise<Refund[]>;
+  createRefund(body: RefundCreate): Promise<Refund>;
+  updateRefund(id: UUID, patch: Partial<Refund>): Promise<Refund>;
+  listRecurring(): Promise<Recurring[]>;
+  createRecurring(body: RecurringCreate): Promise<Recurring>;
+  updateRecurring(
+    id: UUID,
+    patch: Partial<RecurringCreate>,
+  ): Promise<Recurring>;
+  deleteRecurring(id: UUID): Promise<void>;
+
+  // misc
+  exportData(body: ExportRequest): Promise<string>;
+  listConsents(): Promise<Consent[]>;
+  setConsent(body: Consent): Promise<Consent>;
+  registerDevice(body: { token: string; platform: string }): Promise<void>;
+  postSupport(body: {
+    type: SupportType;
+    message: string;
+    transaction_id?: UUID;
+  }): Promise<void>;
+  deleteMyAccount(): Promise<{ status: string }>;
+}

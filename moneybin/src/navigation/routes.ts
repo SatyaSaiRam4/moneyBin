@@ -1,0 +1,71 @@
+import type { Direction, TxnKind, TxnStatus } from '../api/types';
+
+export type TabKey = 'home' | 'transactions' | 'people' | 'plan' | 'settings';
+
+export interface TxnListFilter {
+  direction?: Direction;
+  status?: TxnStatus;
+  kind?: TxnKind;
+  needs_review?: boolean;
+}
+
+/** Route name -> params. */
+export interface RouteParams {
+  Home: undefined;
+  Transactions: { filter?: TxnListFilter } | undefined;
+  TransactionDetail: { id: string };
+  People: undefined;
+  PersonDetail: { id: string };
+  Review: { tab?: ReviewTab } | undefined;
+  Plan: undefined;
+  Budgets: undefined;
+  Goals: undefined;
+  SafeToSpend: undefined;
+  Recurring: undefined;
+  Refunds: undefined;
+  Reports: undefined;
+  Import: undefined;
+  Settings: undefined;
+  Accounts: undefined;
+  Categories: undefined;
+  NotificationSettings: undefined;
+  Consents: undefined;
+  Help: { type?: 'missing_payment' | 'bug' | 'feedback' | 'other' } | undefined;
+  About: undefined;
+}
+
+export type ReviewTab =
+  | 'missing'
+  | 'person'
+  | 'duplicates'
+  | 'refunds'
+  | 'pending';
+
+export type RouteName = keyof RouteParams;
+
+export interface Route<N extends RouteName = RouteName> {
+  key: string;
+  name: N;
+  params: RouteParams[N];
+}
+
+export interface ScreenProps<N extends RouteName> {
+  params: RouteParams[N];
+}
+
+export const TAB_ROOTS: Record<TabKey, RouteName> = {
+  home: 'Home',
+  transactions: 'Transactions',
+  people: 'People',
+  plan: 'Plan',
+  settings: 'Settings',
+};
+
+/** Prefill for the add-payment flow. */
+export interface AddPaymentPrefill {
+  direction?: Direction;
+  kind?: TxnKind;
+  person_id?: string;
+  person_name?: string;
+  purpose?: string;
+}

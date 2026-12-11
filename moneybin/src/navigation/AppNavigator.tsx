@@ -1,0 +1,226 @@
+import React, { useEffect, useRef } from 'react';
+import { Animated, Dimensions, StyleSheet, View } from 'react-native';
+import { AddPaymentFlow } from '../screens/add/AddPaymentFlow';
+import { HomeScreen } from '../screens/home/HomeScreen';
+import { ImportScreen } from '../screens/import/ImportScreen';
+import type { StartAction } from '../screens/onboarding/Onboarding';
+import { PeopleScreen } from '../screens/people/PeopleScreen';
+import { PersonDetailScreen } from '../screens/people/PersonDetailScreen';
+import { BudgetsScreen, GoalsScreen } from '../screens/plan/BudgetsGoals';
+import { PlanScreen } from '../screens/plan/PlanScreen';
+import {
+  RecurringScreen,
+  RefundsScreen,
+  ReportsScreen,
+  SafeToSpendScreen,
+} from '../screens/plan/PlanTools';
+import { ReviewScreen } from '../screens/review/ReviewScreen';
+import { SettingsScreen } from '../screens/settings/SettingsScreen';
+import {
+  AboutScreen,
+  AccountsScreen,
+  CategoriesScreen,
+  ConsentsScreen,
+  HelpScreen,
+  NotificationSettingsScreen,
+} from '../screens/settings/SettingsSubScreens';
+import { TransactionDetailScreen } from '../screens/transactions/TransactionDetailScreen';
+import { TransactionsScreen } from '../screens/transactions/TransactionsScreen';
+import { startCaptureSync } from '../services/captureSync';
+import { useData } from '../state/DataContext';
+import { useSession } from '../state/SessionContext';
+import { useToast } from '../state/ToastContext';
+import { useTheme } from '../theme';
+import { FocusContext } from './focus';
+import { NavProvider, useNav } from './NavContext';
+import type { Route, RouteName, ScreenProps, TabKey } from './routes';
+import { TabBar } from './TabBar';
+
+type ScreenMap = { [N in RouteName]: React.ComponentType<ScreenProps<N>> };
+
+const SCREENS: ScreenMap = {
+  Home: HomeScreen,
+  Transactions: TransactionsScreen,
+  TransactionDetail: TransactionDetailScreen,
+  People: PeopleScreen,
+  PersonDetail: PersonDetailScreen,
+  Review: ReviewScreen,
+  Plan: PlanScreen,
+  Budgets: BudgetsScreen,
+  Goals: GoalsScreen,
+  SafeToSpend: SafeToSpendScreen,
+  Recurring: RecurringScreen,
+  Refunds: RefundsScreen,
+  Reports: ReportsScreen,
+  Import: ImportScreen,
+  Settings: SettingsScreen,
+  Accounts: AccountsScreen,
+  Categories: CategoriesScreen,
+  NotificationSettings: NotificationSettingsScreen,
+  Consents: ConsentsScreen,
+  Help: HelpScreen,
+  About: AboutScreen,
+};
+
+const TAB_ORDER: TabKey[] = [
+  'home',
+  'transactions',
+  'people',
+  'plan',
+  'settings',
+];
+
+export function MainApp({
+  initialAction,
+  children,
+}: {
+  initialAction?: StartAction | null;
+  /** Extra nodes rendered inside the navigation context (used by tests). */
+  children?: React.ReactNode;
+}) {
+  return (
+    <NavProvider>
+      <Main initialAction={initialAction} />
+      {children}
+    </NavProvider>
+  );
+}
+
+function Main({ initialAction }: { initialAction?: StartAction | null }) {
+  const nav = useNav();
+  const { api } = useSession();
+  const { invalidate } = useData();
+  const { show } = useToast();
+  const { colors } = useTheme();
+
+  // One-shot action chosen at the end of onboarding.
+  const actionDone = useRef(false);
+  useEffect(() => {
+    if (actionDone.current || !initialAction) {
+      return;
+    }
+    actionDone.current = true;
+    if (initialAction === 'manual') {
+      nav.openAddPayment();
+    } else if (initialAction === 'import') {
+      nav.push('Import');
+    }
+  }, [initialAction, nav]);
+
+  // Notification capture → /v1/events/batch on foreground (real mode only).
+  useEffect(() => {
+    if (!api) {
+      return;
+    }
+    return startCaptureSync(api, r => {
+      invalidate();
+      if (r.accepted > 0) {
+        show({
+          message: `${r.accepted} new payment${
+            r.accepted === 1 ? '' : 's'
+          } captured`,
+        });
+      }
+    });
+  }, [api, invalidate, show]);
+
+  return (
+    <View style={[styles.root, { backgroundColor: colors.bg }]}>
+      {TAB_ORDER.filter(t => nav.mounted.has(t)).map(t => (
+        <TabContainer key={t} active={nav.tab === t}>
+          {nav.stacks[t].map((route, i, arr) => (
+            <StackCard
+              key={route.key}
+              animate={i > 0}
+              visible={i >= arr.length - 2}
+            >
+              <FocusContext.Provider
+                value={nav.tab === t && i === arr.length - 1}
+              >
+                <RouteView route={route} />
+              </FocusContext.Provider>
+            </StackCard>
+          ))}
+        </TabContainer>
+      ))}
+      <TabBar />
+      <AddPaymentFlow prefill={nav.addPayment} onClose={nav.closeAddPayment} />
+    </View>
+  );
+}
+
+function RouteView({ route }: { route: Route }) {
+  const Comp = SCREENS[route.name] as React.ComponentType<{ params: unknown }>;
+  return <Comp params={route.params} />;
+}
+
+/** Inactive tabs stay mounted (state preserved) but hidden; activation fades in. */
+function TabContainer({
+  active,
+  children,
+}: {
+  active: boolean;
+  children: React.ReactNode;
+}) {
+  const opacity = useRef(new Animated.Value(active ? 1 : 0)).current;
+  useEffect(() => {
+    if (active) {
+      opacity.setValue(0.4);
+      Animated.timing(opacity, {
+        toValue: 1,
+        duration: 200,
+        useNativeDriver: true,
+      }).start();
+    }
+  }, [active, opacity]);
+  return (
+    <Animated.View
+      style={[StyleSheet.absoluteFill, { opacity }, !active && styles.hidden]}
+      pointerEvents={active ? 'auto' : 'none'}
+    >
+      {children}
+    </Animated.View>
+  );
+}
+
+/** A pushed screen slides in from the right. Screens deeper than one level below the top are hidden. */
+function StackCard({
+  animate,
+  visible,
+  children,
+}: {
+  animate: boolean;
+  visible: boolean;
+  children: React.ReactNode;
+}) {
+  const { colors } = useTheme();
+  const width = Dimensions.get('window').width;
+  const x = useRef(new Animated.Value(animate ? width : 0)).current;
+  useEffect(() => {
+    if (animate) {
+      Animated.spring(x, {
+        toValue: 0,
+        useNativeDriver: true,
+        damping: 26,
+        stiffness: 260,
+        mass: 0.9,
+      }).start();
+    }
+  }, [animate, x]);
+  return (
+    <Animated.View
+      style={[
+        StyleSheet.absoluteFill,
+        { backgroundColor: colors.bg, transform: [{ translateX: x }] },
+        !visible && styles.hidden,
+      ]}
+    >
+      {children}
+    </Animated.View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+  hidden: { display: 'none' },
+});
