@@ -8,3 +8,6 @@ venv/
 
 # Node
 node_modules/
+
+# Claude Code worktrees
+.claude/
