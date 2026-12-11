@@ -1,5 +1,6 @@
 import logging
 import os
+from contextlib import asynccontextmanager
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -8,11 +9,21 @@ from sqlalchemy.orm import Session
 
 from app.errors import install_error_handlers
 from app.routers import auth, basic, events, exports, imports, insights, obligations, persons, transactions
+from app.routers import accuracy, privacy
+from app.security import install_security
+from app.services.portability import run_startup_purge
 from connections import get_db
 
 logging.basicConfig(level=logging.INFO)
 
-app = FastAPI(title="moneyBin API", version="1.0.0")
+
+@asynccontextmanager
+async def lifespan(_app):
+    run_startup_purge()  # delete accounts whose 7-day deletion grace period has passed (idempotent)
+    yield
+
+
+app = FastAPI(title="moneyBin API", version="1.0.0", lifespan=lifespan)
 
 _origins = [o.strip() for o in os.getenv("CORS_ORIGINS", "*").split(",") if o.strip()] or ["*"]
 app.add_middleware(
@@ -23,6 +34,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 install_error_handlers(app)
+install_security(app)
 
 
 @app.get("/")
@@ -47,4 +59,7 @@ def db_check(db: Session = Depends(get_db)):
 v1 = APIRouter(prefix="/v1")
 for module in (auth, basic, transactions, events, persons, obligations, imports, insights, exports):
     v1.include_router(module.router)
+for module in (accuracy, privacy):
+    v1.include_router(module.router)
 app.include_router(v1)
+app.include_router(privacy.public)  # /s/{token} settlement pages (no login)

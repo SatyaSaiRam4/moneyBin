@@ -34,3 +34,9 @@ requests==2.34.2
 certifi==2026.11.20
 charset-normalizer==3.5.3
 urllib3==2.8.0
+fpdf2==2.9.0
+fonttools==4.69.1
+pillow==13.0.0
+pdfplumber==0.11.11
+pdfminer.six==20260107
+pypdfium2==5.15.2

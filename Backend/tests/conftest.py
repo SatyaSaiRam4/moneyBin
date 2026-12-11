@@ -10,6 +10,7 @@ import uuid
 import pytest
 
 os.environ["ALLOW_DEV_AUTH"] = "true"
+os.environ.setdefault("RATE_LIMIT_ENABLED", "false")  # test_security enables it explicitly
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from fastapi.testclient import TestClient  # noqa: E402

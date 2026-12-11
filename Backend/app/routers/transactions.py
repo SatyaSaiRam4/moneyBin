@@ -5,6 +5,7 @@ from typing import Optional
 
 from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy import or_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from connections import get_db
@@ -80,8 +81,20 @@ def _check_refs(db: Session, owner_id: uuid.UUID, data: dict) -> None:
     check_owned(db, Category, data.get("category_id"), owner_id, "category")
 
 
+def _by_client_id(db: Session, owner_id: uuid.UUID, client_id: Optional[str]) -> Optional[Transaction]:
+    if not client_id:
+        return None
+    return db.execute(select(Transaction).where(
+        Transaction.owner_id == owner_id, Transaction.client_id == client_id)).unique().scalar_one_or_none()
+
+
 @router.post("", response_model=schemas.TransactionOut, status_code=201)
-def create(body: schemas.TransactionIn, user: CurrentUser = Depends(current_user), db: Session = Depends(get_db)):
+def create(body: schemas.TransactionIn, response: Response, user: CurrentUser = Depends(current_user),
+           db: Session = Depends(get_db)):
+    existing = _by_client_id(db, user.user_id, body.client_id)
+    if existing is not None:  # offline retry: same idempotency key -> the original transaction
+        response.status_code = 200
+        return tx_out(existing)
     data = body.model_dump()
     _check_refs(db, user.user_id, data)
     person_id = body.person_id
@@ -93,8 +106,18 @@ def create(body: schemas.TransactionIn, user: CurrentUser = Depends(current_user
         category_id=body.category_id, note=body.note, tags=body.tags, reference=body.reference,
         app_source=body.app_source, counterparty_raw=body.counterparty_raw, source="manual",
     )
+    if body.client_id:
+        tx.client_id = body.client_id
     audit(db, user.user_id, "transaction", tx.id, "create", None, tx_snapshot(tx))
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        existing = _by_client_id(db, user.user_id, body.client_id)
+        if existing is None:
+            raise
+        response.status_code = 200
+        return tx_out(existing)
     db.refresh(tx)
     return tx_out(tx)
 
@@ -160,13 +183,16 @@ def update(tx_id: uuid.UUID, body: schemas.TransactionPatch, user: CurrentUser =
             and tx.duplicate_candidate_of_id is None:
         tx.needs_review = False
     db.flush()
+    warnings: list[str] = []
     if ledger_changed:
-        ledger.sync_transaction(db, tx)
+        warnings = ledger.sync_transaction(db, tx)
     db.refresh(tx)
     audit(db, user.user_id, "transaction", tx.id, "update", before, tx_snapshot(tx))
     db.commit()
     db.refresh(tx)
-    return tx_out(tx)
+    out = tx_out(tx)
+    out.warnings = warnings
+    return out
 
 
 @router.delete("/{tx_id}", status_code=204)

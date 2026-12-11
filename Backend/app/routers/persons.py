@@ -12,7 +12,7 @@ from connections import get_db
 from .. import schemas
 from ..auth import CurrentUser, current_user
 from ..errors import bad_request
-from ..models import Obligation, Person, PersonAlias, Transaction
+from ..models import Obligation, Person, PersonAlias, PersonMerge, Transaction
 from ..services import finance
 from ..services.common import get_owned, obligation_out, obligation_outstanding, paginate, parse_bound, tx_out
 from .transactions import list_query
@@ -101,19 +101,40 @@ def merge_person(pid: uuid.UUID, body: schemas.PersonMergeIn, user: CurrentUser 
     keep = _get(db, pid, user.user_id)
     other = _get(db, body.other_id, user.user_id)
     owner = user.user_id
+    moved_tx = [str(i) for i in db.execute(select(Transaction.id).where(
+        Transaction.owner_id == owner, Transaction.person_id == other.id)).scalars()]
+    moved_ob = [str(i) for i in db.execute(select(Obligation.id).where(
+        Obligation.owner_id == owner, Obligation.person_id == other.id)).scalars()]
+    snapshot = {
+        "display_name": other.display_name, "contact_ref": other.contact_ref, "note": other.note,
+        "created_at": other.created_at.isoformat() if other.created_at else None,
+        "aliases": [{"alias_type": a.alias_type, "value": a.value, "confirmed": a.confirmed} for a in other.aliases],
+    }
     db.execute(sa_update(Transaction).where(Transaction.owner_id == owner, Transaction.person_id == other.id)
                .values(person_id=keep.id))
     db.execute(sa_update(Obligation).where(Obligation.owner_id == owner, Obligation.person_id == other.id)
                .values(person_id=keep.id))
     have = {(a.alias_type, a.value) for a in keep.aliases}
+    added_aliases: list[PersonAlias] = []
     for a in list(other.aliases):
         if (a.alias_type, a.value) not in have:
-            keep.aliases.append(PersonAlias(owner_id=owner, alias_type=a.alias_type, value=a.value,
-                                            confirmed=a.confirmed))
+            na = PersonAlias(owner_id=owner, alias_type=a.alias_type, value=a.value, confirmed=a.confirmed)
+            keep.aliases.append(na)
+            added_aliases.append(na)
+    kept_fields = {}
     if not keep.note and other.note:
+        kept_fields["note"] = keep.note
         keep.note = other.note
     if not keep.contact_ref and other.contact_ref:
+        kept_fields["contact_ref"] = keep.contact_ref
         keep.contact_ref = other.contact_ref
+    db.flush()
+    db.add(PersonMerge(owner_id=owner, kept_person_id=keep.id, merged_person_id=other.id, merged_person=snapshot,
+                       moved_transaction_ids=moved_tx, moved_obligation_ids=moved_ob,
+                       added_alias_ids=[str(a.id) for a in added_aliases], kept_fields=kept_fields))
+    # earlier merges into `other` now belong to `keep` (so they survive the delete below)
+    db.execute(sa_update(PersonMerge).where(PersonMerge.owner_id == owner, PersonMerge.kept_person_id == other.id)
+               .values(kept_person_id=keep.id))
     db.flush()
     db.expire_all()
     other = db.get(Person, body.other_id)

@@ -64,11 +64,12 @@ def tx_out(tx: Transaction) -> schemas.TransactionOut:
         splits=[schemas.SplitOut.model_validate(s) for s in tx.splits],
         created_at=tx.created_at,
         updated_at=tx.updated_at,
+        client_id=tx.client_id,
     )
 
 
 def tx_snapshot(tx: Transaction) -> dict:
-    return tx_out(tx).model_dump(mode="json", exclude={"splits", "person_name", "category_name"})
+    return tx_out(tx).model_dump(mode="json", exclude={"splits", "person_name", "category_name", "warnings"})
 
 
 def obligation_allocated(ob: Obligation) -> int:
@@ -94,6 +95,8 @@ def obligation_out(ob: Obligation) -> schemas.ObligationOut:
         note=ob.note,
         origin_transaction_id=ob.origin_transaction_id,
         created_at=ob.created_at,
+        counterparty_status=ob.counterparty_status,
+        counterparty_note=ob.counterparty_note,
     )
 
 

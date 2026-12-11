@@ -197,6 +197,9 @@ class TransactionOut(Out):
     splits: list[SplitOut]
     created_at: UTCDateTime
     updated_at: UTCDateTime
+    client_id: Optional[str] = None
+    # non-fatal notes from the last edit (e.g. a manual settlement that had to be removed)
+    warnings: list[str] = []
 
 
 class TransactionIn(In):
@@ -214,6 +217,8 @@ class TransactionIn(In):
     reference: Optional[str] = Field(None, max_length=200)
     app_source: Optional[AppSource] = None
     counterparty_raw: Optional[str] = Field(None, max_length=500)
+    # offline idempotency key: a retried POST with the same client_id returns the original
+    client_id: Optional[str] = Field(None, min_length=8, max_length=100)
 
 
 class TransactionPatch(In):
@@ -278,6 +283,8 @@ class ObligationOut(Out):
     note: Optional[str]
     origin_transaction_id: Optional[uuid.UUID]
     created_at: UTCDateTime
+    counterparty_status: Optional[str] = None
+    counterparty_note: Optional[str] = None
 
 
 class ObligationIn(In):
@@ -531,6 +538,9 @@ class ImportOut(Out):
     created_at: UTCDateTime
     rows: list[ImportRowOut]
     created_count: int = 0
+    error_message: Optional[str] = None
+    source_type: str = "csv"
+    account_id: Optional[uuid.UUID] = None
 
 
 class ImportConfirmIn(In):
@@ -539,11 +549,15 @@ class ImportConfirmIn(In):
 
 # ---------------- exports / misc ----------------
 class ExportIn(In):
-    type: Literal["person", "transactions"]
+    type: Literal["person", "transactions", "all"]
     person_id: Optional[uuid.UUID] = None
     from_: Optional[str] = Field(None, alias="from")
     to: Optional[str] = None
-    format: Literal["csv"] = "csv"
+    format: Literal["csv", "pdf", "json"] = "csv"
+    # pdf / json options (see "Accuracy & privacy" in API_CONTRACT.md)
+    hide_notes: bool = False
+    hide_gift_amounts: bool = False
+    delivery: Literal["inline", "link"] = "inline"
 
 
 class ConsentIn(In):
