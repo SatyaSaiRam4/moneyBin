@@ -1,0 +1,319 @@
+# MoneyTrack — Project Status (single source of truth)
+
+Last updated: **11 Dec 2026** · Repo: https://github.com/SatyaSaiRam4/moneyBin · Backend: https://moneybin.onrender.com
+
+Legend: ✅ Done · 🟡 Partly done · ⬜ Not started · 🔑 Needs a key/decision from you
+
+---
+
+## 1. Quick summary
+
+| Area | Status |
+|---|---|
+| Repo structure (`moneybin/` app, `Backend/` API) | ✅ |
+| Backend deployed on Render, connected to Supabase Postgres | ✅ |
+| Database schema (all blueprint §9 tables) + Alembic migration | ✅ |
+| Backend API (all blueprint §10 endpoints) + 44 tests | ✅ |
+| App screens (all blueprint §11 screens), premium Noir & Champagne design | ✅ |
+| Demo mode (sample data, works with no login) | ✅ |
+| Android automatic payment capture (notification listener) | ✅ built · 🟡 not yet tested on real alerts |
+| Real login (Supabase Auth) | 🔑 waiting for Supabase URL + anon key |
+| Release APK installed on your phone (Motorola Edge 60 Fusion) | ✅ |
+| Play Store release | ⬜ |
+
+---
+
+## 2. Infrastructure & setup
+
+| Item | Status | Notes |
+|---|---|---|
+| Git repo cleaned (nested repo fixed, duplicates removed, venv untracked) | ✅ | |
+| `.gitignore` (venv, `.env`, node_modules) | ✅ | `Backend/.env` holds DB password — never commit |
+| Render web service (root `Backend`, build `pip install -r requirements.txt`, start `alembic upgrade head && uvicorn main:app --host 0.0.0.0 --port $PORT`) | ✅ | Free plan: sleeps when idle (~50s first request) |
+| Render env `DATABASE_URL` (Supabase session pooler) | ✅ | |
+| Render env `PYTHON_VERSION=3.12.3` | ✅ | |
+| Render env `SUPABASE_URL` | 🔑 ⬜ | Needed to verify real user logins |
+| Render health check path `/health` | ⬜ | Set in Render → Settings (optional) |
+| Supabase Postgres + migrations applied | ✅ | Row Level Security turned on for all tables |
+| Supabase Auth (email/password) configured | 🔑 ⬜ | Give Project URL + anon key |
+| App config `moneybin/src/config.ts` (`SUPABASE_URL`, `SUPABASE_ANON_KEY`) | 🔑 ⬜ | Empty until you provide keys |
+| Reset Supabase DB password (it was shared in chat) | ⬜ | Then update Render `DATABASE_URL` + `Backend/.env` |
+| Separate dev / staging / prod environments | ⬜ | Blueprint §2 |
+| CI/CD (GitHub Actions: tests on every push) | ⬜ | |
+| Rollback procedure documented | ⬜ | |
+| Monitoring (Sentry) with data scrubbing | ⬜ | Optional key later |
+| Firebase Cloud Messaging (push) | 🔑 ⬜ | Backend `/v1/devices` exists; needs Firebase project |
+| OpenAI (AI features) | 🔑 ⬜ | Only for P2 AI features |
+| Release signing key (real keystore) | ⬜ | Release APK is currently signed with the debug key — must change before Play Store |
+| App display name/icon | ⬜ | Launcher shows "moneybin" with default icon; brand name not finalized |
+
+---
+
+## 3. Feature backlog status (every blueprint item)
+
+### A. Transaction capture and accuracy
+| ID | Feature | Pri | Status | Notes |
+|---|---|---|---|---|
+| A01 | Capture PhonePe/GPay/Paytm/bank notifications with permission | P0 | ✅ 🟡 | Kotlin listener, allowlist of 16 apps, OTP/PIN filtered, encrypted queue. Tested only on synthetic alerts — needs real alerts from your phone |
+| A02 | Manual income/expense/transfer/cash entry | P0 | ✅ | Add-payment flow |
+| A03 | CSV import with preview, mapping, errors | P0 | ✅ 🟡 | Works; app uses paste-text (no file picker yet) |
+| A04 | PDF statement import (incl. password) | P1 | ⬜ | |
+| A05 | Bank SMS parsing | P1 | ⬜ | Play policy restricts SMS permission |
+| A06 | Account Aggregator bank integration | P3 | ⬜ | Needs partner/legal |
+| A07 | Normalize amount, date, direction, source, ref, counterparty, status | P0 | ✅ | |
+| A08 | Deduplicate notifications/imports, keep source evidence | P0 | ✅ | Same reference → one tx, two sources; near-matches go to review |
+| A09 | Reconcile statements, flag missing transactions | P0 | 🟡 | Import flags duplicates; no "missing transaction" detection vs statement yet |
+| A10 | Pending/success/failed/reversed/refunded tracked separately | P0 | ✅ | Only success counts in totals |
+| A11 | Edit, delete, undo, merge, unmerge, audit | P0 | ✅ | Audit events on backend |
+| A12 | Show last sync, permission status, uncertain matches | P0 | ✅ | Home accuracy section + Settings |
+| A13 | Offline capture, retry, idempotent sync | P0 | 🟡 | Capture queue + idempotent upload done; manual entries made offline are not queued yet |
+| A14 | Multiple accounts, wallets, cash, credit cards | P1 | ✅ | |
+| A15 | Historical import + opening balances | P0 | 🟡 | Opening balance on accounts + CSV import; no balance-over-time view |
+| A16 | Receipt attachment, OCR, item splits | P2 | ⬜ | |
+| A17 | Detect self-transfers, wallet top-ups, card bill payments | P0 | 🟡 | Can be marked manually (kind); not auto-detected |
+| A18 | Transaction health dashboard | P1 | 🟡 | Review inbox covers duplicates/missing notes/refunds |
+
+### B. Person-wise money tracking
+| ID | Feature | Pri | Status | Notes |
+|---|---|---|---|---|
+| B01 | Search/select any person, no registration | P0 | ✅ | |
+| B02 | Unified history across apps/accounts/cash | P0 | ✅ | |
+| B03 | Total sent, received, net outgoing, count | P0 | ✅ | Sagar example verified |
+| B04 | Link UPI IDs/aliases with confirmation | P0 | ✅ | |
+| B05 | Separate same-name people; merge/unmerge | P0 | 🟡 | Merge done; person **unmerge** not built |
+| B06 | Classify loans, repayments, shared, gifts, purchases, refunds | P0 | ✅ | |
+| B07 | Who owes whom from confirmed obligations only | P0 | ✅ | |
+| B08 | Partial repayments, multiple loans, due dates, opening debt | P0 | ✅ | FIFO allocation |
+| B09 | Friendly reminders, snooze, disable | P1 | ⬜ | Needs push notifications |
+| B10 | Person report PDF/CSV with preview/redaction | P1 | 🟡 | CSV with masked UPI IDs; no PDF, no preview |
+| B11 | Disputes, corrections, write-offs, settlement confirmation | P1 | 🟡 | Dispute/write-off done; settlement confirmation by other person not built |
+| B12 | Shared ledger with invitations | P2 | ⬜ | |
+| B13 | Optional contact picker | P1 | ⬜ | Needs native contacts module |
+
+### C. Payment purpose and search
+| ID | Feature | Pri | Status | Notes |
+|---|---|---|---|---|
+| C01 | "Why was this paid?" post-payment prompt | P0 | 🟡 | Missing-purpose inbox exists; no push prompt right after payment |
+| C02 | Notes, categories, tags; source memo vs user note | P0 | ✅ | |
+| C03 | Quick purpose chips | P0 | ✅ | |
+| C04 | Missing-purpose inbox + bulk edit | P0 | ✅ | |
+| C05 | Learn from category corrections, show confidence | P1 | ⬜ | |
+| C06 | Voice notes / speech-to-text | P2 | ⬜ | |
+| C07 | Search by person, amount, date, note, category, source, ref, status | P0 | ✅ | |
+| C08 | Natural-language questions | P2 | ⬜ | Needs OpenAI |
+| C09 | Custom categories, tags, projects, trips | P1 | 🟡 | Categories + tags done; projects/trips not |
+| C10 | Split one transaction across categories | P1 | ✅ | |
+
+### D. Budgeting, savings, clarity
+| ID | Feature | Pri | Status | Notes |
+|---|---|---|---|---|
+| D01 | Dashboard: income, expenses, cash flow, budget left | P0 | ✅ | |
+| D02 | Daily/weekly/monthly/yearly/custom reports | P0 | ✅ | |
+| D03 | Category & merchant breakdown | P0 | ✅ | |
+| D04 | Monthly & category budgets with alerts | P0 | 🟡 | Budgets + alert % stored; no push alert sent |
+| D05 | Salary tracking, custom salary cycle | P1 | ⬜ | |
+| D06 | Safe-to-spend daily calculator | P1 | ✅ | |
+| D07 | Cash-flow forecast, run-out date | P1 | ⬜ | |
+| D08 | Savings goals and progress | P1 | ✅ | |
+| D09 | Money leak detector | P1 | ⬜ | |
+| D10 | Subscription/recurring bill detection + reminders | P1 | 🟡 | Manual recurring bills; no auto-detection or reminders |
+| D11 | Refund & failed-payment follow-up | P1 | ✅ | |
+| D12 | EMI, loan, credit card due dates | P1 | 🟡 | Via recurring items + obligation due dates; no dedicated EMI schedule |
+| D13 | Separate income/spending/investments/transfers/loans/refunds | P0 | ✅ | |
+| D14 | Compare periods, explain changes | P1 | ⬜ | |
+| D15 | Emergency fund, irregular-income budgeting | P2 | ⬜ | |
+| D16 | Budget rollover, sinking funds | P2 | ⬜ | |
+| D17 | Net worth view | P2 | ⬜ | |
+| D18 | Annual summary & insights | P1 | 🟡 | Yearly report only |
+| D19 | Spending check before purchase | P2 | ⬜ | |
+
+### E. Shared expenses and family (all P2)
+| ID | Feature | Status |
+|---|---|---|
+| E01 | Groups (roommates, trips, events, families) | ⬜ |
+| E02 | Equal/unequal/percentage/share splits | ⬜ |
+| E03 | Add detected payment to group, no double count | ⬜ |
+| E04 | Group balances, partial settlement, simplify debts | ⬜ |
+| E05 | Invite links, permissions, confirmation | ⬜ |
+| E06 | Household budgets, private vs shared | ⬜ |
+| E07 | Group report export, disputes | ⬜ |
+
+### F. Experience, accessibility, support
+| ID | Feature | Pri | Status | Notes |
+|---|---|---|---|---|
+| F01 | Onboarding with optional permissions + manual mode | P0 | ✅ | |
+| F02 | English, Telugu, Hindi | P1 | 🟡 | Only onboarding + tab labels translated |
+| F03 | Accessibility (labels, sizes, contrast, non-colour cues) | P0 | 🟡 | Labels, ↑/↓ arrows, 44px targets done; no full audit / dynamic text test |
+| F04 | Light/dark mode, privacy mode | P1 | ✅ | |
+| F05 | Biometric/PIN lock, secure session, logout | P0 | 🟡 | Secure token storage + logout done; **lock toggle is placeholder only** |
+| F06 | Backup, restore, device migration | P0 | 🟡 | Data lives on server (login on new phone restores); no tested backup/restore process |
+| F07 | Data export, account deletion, permission revocation | P0 | 🟡 | Export + consents done; deletion only records request, **data not actually purged** |
+| F08 | Help center, report missing payment, feedback, support | P0 | ✅ | |
+| F09 | Notification preferences, quiet hours, generic lock-screen text | P0 | 🟡 | Settings UI saved locally; no push system yet |
+| F10 | Free unlimited manual entry; transparent premium | P0 | ✅ | No limits built; premium not built |
+| F11 | Low-bandwidth, offline state, clear errors | P0 | ✅ | Offline banner, retries, error states |
+| F12 | AI assistant (evidence-based) | P2 | ⬜ | 🔑 OpenAI |
+| F13 | Personalization, onboarding examples | P1 | 🟡 | Demo data; no personalization settings |
+| F14 | Encrypted receipt/document vault | P2 | ⬜ | |
+
+---
+
+## 4. Screens (blueprint §11)
+
+| Screen | Status |
+|---|---|
+| Onboarding: welcome → language → login → privacy → notification access → start options | ✅ |
+| Home (cash flow, budget ring, owed/owe, daily bars, categories, recent, accuracy) | ✅ |
+| Transactions list + filters + detail (edit, split, merge, delete/undo) | ✅ |
+| Add payment flow (keypad → direction → account → person → purpose → status → confirm) | ✅ |
+| People list + Person detail (totals, loans, repayments, aliases, history, export, merge) | ✅ |
+| Review inbox (missing purpose, uncertain person, duplicates, refunds, pending) | ✅ |
+| Plan (budgets, goals, safe-to-spend, bills, refunds, reports) | ✅ |
+| Import CSV (paste → map → preview → confirm) | ✅ (no file picker) |
+| Settings (profile, capture, accounts, categories, language, theme, privacy, lock, notifications, export, consents, help, delete, sign out) | ✅ |
+| Groups, subscriptions centre, AI assistant, family | ⬜ (P2) |
+| Loading / empty / error / offline states on every screen | ✅ |
+
+Design: Noir & Champagne (dark) + Ivory (light), Playfair Display serif bundled (Motorola font issue fixed), floating tab bar.
+Known UI nits: floating "+" button overlaps the "You owe" card on Home; app icon/name not branded.
+
+---
+
+## 5. Privacy, security, compliance (blueprint §12)
+
+| Item | Status |
+|---|---|
+| Purpose-specific consent, manual mode, revocation | ✅ (consents API + Settings) |
+| Capture only allowlisted payment alerts; never OTP/PIN/passwords; no raw text stored | ✅ |
+| Supabase JWT verification in FastAPI; owner taken from token only | ✅ (JWKS path untested until real login) |
+| Cross-user access blocked (tested) | ✅ |
+| Row Level Security on all tables | ✅ |
+| Encrypted token + capture storage on phone | ✅ (iOS not done) |
+| Mask UPI IDs in exports | ✅ |
+| TLS (Render/Supabase) | ✅ |
+| Rate limiting | ⬜ |
+| File upload limits (CSV 5 MB, .csv only) | ✅ |
+| Log/crash redaction, Sentry | ⬜ |
+| Secret rotation (DB password was shared in chat) | ⬜ |
+| Privacy policy, terms, retention/deletion policy, Play Data Safety form | ⬜ |
+| Legal review (DPDP Act, RBI/AA, Play notification-access declaration) | ⬜ |
+| Age eligibility decision | ⬜ |
+| Real account data purge job | ⬜ |
+| Incident response / vulnerability reporting process | ⬜ |
+| Dependency scanning | ⬜ |
+| Replace deprecated `security-crypto` with Keystore + Tink | ⬜ |
+
+---
+
+## 6. Testing (blueprint §13)
+
+| Scenario | Status |
+|---|---|
+| Same payment in bank + UPI alerts → one tx, two sources | ✅ tested |
+| Two genuine same-amount payments kept | ✅ tested |
+| Sagar different UPI IDs combined only after confirmation | ✅ |
+| Two different Sagars not merged | ✅ (demo has Sagar K / Sagar M) |
+| ₹5,000 loan, ₹3,000 repayment → ₹2,000 outstanding | ✅ tested |
+| Gift / dinner does not create debt | ✅ tested |
+| Partial refund adjusts expense | 🟡 basic only |
+| Failed / pending excluded | ✅ tested |
+| Own-account transfer not spending | ✅ tested |
+| Credit card purchase + bill not double counted | ✅ rule in place (card_payment excluded) |
+| Permission denied → manual/import still works | ✅ |
+| App killed/offline → queue retries without duplicates | 🟡 designed; not device-tested |
+| Same statement imported twice → no duplicates | ✅ tested |
+| Unknown notification format → dropped, nothing invented | ✅ parser tests |
+| Category/person change updates summaries | ✅ |
+| Person export only that person's data | ✅ |
+| User A cannot read user B's tx | ✅ tested |
+| Delete account | 🟡 request only |
+| Device change restore | ⬜ not tested |
+| AI says "unknown" for unknown purpose | ⬜ (no AI yet) |
+| Parser tested on real PhonePe/GPay/Paytm/bank alerts | ⬜ **next priority** |
+| End-to-end Android tests, accessibility checks, pilot users | ⬜ |
+
+Current automated tests: Backend 44 ✅ · App (Jest) 17 ✅ · Android parser (JUnit) 19 ✅.
+
+---
+
+## 7. Development sequence (blueprint §14)
+
+| Phase | Status |
+|---|---|
+| 1. Foundation (competitor validation, 30–50 user interviews, scope, wireframes, schema, auth, environments) | 🟡 schema/auth/app done; research, interviews, environments not done |
+| 2. Core ledger (manual tx, categories, people, notes, calculations, search, dashboard) | ✅ |
+| 3. Capture (Kotlin listener, parser fixtures, queue, dedup, import, reconciliation) | 🟡 built; real-alert tuning + missing-tx reconciliation pending |
+| 4. Relationship tracker (aliases, loans, partial repayments, review inbox) | ✅ |
+| 5. Release readiness (budgets, backup/restore, security, export/deletion, support, accessibility, Play policy) | 🟡 |
+| 6. P1 (refunds, reports, safe-to-spend, subscriptions, EMI, reminders, languages) | 🟡 refunds/reports/safe-to-spend done |
+| 7. P2 (groups, family, voice, receipts, AI) | ⬜ |
+| 8. P3 (Account Aggregator, iOS capture strategy) | ⬜ |
+
+---
+
+## 8. Pre-development checklist (blueprint §16)
+
+- [ ] Validate competitor features and review complaints
+- [ ] Confirm name, trademark, domain, branding
+- [x] Android-first MVP chosen · [ ] minimum Android version decided
+- [ ] Test real notification formats with consenting users
+- [ ] Confirm Play policy eligibility (notification access declaration)
+- [x] Data model and financial calculation tests
+- [x] Onboarding, dashboard, transactions, people, notes, debt screens
+- [x] React Native, Kotlin, FastAPI, PostgreSQL, Supabase, Render set up
+- [~] Authentication (🔑 keys pending), authorization ✅, encrypted storage ✅, consent ✅
+- [x] Manual/import fallback and deduplication
+- [x] Person linking, payment purposes, confirmed settlements
+- [~] Budgets ✅, reports ✅, reminders ⬜, support ✅
+- [ ] Privacy policy, real deletion, tested backup/restore (export ✅)
+- [ ] Verify third-party pricing and legal requirements
+- [ ] Pilot, fix defects, Play listing, release
+- [ ] Parser update process, incident response, feedback loop
+
+---
+
+## 9. Known issues / limitations
+
+1. Real login not working until Supabase keys are added (demo mode only).
+2. Notification parser untested on real alerts.
+3. Release APK signed with debug key (fine for your phone, not for Play Store).
+4. App lock toggle does nothing yet.
+5. Account deletion does not purge data.
+6. CSV import is paste-only (no file picker); PDF/SMS import missing.
+7. Editing a transaction's amount/kind/status/person clears manual settlements linked to it.
+8. Unparseable CSV returns an error instead of a "failed" import record.
+9. iOS: no capture, no secure storage (Android-first by design).
+10. Floating "+" overlaps a Home card; launcher name "moneybin" + default icon.
+11. Render free plan cold starts (~50s).
+12. DB password was shared in chat — rotate it.
+
+---
+
+## 10. What I need from you (keys / decisions)
+
+| # | Item | Where to find it | Unlocks |
+|---|---|---|---|
+| 1 | Supabase Project URL | Supabase → Project Settings → API | Real login (app + Render `SUPABASE_URL`) |
+| 2 | Supabase anon (public) key | Same page | Real login in app |
+| 3 | Real payment alerts test | Enable Notification access on your phone, make small payments | Parser tuning |
+| 4 | Firebase project (`google-services.json`) | Firebase console | Push reminders, budget alerts |
+| 5 | Final app name + icon | Your decision | Branding, Play listing |
+| 6 | OpenAI API key (later) | platform.openai.com | AI assistant, natural-language questions |
+| 7 | Sentry DSN (optional) | sentry.io | Crash monitoring |
+
+---
+
+## 11. How to run
+
+- **Backend local:** `cd Backend && myenv/bin/uvicorn main:app --reload` (needs `Backend/.env` with `DATABASE_URL`). Tests: `myenv/bin/python -m pytest -q`.
+- **App dev:** `cd moneybin && npx react-native start` then `npx react-native run-android`.
+- **Release APK:** `cd moneybin/android && ./gradlew :app:assembleRelease` → `app/build/outputs/apk/release/app-release.apk` → `adb install -r <apk>`.
+- **API reference:** `Backend/API_CONTRACT.md` · Backend setup: `Backend/README.md`.
+
+## 12. Change log
+
+| Date | Change |
+|---|---|
+| 11 Dec 2026 | Repo restructured; backend deployed on Render with Supabase; Alembic set up |
+| 11 Dec 2026 | Backend v1 (all endpoints, 44 tests); App v1 (all screens, demo mode); Android capture + secure storage |
+| 11 Dec 2026 | Release APK on phone; Playfair font bundled; header padding + capture wording fixed |
