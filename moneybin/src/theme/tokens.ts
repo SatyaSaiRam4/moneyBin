@@ -22,7 +22,7 @@ export const radii = {
 
 export const MIN_TOUCH = 44;
 
-const serif = Platform.select({ ios: 'Georgia', default: 'serif' });
+const serif = Platform.select({ ios: 'Georgia', default: 'PlayfairDisplay' });
 
 /** Typography scale. Display & amounts use serif; body uses the system sans. */
 export const type = {
