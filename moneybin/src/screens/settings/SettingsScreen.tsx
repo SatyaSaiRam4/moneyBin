@@ -224,6 +224,12 @@ export function SettingsScreen() {
       <SectionHeader title="Privacy & data" />
       <Card padded={false} style={styles.listCard}>
         <ListRow
+          title="AI assistant"
+          subtitle="Ask MoneyTrack · consent, what's shared, clear history"
+          chevron
+          onPress={() => nav.push('AiSettings')}
+        />
+        <ListRow
           title="Consents"
           subtitle="What you've allowed, and when"
           chevron

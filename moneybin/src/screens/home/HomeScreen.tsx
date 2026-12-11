@@ -87,25 +87,37 @@ export function HomeScreen() {
         refreshing={dash.refreshing}
         onRefresh={dash.refetch}
         right={
-          <Pressable
-            onPress={() => update({ privacyMode: !prefs.privacyMode })}
-            accessibilityRole="switch"
-            accessibilityLabel="Privacy mode, hide amounts"
-            accessibilityState={{ checked: prefs.privacyMode }}
-            style={[
-              styles.privacy,
-              prefs.privacyMode && { borderColor: colors.gold },
-            ]}
-          >
-            <Text
+          <View style={styles.headerActions}>
+            <Pressable
+              onPress={() => nav.push('Ask')}
+              accessibilityRole="button"
+              accessibilityLabel="Ask MoneyTrack, AI assistant"
+              style={({ pressed }) => [styles.ask, pressed && styles.pressed]}
+              testID="home-ask"
+            >
+              <Text style={[type.caption, styles.askGlyph]}>✦</Text>
+              <Text style={[type.caption, styles.askText]}>Ask</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => update({ privacyMode: !prefs.privacyMode })}
+              accessibilityRole="switch"
+              accessibilityLabel="Privacy mode, hide amounts"
+              accessibilityState={{ checked: prefs.privacyMode }}
               style={[
-                type.caption,
-                { color: prefs.privacyMode ? colors.gold : colors.textMuted },
+                styles.privacy,
+                prefs.privacyMode && { borderColor: colors.gold },
               ]}
             >
-              {prefs.privacyMode ? '••••' : '₹ Hide'}
-            </Text>
-          </Pressable>
+              <Text
+                style={[
+                  type.caption,
+                  { color: prefs.privacyMode ? colors.gold : colors.textMuted },
+                ]}
+              >
+                {prefs.privacyMode ? '••••' : '₹ Hide'}
+              </Text>
+            </Pressable>
+          </View>
         }
       >
         <QueryView query={dash}>
@@ -459,6 +471,22 @@ const makeStyles = (c: Palette) =>
     tile: { flex: 1, padding: spacing.lg, justifyContent: 'center' },
     mtSm: { marginTop: spacing.md },
     tiny: { ...type.caption, color: c.textMuted },
+    headerActions: { flexDirection: 'row', alignItems: 'center' },
+    ask: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      minHeight: 36,
+      minWidth: MIN_TOUCH,
+      paddingHorizontal: spacing.md,
+      marginRight: spacing.sm,
+      borderRadius: radii.pill,
+      borderWidth: 1,
+      borderColor: c.hairlineGold,
+      backgroundColor: c.goldMuted,
+    },
+    askGlyph: { color: c.gold, marginRight: spacing.xs },
+    askText: { color: c.goldLight, fontWeight: '600', letterSpacing: 0.4 },
+    pressed: { opacity: 0.7 },
     privacy: {
       minHeight: 36,
       minWidth: MIN_TOUCH,

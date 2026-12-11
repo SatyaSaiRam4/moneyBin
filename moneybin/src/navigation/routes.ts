@@ -33,6 +33,8 @@ export interface RouteParams {
   Help: { type?: 'missing_payment' | 'bug' | 'feedback' | 'other' } | undefined;
   About: undefined;
   Account: undefined;
+  Ask: { question?: string } | undefined;
+  AiSettings: undefined;
 }
 
 export type ReviewTab =

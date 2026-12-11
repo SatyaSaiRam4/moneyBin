@@ -539,3 +539,38 @@ class AuthCode(Base):
     attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default=text("0"))
     consumed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = _created()
+
+
+# ---------------- AI assistant (F12 / C08) ----------------
+AI_ROLES = ("user", "assistant")
+
+
+class AiMessage(Base):
+    """Short, user-deletable AI conversation history (no tool payloads are stored)."""
+
+    __tablename__ = "ai_messages"
+    __table_args__ = (
+        _in("role", AI_ROLES, "ck_ai_messages_role"),
+        Index("ix_ai_messages_owner_created", "owner_id", "created_at"),
+    )
+    id: Mapped[uuid.UUID] = _pk()
+    owner_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    conversation_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False, index=True)
+    role: Mapped[str] = mapped_column(String(20), nullable=False)
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    citations: Mapped[list[Any]] = mapped_column(JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb"))
+    tools_used: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=False, default=list,
+                                                  server_default=text("'{}'::text[]"))
+    created_at: Mapped[datetime] = _created()
+
+
+class AiUsage(Base):
+    """Per-user daily request counter for the AI cap. Holds counts only, never prompt text."""
+
+    __tablename__ = "ai_usage"
+    __table_args__ = (UniqueConstraint("owner_id", "day", name="uq_ai_usage_owner_day"),)
+    id: Mapped[uuid.UUID] = _pk()
+    owner_id: Mapped[uuid.UUID] = _owner()
+    day: Mapped[date] = mapped_column(Date, nullable=False)
+    request_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default=text("0"))
+    updated_at: Mapped[datetime] = _updated()

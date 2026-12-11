@@ -1,5 +1,9 @@
 import type {
   Account,
+  AiAnswer,
+  AiInsight,
+  AiMessage,
+  AiSuggestions,
   AccountCreate,
   Alias,
   AliasType,
@@ -163,4 +167,11 @@ export interface Api {
     transaction_id?: UUID;
   }): Promise<void>;
   deleteMyAccount(): Promise<{ status: string }>;
+
+  // AI assistant (Google Gemini; needs consent scope 'ai' for askAi)
+  askAi(question: string, conversationId?: UUID): Promise<AiAnswer>;
+  getAiHistory(conversationId?: UUID): Promise<AiMessage[]>;
+  clearAiHistory(): Promise<{ deleted: number }>;
+  getAiSuggestions(): Promise<AiSuggestions>;
+  getAiInsights(): Promise<AiInsight[]>;
 }

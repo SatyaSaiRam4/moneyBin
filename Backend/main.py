@@ -48,3 +48,10 @@ v1 = APIRouter(prefix="/v1")
 for module in (auth, basic, transactions, events, persons, obligations, imports, insights, exports):
     v1.include_router(module.router)
 app.include_router(v1)
+
+# AI assistant (F12 / C08)
+from app.routers import ai as ai_router  # noqa: E402
+
+v1_ai = APIRouter(prefix="/v1")
+v1_ai.include_router(ai_router.router)
+app.include_router(v1_ai)
