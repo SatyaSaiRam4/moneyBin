@@ -1,6 +1,8 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, Dimensions, StyleSheet, View } from 'react-native';
 import { AddPaymentFlow } from '../screens/add/AddPaymentFlow';
+import { AiSettingsScreen } from '../screens/ai/AiSettingsScreen';
+import { AskScreen } from '../screens/ai/AskScreen';
 import { HomeScreen } from '../screens/home/HomeScreen';
 import { ImportScreen } from '../screens/import/ImportScreen';
 import type { StartAction } from '../screens/onboarding/Onboarding';
@@ -62,6 +64,8 @@ const SCREENS: ScreenMap = {
   Consents: ConsentsScreen,
   Help: HelpScreen,
   About: AboutScreen,
+  Ask: AskScreen,
+  AiSettings: AiSettingsScreen,
 };
 
 const TAB_ORDER: TabKey[] = [

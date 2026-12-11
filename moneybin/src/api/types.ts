@@ -484,3 +484,60 @@ export interface SafeToSpendParams {
   savings_paise: number;
   buffer_paise: number;
 }
+
+// ---------- AI assistant ("Ask MoneyTrack", Google Gemini) ----------
+export type AiCitationType = 'transaction' | 'person' | 'summary';
+
+export interface AiCitation {
+  type: AiCitationType;
+  id?: UUID;
+  label: string;
+  amount_paise?: number;
+}
+
+export interface AiAnswer {
+  conversation_id: UUID;
+  message_id: UUID;
+  answer: string;
+  citations: AiCitation[];
+  tools_used: string[];
+  disclaimer: string;
+  created_at: ISODateTime;
+}
+
+export interface AiMessage {
+  id: UUID;
+  conversation_id: UUID;
+  role: 'user' | 'assistant';
+  content: string;
+  citations: AiCitation[];
+  tools_used: string[];
+  created_at: ISODateTime;
+}
+
+export interface AiSuggestions {
+  items: string[];
+  consent_granted: boolean;
+  /** false when the server has no AI key configured */
+  available: boolean;
+}
+
+export type AiInsightKind =
+  | 'spend_change'
+  | 'top_category'
+  | 'upcoming_dues'
+  | 'owed_to_you'
+  | 'missing_purpose';
+
+export interface AiInsight {
+  id: string;
+  kind: AiInsightKind;
+  title: string;
+  body: string;
+  amount_paise?: number | null;
+  tone: 'positive' | 'neutral' | 'warning';
+  action?: {
+    type: 'reports' | 'category' | 'plan' | 'person' | 'review';
+    id?: string | null;
+  } | null;
+}

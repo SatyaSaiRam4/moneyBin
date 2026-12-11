@@ -441,8 +441,8 @@ const CONSENT_COPY: Record<ConsentScope, { title: string; body: string }> = {
     body: 'Helps us find bugs. Never includes amounts, names or UPI IDs.',
   },
   ai: {
-    title: 'Smart suggestions',
-    body: 'Suggest purposes and people from your history. Processed for you only.',
+    title: 'AI assistant (Google Gemini)',
+    body: 'Answer your questions with minimal, masked data sent to Google Gemini. Read-only; never guesses purposes.',
   },
 };
 

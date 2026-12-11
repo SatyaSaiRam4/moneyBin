@@ -27,6 +27,7 @@ import {
   rebuildDerived,
 } from './rules';
 import { createSeedDb } from './seed';
+import { createMockAi } from './mockAi';
 
 export interface MockOptions {
   latencyMs?: number;
@@ -932,6 +933,7 @@ export function createMockApi(opts: MockOptions = {}): Api & { db: MockDb } {
       }),
     registerDevice: () => respond(() => undefined),
     postSupport: () => respond(() => undefined),
+    ...createMockAi(db, respond),
   };
   return api;
 }

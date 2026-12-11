@@ -182,3 +182,32 @@ Implementation notes (add-only, backend v1):
 - `POST /v1/auth/password/change`: for a Google-only account (no password yet) omit `current_password` to set one.
 - `GET /v1/me` additionally returns `name` (users.name, else profile.display_name).
 - Signup on an existing *unverified* email replaces its password (the latest signup wins; verification proves ownership). Google sign-in on an unverified email account clears that unverified password.
+
+---
+
+# AI assistant — "Ask MoneyTrack" (F12 / C08), Google Gemini
+
+Architecture: deterministic + tool-calling. Gemini only picks read-only tools and phrases the answer; **all money is computed server-side** by the finance/analytics services and handed to the model as `*_paise` plus a preformatted `₹` string (Indian grouping). The answer is post-checked: sentences with ₹ amounts not present in tool data are removed; "paid … for <purpose>" claims whose purpose is not in tool data are cut; for purpose questions, payments without a recorded purpose are stated as **unknown** with an offer to add a note.
+
+Tools (owner-scoped, read-only): `get_period_summary(from,to)`, `get_category_spend(category,from,to)`, `get_person_summary(name,from?,to?)` (fuzzy; returns `candidates` if ambiguous), `search_transactions(query,from,to,min_rupees,max_rupees,direction,limit≤20)`, `get_obligations(state)`, `get_budgets()`, `get_safe_to_spend()`, `get_recurring()`. Max 5 tool rounds, then one final call without tools.
+
+Privacy: `/ai/ask` needs the latest consent with `scope:"ai"` to be `granted:true`. Sent to Gemini: the question (masked), up to 6 previous messages of the conversation, and tool results. Never sent: email, user id, transaction/person UUIDs (short refs `T1`/`P1` instead), references/UTRs, account numbers. UPI IDs (`sa****@okaxis`), phone numbers and long digit runs are masked. Free-text notes are sent only when the question is about purpose ("what for", "why", "purpose", …). History keeps at most 40 messages / 30 days per user and is deletable.
+
+## Env vars (Render)
+| Var | Use |
+|---|---|
+| `GEMINI_API_KEY` | Required for `/ai/ask`; missing → 503 `ai_unavailable`. |
+| `GEMINI_MODEL` (optional) | Default `gemini-3.5-flash-lite`. REST `POST https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent`, header `x-goog-api-key`. |
+| `GEMINI_TIMEOUT` (optional) | Seconds per model request, default 20. |
+| `AI_DAILY_LIMIT` (optional) | Questions per user per IST day, default 50. |
+
+## Endpoints
+| Method | Path | Body | Response |
+|---|---|---|---|
+| POST | /v1/ai/ask | `{question (1-500 chars), conversation_id?}` | `{conversation_id, message_id, answer, citations:[{type:"transaction"|"person"|"summary", id?, label, amount_paise?}], tools_used:[str], disclaimer, created_at}` |
+| GET | /v1/ai/history | `?conversation_id=&limit=40` | `{items:[{id, conversation_id, role:"user"|"assistant", content, citations, tools_used, created_at}]}` oldest first |
+| DELETE | /v1/ai/history | — | `{status:"ok", deleted:int}` (all of the user's AI messages) |
+| GET | /v1/ai/suggestions | — | `{items:[str], consent_granted: bool, available: bool}` (contextual example questions; no model call) |
+| GET | /v1/ai/insights | — | `{items:[{id, kind:"spend_change"|"top_category"|"upcoming_dues"|"owed_to_you"|"missing_purpose", title, body, amount_paise?, tone:"positive"|"neutral"|"warning", action?:{type:"reports"|"category"|"plan"|"person"|"review", id?}}], generated_at}` 3–5 deterministic cards, no model call, no consent needed |
+
+Errors: 403 `consent_required` (`details:{scope:"ai"}`); 429 `rate_limited` (`details:{retry_after, limit}`); 503 `ai_unavailable` (no key, timeout, upstream error). Tables: `ai_messages`, `ai_usage` (counts only) — migration `c41a7e2d9f10`, RLS on.
