@@ -17,7 +17,7 @@ Legend: ✅ Done · 🟡 Partly done · ⬜ Not started · 🔑 Needs a key/deci
 | App screens (all blueprint §11 screens), premium Noir & Champagne design | ✅ |
 | Demo mode (sample data, works with no login) | ✅ |
 | Android automatic payment capture (notification listener) | ✅ built · 🟡 not yet tested on real alerts |
-| Real login (Supabase Auth) | 🔑 waiting for Supabase URL + anon key |
+| Login: email + password with 6-digit email code (Brevo), forgot password, Google SSO | ✅ live — Google tested on phone, email codes sending |
 | Release APK installed on your phone (Motorola Edge 60 Fusion) | ✅ |
 | Play Store release | ⬜ |
 
@@ -32,11 +32,11 @@ Legend: ✅ Done · 🟡 Partly done · ⬜ Not started · 🔑 Needs a key/deci
 | Render web service (root `Backend`, build `pip install -r requirements.txt`, start `alembic upgrade head && uvicorn main:app --host 0.0.0.0 --port $PORT`) | ✅ | Free plan: sleeps when idle (~50s first request) |
 | Render env `DATABASE_URL` (Supabase session pooler) | ✅ | |
 | Render env `PYTHON_VERSION=3.12.3` | ✅ | |
-| Render env `SUPABASE_URL` | 🔑 ⬜ | Needed to verify real user logins |
+| Render env `JWT_SECRET`, `GOOGLE_CLIENT_IDS` (Web client ID), `BREVO_API_KEY`, `EMAIL_FROM` | ✅ | Brevo: IP blocking for API keys deactivated (Render IPs change) |
 | Render health check path `/health` | ⬜ | Set in Render → Settings (optional) |
 | Supabase Postgres + migrations applied | ✅ | Row Level Security turned on for all tables |
-| Supabase Auth (email/password) configured | 🔑 ⬜ | Give Project URL + anon key |
-| App config `moneybin/src/config.ts` (`SUPABASE_URL`, `SUPABASE_ANON_KEY`) | 🔑 ⬜ | Empty until you provide keys |
+| Auth is backend-owned (users, refresh tokens, codes tables) | ✅ | Supabase Auth not used |
+| Google Cloud: Web client (ID in Render) + Android client (`com.moneybin`, debug SHA-1) | ✅ | Release keystore will need its own SHA-1 added |
 | Reset Supabase DB password (it was shared in chat) | ⬜ | Then update Render `DATABASE_URL` + `Backend/.env` |
 | Separate dev / staging / prod environments | ⬜ | Blueprint §2 |
 | CI/CD (GitHub Actions: tests on every push) | ⬜ | |
@@ -274,7 +274,7 @@ Current automated tests: Backend 44 ✅ · App (Jest) 17 ✅ · Android parser (
 
 ## 9. Known issues / limitations
 
-1. Real login not working until Supabase keys are added (demo mode only).
+1. Google consent screen uses the shared project branding (Memo/MyApp project) — consider a separate MoneyTrack project before public launch.
 2. Notification parser untested on real alerts.
 3. Release APK signed with debug key (fine for your phone, not for Play Store).
 4. App lock toggle does nothing yet.
@@ -293,8 +293,8 @@ Current automated tests: Backend 44 ✅ · App (Jest) 17 ✅ · Android parser (
 
 | # | Item | Where to find it | Unlocks |
 |---|---|---|---|
-| 1 | Supabase Project URL | Supabase → Project Settings → API | Real login (app + Render `SUPABASE_URL`) |
-| 2 | Supabase anon (public) key | Same page | Real login in app |
+| 1 | ~~Supabase keys~~ | — | Not needed: login is backend-owned ✅ |
+| 2 | `JWT_SECRET` in Render (if not added yet) | Render → Environment → Generate | Stable login sessions |
 | 3 | Real payment alerts test | Enable Notification access on your phone, make small payments | Parser tuning |
 | 4 | Firebase project (`google-services.json`) | Firebase console | Push reminders, budget alerts |
 | 5 | Final app name + icon | Your decision | Branding, Play listing |
@@ -317,3 +317,4 @@ Current automated tests: Backend 44 ✅ · App (Jest) 17 ✅ · Android parser (
 | 11 Dec 2026 | Repo restructured; backend deployed on Render with Supabase; Alembic set up |
 | 11 Dec 2026 | Backend v1 (all endpoints, 44 tests); App v1 (all screens, demo mode); Android capture + secure storage |
 | 11 Dec 2026 | Release APK on phone; Playfair font bundled; header padding + capture wording fixed |
+| 11 Dec 2026 | Login + Google SSO live (backend-owned auth, Brevo email codes); 66 backend + 48 app tests |
