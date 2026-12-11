@@ -17,6 +17,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from config import DATABASE_URL  # noqa: E402
 from connections import Base  # noqa: E402
+import app.models  # noqa: E402,F401  (register models on Base.metadata)
 
 # escape % so percent-encoded passwords survive configparser interpolation
 config.set_main_option("sqlalchemy.url", DATABASE_URL.replace("%", "%%"))

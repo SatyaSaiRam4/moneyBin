@@ -1,0 +1,470 @@
+"""SQLAlchemy models. Every user-owned table carries ``owner_id`` (the Supabase user id)."""
+
+from __future__ import annotations
+
+import uuid
+from datetime import date, datetime, timezone
+from typing import Any, Optional
+
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    CheckConstraint,
+    Date,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    text,
+)
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from connections import Base
+
+# ---- enum values (stored as text, enforced with CHECK constraints) ----
+DIRECTIONS = ("out", "in")
+STATUSES = ("pending", "success", "failed", "reversed", "refunded")
+KINDS = (
+    "expense", "income", "self_transfer", "loan_given", "loan_taken",
+    "repayment_received", "repayment_made", "gift_given", "gift_received",
+    "shared_expense", "purchase", "refund", "investment", "card_payment",
+    "fee", "unclassified",
+)
+SOURCES = ("manual", "notification", "csv_import", "pdf_import", "sms")
+APP_SOURCES = ("phonepe", "gpay", "paytm", "bank", "cash", "other")
+ACCOUNT_TYPES = ("bank", "wallet", "cash", "credit_card")
+OBLIGATION_DIRECTIONS = ("receivable", "payable")
+OBLIGATION_STATES = ("open", "settled", "written_off", "disputed")
+BUDGET_PERIODS = ("monthly", "weekly")
+ALIAS_TYPES = ("upi_id", "name", "phone", "account")
+CADENCES = ("monthly", "weekly", "yearly")
+REFUND_STATES = ("expected", "received", "partial", "lost")
+IMPORT_STATUSES = ("preview", "confirmed", "failed")
+CONSENT_SCOPES = ("notification_capture", "analytics", "ai")
+SUPPORT_TYPES = ("missing_payment", "bug", "feedback", "other")
+
+
+def utcnow() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _in(col: str, values: tuple[str, ...], name: str) -> CheckConstraint:
+    vals = ", ".join(f"'{v}'" for v in values)
+    return CheckConstraint(f"{col} IN ({vals})", name=name)
+
+
+def _pk() -> Mapped[uuid.UUID]:
+    return mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+
+
+def _owner() -> Mapped[uuid.UUID]:
+    return mapped_column(UUID(as_uuid=True), nullable=False, index=True)
+
+
+def _created() -> Mapped[datetime]:
+    return mapped_column(DateTime(timezone=True), nullable=False, default=utcnow, server_default=text("now()"))
+
+
+def _updated() -> Mapped[datetime]:
+    return mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow, server_default=text("now()")
+    )
+
+
+class Profile(Base):
+    __tablename__ = "profiles"
+    id: Mapped[uuid.UUID] = _pk()
+    owner_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False, unique=True)
+    email: Mapped[Optional[str]] = mapped_column(String(320))
+    display_name: Mapped[Optional[str]] = mapped_column(String(200))
+    locale: Mapped[str] = mapped_column(String(20), nullable=False, default="en-IN", server_default="en-IN")
+    timezone: Mapped[str] = mapped_column(String(64), nullable=False, default="Asia/Kolkata", server_default="Asia/Kolkata")
+    preferences: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb"))
+    created_at: Mapped[datetime] = _created()
+    updated_at: Mapped[datetime] = _updated()
+
+
+class Account(Base):
+    __tablename__ = "accounts"
+    __table_args__ = (_in("type", ACCOUNT_TYPES, "ck_accounts_type"),)
+    id: Mapped[uuid.UUID] = _pk()
+    owner_id: Mapped[uuid.UUID] = _owner()
+    type: Mapped[str] = mapped_column(String(20), nullable=False)
+    label: Mapped[str] = mapped_column(String(200), nullable=False)
+    masked_number: Mapped[Optional[str]] = mapped_column(String(50))
+    currency: Mapped[str] = mapped_column(String(3), nullable=False, default="INR", server_default="INR")
+    opening_balance_paise: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0, server_default="0")
+    created_at: Mapped[datetime] = _created()
+    updated_at: Mapped[datetime] = _updated()
+
+
+class Category(Base):
+    __tablename__ = "categories"
+    __table_args__ = (UniqueConstraint("owner_id", "name", name="uq_categories_owner_name"),)
+    id: Mapped[uuid.UUID] = _pk()
+    owner_id: Mapped[uuid.UUID] = _owner()
+    name: Mapped[str] = mapped_column(String(100), nullable=False)
+    icon: Mapped[Optional[str]] = mapped_column(String(100))
+    color: Mapped[Optional[str]] = mapped_column(String(20))
+    is_system: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
+    created_at: Mapped[datetime] = _created()
+    updated_at: Mapped[datetime] = _updated()
+
+
+class Person(Base):
+    __tablename__ = "persons"
+    id: Mapped[uuid.UUID] = _pk()
+    owner_id: Mapped[uuid.UUID] = _owner()
+    display_name: Mapped[str] = mapped_column(String(200), nullable=False)
+    contact_ref: Mapped[Optional[str]] = mapped_column(String(200))
+    note: Mapped[Optional[str]] = mapped_column(Text)
+    created_at: Mapped[datetime] = _created()
+    updated_at: Mapped[datetime] = _updated()
+
+    aliases: Mapped[list["PersonAlias"]] = relationship(
+        back_populates="person", cascade="all, delete-orphan", order_by="PersonAlias.created_at"
+    )
+
+
+class PersonAlias(Base):
+    __tablename__ = "person_aliases"
+    __table_args__ = (
+        _in("alias_type", ALIAS_TYPES, "ck_person_aliases_type"),
+        Index("ix_person_aliases_owner_value", "owner_id", "value"),
+    )
+    id: Mapped[uuid.UUID] = _pk()
+    owner_id: Mapped[uuid.UUID] = _owner()
+    person_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("persons.id", ondelete="CASCADE"), nullable=False, index=True)
+    alias_type: Mapped[str] = mapped_column(String(20), nullable=False)
+    value: Mapped[str] = mapped_column(String(300), nullable=False)
+    confirmed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
+    created_at: Mapped[datetime] = _created()
+
+    person: Mapped[Person] = relationship(back_populates="aliases")
+
+
+class Import(Base):
+    __tablename__ = "imports"
+    __table_args__ = (_in("status", IMPORT_STATUSES, "ck_imports_status"),)
+    id: Mapped[uuid.UUID] = _pk()
+    owner_id: Mapped[uuid.UUID] = _owner()
+    filename: Mapped[str] = mapped_column(String(300), nullable=False)
+    file_sha256: Mapped[Optional[str]] = mapped_column(String(64))
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="preview")
+    row_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    error_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    duplicate_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    mapping: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = _created()
+    updated_at: Mapped[datetime] = _updated()
+
+    rows: Mapped[list["ImportRow"]] = relationship(
+        back_populates="import_", cascade="all, delete-orphan", order_by="ImportRow.row_number"
+    )
+
+
+class ImportRow(Base):
+    __tablename__ = "import_rows"
+    id: Mapped[uuid.UUID] = _pk()
+    owner_id: Mapped[uuid.UUID] = _owner()
+    import_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("imports.id", ondelete="CASCADE"), nullable=False, index=True)
+    row_number: Mapped[int] = mapped_column(Integer, nullable=False)
+    data: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    raw: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB)
+    error: Mapped[Optional[str]] = mapped_column(Text)
+    duplicate_of_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("transactions.id", ondelete="SET NULL"))
+    transaction_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("transactions.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = _created()
+
+    import_: Mapped[Import] = relationship(back_populates="rows")
+
+
+class Transaction(Base):
+    __tablename__ = "transactions"
+    __table_args__ = (
+        CheckConstraint("amount_paise > 0", name="ck_transactions_amount_positive"),
+        _in("direction", DIRECTIONS, "ck_transactions_direction"),
+        _in("status", STATUSES, "ck_transactions_status"),
+        _in("kind", KINDS, "ck_transactions_kind"),
+        _in("source", SOURCES, "ck_transactions_source"),
+        CheckConstraint(
+            "app_source IS NULL OR app_source IN ('phonepe', 'gpay', 'paytm', 'bank', 'cash', 'other')",
+            name="ck_transactions_app_source",
+        ),
+        Index("ix_transactions_owner_occurred", "owner_id", "occurred_at"),
+        Index("ix_transactions_owner_person_occurred", "owner_id", "person_id", "occurred_at"),
+        Index("ix_transactions_owner_reference", "owner_id", "reference"),
+    )
+    id: Mapped[uuid.UUID] = _pk()
+    owner_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    account_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("accounts.id", ondelete="SET NULL"))
+    person_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("persons.id", ondelete="SET NULL"))
+    category_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("categories.id", ondelete="SET NULL"))
+    amount_paise: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    currency: Mapped[str] = mapped_column(String(3), nullable=False, default="INR", server_default="INR")
+    direction: Mapped[str] = mapped_column(String(3), nullable=False)
+    kind: Mapped[str] = mapped_column(String(30), nullable=False, default="unclassified")
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="success")
+    occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    reference: Mapped[Optional[str]] = mapped_column(String(200))
+    counterparty_raw: Mapped[Optional[str]] = mapped_column(String(500))
+    note: Mapped[Optional[str]] = mapped_column(Text)
+    source_memo: Mapped[Optional[str]] = mapped_column(Text)
+    tags: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=False, default=list, server_default=text("'{}'::text[]"))
+    source: Mapped[str] = mapped_column(String(20), nullable=False, default="manual")
+    app_source: Mapped[Optional[str]] = mapped_column(String(20))
+    needs_review: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
+    merged_into_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        ForeignKey("transactions.id", ondelete="SET NULL"), index=True
+    )
+    duplicate_candidate_of_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        ForeignKey("transactions.id", ondelete="SET NULL")
+    )
+    import_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("imports.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = _created()
+    updated_at: Mapped[datetime] = _updated()
+
+    person: Mapped[Optional[Person]] = relationship(foreign_keys=[person_id], lazy="joined")
+    category: Mapped[Optional[Category]] = relationship(foreign_keys=[category_id], lazy="joined")
+    splits: Mapped[list["TransactionSplit"]] = relationship(
+        back_populates="transaction", cascade="all, delete-orphan", lazy="selectin", order_by="TransactionSplit.created_at"
+    )
+    sources: Mapped[list["TransactionSource"]] = relationship(
+        back_populates="transaction", foreign_keys="TransactionSource.transaction_id",
+        cascade="all, delete-orphan", passive_deletes=True,
+    )
+
+
+class SourceEvent(Base):
+    __tablename__ = "source_events"
+    __table_args__ = (UniqueConstraint("owner_id", "event_key", name="uq_source_events_owner_event_key"),)
+    id: Mapped[uuid.UUID] = _pk()
+    owner_id: Mapped[uuid.UUID] = _owner()
+    event_key: Mapped[str] = mapped_column(String(300), nullable=False)
+    source: Mapped[str] = mapped_column(String(20), nullable=False)
+    app_source: Mapped[Optional[str]] = mapped_column(String(20))
+    package_name: Mapped[Optional[str]] = mapped_column(String(200))
+    parser_version: Mapped[Optional[str]] = mapped_column(String(50))
+    payload: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    transaction_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("transactions.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = _created()
+
+
+class TransactionSource(Base):
+    __tablename__ = "transaction_sources"
+    id: Mapped[uuid.UUID] = _pk()
+    owner_id: Mapped[uuid.UUID] = _owner()
+    transaction_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("transactions.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    # the transaction this source was first attached to (used by unmerge)
+    original_transaction_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        ForeignKey("transactions.id", ondelete="SET NULL")
+    )
+    source: Mapped[str] = mapped_column(String(20), nullable=False)
+    app_source: Mapped[Optional[str]] = mapped_column(String(20))
+    reference: Mapped[Optional[str]] = mapped_column(String(200))
+    source_event_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("source_events.id", ondelete="SET NULL"))
+    import_row_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("import_rows.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = _created()
+
+    transaction: Mapped[Transaction] = relationship(back_populates="sources", foreign_keys=[transaction_id])
+
+
+class TransactionSplit(Base):
+    __tablename__ = "transaction_splits"
+    __table_args__ = (CheckConstraint("amount_paise > 0", name="ck_transaction_splits_amount_positive"),)
+    id: Mapped[uuid.UUID] = _pk()
+    owner_id: Mapped[uuid.UUID] = _owner()
+    transaction_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("transactions.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    category_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("categories.id", ondelete="SET NULL"))
+    amount_paise: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    note: Mapped[Optional[str]] = mapped_column(Text)
+    created_at: Mapped[datetime] = _created()
+
+    transaction: Mapped[Transaction] = relationship(back_populates="splits")
+
+
+class Obligation(Base):
+    __tablename__ = "obligations"
+    __table_args__ = (
+        CheckConstraint("principal_paise > 0", name="ck_obligations_principal_positive"),
+        CheckConstraint("written_off_paise >= 0", name="ck_obligations_written_off_nonneg"),
+        _in("direction", OBLIGATION_DIRECTIONS, "ck_obligations_direction"),
+        _in("state", OBLIGATION_STATES, "ck_obligations_state"),
+        Index("ix_obligations_owner_person", "owner_id", "person_id"),
+    )
+    id: Mapped[uuid.UUID] = _pk()
+    owner_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    person_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("persons.id", ondelete="CASCADE"), nullable=False)
+    direction: Mapped[str] = mapped_column(String(20), nullable=False)
+    principal_paise: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    written_off_paise: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0, server_default="0")
+    due_date: Mapped[Optional[date]] = mapped_column(Date)
+    state: Mapped[str] = mapped_column(String(20), nullable=False, default="open")
+    note: Mapped[Optional[str]] = mapped_column(Text)
+    origin_transaction_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        ForeignKey("transactions.id", ondelete="SET NULL"), index=True
+    )
+    auto_created: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
+    opened_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
+    created_at: Mapped[datetime] = _created()
+    updated_at: Mapped[datetime] = _updated()
+
+    person: Mapped[Person] = relationship(lazy="joined")
+    allocations: Mapped[list["SettlementAllocation"]] = relationship(
+        back_populates="obligation", cascade="all, delete-orphan", lazy="selectin"
+    )
+
+
+class SettlementAllocation(Base):
+    __tablename__ = "settlement_allocations"
+    __table_args__ = (CheckConstraint("amount_paise > 0", name="ck_settlement_allocations_amount_positive"),)
+    id: Mapped[uuid.UUID] = _pk()
+    owner_id: Mapped[uuid.UUID] = _owner()
+    obligation_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("obligations.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    transaction_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("transactions.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    amount_paise: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    created_at: Mapped[datetime] = _created()
+
+    obligation: Mapped[Obligation] = relationship(back_populates="allocations")
+
+
+class Budget(Base):
+    __tablename__ = "budgets"
+    __table_args__ = (
+        _in("period", BUDGET_PERIODS, "ck_budgets_period"),
+        CheckConstraint("limit_paise > 0", name="ck_budgets_limit_positive"),
+        CheckConstraint("alert_percent BETWEEN 1 AND 100", name="ck_budgets_alert_percent"),
+    )
+    id: Mapped[uuid.UUID] = _pk()
+    owner_id: Mapped[uuid.UUID] = _owner()
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    period: Mapped[str] = mapped_column(String(20), nullable=False, default="monthly")
+    category_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("categories.id", ondelete="CASCADE"))
+    limit_paise: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    alert_percent: Mapped[int] = mapped_column(Integer, nullable=False, default=80, server_default="80")
+    created_at: Mapped[datetime] = _created()
+    updated_at: Mapped[datetime] = _updated()
+
+    category: Mapped[Optional[Category]] = relationship(lazy="joined")
+
+
+class Goal(Base):
+    __tablename__ = "goals"
+    __table_args__ = (
+        CheckConstraint("target_paise > 0", name="ck_goals_target_positive"),
+        CheckConstraint("saved_paise >= 0", name="ck_goals_saved_nonneg"),
+    )
+    id: Mapped[uuid.UUID] = _pk()
+    owner_id: Mapped[uuid.UUID] = _owner()
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    target_paise: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    saved_paise: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0, server_default="0")
+    target_date: Mapped[Optional[date]] = mapped_column(Date)
+    created_at: Mapped[datetime] = _created()
+    updated_at: Mapped[datetime] = _updated()
+
+
+class RecurringItem(Base):
+    __tablename__ = "recurring_items"
+    __table_args__ = (
+        _in("cadence", CADENCES, "ck_recurring_items_cadence"),
+        CheckConstraint("amount_paise > 0", name="ck_recurring_items_amount_positive"),
+    )
+    id: Mapped[uuid.UUID] = _pk()
+    owner_id: Mapped[uuid.UUID] = _owner()
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    amount_paise: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    cadence: Mapped[str] = mapped_column(String(20), nullable=False, default="monthly")
+    next_due: Mapped[date] = mapped_column(Date, nullable=False)
+    category_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("categories.id", ondelete="SET NULL"))
+    active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=text("true"))
+    created_at: Mapped[datetime] = _created()
+    updated_at: Mapped[datetime] = _updated()
+
+
+class Refund(Base):
+    __tablename__ = "refunds"
+    __table_args__ = (
+        _in("state", REFUND_STATES, "ck_refunds_state"),
+        CheckConstraint("expected_paise > 0", name="ck_refunds_expected_positive"),
+    )
+    id: Mapped[uuid.UUID] = _pk()
+    owner_id: Mapped[uuid.UUID] = _owner()
+    original_transaction_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("transactions.id", ondelete="CASCADE"), nullable=False
+    )
+    expected_paise: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    matched_transaction_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        ForeignKey("transactions.id", ondelete="SET NULL")
+    )
+    state: Mapped[str] = mapped_column(String(20), nullable=False, default="expected")
+    note: Mapped[Optional[str]] = mapped_column(Text)
+    created_at: Mapped[datetime] = _created()
+    updated_at: Mapped[datetime] = _updated()
+
+
+class Consent(Base):
+    __tablename__ = "consents"
+    __table_args__ = (_in("scope", CONSENT_SCOPES, "ck_consents_scope"),)
+    id: Mapped[uuid.UUID] = _pk()
+    owner_id: Mapped[uuid.UUID] = _owner()
+    scope: Mapped[str] = mapped_column(String(40), nullable=False)
+    granted: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    version: Mapped[str] = mapped_column(String(50), nullable=False)
+    created_at: Mapped[datetime] = _created()
+
+
+class DeviceToken(Base):
+    __tablename__ = "device_tokens"
+    __table_args__ = (UniqueConstraint("owner_id", "token", name="uq_device_tokens_owner_token"),)
+    id: Mapped[uuid.UUID] = _pk()
+    owner_id: Mapped[uuid.UUID] = _owner()
+    token: Mapped[str] = mapped_column(String(500), nullable=False)
+    platform: Mapped[str] = mapped_column(String(20), nullable=False)
+    created_at: Mapped[datetime] = _created()
+    updated_at: Mapped[datetime] = _updated()
+
+
+class AuditEvent(Base):
+    __tablename__ = "audit_events"
+    id: Mapped[uuid.UUID] = _pk()
+    owner_id: Mapped[uuid.UUID] = _owner()
+    entity_type: Mapped[str] = mapped_column(String(50), nullable=False)
+    entity_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    action: Mapped[str] = mapped_column(String(50), nullable=False)
+    before: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB)
+    after: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = _created()
+
+
+class SupportTicket(Base):
+    __tablename__ = "support_tickets"
+    __table_args__ = (_in("type", SUPPORT_TYPES, "ck_support_tickets_type"),)
+    id: Mapped[uuid.UUID] = _pk()
+    owner_id: Mapped[uuid.UUID] = _owner()
+    type: Mapped[str] = mapped_column(String(30), nullable=False)
+    message: Mapped[str] = mapped_column(Text, nullable=False)
+    transaction_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("transactions.id", ondelete="SET NULL"))
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="open", server_default="open")
+    created_at: Mapped[datetime] = _created()
+
+
+class DeletionRequest(Base):
+    __tablename__ = "deletion_requests"
+    id: Mapped[uuid.UUID] = _pk()
+    owner_id: Mapped[uuid.UUID] = _owner()
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="scheduled", server_default="scheduled")
+    scheduled_for: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    created_at: Mapped[datetime] = _created()

@@ -1,10 +1,28 @@
-from fastapi import Depends, FastAPI, HTTPException
+import logging
+import os
+
+from fastapi import APIRouter, Depends, FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from app.errors import install_error_handlers
+from app.routers import basic, events, exports, imports, insights, obligations, persons, transactions
 from connections import get_db
 
-app = FastAPI(title="moneyBin API")
+logging.basicConfig(level=logging.INFO)
+
+app = FastAPI(title="moneyBin API", version="1.0.0")
+
+_origins = [o.strip() for o in os.getenv("CORS_ORIGINS", "*").split(",") if o.strip()] or ["*"]
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=_origins,
+    allow_credentials=_origins != ["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+install_error_handlers(app)
 
 
 @app.get("/")
@@ -24,3 +42,9 @@ def db_check(db: Session = Depends(get_db)):
         return {"database": "connected", "version": version}
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"database error: {exc}")
+
+
+v1 = APIRouter(prefix="/v1")
+for module in (basic, transactions, events, persons, obligations, imports, insights, exports):
+    v1.include_router(module.router)
+app.include_router(v1)

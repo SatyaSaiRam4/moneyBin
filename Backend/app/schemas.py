@@ -1,0 +1,586 @@
+"""Pydantic v2 request/response schemas (field names are the API contract)."""
+
+from __future__ import annotations
+
+import uuid
+from datetime import date, datetime, timezone
+from typing import Annotated, Any, Generic, Literal, Optional, TypeVar
+
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, PlainSerializer
+
+
+def _to_utc(d: datetime) -> datetime:
+    if d.tzinfo is None:
+        return d.replace(tzinfo=timezone.utc)
+    return d.astimezone(timezone.utc)
+
+
+def _ser_utc(d: datetime) -> str:
+    return _to_utc(d).isoformat().replace("+00:00", "Z")
+
+
+# Output timestamps are always ISO-8601 UTC with a trailing Z.
+UTCDateTime = Annotated[datetime, PlainSerializer(_ser_utc, return_type=str)]
+# Input timestamps: naive values are treated as UTC.
+InDateTime = Annotated[datetime, AfterValidator(_to_utc)]
+
+Direction = Literal["out", "in"]
+Status = Literal["pending", "success", "failed", "reversed", "refunded"]
+Kind = Literal[
+    "expense", "income", "self_transfer", "loan_given", "loan_taken", "repayment_received",
+    "repayment_made", "gift_given", "gift_received", "shared_expense", "purchase", "refund",
+    "investment", "card_payment", "fee", "unclassified",
+]
+Source = Literal["manual", "notification", "csv_import", "pdf_import", "sms"]
+AppSource = Literal["phonepe", "gpay", "paytm", "bank", "cash", "other"]
+AccountType = Literal["bank", "wallet", "cash", "credit_card"]
+ObligationDirection = Literal["receivable", "payable"]
+ObligationState = Literal["open", "settled", "written_off", "disputed"]
+AliasType = Literal["upi_id", "name", "phone", "account"]
+Paise = Annotated[int, Field(gt=0)]
+
+T = TypeVar("T")
+
+
+class Out(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+
+class In(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+
+class Page(BaseModel, Generic[T]):
+    items: list[T]
+    total: int
+    limit: int
+    offset: int
+
+
+# ---------------- me ----------------
+class ProfileOut(Out):
+    locale: str
+    timezone: str
+    display_name: Optional[str]
+    preferences: dict[str, Any]
+
+
+class MeOut(Out):
+    user_id: uuid.UUID
+    email: Optional[str]
+    profile: ProfileOut
+
+
+class MePatch(In):
+    locale: Optional[str] = Field(None, max_length=20)
+    timezone: Optional[str] = Field(None, max_length=64)
+    display_name: Optional[str] = Field(None, max_length=200)
+    preferences: Optional[dict[str, Any]] = None
+
+
+# ---------------- accounts / categories ----------------
+class AccountOut(Out):
+    id: uuid.UUID
+    type: str
+    label: str
+    masked_number: Optional[str]
+    currency: str
+    opening_balance_paise: int
+    created_at: UTCDateTime
+
+
+class AccountIn(In):
+    type: AccountType
+    label: str = Field(min_length=1, max_length=200)
+    masked_number: Optional[str] = Field(None, max_length=50)
+    opening_balance_paise: int = 0
+
+
+class AccountPatch(In):
+    type: Optional[AccountType] = None
+    label: Optional[str] = Field(None, min_length=1, max_length=200)
+    masked_number: Optional[str] = Field(None, max_length=50)
+    opening_balance_paise: Optional[int] = None
+
+
+class CategoryOut(Out):
+    id: uuid.UUID
+    name: str
+    icon: Optional[str]
+    color: Optional[str]
+    is_system: bool
+
+
+class CategoryIn(In):
+    name: str = Field(min_length=1, max_length=100)
+    icon: Optional[str] = Field(None, max_length=100)
+    color: Optional[str] = Field(None, max_length=20)
+
+
+# ---------------- persons ----------------
+class AliasOut(Out):
+    id: uuid.UUID
+    alias_type: str
+    value: str
+    confirmed: bool
+
+
+class AliasIn(In):
+    alias_type: AliasType
+    value: str = Field(min_length=1, max_length=300)
+    confirmed: bool = False
+
+
+class PersonOut(Out):
+    id: uuid.UUID
+    display_name: str
+    contact_ref: Optional[str]
+    note: Optional[str]
+    aliases: list[AliasOut]
+    created_at: UTCDateTime
+
+
+class PersonIn(In):
+    display_name: str = Field(min_length=1, max_length=200)
+    contact_ref: Optional[str] = Field(None, max_length=200)
+    note: Optional[str] = None
+    aliases: list[AliasIn] = []
+
+
+class PersonPatch(In):
+    display_name: Optional[str] = Field(None, min_length=1, max_length=200)
+    contact_ref: Optional[str] = Field(None, max_length=200)
+    note: Optional[str] = None
+
+
+class PersonMergeIn(In):
+    other_id: uuid.UUID
+
+
+# ---------------- transactions ----------------
+class SplitOut(Out):
+    id: uuid.UUID
+    category_id: Optional[uuid.UUID]
+    amount_paise: int
+    note: Optional[str]
+
+
+class SplitIn(In):
+    category_id: Optional[uuid.UUID] = None
+    amount_paise: Paise
+    note: Optional[str] = None
+
+
+class TransactionOut(Out):
+    id: uuid.UUID
+    account_id: Optional[uuid.UUID]
+    person_id: Optional[uuid.UUID]
+    person_name: Optional[str]
+    amount_paise: int
+    currency: str
+    direction: str
+    kind: str
+    status: str
+    occurred_at: UTCDateTime
+    reference: Optional[str]
+    counterparty_raw: Optional[str]
+    note: Optional[str]
+    source_memo: Optional[str]
+    category_id: Optional[uuid.UUID]
+    category_name: Optional[str]
+    tags: list[str]
+    source: str
+    app_source: Optional[str]
+    needs_review: bool
+    merged_into_id: Optional[uuid.UUID]
+    splits: list[SplitOut]
+    created_at: UTCDateTime
+    updated_at: UTCDateTime
+
+
+class TransactionIn(In):
+    amount_paise: Paise
+    direction: Direction
+    kind: Kind = "unclassified"
+    status: Status = "success"
+    occurred_at: InDateTime
+    account_id: Optional[uuid.UUID] = None
+    person_id: Optional[uuid.UUID] = None
+    person_name: Optional[str] = Field(None, max_length=200)
+    note: Optional[str] = None
+    category_id: Optional[uuid.UUID] = None
+    tags: list[str] = []
+    reference: Optional[str] = Field(None, max_length=200)
+    app_source: Optional[AppSource] = None
+    counterparty_raw: Optional[str] = Field(None, max_length=500)
+
+
+class TransactionPatch(In):
+    amount_paise: Optional[Paise] = None
+    direction: Optional[Direction] = None
+    kind: Optional[Kind] = None
+    status: Optional[Status] = None
+    occurred_at: Optional[InDateTime] = None
+    account_id: Optional[uuid.UUID] = None
+    person_id: Optional[uuid.UUID] = None
+    person_name: Optional[str] = Field(None, max_length=200)
+    note: Optional[str] = None
+    category_id: Optional[uuid.UUID] = None
+    tags: Optional[list[str]] = None
+    reference: Optional[str] = Field(None, max_length=200)
+    app_source: Optional[AppSource] = None
+    counterparty_raw: Optional[str] = Field(None, max_length=500)
+    needs_review: Optional[bool] = None
+
+
+class MergeIn(In):
+    keep_id: uuid.UUID
+    merge_id: uuid.UUID
+
+
+# ---------------- events ----------------
+class EventIn(In):
+    event_key: str = Field(min_length=1, max_length=300)
+    source: Literal["notification", "sms"] = "notification"
+    app_source: Optional[AppSource] = None
+    package_name: Optional[str] = Field(None, max_length=200)
+    amount_paise: Paise
+    direction: Direction
+    counterparty_raw: Optional[str] = Field(None, max_length=500)
+    reference: Optional[str] = Field(None, max_length=200)
+    occurred_at: InDateTime
+    status: Status = "success"
+    parser_version: Optional[str] = Field(None, max_length=50)
+
+
+class EventsBatchIn(In):
+    events: list[EventIn] = Field(max_length=500)
+
+
+class EventsBatchOut(Out):
+    accepted: int
+    duplicates: int
+    transactions: list[TransactionOut]
+
+
+# ---------------- obligations ----------------
+class ObligationOut(Out):
+    id: uuid.UUID
+    person_id: uuid.UUID
+    person_name: Optional[str]
+    direction: str
+    principal_paise: int
+    allocated_paise: int
+    outstanding_paise: int
+    due_date: Optional[date]
+    state: str
+    note: Optional[str]
+    origin_transaction_id: Optional[uuid.UUID]
+    created_at: UTCDateTime
+
+
+class ObligationIn(In):
+    person_id: uuid.UUID
+    direction: ObligationDirection
+    principal_paise: Paise
+    due_date: Optional[date] = None
+    note: Optional[str] = None
+    origin_transaction_id: Optional[uuid.UUID] = None
+
+
+class ObligationPatch(In):
+    # accepts the target state, or the actions "write_off" / "dispute" / "reopen"
+    state: Optional[Literal["open", "written_off", "disputed", "write_off", "dispute", "reopen"]] = None
+    due_date: Optional[date] = None
+    note: Optional[str] = None
+
+
+class SettlementIn(In):
+    transaction_id: uuid.UUID
+    amount_paise: Paise
+
+
+class ByKindRow(Out):
+    kind: str
+    direction: str
+    total_paise: int
+    count: int
+
+
+class PersonSummaryOut(Out):
+    person: PersonOut
+    total_sent_paise: int
+    total_received_paise: int
+    net_outgoing_paise: int
+    transaction_count: int
+    receivable_outstanding_paise: int
+    payable_outstanding_paise: int
+    unclassified_count: int
+    unclassified_paise: int
+    by_kind: list[ByKindRow]
+    obligations: list[ObligationOut]
+
+
+# ---------------- budgets / goals / recurring / refunds ----------------
+class BudgetOut(Out):
+    id: uuid.UUID
+    name: str
+    period: str
+    category_id: Optional[uuid.UUID]
+    category_name: Optional[str]
+    limit_paise: int
+    spent_paise: int
+    alert_percent: int
+    created_at: UTCDateTime
+
+
+class BudgetIn(In):
+    name: str = Field(min_length=1, max_length=200)
+    period: Literal["monthly", "weekly"] = "monthly"
+    category_id: Optional[uuid.UUID] = None
+    limit_paise: Paise
+    alert_percent: int = Field(80, ge=1, le=100)
+
+
+class BudgetPatch(In):
+    name: Optional[str] = Field(None, min_length=1, max_length=200)
+    period: Optional[Literal["monthly", "weekly"]] = None
+    category_id: Optional[uuid.UUID] = None
+    limit_paise: Optional[Paise] = None
+    alert_percent: Optional[int] = Field(None, ge=1, le=100)
+
+
+class GoalOut(Out):
+    id: uuid.UUID
+    name: str
+    target_paise: int
+    saved_paise: int
+    target_date: Optional[date]
+    created_at: UTCDateTime
+
+
+class GoalIn(In):
+    name: str = Field(min_length=1, max_length=200)
+    target_paise: Paise
+    saved_paise: int = Field(0, ge=0)
+    target_date: Optional[date] = None
+
+
+class GoalPatch(In):
+    name: Optional[str] = Field(None, min_length=1, max_length=200)
+    target_paise: Optional[Paise] = None
+    saved_paise: Optional[int] = Field(None, ge=0)
+    target_date: Optional[date] = None
+
+
+class ContributeIn(In):
+    amount_paise: Paise
+
+
+class RecurringOut(Out):
+    id: uuid.UUID
+    name: str
+    amount_paise: int
+    cadence: str
+    next_due: date
+    category_id: Optional[uuid.UUID]
+    active: bool
+
+
+class RecurringIn(In):
+    name: str = Field(min_length=1, max_length=200)
+    amount_paise: Paise
+    cadence: Literal["monthly", "weekly", "yearly"] = "monthly"
+    next_due: date
+    category_id: Optional[uuid.UUID] = None
+    active: bool = True
+
+
+class RecurringPatch(In):
+    name: Optional[str] = Field(None, min_length=1, max_length=200)
+    amount_paise: Optional[Paise] = None
+    cadence: Optional[Literal["monthly", "weekly", "yearly"]] = None
+    next_due: Optional[date] = None
+    category_id: Optional[uuid.UUID] = None
+    active: Optional[bool] = None
+
+
+class RefundOut(Out):
+    id: uuid.UUID
+    original_transaction_id: uuid.UUID
+    expected_paise: int
+    matched_transaction_id: Optional[uuid.UUID]
+    state: str
+    note: Optional[str]
+
+
+class RefundIn(In):
+    original_transaction_id: uuid.UUID
+    expected_paise: Paise
+    matched_transaction_id: Optional[uuid.UUID] = None
+    note: Optional[str] = None
+
+
+class RefundPatch(In):
+    expected_paise: Optional[Paise] = None
+    matched_transaction_id: Optional[uuid.UUID] = None
+    state: Optional[Literal["expected", "received", "partial", "lost"]] = None
+    note: Optional[str] = None
+
+
+# ---------------- dashboard / reports / safe-to-spend ----------------
+class Period(Out):
+    from_: UTCDateTime = Field(serialization_alias="from")
+    to: UTCDateTime
+
+
+class TopCategory(Out):
+    category_id: Optional[uuid.UUID]
+    name: str
+    total_paise: int
+
+
+class DailySpend(Out):
+    date: date
+    total_paise: int
+
+
+class DashboardOut(Out):
+    period: Period
+    income_paise: int
+    expense_paise: int
+    cash_flow_paise: int
+    budget_total_paise: Optional[int]
+    budget_spent_paise: int
+    budget_remaining_paise: Optional[int]
+    receivable_paise: int
+    payable_paise: int
+    top_categories: list[TopCategory]
+    recent: list[TransactionOut]
+    review_count: int
+    last_sync_at: Optional[UTCDateTime]
+    daily_spend: list[DailySpend]
+
+
+class ReportRow(Out):
+    key: str
+    label: str
+    total_paise: int
+    count: int
+
+
+class ReportOut(Out):
+    from_: UTCDateTime = Field(serialization_alias="from")
+    to: UTCDateTime
+    income_paise: int
+    expense_paise: int
+    rows: list[ReportRow]
+
+
+class SafeToSpendOut(Out):
+    available_paise: int
+    essentials_paise: int
+    obligations_paise: int
+    savings_paise: int
+    buffer_paise: int
+    remaining_days: int
+    safe_daily_paise: int
+    assumptions: list[str]
+
+
+# ---------------- reconciliation ----------------
+class DuplicatePair(Out):
+    a: TransactionOut
+    b: TransactionOut
+    reason: str
+
+
+class ReviewInboxOut(Out):
+    missing_purpose: list[TransactionOut]
+    uncertain_person: list[TransactionOut]
+    duplicate_candidates: list[DuplicatePair]
+    unmatched_refunds: list[RefundOut]
+    pending_too_long: list[TransactionOut]
+
+
+# ---------------- imports ----------------
+class ImportRowData(Out):
+    occurred_at: Optional[str] = None
+    amount_paise: Optional[int] = None
+    direction: Optional[str] = None
+    counterparty_raw: Optional[str] = None
+    reference: Optional[str] = None
+    note: Optional[str] = None
+
+
+class ImportRowOut(Out):
+    row_number: int
+    data: ImportRowData
+    error: Optional[str]
+    duplicate_of_id: Optional[uuid.UUID]
+
+
+class ImportOut(Out):
+    id: uuid.UUID
+    filename: str
+    status: str
+    row_count: int
+    error_count: int
+    duplicate_count: int
+    created_at: UTCDateTime
+    rows: list[ImportRowOut]
+    created_count: int = 0
+
+
+class ImportConfirmIn(In):
+    skip_rows: list[int] = []
+
+
+# ---------------- exports / misc ----------------
+class ExportIn(In):
+    type: Literal["person", "transactions"]
+    person_id: Optional[uuid.UUID] = None
+    from_: Optional[str] = Field(None, alias="from")
+    to: Optional[str] = None
+    format: Literal["csv"] = "csv"
+
+
+class ConsentIn(In):
+    scope: Literal["notification_capture", "analytics", "ai"]
+    granted: bool
+    version: str = Field(min_length=1, max_length=50)
+
+
+class ConsentOut(Out):
+    id: uuid.UUID
+    scope: str
+    granted: bool
+    version: str
+    created_at: UTCDateTime
+
+
+class DeviceIn(In):
+    token: str = Field(min_length=1, max_length=500)
+    platform: str = Field(min_length=1, max_length=20)
+
+
+class DeviceOut(Out):
+    id: uuid.UUID
+    token: str
+    platform: str
+    created_at: UTCDateTime
+
+
+class SupportIn(In):
+    type: Literal["missing_payment", "bug", "feedback", "other"]
+    message: str = Field(min_length=1, max_length=5000)
+    transaction_id: Optional[uuid.UUID] = None
+
+
+class SupportOut(Out):
+    id: uuid.UUID
+    type: str
+    message: str
+    transaction_id: Optional[uuid.UUID]
+    status: str
+    created_at: UTCDateTime
