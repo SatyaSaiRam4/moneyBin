@@ -3,48 +3,42 @@ import { StyleSheet, Text, View } from 'react-native';
 import type { TransferSuggestion } from '../../api/accuracyTypes';
 import {
   Badge,
-  Button,
+  BigActionButton,
   Card,
-  EmptyState,
   ListRow,
+  PlainEmptyState,
   QueryView,
   TxnRow,
 } from '../../components';
+import type { StringKey } from '../../i18n';
 import { useNav } from '../../navigation/NavContext';
+import { useT } from '../../state/PrefsContext';
 import { useMutate, useQuery } from '../../state/useQuery';
 import { spacing, type, useTheme } from '../../theme';
 import { formatDate, formatDayKey } from '../../utils/date';
-
-const RULE_LABEL: Record<TransferSuggestion['rule'], string> = {
-  pair: 'Between your accounts',
-  own_account: 'To your own account',
-  wallet_topup: 'Wallet top-up',
-  card_bill: 'Credit card bill',
-};
 
 /** A17 — "Possible self-transfer" tab: suggestions the user confirms or dismisses. */
 export function TransfersTab() {
   const q = useQuery(api => api.listTransferSuggestions(), []);
   const muted = useMuted();
+  const t = useT();
   return (
     <QueryView query={q}>
       {list =>
         list.length ? (
           <>
-            <Text style={[type.small, styles.intro, muted]}>
-              Moving money between your own accounts, topping up a wallet or
-              paying a card bill isn’t spending or income. Nothing changes until
-              you confirm.
+            <Text style={[type.body, styles.intro, muted]}>
+              {t('review.transfers.intro')}
             </Text>
             {list.map(s => (
               <SuggestionCard key={s.id} s={s} />
             ))}
           </>
         ) : (
-          <EmptyState
-            icon="check"
-            title="All clear"
-            body="No possible self-transfers right now."
+          <PlainEmptyState
+            glyph="✅"
+            title={t('review.clearTitle')}
+            body={t('review.clear.transfers')}
           />
         )
       }
@@ -60,66 +54,64 @@ function useMuted() {
 function SuggestionCard({ s }: { s: TransferSuggestion }) {
   const nav = useNav();
   const mutate = useMutate();
+  const t = useT();
   const { colors } = useTheme();
   const [busy, setBusy] = useState<'yes' | 'no' | null>(null);
-  const ids = s.transactions.map(t => t.id);
-  const label =
-    s.suggested_kind === 'card_payment' ? 'card payment' : 'self-transfer';
+  const ids = s.transactions.map(x => x.id);
+  const card = s.suggested_kind === 'card_payment';
   return (
     <Card style={styles.mb}>
       <View style={styles.rowBetween}>
-        <Badge label={RULE_LABEL[s.rule]} tone="gold" />
         <Badge
-          label={s.confidence === 'high' ? 'Likely' : 'Possible'}
+          label={t(`review.rule.${s.rule}` as StringKey)}
+          tone="gold"
+        />
+        <Badge
+          label={s.confidence === 'high' ? t('review.likely') : t('review.possible')}
           tone={s.confidence === 'high' ? 'in' : 'neutral'}
         />
       </View>
-      <Text style={[type.small, styles.mtSm, { color: colors.textMuted }]}>
+      <Text style={[type.body, styles.mtSm, { color: colors.textMuted }]}>
         {s.reason}
       </Text>
       <View style={styles.mtSm}>
-        {s.transactions.map(t => (
+        {s.transactions.map(x => (
           <TxnRow
-            key={t.id}
-            t={t}
-            showDate={formatDate(t.occurred_at)}
-            onPress={() => nav.push('TransactionDetail', { id: t.id })}
+            key={x.id}
+            t={x}
+            showDate={formatDate(x.occurred_at)}
+            onPress={() => nav.push('TransactionDetail', { id: x.id })}
           />
         ))}
       </View>
-      <View style={[styles.row, styles.mt]}>
-        <Button
-          label={`Yes, ${label}`}
-          size="sm"
-          style={styles.flex}
-          loading={busy === 'yes'}
-          accessibilityHint={`Marks ${
-            ids.length === 1 ? 'this payment' : 'both payments'
-          } as a ${label}`}
-          onPress={async () => {
-            setBusy('yes');
-            await mutate(api => api.confirmTransfer(ids, s.suggested_kind), {
-              success: `Marked as ${label}`,
-            });
-            setBusy(null);
-          }}
-        />
-        <View style={styles.gap} />
-        <Button
-          label="Not a transfer"
-          size="sm"
-          variant="outline"
-          style={styles.flex}
-          loading={busy === 'no'}
-          onPress={async () => {
-            setBusy('no');
-            await mutate(api => api.dismissTransfer(ids), {
-              success: 'Won’t suggest again',
-            });
-            setBusy(null);
-          }}
-        />
-      </View>
+      <BigActionButton
+        label={card ? t('review.yesCard') : t('review.yesTransfer')}
+        style={styles.mt}
+        loading={busy === 'yes'}
+        accessibilityHint={
+          ids.length === 1 ? t('review.yesHintOne') : t('review.yesHintBoth')
+        }
+        onPress={async () => {
+          setBusy('yes');
+          await mutate(api => api.confirmTransfer(ids, s.suggested_kind), {
+            success: card ? t('review.markedCard') : t('review.markedTransfer'),
+          });
+          setBusy(null);
+        }}
+      />
+      <BigActionButton
+        variant="secondary"
+        label={t('review.notTransfer')}
+        style={styles.mtSm}
+        loading={busy === 'no'}
+        onPress={async () => {
+          setBusy('no');
+          await mutate(api => api.dismissTransfer(ids), {
+            success: t('review.wontSuggest'),
+          });
+          setBusy(null);
+        }}
+      />
     </Card>
   );
 }
@@ -127,50 +119,66 @@ function SuggestionCard({ s }: { s: TransferSuggestion }) {
 /** A09 — "Statement gaps": recent imports with their reconciliation result. */
 export function StatementsTab() {
   const nav = useNav();
+  const t = useT();
+  const muted = useMuted();
   const q = useQuery(api => api.listStatementReconciliations(), []);
   return (
     <QueryView query={q}>
       {list =>
         list.length ? (
-          <Card padded={false} style={styles.list}>
-            {list.map((r, i) => (
-              <ListRow
-                key={r.import_id}
-                title={r.filename}
-                subtitle={
-                  r.period
-                    ? `${formatDayKey(r.period.from)} – ${formatDayKey(
-                        r.period.to,
-                      )} · ${r.summary.statement_rows} rows · ${
-                        r.summary.matched
-                      } matched`
-                    : 'No valid rows'
-                }
-                chevron
-                divider={i < list.length - 1}
-                accessibilityLabel={`${r.filename}: ${
-                  r.gap_count
-                    ? `${r.gap_count} differences`
-                    : 'matches your records'
-                }`}
-                onPress={() =>
-                  nav.push('StatementRecon', { importId: r.import_id })
-                }
-                right={
-                  <Badge
-                    label={r.gap_count ? `${r.gap_count} gaps` : '✓ Matches'}
-                    tone={r.gap_count ? 'warning' : 'in'}
-                  />
-                }
-              />
-            ))}
-          </Card>
+          <>
+            <Text style={[type.body, styles.intro, muted]}>
+              {t('review.st.intro')}
+            </Text>
+            <Card padded={false} style={styles.list}>
+              {list.map((r, i) => (
+                <ListRow
+                  key={r.import_id}
+                  title={r.filename}
+                  subtitle={
+                    r.period
+                      ? t('review.st.period', {
+                          from: formatDayKey(r.period.from),
+                          to: formatDayKey(r.period.to),
+                          rows: r.summary.statement_rows,
+                          matched: r.summary.matched,
+                        })
+                      : t('review.st.noRows')
+                  }
+                  chevron
+                  divider={i < list.length - 1}
+                  accessibilityLabel={
+                    r.gap_count
+                      ? t('review.st.a11yGaps', {
+                          name: r.filename,
+                          n: r.gap_count,
+                        })
+                      : t('review.st.a11yOk', { name: r.filename })
+                  }
+                  onPress={() =>
+                    nav.push('StatementRecon', { importId: r.import_id })
+                  }
+                  right={
+                    <Badge
+                      label={
+                        r.gap_count
+                          ? t('review.st.gaps', { n: r.gap_count })
+                          : t('review.st.ok')
+                      }
+                      tone={r.gap_count ? 'warning' : 'in'}
+                    />
+                  }
+                />
+              ))}
+            </Card>
+          </>
         ) : (
-          <EmptyState
-            icon="inbox"
-            title="No statements yet"
-            body="Import a bank statement to check it against your records."
-            actionLabel="Import statement"
+          <PlainEmptyState
+            glyph="🏦"
+            title={t('review.st.none')}
+            body={t('review.st.noneBody')}
+            actionGlyph="📄"
+            actionLabel={t('review.st.add')}
             onAction={() => nav.push('Import')}
           />
         )
@@ -184,13 +192,10 @@ const styles = StyleSheet.create({
   mb: { marginBottom: spacing.md },
   mt: { marginTop: spacing.lg },
   mtSm: { marginTop: spacing.sm },
-  row: { flexDirection: 'row', alignItems: 'center' },
   rowBetween: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  flex: { flex: 1 },
-  gap: { width: spacing.sm },
   list: { paddingHorizontal: spacing.lg },
 });
