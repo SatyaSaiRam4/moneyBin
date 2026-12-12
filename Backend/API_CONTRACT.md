@@ -182,3 +182,70 @@ Implementation notes (add-only, backend v1):
 - `POST /v1/auth/password/change`: for a Google-only account (no password yet) omit `current_password` to set one.
 - `GET /v1/me` additionally returns `name` (users.name, else profile.display_name).
 - Signup on an existing *unverified* email replaces its password (the latest signup wins; verification proves ownership). Google sign-in on an unverified email account clears that unverified password.
+
+---
+
+# Groups, shared expenses & household (E01–E07, B12)
+
+Migration `a4d972aff975` (tables `groups`, `group_members`, `group_expenses`, `group_expense_parts`, `group_settlements`, `group_invites`, `group_activity`, `group_shared_transactions`; RLS on, no policies).
+
+## Authorization
+- A group is visible only to callers with an **active** `group_members` row (`user_id` = caller). Everyone else gets **404 `not_found`** on every group endpoint (no existence leak).
+- Roles: `owner` (creator) | `admin` | `member`. Any member: view, add expenses, confirm/dispute their share, record payments they are part of, share their own transactions (family). Expense creator or owner/admin: edit/delete an expense. Owner/admin: edit/archive the group, add/remove members, create invites, record payments between others. Owner only: change roles, invite admins. Violations → **403 `forbidden`**.
+- Archived groups are read-only: writes → 409 `conflict`.
+- Members are either registered users (`is_registered: true`) or placeholders (name only, optional `person_id` = the creator's Person; `person_id` is only returned to the creator).
+
+## Shapes
+Group: `{id, name, type: "roommates"|"trip"|"event"|"family"|"other", icon_letter, currency:"INR", simplify_debts, monthly_budget_paise|null, person_id|null, archived, archived_at|null, my_member_id, my_role, my_balance_paise, member_count, expense_count, total_spend_paise, pending_confirmation_count, members:[Member], created_at, updated_at}`
+
+Member: `{id, display_name, role, status:"active"|"removed", is_registered, is_me, person_id|null, joined_at|null, balance_paise}` — balance > 0: is owed; < 0: owes.
+
+GroupExpense: `{id, group_id, description, category_name|null, amount_paise, currency, occurred_at, split_method:"equal"|"exact"|"percent"|"shares", note|null, transaction_id|null (creator only), created_by_member_id, created_by_name, status:"confirmed"|"pending"|"disputed", my_confirmation|null, my_owed_paise, my_paid_paise, can_edit, deleted, parts:[{member_id, member_name, paid_paise, owed_paise, split_value|null, confirmation:"pending"|"confirmed"|"disputed"|null, dispute_reason|null}], created_at, updated_at}`
+
+Settlement: `{id, group_id, from_member_id, from_name, to_member_id, to_name, amount_paise, occurred_at, note|null, created_by_member_id, created_at}`
+
+Balances: `{group_id, simplified, my_net_paise, members:[{member_id, display_name, is_me, paid_paise, owed_paise, settled_paid_paise, settled_received_paise, net_paise}], transfers:[{from_member_id, from_name, to_member_id, to_name, amount_paise}]}`
+
+Invite: `{id, group_id, token, url:"moneytrack://join/{token}", web_url:"{PUBLIC_BASE_URL}/j/{token}", member_id|null, member_name|null, role:"admin"|"member", expires_at}`
+
+## Split rules
+- `splits: [{member_id, value?}]` — `equal`: value ignored (default: every active member); `exact`: paise, must sum to `amount_paise`; `percent`: basis points (100% = 10000), must sum to 10000; `shares`: non-negative integers, not all 0.
+- Owed amounts always sum exactly to `amount_paise`: floor of the proportional share, then leftover paise one each by largest fractional remainder, ties by member order in the group (deterministic). Equal ₹100 / 3 → 33.34, 33.33, 33.33.
+- `payers: [{member_id, amount_paise}]` (default: caller paid all) must sum to `amount_paise`. Multiple payers allowed.
+- Confirmation: parts of registered members other than the author with `owed_paise > 0` start `pending`; the author's and placeholders' parts are `null`. Any edit resets those parts to `pending` (correction workflow). Disputed expenses still count in balances until corrected or deleted.
+
+## E03 — personal share of group-linked transactions
+`POST /groups/{id}/expenses` with `transaction_id` links one of the caller's outgoing, unmerged transactions (409 if already linked). Amount defaults to the transaction amount (must be ≤ it); the caller is the only payer. In `/dashboard`, `/reports`, budgets and safe-to-spend the transaction then counts as `T − A + S` (T transaction amount, A group expense amount, S caller's owed share) instead of T. Deleting the group expense restores T.
+
+## Balances
+Net per member = paid − owed + settlements paid − settlements received. `simplify=true` → greedy minimum transfers (largest debtor pays largest creditor, ≤ n−1 transfers); `false` → per-pair netted debts. Default = group's `simplify_debts`.
+
+## Endpoints (all under /v1, bearer)
+| Method | Path | Body / notes |
+|---|---|---|
+| GET | /groups | `?include_archived=false` → `[Group]` (not paginated) |
+| POST | /groups | `{name, type?='other', icon_letter? (1–2 alnum, default first letter), simplify_debts?=true, monthly_budget_paise?, members?:[{display_name, person_id?}]}` → 201 Group (caller = owner) |
+| GET/PATCH | /groups/{id} | PATCH (owner/admin) `{name?, type?, icon_letter?, simplify_debts?, monthly_budget_paise?|null, archived?: bool}` |
+| POST | /groups/{id}/members | owner/admin `{display_name, person_id?}` → 201 Member (placeholder) |
+| PATCH | /groups/{id}/members/{mid} | `{display_name?}` (self or admin), `{role?: "admin"|"member"}` (owner, registered members only) → Group |
+| DELETE | /groups/{id}/members/{mid} | owner/admin removes (only owner removes admins), or self = leave (204). Owner can't be removed (400). Non-zero balance → 409 `details:{balance_paise}` |
+| GET | /groups/{id}/expenses | `?limit&offset&include_deleted` → Page[GroupExpense] newest first |
+| POST | /groups/{id}/expenses | `{description, amount_paise?, occurred_at?, category_name?, note?, split_method?='equal', splits?, payers?, transaction_id?}` → 201 |
+| GET/PATCH/DELETE | /groups/{id}/expenses/{eid} | PATCH any of the create fields except transaction_id; DELETE soft-deletes (204) |
+| POST | /groups/{id}/expenses/{eid}/confirm | → GroupExpense; 400 if your part needs no confirmation |
+| POST | /groups/{id}/expenses/{eid}/dispute | `{reason}` → GroupExpense |
+| GET | /groups/{id}/balances | `?simplify=true|false` → Balances |
+| GET/POST | /groups/{id}/settlements | POST `{from_member_id, to_member_id, amount_paise, occurred_at?, note?}` (partial payments fine) → 201 |
+| DELETE | /groups/{id}/settlements/{sid} | creator or owner/admin, soft delete (204) |
+| POST | /groups/{id}/invites | owner/admin `{member_id?: placeholder to bind, role?='member'}` → 201 Invite. Token = signed (HMAC-SHA256 with JWT_SECRET) invite id, valid 14 days; bound invites are single-use |
+| GET | /groups/invites/{token} | preview `{group_id, group_name, group_type, icon_letter, invited_by, member_name|null, member_count, expires_at, already_member}`; bad/revoked → 404, expired → 410 `invite_expired`, used → 409 |
+| POST | /groups/join | `{token}` → Group (idempotent for existing members). Binds the caller to the invite's placeholder (keeps its history) or adds a new member |
+| POST | /groups/shared-ledger | B12 `{person_id}` → 201 `{group, invite, created}`: 2-member group "Ledger with {name}" + invite bound to the person's placeholder; re-calling reuses the group with a fresh invite; 409 once they joined |
+| GET | /groups/{id}/activity | Page[`{id, action, entity_type, entity_id, summary, actor_member_id, actor_name, details, created_at}`] newest first. Actions: group_created/updated/archived/unarchived, member_added/joined/removed/left/renamed, role_changed, invite_created, expense_added/updated (details.before/after)/deleted/confirmed/disputed, settlement_added/deleted, transaction_shared/unshared |
+| GET | /groups/{id}/report | `?from&to` → `{group_id, from, to, total_spend_paise, expense_count, settlement_paise, disputed_count, by_member:[{member_id, display_name, paid_paise, owed_paise}], by_category:[{label, total_paise, count}]}` |
+| GET | /groups/{id}/export | `?from&to` → `text/csv`: date,type,description,category,amount_inr,amount_paise,status, "<name> paid"…, "<name> share"…; then summary + balance rows. UPI IDs masked |
+| GET | /groups/{id}/household | family only (else 400) `?month=YYYY-MM` → `{group_id, month, period_from, period_to, budget_paise|null, spent_paise, remaining_paise|null, group_expense_paise, shared_paise, by_member:[{member_id, display_name, total_paise}], items:[{id, transaction_id|null (own only), member_id, member_name, is_mine, amount_paise, direction, category_name|null, occurred_at, note|null (only if shared with note)}]}`. spent = group expenses in month + shared transactions' expense (not double-counting ones linked to a group expense) |
+| POST | /groups/{id}/shared-transactions | family only `{transaction_id (own), include_note?=false}` → 201 item (re-post updates include_note). Transactions are private until shared |
+| DELETE | /groups/{id}/shared-transactions/{transaction_id} | own rows only → 204 |
+
+Public (no auth, outside /v1): `GET /j/{token}` → HTML page explaining how to install MoneyTrack with an "Open in MoneyTrack" (`moneytrack://join/{token}`) button; never shows group details; invalid signature → 404 page. Env `PUBLIC_BASE_URL` (default `https://moneybin.onrender.com`) builds `web_url`.

@@ -39,6 +39,7 @@ import {
 import { KIND_LABELS } from '../../utils/labels';
 import { formatPaise } from '../../utils/money';
 import { ConfirmSheet, PersonPickerSheet } from '../shared/Pickers';
+import { ShareLedgerButton } from '../groups/ShareLedgerButton';
 
 type Range = 'all' | '30d' | '90d' | 'year';
 const RANGE_OPTS: { value: Range; label: string }[] = [
@@ -439,6 +440,7 @@ function Body({
       <Text style={[type.caption, styles.mtSm, { color: colors.textFaint }]}>
         UPI IDs are masked in exports.
       </Text>
+      <ShareLedgerButton personId={p.id} name={p.display_name} />
       <Button
         label="Merge with another person"
         variant="ghost"

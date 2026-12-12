@@ -20,6 +20,7 @@ import { usePrefs } from '../../state/PrefsContext';
 import { useMutate, useQuery } from '../../state/useQuery';
 import { spacing, type, useTheme } from '../../theme';
 import { formatPaise } from '../../utils/money';
+import { GroupsSection, PeopleGroupsToggle } from '../groups/GroupsSection';
 
 export interface NetPosition {
   receivable: number;
@@ -71,6 +72,7 @@ export function PeopleScreen() {
   const [q, setQ] = useState('');
   const [debounced, setDebounced] = useState('');
   const [adding, setAdding] = useState(false);
+  const [section, setSection] = useState<'people' | 'groups'>('people');
   useEffect(() => {
     const h = setTimeout(() => setDebounced(q.trim()), 250);
     return () => clearTimeout(h);
@@ -99,6 +101,8 @@ export function PeopleScreen() {
     return { r, p };
   }, [positions]);
 
+  const owedText = useMasked(totals.r);
+  const oweText = useMasked(totals.p);
   const list = persons.data ?? [];
   const sorted = [...list].sort((a: Person, b: Person) => {
     const pa = positions.get(a.id);
@@ -107,6 +111,15 @@ export function PeopleScreen() {
     const nb = pb ? Math.abs(pb.receivable - pb.payable) : 0;
     return nb - na || a.display_name.localeCompare(b.display_name);
   });
+
+  if (section === 'groups') {
+    return (
+      <Screen title="People" eyebrow="Who, why, and who owes whom">
+        <PeopleGroupsToggle value={section} onChange={setSection} />
+        <GroupsSection />
+      </Screen>
+    );
+  }
 
   return (
     <Screen
@@ -127,20 +140,21 @@ export function PeopleScreen() {
         />
       }
     >
+      <PeopleGroupsToggle value={section} onChange={setSection} />
       <View style={styles.summary}>
         <Card style={styles.flex}>
           <Text style={[type.label, { color: colors.textMuted }]}>
             Owed to you
           </Text>
           <Text style={[type.amount, { color: colors.moneyIn }]}>
-            ↓ {useMasked(totals.r)}
+            ↓ {owedText}
           </Text>
         </Card>
         <View style={styles.gap} />
         <Card style={styles.flex}>
           <Text style={[type.label, { color: colors.textMuted }]}>You owe</Text>
           <Text style={[type.amount, { color: colors.moneyOut }]}>
-            ↑ {useMasked(totals.p)}
+            ↑ {oweText}
           </Text>
         </Card>
       </View>

@@ -2,6 +2,8 @@ import React, { useEffect, useRef } from 'react';
 import { Animated, Dimensions, StyleSheet, View } from 'react-native';
 import { AddPaymentFlow } from '../screens/add/AddPaymentFlow';
 import { HomeScreen } from '../screens/home/HomeScreen';
+import { GroupDetailScreen } from '../screens/groups/GroupDetailScreen';
+import { GroupJoinHandler } from '../screens/groups/JoinGroupSheet';
 import { ImportScreen } from '../screens/import/ImportScreen';
 import type { StartAction } from '../screens/onboarding/Onboarding';
 import { PeopleScreen } from '../screens/people/PeopleScreen';
@@ -62,6 +64,7 @@ const SCREENS: ScreenMap = {
   Consents: ConsentsScreen,
   Help: HelpScreen,
   About: AboutScreen,
+  GroupDetail: GroupDetailScreen,
 };
 
 const TAB_ORDER: TabKey[] = [
@@ -147,6 +150,7 @@ function Main({ initialAction }: { initialAction?: StartAction | null }) {
       ))}
       <TabBar />
       <AddPaymentFlow prefill={nav.addPayment} onClose={nav.closeAddPayment} />
+      <GroupJoinHandler />
     </View>
   );
 }

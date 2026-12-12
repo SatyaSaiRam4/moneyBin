@@ -10,7 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..models import Budget, Obligation, Transaction
-from . import finance
+from . import finance, groups
 from .common import obligation_outstanding
 
 
@@ -21,7 +21,9 @@ def counting_transactions(db: Session, owner_id: uuid.UUID, start: Optional[date
         stmt = stmt.where(Transaction.occurred_at >= start)
     if end:
         stmt = stmt.where(Transaction.occurred_at < end)
-    return list(db.execute(stmt.order_by(Transaction.occurred_at)).unique().scalars())
+    txs = list(db.execute(stmt.order_by(Transaction.occurred_at)).unique().scalars())
+    groups.apply_personal_shares(db, owner_id, txs)  # E03: count only the user's share of group expenses
+    return txs
 
 
 def expense_by_category(tx: Transaction) -> Iterator[tuple[Optional[uuid.UUID], int]]:
@@ -29,7 +31,7 @@ def expense_by_category(tx: Transaction) -> Iterator[tuple[Optional[uuid.UUID], 
     amount = finance.expense_contribution(tx)
     if amount == 0:
         return
-    if amount > 0 and tx.splits and sum(s.amount_paise for s in tx.splits) == tx.amount_paise:
+    if amount > 0 and amount == tx.amount_paise and tx.splits and sum(s.amount_paise for s in tx.splits) == tx.amount_paise:
         for s in tx.splits:
             yield s.category_id, s.amount_paise
     else:

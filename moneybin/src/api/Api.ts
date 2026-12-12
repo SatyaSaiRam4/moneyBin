@@ -41,6 +41,7 @@ import type {
   TransactionPatch,
   UUID,
 } from './types';
+import type { GroupsApi } from './groups/GroupsApi';
 
 /**
  * The single data interface used by every screen. Implemented by
@@ -163,4 +164,7 @@ export interface Api {
     transaction_id?: UUID;
   }): Promise<void>;
   deleteMyAccount(): Promise<{ status: string }>;
+
+  // groups, shared expenses, household (E01-E07, B12)
+  readonly groups: GroupsApi;
 }

@@ -539,3 +539,177 @@ class AuthCode(Base):
     attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default=text("0"))
     consumed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = _created()
+
+
+# ---------------- groups / shared expenses / household (E01-E07, B12) ----------------
+# A group is visible only to its active members (group_members.user_id). ``groups.owner_id`` is the
+# creator (kept for per-owner cleanup); authorization always goes through group_members.
+GROUP_TYPES = ("roommates", "trip", "event", "family", "other")
+GROUP_ROLES = ("owner", "admin", "member")
+GROUP_MEMBER_STATUSES = ("active", "removed")
+SPLIT_METHODS = ("equal", "exact", "percent", "shares")
+CONFIRMATION_STATES = ("pending", "confirmed", "disputed")
+
+
+class Group(Base):
+    __tablename__ = "groups"
+    __table_args__ = (
+        _in("type", GROUP_TYPES, "ck_groups_type"),
+        CheckConstraint("monthly_budget_paise IS NULL OR monthly_budget_paise > 0", name="ck_groups_budget_positive"),
+    )
+    id: Mapped[uuid.UUID] = _pk()
+    owner_id: Mapped[uuid.UUID] = _owner()
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    type: Mapped[str] = mapped_column(String(20), nullable=False, default="other")
+    icon_letter: Mapped[str] = mapped_column(String(2), nullable=False)
+    currency: Mapped[str] = mapped_column(String(3), nullable=False, default="INR", server_default="INR")
+    simplify_debts: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=text("true"))
+    monthly_budget_paise: Mapped[Optional[int]] = mapped_column(BigInteger)
+    # B12: a 2-member "shared ledger" created from one of the owner's persons
+    person_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("persons.id", ondelete="SET NULL"))
+    archived_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = _created()
+    updated_at: Mapped[datetime] = _updated()
+
+    members: Mapped[list["GroupMember"]] = relationship(
+        back_populates="group", cascade="all, delete-orphan", lazy="selectin",
+        order_by="GroupMember.created_at")
+
+
+class GroupMember(Base):
+    __tablename__ = "group_members"
+    __table_args__ = (
+        _in("role", GROUP_ROLES, "ck_group_members_role"),
+        _in("status", GROUP_MEMBER_STATUSES, "ck_group_members_status"),
+        Index("ix_group_members_user", "user_id"),
+        Index("uq_group_members_group_user", "group_id", "user_id", unique=True,
+              postgresql_where=text("user_id IS NOT NULL")),
+    )
+    id: Mapped[uuid.UUID] = _pk()
+    group_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("groups.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True))  # null = placeholder member
+    display_name: Mapped[str] = mapped_column(String(200), nullable=False)
+    # the group creator's Person this placeholder stands for (only meaningful to that creator)
+    person_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("persons.id", ondelete="SET NULL"))
+    role: Mapped[str] = mapped_column(String(10), nullable=False, default="member")
+    status: Mapped[str] = mapped_column(String(10), nullable=False, default="active", server_default="active")
+    joined_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = _created()
+
+    group: Mapped[Group] = relationship(back_populates="members")
+
+
+class GroupExpense(Base):
+    __tablename__ = "group_expenses"
+    __table_args__ = (
+        CheckConstraint("amount_paise > 0", name="ck_group_expenses_amount_positive"),
+        _in("split_method", SPLIT_METHODS, "ck_group_expenses_split_method"),
+        Index("ix_group_expenses_group_occurred", "group_id", "occurred_at"),
+        UniqueConstraint("transaction_id", name="uq_group_expenses_transaction"),
+    )
+    id: Mapped[uuid.UUID] = _pk()
+    group_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("groups.id", ondelete="CASCADE"), nullable=False)
+    created_by_member_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("group_members.id", ondelete="CASCADE"), nullable=False)
+    description: Mapped[str] = mapped_column(String(200), nullable=False)
+    category_name: Mapped[Optional[str]] = mapped_column(String(100))
+    amount_paise: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    split_method: Mapped[str] = mapped_column(String(10), nullable=False, default="equal")
+    note: Mapped[Optional[str]] = mapped_column(Text)
+    # E03: the creator's own ledger transaction this expense came from (creator paid it)
+    transaction_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("transactions.id", ondelete="SET NULL"))
+    deleted_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = _created()
+    updated_at: Mapped[datetime] = _updated()
+
+    parts: Mapped[list["GroupExpensePart"]] = relationship(
+        back_populates="expense", cascade="all, delete-orphan", lazy="selectin",
+        order_by="GroupExpensePart.position")
+
+
+class GroupExpensePart(Base):
+    """One row per involved member: what they paid and what they owe for an expense."""
+
+    __tablename__ = "group_expense_parts"
+    __table_args__ = (
+        CheckConstraint("paid_paise >= 0 AND owed_paise >= 0", name="ck_group_expense_parts_nonneg"),
+        CheckConstraint("confirmation IS NULL OR confirmation IN ('pending', 'confirmed', 'disputed')",
+                        name="ck_group_expense_parts_confirmation"),
+        UniqueConstraint("expense_id", "member_id", name="uq_group_expense_parts_expense_member"),
+    )
+    id: Mapped[uuid.UUID] = _pk()
+    expense_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("group_expenses.id", ondelete="CASCADE"), nullable=False, index=True)
+    member_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("group_members.id", ondelete="CASCADE"), nullable=False, index=True)
+    position: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    paid_paise: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    owed_paise: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    # input for the split: exact paise, percent in basis points, or share count (null for equal)
+    split_value: Mapped[Optional[int]] = mapped_column(BigInteger)
+    # null = no confirmation needed (creator or placeholder member)
+    confirmation: Mapped[Optional[str]] = mapped_column(String(10))
+    dispute_reason: Mapped[Optional[str]] = mapped_column(Text)
+
+    expense: Mapped[GroupExpense] = relationship(back_populates="parts")
+
+
+class GroupSettlement(Base):
+    __tablename__ = "group_settlements"
+    __table_args__ = (
+        CheckConstraint("amount_paise > 0", name="ck_group_settlements_amount_positive"),
+        CheckConstraint("from_member_id <> to_member_id", name="ck_group_settlements_distinct"),
+    )
+    id: Mapped[uuid.UUID] = _pk()
+    group_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("groups.id", ondelete="CASCADE"), nullable=False, index=True)
+    from_member_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("group_members.id", ondelete="CASCADE"), nullable=False)
+    to_member_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("group_members.id", ondelete="CASCADE"), nullable=False)
+    amount_paise: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    note: Mapped[Optional[str]] = mapped_column(Text)
+    created_by_member_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("group_members.id", ondelete="CASCADE"), nullable=False)
+    deleted_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = _created()
+
+
+class GroupInvite(Base):
+    __tablename__ = "group_invites"
+    __table_args__ = (_in("role", GROUP_ROLES[1:], "ck_group_invites_role"),)
+    id: Mapped[uuid.UUID] = _pk()
+    group_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("groups.id", ondelete="CASCADE"), nullable=False, index=True)
+    member_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("group_members.id", ondelete="CASCADE"))
+    role: Mapped[str] = mapped_column(String(10), nullable=False, default="member")
+    created_by_member_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("group_members.id", ondelete="CASCADE"), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    revoked_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    accepted_by_user_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True))
+    accepted_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = _created()
+
+
+class GroupActivity(Base):
+    """Append-only audit trail per group (shown as the activity feed)."""
+
+    __tablename__ = "group_activity"
+    __table_args__ = (Index("ix_group_activity_group_created", "group_id", "created_at"),)
+    id: Mapped[uuid.UUID] = _pk()
+    group_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("groups.id", ondelete="CASCADE"), nullable=False)
+    actor_member_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("group_members.id", ondelete="SET NULL"))
+    action: Mapped[str] = mapped_column(String(40), nullable=False)
+    entity_type: Mapped[str] = mapped_column(String(30), nullable=False)
+    entity_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True))
+    summary: Mapped[str] = mapped_column(String(500), nullable=False)
+    details: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = _created()
+
+
+class GroupSharedTransaction(Base):
+    """E06: a member's personal transaction shared read-only with a household (family) group."""
+
+    __tablename__ = "group_shared_transactions"
+    __table_args__ = (UniqueConstraint("group_id", "transaction_id", name="uq_group_shared_transactions"),)
+    id: Mapped[uuid.UUID] = _pk()
+    owner_id: Mapped[uuid.UUID] = _owner()  # the sharing user (= transaction owner)
+    group_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("groups.id", ondelete="CASCADE"), nullable=False, index=True)
+    member_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("group_members.id", ondelete="CASCADE"), nullable=False)
+    transaction_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("transactions.id", ondelete="CASCADE"), nullable=False)
+    include_note: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
+    created_at: Mapped[datetime] = _created()
