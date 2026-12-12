@@ -236,9 +236,15 @@ export function SettingsScreen() {
           chevron
         />
         <ListRow
+          title="Your data"
+          subtitle="Export everything, restore, deletion status"
+          chevron
+          onPress={() => nav.push('DataPrivacy')}
+        />
+        <ListRow
           title="Delete account"
           danger
-          onPress={() => setSheet('delete1')}
+          onPress={() => nav.push('DataPrivacy')}
           divider={false}
         />
       </Card>

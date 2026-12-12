@@ -46,6 +46,7 @@ const ACCOUNT_TYPES: { value: AccountType; label: string }[] = [
 ];
 
 export function AccountsScreen() {
+  const nav = useNav();
   const accounts = useQuery(api => api.listAccounts(), []);
   const [editing, setEditing] = useState<Account | 'new' | null>(null);
   return (
@@ -94,7 +95,9 @@ export function AccountsScreen() {
                     />
                   }
                   chevron
-                  onPress={() => setEditing(a)}
+                  onPress={() => nav.push('AccountDetail', { id: a.id })}
+                  onLongPress={() => setEditing(a)}
+                  accessibilityLabel={`${a.label}. Open balance history. Long press to edit.`}
                   divider={i < list.length - 1}
                 />
               ))}
@@ -107,7 +110,7 @@ export function AccountsScreen() {
   );
 }
 
-function AccountSheet({
+export function AccountSheet({
   item,
   onClose,
 }: {

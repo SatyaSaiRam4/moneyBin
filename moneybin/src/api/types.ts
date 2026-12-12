@@ -60,7 +60,10 @@ export type ErrorCode =
   | 'invalid_credentials'
   | 'invalid_code'
   | 'rate_limited'
-  | 'email_send_failed';
+  | 'email_send_failed'
+  // accuracy & privacy
+  | 'payload_too_large'
+  | 'gone';
 
 export interface Page<T> {
   items: T[];
@@ -152,6 +155,12 @@ export interface Transaction {
   splits: Split[];
   created_at: ISODateTime;
   updated_at: ISODateTime;
+  /** Offline idempotency key (set when created from the offline queue). */
+  client_id?: string | null;
+  /** Non-fatal notes from the last edit (e.g. a manual settlement that was removed). */
+  warnings?: string[];
+  /** Client-only: queued offline and not yet on the server. */
+  pending_sync?: boolean;
 }
 
 export interface Obligation {
@@ -167,6 +176,9 @@ export interface Obligation {
   note: string | null;
   origin_transaction_id: UUID | null;
   created_at: ISODateTime;
+  /** The other person's answer via a settlement share link. */
+  counterparty_status?: 'confirmed' | 'disputed' | null;
+  counterparty_note?: string | null;
 }
 
 export interface KindTotal {
@@ -315,6 +327,9 @@ export interface ImportJob {
   duplicate_count: number;
   created_at: ISODateTime;
   rows: ImportRow[];
+  error_message?: string | null;
+  source_type?: 'csv' | 'pdf';
+  account_id?: UUID | null;
 }
 
 export interface ImportMapping {
@@ -373,6 +388,8 @@ export interface TransactionCreate {
   tags?: string[];
   reference?: string | null;
   app_source?: AppSource | null;
+  /** Idempotency key: a retried create with the same client_id returns the original. */
+  client_id?: string;
 }
 
 export type TransactionPatch = Partial<

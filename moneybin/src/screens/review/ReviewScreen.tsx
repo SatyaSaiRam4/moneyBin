@@ -31,6 +31,13 @@ import {
 } from '../../utils/labels';
 import { formatPaise } from '../../utils/money';
 import { CategoryPickerSheet, PersonPickerSheet } from '../shared/Pickers';
+import { StatementsTab, TransfersTab } from './AccuracyTabs';
+
+/** Tabs with their own data source (accuracy features). */
+const EXTRA_TABS: { key: ReviewTab; label: string }[] = [
+  { key: 'transfers', label: 'Possible self-transfer' },
+  { key: 'statements', label: 'Statement gaps' },
+];
 
 const TABS: { key: ReviewTab; label: string; field: keyof ReviewInbox }[] = [
   { key: 'missing', label: 'Missing purpose', field: 'missing_purpose' },
@@ -73,24 +80,36 @@ export function ReviewScreen({ params }: ScreenProps<'Review'>) {
             />
           );
         })}
+        {EXTRA_TABS.map(t => (
+          <Chip
+            key={t.key}
+            label={t.label}
+            selected={tab === t.key}
+            onPress={() => setTab(t.key)}
+          />
+        ))}
       </ScrollView>
-      <QueryView query={inbox}>
-        {d => (
-          <>
-            {tab === 'missing' ? (
-              <MissingPurpose list={d.missing_purpose} />
-            ) : null}
-            {tab === 'person' ? (
-              <UncertainPerson list={d.uncertain_person} />
-            ) : null}
-            {tab === 'duplicates' ? (
-              <Duplicates list={d.duplicate_candidates} />
-            ) : null}
-            {tab === 'refunds' ? <Refunds inbox={d} /> : null}
-            {tab === 'pending' ? <Pending list={d.pending_too_long} /> : null}
-          </>
-        )}
-      </QueryView>
+      {tab === 'transfers' ? <TransfersTab /> : null}
+      {tab === 'statements' ? <StatementsTab /> : null}
+      {tab === 'transfers' || tab === 'statements' ? null : (
+        <QueryView query={inbox}>
+          {d => (
+            <>
+              {tab === 'missing' ? (
+                <MissingPurpose list={d.missing_purpose} />
+              ) : null}
+              {tab === 'person' ? (
+                <UncertainPerson list={d.uncertain_person} />
+              ) : null}
+              {tab === 'duplicates' ? (
+                <Duplicates list={d.duplicate_candidates} />
+              ) : null}
+              {tab === 'refunds' ? <Refunds inbox={d} /> : null}
+              {tab === 'pending' ? <Pending list={d.pending_too_long} /> : null}
+            </>
+          )}
+        </QueryView>
+      )}
     </Screen>
   );
 }

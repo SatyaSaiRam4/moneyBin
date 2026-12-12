@@ -27,6 +27,7 @@ import {
   rebuildDerived,
 } from './rules';
 import { createSeedDb } from './seed';
+import { withAccuracyMock, type BaseApi } from './mockAccuracy';
 
 export interface MockOptions {
   latencyMs?: number;
@@ -211,7 +212,7 @@ export function createMockApi(opts: MockOptions = {}): Api & { db: MockDb } {
     t.updated_at = now().toISOString();
   };
 
-  const api: Api & { db: MockDb } = {
+  const api: BaseApi & { db: MockDb } = {
     mode: 'demo',
     db,
 
@@ -933,5 +934,5 @@ export function createMockApi(opts: MockOptions = {}): Api & { db: MockDb } {
     registerDevice: () => respond(() => undefined),
     postSupport: () => respond(() => undefined),
   };
-  return api;
+  return withAccuracyMock(api, db, { now, latency });
 }

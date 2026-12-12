@@ -33,6 +33,11 @@ export interface RouteParams {
   Help: { type?: 'missing_payment' | 'bug' | 'feedback' | 'other' } | undefined;
   About: undefined;
   Account: undefined;
+  // accuracy & privacy
+  StatementRecon: { importId: string };
+  Health: undefined;
+  AccountDetail: { id: string };
+  DataPrivacy: undefined;
 }
 
 export type ReviewTab =
@@ -40,7 +45,9 @@ export type ReviewTab =
   | 'person'
   | 'duplicates'
   | 'refunds'
-  | 'pending';
+  | 'pending'
+  | 'transfers'
+  | 'statements';
 
 export type RouteName = keyof RouteParams;
 
