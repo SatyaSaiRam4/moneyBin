@@ -224,7 +224,7 @@ describe('auth screens', () => {
     expect(t).toContain('Welcome back');
     expect(t).toContain('Forgot password?');
     expect(t).toContain('Create account');
-    expect(t).toContain('Explore demo');
+    expect(t).toContain('Try with sample data');
     expect(auth.config).toHaveBeenCalled();
     expect(tree.root.findAll(n => n.props.testID === 'google-sign-in')).toEqual(
       [],
@@ -281,7 +281,7 @@ describe('auth screens', () => {
     await type(tree, 'signin-password', 'secret123');
     await press(tree, 'signin-submit');
     expect(text(tree)).toContain('Check your email');
-    expect(text(tree)).toContain('Resend in 1:00');
+    expect(text(tree)).toContain('Send again in 1:00');
 
     await type(tree, 'code-box-0', '111111');
     expect(verifyEmail).toHaveBeenCalledWith('asha@example.com', '111111');
@@ -305,10 +305,18 @@ describe('auth screens', () => {
     const tree = await renderLogin(auth);
     await press(tree, 'to-signup');
     expect(text(tree)).toContain('Create your account');
-    await press(tree, 'signup-submit');
+    expect(text(tree)).toContain('Step 1 of 3');
+    await press(tree, 'signup-next');
     expect(text(tree)).toContain('Tell us what to call you');
     await type(tree, 'signup-name', 'Nia');
+    await press(tree, 'signup-next');
+    expect(text(tree)).toContain('Step 2 of 3');
+    await type(tree, 'signup-email', 'not-an-email');
+    await press(tree, 'signup-next');
+    expect(text(tree)).toContain('Enter a valid email address');
     await type(tree, 'signup-email', 'n@x.io');
+    await press(tree, 'signup-next');
+    expect(text(tree)).toContain('Step 3 of 3');
     await type(tree, 'signup-password', 'short');
     expect(text(tree)).toContain('3 more characters');
     await type(tree, 'signup-password', 'long-enough-1');
@@ -323,7 +331,7 @@ describe('auth screens', () => {
     await press(tree, 'resend-code');
     expect(auth.resendCode).toHaveBeenCalledWith('n@x.io', 'verify_email');
     expect(text(tree)).toContain('Too many attempts');
-    expect(text(tree)).toContain('Resend in');
+    expect(text(tree)).toContain('Send again in');
   });
 
   test('email already registered shows inline error', async () => {
@@ -335,9 +343,13 @@ describe('auth screens', () => {
     const tree = await renderLogin(auth);
     await press(tree, 'to-signup');
     await type(tree, 'signup-name', 'Nia');
+    await press(tree, 'signup-next');
     await type(tree, 'signup-email', 'n@x.io');
+    await press(tree, 'signup-next');
     await type(tree, 'signup-password', 'long-enough-1');
     await press(tree, 'signup-submit');
+    // Taken email: back on the email step with a plain message.
+    expect(text(tree)).toContain('Step 2 of 3');
     expect(text(tree)).toContain('This email already has an account');
     expect(text(tree)).toContain('Sign in instead');
   });
@@ -389,11 +401,11 @@ describe('auth screens', () => {
     await type(tree, 'signin-email', 'asha@example.com');
     await type(tree, 'signin-password', 'x');
     await press(tree, 'signin-submit');
-    expect(text(tree)).not.toContain('Waking up the server');
+    expect(text(tree)).not.toContain('Connecting…');
     await ReactTestRenderer.act(async () => {
       jest.advanceTimersByTime(5100);
     });
-    expect(text(tree)).toContain('Waking up the server');
+    expect(text(tree)).toContain('Connecting…');
     await ReactTestRenderer.act(async () => {
       resolve(pair);
     });

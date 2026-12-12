@@ -1,7 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { ApiError } from '../../api/client';
-import { Button, Card, InfoNote, TextField } from '../../components';
+import {
+  BigActionButton,
+  Card,
+  HowItWorks,
+  InfoNote,
+  StepButtons,
+  StepHeader,
+  TextField,
+} from '../../components';
 import { googleSignIn, GoogleSignInError } from '../../native/googleSignIn';
 import {
   authErrorMessage,
@@ -382,6 +390,18 @@ function SignIn({
         {t('auth.welcomeBack')}
       </Text>
       <Text style={styles.p}>{t('auth.signInSub')}</Text>
+      <View style={styles.guide}>
+        <HowItWorks
+          guide={{
+            key: 'signin',
+            steps: [
+              { glyph: '✉️', text: t('au.guide.1') },
+              { glyph: '❓', text: t('au.guide.2') },
+              { glyph: '🆕', text: t('au.guide.3') },
+            ],
+          }}
+        />
+      </View>
       {notice ? <InfoNote tone="gold" text={notice} /> : null}
 
       {showGoogle ? (
@@ -424,7 +444,8 @@ function SignIn({
         testID="forgot-link"
       />
       {error ? <InfoNote tone="warning" text={error} /> : null}
-      <Button
+      <BigActionButton
+        glyph="🔑"
         label={t('login.title')}
         onPress={submit}
         loading={busy === 'email'}
@@ -454,9 +475,10 @@ function SignIn({
         >
           {t('login.demoSub')}
         </Text>
-        <Button
+        <BigActionButton
+          glyph="👀"
           label={t('login.demo')}
-          variant="outline"
+          variant="secondary"
           onPress={startDemo}
           style={styles.mtL}
           testID="explore-demo"
@@ -492,20 +514,44 @@ function SignUp({
   const slow = useSlowHint(busy);
   const min = config?.password_min_length ?? PASSWORD_MIN;
 
-  const nameErr = submitted && !name.trim() ? t('auth.err.name') : null;
+  const [step, setStep] = useState(0);
+  const [tried, setTried] = useState([false, false, false]);
+  const nameErr = tried[0] && !name.trim() ? t('auth.err.name') : null;
   const emailErr = taken
     ? t('auth.err.taken')
-    : submitted && !isValidEmail(email)
+    : tried[1] && !isValidEmail(email)
     ? t('auth.err.email')
     : null;
   const pwErr =
     submitted && password.length < min ? t('auth.err.pwMin', { n: min }) : null;
 
+  /** "Next" checks this step first and explains what is missing instead of greying out. */
+  const next = () => {
+    setTried(v => v.map((x, i) => (i === step ? true : x)));
+    if (step === 0 && !name.trim()) {
+      return;
+    }
+    if (step === 1 && !isValidEmail(email)) {
+      return;
+    }
+    setStep(step + 1);
+  };
+
   const submit = async () => {
     setSubmitted(true);
     setError(null);
     setTaken(false);
-    if (!name.trim() || !isValidEmail(email) || password.length < min) {
+    if (!name.trim()) {
+      setTried([true, true, true]);
+      setStep(0);
+      return;
+    }
+    if (!isValidEmail(email)) {
+      setTried([true, true, true]);
+      setStep(1);
+      return;
+    }
+    if (password.length < min) {
       return;
     }
     setBusy(true);
@@ -515,6 +561,7 @@ function SignUp({
     } catch (e) {
       if (codeOf(e) === 'email_taken') {
         setTaken(true);
+        setStep(1);
       } else {
         setError(authError(e, t));
       }
@@ -529,59 +576,111 @@ function SignUp({
         {t('auth.createTitle')}
       </Text>
       <Text style={styles.p}>{t('auth.createSub')}</Text>
+      <View style={styles.guide}>
+        <HowItWorks
+          guide={{
+            key: 'signup',
+            steps: [
+              { glyph: '🙂', text: t('au.su.guide.1') },
+              { glyph: '✉️', text: t('au.su.guide.2') },
+              { glyph: '🔑', text: t('au.su.guide.3') },
+            ],
+          }}
+        />
+      </View>
       {config && !config.email_enabled ? (
         <InfoNote tone="warning" text={t('auth.emailOff')} />
       ) : null}
-      <TextField
-        label={t('auth.name')}
-        value={name}
-        onChangeText={setName}
-        autoCapitalize="words"
-        placeholder={t('auth.namePh')}
-        error={nameErr}
-        testID="signup-name"
-      />
-      <TextField
-        label={t('auth.email')}
-        value={email}
-        onChangeText={v => {
-          setTaken(false);
-          setEmail(v);
-        }}
-        keyboardType="email-address"
-        autoCapitalize="none"
-        placeholder="you@example.com"
-        error={emailErr}
-        testID="signup-email"
-      />
-      {taken ? (
-        <LinkText
-          label={t('auth.signInInstead')}
-          onPress={onSignIn}
-          align="flex-start"
-        />
-      ) : null}
-      <TextField
-        label={t('auth.password')}
-        value={password}
-        onChangeText={setPassword}
-        secureTextEntry={!shown}
-        autoCapitalize="none"
-        error={pwErr}
-        right={<ShowHide shown={shown} onToggle={() => setShown(s => !s)} />}
-        onSubmitEditing={submit}
-        testID="signup-password"
-        style={styles.mb0}
-      />
-      <StrengthMeter password={password} />
-      {error ? <InfoNote tone="warning" text={error} /> : null}
-      <Text style={styles.consent}>{t('auth.consent')}</Text>
-      <Button
-        label={t('login.signup')}
-        onPress={submit}
-        loading={busy}
-        testID="signup-submit"
-      />
+      {step === 0 ? (
+        <>
+          <StepHeader
+            step={1}
+            total={3}
+            title={t('au.su.q.name')}
+            subtitle={t('au.su.q.nameHint')}
+          />
+          <TextField
+            label={t('auth.name')}
+            value={name}
+            onChangeText={setName}
+            autoCapitalize="words"
+            placeholder={t('auth.namePh')}
+            error={nameErr}
+            onSubmitEditing={next}
+            testID="signup-name"
+          />
+          <StepButtons onNext={next} nextTestID="signup-next" />
+        </>
+      ) : step === 1 ? (
+        <>
+          <StepHeader
+            step={2}
+            total={3}
+            title={t('au.su.q.email')}
+            subtitle={t('au.su.q.emailHint')}
+          />
+          <TextField
+            label={t('auth.email')}
+            value={email}
+            onChangeText={v => {
+              setTaken(false);
+              setEmail(v);
+            }}
+            keyboardType="email-address"
+            autoCapitalize="none"
+            placeholder="you@example.com"
+            error={emailErr}
+            onSubmitEditing={next}
+            testID="signup-email"
+          />
+          {taken ? (
+            <LinkText
+              label={t('auth.signInInstead')}
+              onPress={onSignIn}
+              align="flex-start"
+            />
+          ) : null}
+          <StepButtons
+            onBack={() => setStep(0)}
+            onNext={next}
+            nextTestID="signup-next"
+          />
+        </>
+      ) : (
+        <>
+          <StepHeader
+            step={3}
+            total={3}
+            title={t('au.su.q.pw')}
+            subtitle={t('au.su.q.pwHint', { n: min })}
+          />
+          <TextField
+            label={t('auth.password')}
+            value={password}
+            onChangeText={setPassword}
+            secureTextEntry={!shown}
+            autoCapitalize="none"
+            error={pwErr}
+            right={
+              <ShowHide shown={shown} onToggle={() => setShown(v => !v)} />
+            }
+            onSubmitEditing={submit}
+            testID="signup-password"
+            style={styles.mb0}
+          />
+          <StrengthMeter password={password} />
+          {error ? <InfoNote tone="warning" text={error} /> : null}
+          <Text style={styles.consent}>{t('auth.consent')}</Text>
+          <StepButtons
+            onBack={() => setStep(1)}
+            onNext={submit}
+            nextLabel={t('au.su.create')}
+            nextGlyph="✓"
+            nextLoading={busy}
+            nextTestID="signup-submit"
+          />
+        </>
+      )}
       <WakingHint visible={slow} />
       <View style={styles.switchRow}>
         <Text style={styles.switchText}>{t('auth.haveAccount')}</Text>
@@ -713,7 +812,8 @@ function Verify({
         disabled={busy}
       />
       {error ? <InfoNote tone="warning" text={error} /> : null}
-      <Button
+      <BigActionButton
+        glyph="✓"
         label={t('auth.verify')}
         onPress={() => submit(digits.join(''))}
         loading={busy}
@@ -783,7 +883,8 @@ function Forgot({
         testID="forgot-email"
       />
       {error ? <InfoNote tone="warning" text={error} /> : null}
-      <Button
+      <BigActionButton
+        glyph="✉️"
         label={t('auth.sendReset')}
         onPress={submit}
         loading={busy}
@@ -866,7 +967,8 @@ function Reset({ email, onBack }: { email: string; onBack: () => void }) {
       />
       <StrengthMeter password={password} />
       {error ? <InfoNote tone="warning" text={error} /> : null}
-      <Button
+      <BigActionButton
+        glyph="✓"
         label={t('auth.saveSignIn')}
         onPress={submit}
         loading={busy}
@@ -959,6 +1061,7 @@ const makeStyles = (c: Palette) =>
       marginVertical: spacing.lg,
     },
     demoCard: { marginTop: spacing.xxxl },
+    guide: { marginTop: -spacing.md, marginBottom: spacing.lg },
     mtL: { marginTop: spacing.lg },
     mb0: { marginBottom: 0 },
   });

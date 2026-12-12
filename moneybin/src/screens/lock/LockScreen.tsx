@@ -183,10 +183,12 @@ export function LockScreen({
           <Pressable
             onPress={onForgot}
             accessibilityRole="button"
+            accessibilityLabel={t('lock.forgot')}
             hitSlop={8}
             style={styles.link}
+            testID="lock-forgot"
           >
-            <Text style={[type.small, { color: colors.textMuted }]}>
+            <Text style={[type.body, { color: colors.textMuted }]}>
               {t('lock.forgot')}
             </Text>
           </Pressable>
