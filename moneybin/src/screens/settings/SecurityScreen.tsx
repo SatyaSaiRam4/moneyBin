@@ -1,15 +1,17 @@
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import {
+  BigActionButton,
   Card,
+  Chip,
   InfoNote,
   ListRow,
   PinDots,
   PinPad,
   Screen,
   SectionHeader,
-  SegmentedControl,
   Sheet,
+  StepHeader,
   SwitchRow,
   type PinKey,
 } from '../../components';
@@ -54,7 +56,29 @@ export function SecurityScreen() {
   };
 
   return (
-    <Screen back title={t('security.title')} eyebrow={t('security.eyebrow')}>
+    <Screen
+      back
+      title={t('security.title')}
+      subtitle={t('sec.sub')}
+      guide={{
+        key: 'security',
+        steps: [
+          { glyph: '🔒', text: t('sec.guide.1') },
+          { glyph: '👆', text: t('sec.guide.2') },
+          { glyph: '❓', text: t('sec.guide.3') },
+        ],
+      }}
+    >
+      {!prefs.appLock ? (
+        <BigActionButton
+          glyph="🔒"
+          label={t('security.appLock')}
+          hint={t('security.appLockSub')}
+          onPress={() => setFlow('enable')}
+          style={styles.mbL}
+          testID="security-turn-on"
+        />
+      ) : null}
       <Card style={styles.card}>
         <SwitchRow
           title={t('security.appLock')}
@@ -93,21 +117,20 @@ export function SecurityScreen() {
               <Text style={[type.body, styles.mbSm, { color: colors.text }]}>
                 {t('security.lockAfter')}
               </Text>
-              <SegmentedControl
-                options={[
-                  { value: '0', label: t('security.immediately') },
-                  { value: '1', label: t('security.minutes', { n: 1 }) },
-                  { value: '5', label: t('security.minutes', { n: 5 }) },
-                  { value: '15', label: t('security.minutes', { n: 15 }) },
-                ]}
-                value={String(prefs.lockTimeoutMin)}
-                onChange={v =>
-                  update({
-                    lockTimeoutMin: Number(v) as Prefs['lockTimeoutMin'],
-                  })
-                }
-                accessibilityLabel={t('security.lockAfter')}
-              />
+              <View style={styles.chips}>
+                {([0, 1, 5, 15] as Prefs['lockTimeoutMin'][]).map(n => (
+                  <Chip
+                    key={n}
+                    label={
+                      n === 0
+                        ? t('security.immediately')
+                        : t('security.minutes', { n })
+                    }
+                    selected={prefs.lockTimeoutMin === n}
+                    onPress={() => update({ lockTimeoutMin: n })}
+                  />
+                ))}
+              </View>
             </View>
           </>
         ) : null}
@@ -248,22 +271,51 @@ function PinFlowSheet({
       : step === 'new'
       ? t('security.createPin')
       : t('security.confirmPin');
+  const why =
+    step === 'current'
+      ? t('sec.currentWhy')
+      : step === 'new'
+      ? t('sec.pinWhy')
+      : t('sec.againWhy');
+  // Steps shown to the user: [current] → new → again (turning off has only "current").
+  const order: Step[] =
+    flow === 'enable'
+      ? ['new', 'confirm']
+      : flow === 'change'
+      ? ['current', 'new', 'confirm']
+      : ['current'];
 
   return (
-    <Sheet visible={flow !== null} onClose={onClose} title={title}>
+    <Sheet
+      visible={flow !== null}
+      onClose={onClose}
+      title={t('security.title')}
+    >
+      <StepHeader
+        step={Math.max(1, order.indexOf(step) + 1)}
+        total={order.length}
+        title={title}
+        subtitle={why}
+      />
       {step === 'new' ? (
-        <SegmentedControl
-          options={[
-            { value: '4', label: t('security.digits', { n: 4 }) },
-            { value: '6', label: t('security.digits', { n: 6 }) },
-          ]}
-          value={String(len)}
-          onChange={v => {
-            setLen(Number(v) as 4 | 6);
-            setPin('');
-          }}
-          accessibilityLabel={t('security.pinLength')}
-        />
+        <>
+          <Text style={[type.small, styles.mbSm, { color: colors.textMuted }]}>
+            {t('security.pinLength')}
+          </Text>
+          <View style={[styles.chips, styles.mbSm]}>
+            {([4, 6] as const).map(n => (
+              <Chip
+                key={n}
+                label={t('security.digits', { n })}
+                selected={len === n}
+                onPress={() => {
+                  setLen(n);
+                  setPin('');
+                }}
+              />
+            ))}
+          </View>
+        </>
       ) : null}
       <PinDots length={target} filled={pin.length} error={!!error} />
       <Text
@@ -290,5 +342,7 @@ const styles = StyleSheet.create({
   card: { paddingVertical: spacing.xs },
   timeout: { paddingVertical: spacing.md },
   mbSm: { marginBottom: spacing.sm },
+  mbL: { marginBottom: spacing.lg },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   err: { textAlign: 'center', minHeight: 18, marginBottom: spacing.md },
 });

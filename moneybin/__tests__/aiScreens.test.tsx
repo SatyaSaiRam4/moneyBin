@@ -94,7 +94,7 @@ test('Ask MoneyTrack: consent gate, ask, citations, settings', async () => {
   // citation opens the person
   await press(t, 'Open person: Sagar K · ₹2,000');
   await flush();
-  expect(allText(t)).toContain('Net outgoing is not the same as money owed.');
+  expect(allText(t)).toContain('This difference is NOT money owed.');
 
   // Settings → AI assistant
   await ReactTestRenderer.act(async () => {

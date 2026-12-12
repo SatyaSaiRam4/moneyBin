@@ -7,9 +7,11 @@ import {
   Card,
   Icon,
   ListRow,
+  BigActionButton,
+  Chip,
+  MoreOptions,
   Screen,
   SectionHeader,
-  SegmentedControl,
   Sheet,
   SwitchRow,
   TextField,
@@ -65,7 +67,75 @@ export function SettingsScreen() {
   };
 
   return (
-    <Screen title={t('settings.title')} eyebrow={t('settings.eyebrow')}>
+    <Screen
+      title={t('settings.title')}
+      subtitle={t('set.sub')}
+      guide={{
+        key: 'settings',
+        steps: [
+          { glyph: '🔤', text: t('set.guide.1') },
+          { glyph: '🙈', text: t('set.guide.2') },
+          { glyph: '🔒', text: t('set.guide.3') },
+        ],
+      }}
+    >
+      <BigActionButton
+        glyph="🔤"
+        label={t('set.lang.big')}
+        hint={t('set.lang.hint', {
+          lang: LANGUAGES.find(l => l.code === prefs.language)?.native ?? '',
+        })}
+        onPress={() => setSheet('language')}
+        testID="settings-language"
+      />
+
+      <SectionHeader title={t('set.easy')} />
+      <Card style={styles.prefCard}>
+        <View style={styles.themeRow}>
+          <Text
+            style={[
+              type.body,
+              { color: colors.text, marginBottom: spacing.sm },
+            ]}
+          >
+            {t('settings.theme')}
+          </Text>
+          <View style={styles.chips}>
+            <Chip
+              label={t('settings.themeNoir')}
+              selected={prefs.theme === 'dark'}
+              onPress={() => update({ theme: 'dark' })}
+            />
+            <Chip
+              label={t('settings.themeIvory')}
+              selected={prefs.theme === 'light'}
+              onPress={() => update({ theme: 'light' })}
+            />
+          </View>
+        </View>
+        <SwitchRow
+          title={t('settings.privacyMode')}
+          subtitle={t('settings.privacyModeSub')}
+          value={prefs.privacyMode}
+          onValueChange={v => update({ privacyMode: v })}
+        />
+        <ListRow
+          title={t('security.title')}
+          subtitle={
+            prefs.appLock ? t('settings.lockOnSub') : t('settings.lockOffSub')
+          }
+          chevron
+          onPress={() => nav.push('Security')}
+        />
+        <ListRow
+          title={t('settings.notifQuiet')}
+          chevron
+          onPress={() => nav.push('NotificationSettings')}
+          divider={false}
+        />
+      </Card>
+
+      <SectionHeader title={t('settings.account')} />
       <Card
         variant="gold"
         style={styles.profile}
@@ -102,30 +172,26 @@ export function SettingsScreen() {
         </View>
         <Icon name="chevronRight" size={14} color={colors.textMuted} />
       </Card>
-
       {!demo ? (
-        <>
-          <SectionHeader title={t('settings.account')} />
-          <Card padded={false} style={styles.listCard}>
-            <ListRow
-              title={t('settings.accountSignIn')}
-              subtitle={
-                user
-                  ? `${user.providers
-                      .map(p =>
-                        p === 'google'
-                          ? t('account.providerGoogle')
-                          : t('account.providerPassword'),
-                      )
-                      .join(' · ')}`
-                  : t('settings.accountSub')
-              }
-              chevron
-              onPress={() => nav.push('Account')}
-              divider={false}
-            />
-          </Card>
-        </>
+        <Card padded={false} style={[styles.listCard, styles.mtSm]}>
+          <ListRow
+            title={t('settings.accountSignIn')}
+            subtitle={
+              user
+                ? `${user.providers
+                    .map(p =>
+                      p === 'google'
+                        ? t('account.providerGoogle')
+                        : t('account.providerPassword'),
+                    )
+                    .join(' · ')}`
+                : t('settings.accountSub')
+            }
+            chevron
+            onPress={() => nav.push('Account')}
+            divider={false}
+          />
+        </Card>
       ) : null}
 
       <SectionHeader title={t('settings.paymentCapture')} />
@@ -179,95 +245,6 @@ export function SettingsScreen() {
         />
       </Card>
 
-      <SectionHeader title={t('settings.preferences')} />
-      <Card style={styles.prefCard}>
-        <ListRow
-          title={t('settings.language')}
-          subtitle={LANGUAGES.find(l => l.code === prefs.language)?.native}
-          chevron
-          onPress={() => setSheet('language')}
-        />
-        <View style={styles.themeRow}>
-          <Text
-            style={[
-              type.body,
-              { color: colors.text, marginBottom: spacing.sm },
-            ]}
-          >
-            {t('settings.theme')}
-          </Text>
-          <SegmentedControl
-            options={[
-              { value: 'dark', label: t('settings.themeNoir') },
-              { value: 'light', label: t('settings.themeIvory') },
-            ]}
-            value={prefs.theme}
-            onChange={v => update({ theme: v })}
-            accessibilityLabel={t('settings.theme')}
-          />
-        </View>
-        <SwitchRow
-          title={t('settings.privacyMode')}
-          subtitle={t('settings.privacyModeSub')}
-          value={prefs.privacyMode}
-          onValueChange={v => update({ privacyMode: v })}
-        />
-        <ListRow
-          title={t('security.title')}
-          subtitle={
-            prefs.appLock ? t('settings.lockOnSub') : t('settings.lockOffSub')
-          }
-          chevron
-          onPress={() => nav.push('Security')}
-        />
-        <ListRow
-          title={t('settings.notifQuiet')}
-          chevron
-          onPress={() => nav.push('NotificationSettings')}
-          divider={false}
-        />
-      </Card>
-
-      <SectionHeader title={t('settings.privacyData')} />
-      <Card padded={false} style={styles.listCard}>
-        <ListRow
-          title="AI assistant"
-          subtitle="Ask MoneyTrack · consent, what's shared, clear history"
-          chevron
-          onPress={() => nav.push('AiSettings')}
-        />
-        <ListRow
-          title={t('consents.title')}
-          subtitle={t('settings.consentsSub')}
-          chevron
-          onPress={() => nav.push('Consents')}
-        />
-        <ListRow
-          title={exporting ? t('settings.exporting') : t('settings.export')}
-          subtitle={t('settings.upiMasked')}
-          onPress={exporting ? undefined : exportAll}
-          chevron
-        />
-        <ListRow
-          title={t('vault.title')}
-          subtitle={t('vault.settingsSub')}
-          chevron
-          onPress={() => nav.push('Vault')}
-        />
-        <ListRow
-          title="Your data"
-          subtitle="Export everything, restore, deletion status"
-          chevron
-          onPress={() => nav.push('DataPrivacy')}
-        />
-        <ListRow
-          title={t('settings.deleteAccount')}
-          danger
-          onPress={() => nav.push('DataPrivacy')}
-          divider={false}
-        />
-      </Card>
-
       <SectionHeader title={t('settings.help')} />
       <Card padded={false} style={styles.listCard}>
         <ListRow
@@ -284,21 +261,65 @@ export function SettingsScreen() {
           title={t('settings.sendFeedback')}
           chevron
           onPress={() => nav.push('Help', { type: 'feedback' })}
-        />
-        <ListRow
-          title={t('settings.about')}
-          subtitle={t('about.version', { v: APP_VERSION })}
-          chevron
-          onPress={() => nav.push('About')}
           divider={false}
         />
       </Card>
 
-      <Button
+      <MoreOptions label={t('set.more')} testID="settings-more">
+        <SectionHeader title={t('settings.privacyData')} />
+        <Card padded={false} style={styles.listCard}>
+          <ListRow
+            title={t('set.ai')}
+            subtitle={t('set.aiSub')}
+            chevron
+            onPress={() => nav.push('AiSettings')}
+          />
+          <ListRow
+            title={t('consents.title')}
+            subtitle={t('settings.consentsSub')}
+            chevron
+            onPress={() => nav.push('Consents')}
+          />
+          <ListRow
+            title={exporting ? t('settings.exporting') : t('settings.export')}
+            subtitle={t('settings.upiMasked')}
+            onPress={exporting ? undefined : exportAll}
+            chevron
+          />
+          <ListRow
+            title={t('vault.title')}
+            subtitle={t('vault.settingsSub')}
+            chevron
+            onPress={() => nav.push('Vault')}
+          />
+          <ListRow
+            title={t('set.yourData')}
+            subtitle={t('set.yourDataSub')}
+            chevron
+            onPress={() => nav.push('DataPrivacy')}
+          />
+          <ListRow
+            title={t('settings.about')}
+            subtitle={t('about.version', { v: APP_VERSION })}
+            chevron
+            onPress={() => nav.push('About')}
+          />
+          <ListRow
+            title={t('settings.deleteAccount')}
+            danger
+            onPress={() => nav.push('DataPrivacy')}
+            divider={false}
+          />
+        </Card>
+      </MoreOptions>
+
+      <BigActionButton
+        glyph="🚪"
         label={demo ? t('account.leaveDemo') : t('account.signOut')}
-        variant="outline"
+        variant="secondary"
         onPress={() => setSheet('signout')}
         style={styles.mtL}
+        testID="settings-signout"
       />
 
       <Sheet
@@ -408,4 +429,6 @@ const styles = StyleSheet.create({
   listCard: { paddingHorizontal: spacing.lg },
   prefCard: { paddingVertical: spacing.xs },
   themeRow: { paddingVertical: spacing.md },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  mtSm: { marginTop: spacing.sm },
 });

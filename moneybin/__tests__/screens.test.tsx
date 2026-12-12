@@ -115,7 +115,7 @@ test.each(['light', 'dark'] as const)(
     }
     const text = allText(tree!);
     expect(text).toContain('This difference is NOT money owed.');
-    expect(text).toContain('Help center');
+    expect(text).toContain('Help and questions');
     expect(text).not.toContain("Couldn't load this");
 
     // add payment flow opens

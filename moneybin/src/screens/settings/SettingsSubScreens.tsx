@@ -11,14 +11,18 @@ import {
   Badge,
   Button,
   Card,
-  EmptyState,
   InfoNote,
   ListRow,
+  BigActionButton,
+  Chip,
+  PlainEmptyState,
   QueryView,
   Screen,
   SectionHeader,
-  SegmentedControl,
   Sheet,
+  StepButtons,
+  StepHeader,
+  SuccessPanel,
   SwitchRow,
   TextField,
 } from '../../components';
@@ -38,77 +42,98 @@ import { formatDateTime } from '../../utils/date';
 import { paiseToInput, parseRupeesToPaise } from '../../utils/money';
 import { useCaptureStatus } from '../shared/hooks';
 import { ConfirmSheet } from '../shared/Pickers';
+import { useMoneyText } from '../insights/widgets';
 
 // ---------------- Accounts ----------------
 
-const ACCOUNT_TYPES: { value: AccountType; label: StringKey }[] = [
-  { value: 'bank', label: 'accounts.type.bank' },
-  { value: 'wallet', label: 'accounts.type.wallet' },
-  { value: 'cash', label: 'accounts.type.cash' },
-  { value: 'credit_card', label: 'accounts.type.card' },
+const ACCOUNT_TYPES: {
+  value: AccountType;
+  label: StringKey;
+  kind: StringKey;
+}[] = [
+  { value: 'bank', label: 'accounts.type.bank', kind: 'acc.kind.bank' },
+  { value: 'wallet', label: 'accounts.type.wallet', kind: 'acc.kind.wallet' },
+  { value: 'cash', label: 'accounts.type.cash', kind: 'acc.kind.cash' },
+  { value: 'credit_card', label: 'accounts.type.card', kind: 'acc.kind.card' },
 ];
 
 export function AccountsScreen() {
   const nav = useNav();
   const { t } = usePrefs();
+  const { colors } = useTheme();
   const accounts = useQuery(api => api.listAccounts(), []);
   const [editing, setEditing] = useState<Account | 'new' | null>(null);
   return (
     <Screen
       back
       title={t('accounts.title')}
-      eyebrow={t('accounts.eyebrow')}
+      subtitle={t('acc.sub')}
+      guide={{
+        key: 'accounts',
+        steps: [
+          { glyph: '➕', text: t('acc.guide.1') },
+          { glyph: '✏️', text: t('acc.guide.2') },
+          { glyph: '👆', text: t('acc.guide.3') },
+        ],
+      }}
       refreshing={accounts.refreshing}
       onRefresh={accounts.refetch}
-      right={
-        <Button
-          label={t('common.add')}
-          size="sm"
-          variant="outline"
-          icon="plus"
-          onPress={() => setEditing('new')}
-        />
-      }
     >
+      <BigActionButton
+        glyph="➕"
+        label={t('accounts.add')}
+        onPress={() => setEditing('new')}
+        testID="accounts-add"
+      />
       <QueryView query={accounts}>
         {list =>
           list.length === 0 ? (
-            <EmptyState
+            <PlainEmptyState
+              glyph="🏦"
               title={t('accounts.none')}
               body={t('accounts.noneBody')}
               actionLabel={t('accounts.add')}
+              actionGlyph="➕"
               onAction={() => setEditing('new')}
+              testID="accounts-empty"
             />
           ) : (
-            <Card padded={false} style={styles.listCard}>
-              {list.map((a, i) => (
-                <ListRow
-                  key={a.id}
-                  title={a.label}
-                  subtitle={[
-                    (() => {
-                      const at = ACCOUNT_TYPES.find(x => x.value === a.type);
-                      return at ? t(at.label) : null;
-                    })(),
-                    a.masked_number,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                  right={
-                    <AmountText
-                      paise={a.opening_balance_paise}
-                      size="sm"
-                      muted
-                    />
-                  }
-                  chevron
-                  onPress={() => nav.push('AccountDetail', { id: a.id })}
-                  onLongPress={() => setEditing(a)}
-                  accessibilityLabel={`${a.label}. Open balance history. Long press to edit.`}
-                  divider={i < list.length - 1}
-                />
-              ))}
-            </Card>
+            <>
+              <Text
+                style={[type.small, styles.mtL, { color: colors.textMuted }]}
+              >
+                {t('acc.holdHint')}
+              </Text>
+              <Card padded={false} style={[styles.listCard, styles.mtSm]}>
+                {list.map((a, i) => (
+                  <ListRow
+                    key={a.id}
+                    title={a.label}
+                    subtitle={[
+                      (() => {
+                        const at = ACCOUNT_TYPES.find(x => x.value === a.type);
+                        return at ? t(at.label) : null;
+                      })(),
+                      a.masked_number,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                    right={
+                      <AmountText
+                        paise={a.opening_balance_paise}
+                        size="sm"
+                        muted
+                      />
+                    }
+                    chevron
+                    onPress={() => nav.push('AccountDetail', { id: a.id })}
+                    onLongPress={() => setEditing(a)}
+                    accessibilityLabel={t('acc.rowA11y', { name: a.label })}
+                    divider={i < list.length - 1}
+                  />
+                ))}
+              </Card>
+            </>
           )
         }
       </QueryView>
@@ -117,6 +142,33 @@ export function AccountsScreen() {
   );
 }
 
+const A_TOTAL = 5;
+
+function CheckRow({
+  label,
+  value,
+  onPress,
+  last,
+}: {
+  label: string;
+  value: string;
+  onPress: () => void;
+  last?: boolean;
+}) {
+  const { t } = usePrefs();
+  return (
+    <ListRow
+      title={value}
+      subtitle={label}
+      chevron
+      divider={!last}
+      onPress={onPress}
+      accessibilityLabel={t('acc.rowA11yCheck', { label, value })}
+    />
+  );
+}
+
+/** Add / change an account, one question at a time: kind → name → last 4 → start money → check. */
 export function AccountSheet({
   item,
   onClose,
@@ -126,12 +178,16 @@ export function AccountSheet({
 }) {
   const mutate = useMutate();
   const { t } = usePrefs();
+  const money = useMoneyText();
   const existing = item && item !== 'new' ? item : null;
+  const [step, setStep] = useState(0);
   const [label, setLabel] = useState('');
   const [kind, setKind] = useState<AccountType>('bank');
   const [masked, setMasked] = useState('');
   const [opening, setOpening] = useState('');
   const [confirmDel, setConfirmDel] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [done, setDone] = useState(false);
   const [lastItem, setLastItem] = useState<typeof item>(null);
   if (item !== lastItem) {
     setLastItem(item);
@@ -139,75 +195,190 @@ export function AccountSheet({
     setKind(existing?.type ?? 'bank');
     setMasked(existing?.masked_number ?? '');
     setOpening(existing ? paiseToInput(existing.opening_balance_paise) : '');
+    setStep(existing ? A_TOTAL - 1 : 0);
+    setDone(false);
   }
   const ob = opening.trim() ? parseRupeesToPaise(opening) : 0;
+  const valid = !!label.trim() && ob !== null;
+  const kindRow = ACCOUNT_TYPES.find(o => o.value === kind)!;
+
+  const save = async () => {
+    const body = {
+      type: kind,
+      label: label.trim(),
+      masked_number: masked.trim() || null,
+      opening_balance_paise: ob ?? 0,
+    };
+    setSaving(true);
+    const r = await mutate(
+      api =>
+        existing ? api.updateAccount(existing.id, body) : api.createAccount(body),
+      { success: t('accounts.saved') },
+    );
+    setSaving(false);
+    if (r) {
+      setDone(true);
+    }
+  };
+
+  const canNext = [true, !!label.trim(), true, ob !== null][step];
+  const back =
+    step > 0 && !(existing && step === A_TOTAL - 1)
+      ? () => setStep(step - 1)
+      : undefined;
+  const footer = done ? undefined : step < A_TOTAL - 1 ? (
+    <StepButtons
+      onBack={back}
+      onNext={() => setStep(step + 1)}
+      nextDisabled={!canNext}
+      nextTestID="account-next"
+    />
+  ) : (
+    <StepButtons
+      onBack={back}
+      onNext={save}
+      nextLabel={t('acc.save')}
+      nextGlyph="✓"
+      nextLoading={saving}
+      nextDisabled={!valid}
+      nextTestID="account-save"
+    />
+  );
+
   return (
     <Sheet
       visible={!!item}
       onClose={onClose}
       title={existing ? t('accounts.edit') : t('accounts.add')}
+      footer={footer}
     >
-      <SegmentedControl
-        options={ACCOUNT_TYPES.map(o => ({
-          value: o.value,
-          label: t(o.label),
-        }))}
-        value={kind}
-        onChange={setKind}
-      />
-      <TextField
-        label={t('accounts.name')}
-        value={label}
-        onChangeText={setLabel}
-        placeholder={t('accounts.namePh')}
-        style={styles.mtL}
-      />
-      <TextField
-        label={t('accounts.last4')}
-        value={masked}
-        onChangeText={setMasked}
-        placeholder="XX1234"
-        maxLength={8}
-        hint={t('accounts.last4Hint')}
-      />
-      <TextField
-        label={t('accounts.opening')}
-        value={opening}
-        onChangeText={setOpening}
-        keyboardType="decimal-pad"
-        prefix="₹"
-        error={ob === null ? t('accounts.invalidAmount') : null}
-      />
-      <Button
-        label={existing ? t('common.save') : t('accounts.add')}
-        disabled={!label.trim() || ob === null}
-        onPress={async () => {
-          const body = {
-            type: kind,
-            label: label.trim(),
-            masked_number: masked.trim() || null,
-            opening_balance_paise: ob ?? 0,
-          };
-          const r = await mutate(
-            api =>
-              existing
-                ? api.updateAccount(existing.id, body)
-                : api.createAccount(body),
-            { success: t('accounts.saved') },
-          );
-          if (r) {
-            onClose();
-          }
-        }}
-      />
-      {existing ? (
-        <Button
-          label={t('accounts.delete')}
-          variant="danger"
-          style={styles.mtSm}
-          onPress={() => setConfirmDel(true)}
-        />
-      ) : null}
+      {done ? (
+        <SuccessPanel
+          title={t('acc.savedTitle')}
+          sentence={t('acc.savedSentence', { name: label.trim() })}
+        >
+          <BigActionButton
+            label={t('common.done')}
+            onPress={onClose}
+            testID="account-done"
+          />
+        </SuccessPanel>
+      ) : step === 0 ? (
+        <>
+          <StepHeader
+            step={1}
+            total={A_TOTAL}
+            title={t('acc.q.kind')}
+            subtitle={t('acc.q.kindHint')}
+          />
+          {ACCOUNT_TYPES.map((o, i) => (
+            <BigActionButton
+              key={o.value}
+              label={t(o.kind)}
+              variant={kind === o.value ? 'primary' : 'secondary'}
+              onPress={() => {
+                setKind(o.value);
+                setStep(1);
+              }}
+              testID={`account-kind-${o.value}`}
+              style={i ? styles.mtSm : undefined}
+            />
+          ))}
+        </>
+      ) : step === 1 ? (
+        <>
+          <StepHeader
+            step={2}
+            total={A_TOTAL}
+            title={t('acc.q.name')}
+            subtitle={t('acc.q.nameHint')}
+          />
+          <TextField
+            label={t('accounts.name')}
+            value={label}
+            onChangeText={setLabel}
+            placeholder={t('accounts.namePh')}
+            testID="account-name-field"
+          />
+        </>
+      ) : step === 2 ? (
+        <>
+          <StepHeader
+            step={3}
+            total={A_TOTAL}
+            title={t('acc.q.last4')}
+            subtitle={t('acc.q.last4Hint')}
+          />
+          <TextField
+            label={t('accounts.last4')}
+            value={masked}
+            onChangeText={setMasked}
+            placeholder="XX1234"
+            maxLength={8}
+            hint={t('accounts.last4Hint')}
+            testID="account-last4"
+          />
+        </>
+      ) : step === 3 ? (
+        <>
+          <StepHeader
+            step={4}
+            total={A_TOTAL}
+            title={t('acc.q.opening')}
+            subtitle={t('acc.q.openingHint')}
+          />
+          <TextField
+            label={t('accounts.opening')}
+            value={opening}
+            onChangeText={setOpening}
+            keyboardType="decimal-pad"
+            prefix="₹"
+            error={ob === null ? t('accounts.invalidAmount') : null}
+            testID="account-opening"
+          />
+        </>
+      ) : (
+        <>
+          <StepHeader
+            step={5}
+            total={A_TOTAL}
+            title={t('acc.q.check')}
+            subtitle={t('acc.q.checkHint')}
+          />
+          <Card padded={false} style={styles.listCard}>
+            <CheckRow
+              label={t('acc.kv.kind')}
+              value={t(kindRow.kind)}
+              onPress={() => setStep(0)}
+            />
+            <CheckRow
+              label={t('acc.kv.name')}
+              value={label.trim() || t('acc.notGiven')}
+              onPress={() => setStep(1)}
+            />
+            <CheckRow
+              label={t('acc.kv.last4')}
+              value={masked.trim() || t('acc.notGiven')}
+              onPress={() => setStep(2)}
+            />
+            <CheckRow
+              label={t('acc.kv.opening')}
+              value={opening.trim() ? money(ob ?? 0) : t('acc.notGiven')}
+              onPress={() => setStep(3)}
+              last
+            />
+          </Card>
+          {existing ? (
+            <Button
+              label={t('accounts.delete')}
+              variant="danger"
+              style={styles.mtL}
+              onPress={() => setConfirmDel(true)}
+              testID="account-delete"
+            />
+          ) : null}
+        </>
+      )}
       <ConfirmSheet
         visible={confirmDel}
         danger
@@ -240,21 +411,27 @@ export function CategoriesScreen() {
     <Screen
       back
       title={t('categories.title')}
+      subtitle={t('cat.sub')}
+      guide={{
+        key: 'categories',
+        steps: [
+          { glyph: '🏷️', text: t('cat.guide.1') },
+          { glyph: '➕', text: t('cat.guide.2') },
+          { glyph: '⭐', text: t('cat.guide.3') },
+        ],
+      }}
       refreshing={cats.refreshing}
       onRefresh={cats.refetch}
-      right={
-        <Button
-          label={t('common.add')}
-          size="sm"
-          variant="outline"
-          icon="plus"
-          onPress={() => setAdding(true)}
-        />
-      }
     >
+      <BigActionButton
+        glyph="➕"
+        label={t('categories.add')}
+        onPress={() => setAdding(true)}
+        testID="categories-add"
+      />
       <QueryView query={cats}>
         {list => (
-          <Card padded={false} style={styles.listCard}>
+          <Card padded={false} style={[styles.listCard, styles.mtL]}>
             {list.map((c, i) => (
               <ListRow
                 key={c.id}
@@ -286,15 +463,17 @@ export function CategoriesScreen() {
         title={t('categories.new')}
       >
         <TextField
-          label={t('accounts.name')}
+          label={t('cat.nameLabel')}
           value={name}
           onChangeText={setName}
           placeholder={t('categories.namePh')}
           autoCapitalize="words"
+          testID="category-name"
         />
-        <Button
+        <BigActionButton
+          glyph="✓"
           label={t('categories.add')}
-          disabled={!name.trim()}
+          testID="category-save"
           onPress={async () => {
             const r = await mutate(
               api =>
@@ -345,7 +524,15 @@ export function NotificationSettingsScreen() {
     <Screen
       back
       title={t('notifSettings.title')}
-      eyebrow={t('notifSettings.eyebrow')}
+      subtitle={t('notif.sub')}
+      guide={{
+        key: 'notifications',
+        steps: [
+          { glyph: '📩', text: t('notif.guide.1') },
+          { glyph: '🔔', text: t('notif.guide.2') },
+          { glyph: '🌙', text: t('notif.guide.3') },
+        ],
+      }}
     >
       <Card variant={capture.status === 'granted' ? 'gold' : 'default'}>
         <Badge
@@ -372,15 +559,17 @@ export function NotificationSettingsScreen() {
           </Text>
         ) : null}
         {capture.status !== 'unsupported' ? (
-          <Button
+          <BigActionButton
+            glyph={capture.status === 'granted' ? '⚙️' : '📩'}
             label={
               capture.status === 'granted'
                 ? t('notifSettings.openAccess')
                 : t('notifSettings.allowAccess')
             }
-            variant={capture.status === 'granted' ? 'outline' : 'primary'}
+            variant={capture.status === 'granted' ? 'secondary' : 'primary'}
             onPress={openSettings}
             style={styles.mtL}
+            testID="notif-capture"
           />
         ) : null}
       </Card>
@@ -429,7 +618,7 @@ export function NotificationSettingsScreen() {
             onChangeText={v => setQh({ ...qh, start: v })}
             placeholder="22:00"
             style={styles.flex}
-            error={valid(qh.start) ? null : 'HH:MM'}
+            error={valid(qh.start) ? null : t('notif.badTime')}
             keyboardType="numbers-and-punctuation"
           />
           <View style={styles.gap} />
@@ -439,13 +628,13 @@ export function NotificationSettingsScreen() {
             onChangeText={v => setQh({ ...qh, end: v })}
             placeholder="07:00"
             style={styles.flex}
-            error={valid(qh.end) ? null : 'HH:MM'}
+            error={valid(qh.end) ? null : t('notif.badTime')}
             keyboardType="numbers-and-punctuation"
           />
         </View>
         <Button
           label={t('notifSettings.saveQuiet')}
-          size="sm"
+          testID="notif-quiet-save"
           disabled={!valid(qh.start) || !valid(qh.end)}
           onPress={() => {
             update({ quietHours: qh });
@@ -526,11 +715,24 @@ export function ConsentsScreen() {
   const consents = useQuery(api => api.listConsents(), []);
   const mutate = useMutate();
   const { colors } = useTheme();
+  const [stopping, setStopping] = useState<ConsentScope | null>(null);
+  const setConsent = (scope: ConsentScope, granted: boolean) =>
+    mutate(api => api.setConsent({ scope, granted, version: '1' }), {
+      success: granted ? t('consents.given') : t('consents.withdrawn'),
+    });
   return (
     <Screen
       back
       title={t('consents.title')}
-      eyebrow={t('consents.eyebrow')}
+      subtitle={t('cons.sub')}
+      guide={{
+        key: 'consents',
+        steps: [
+          { glyph: '🔘', text: t('cons.guide.1') },
+          { glyph: '✋', text: t('cons.guide.2') },
+          { glyph: '↩️', text: t('cons.guide.3') },
+        ],
+      }}
       refreshing={consents.refreshing}
       onRefresh={consents.refetch}
     >
@@ -552,15 +754,7 @@ export function ConsentsScreen() {
                     }`}
                     value={!!c?.granted}
                     onValueChange={v =>
-                      mutate(
-                        api =>
-                          api.setConsent({ scope, granted: v, version: '1' }),
-                        {
-                          success: v
-                            ? t('consents.given')
-                            : t('consents.withdrawn'),
-                        },
-                      )
+                      v ? setConsent(scope, true) : setStopping(scope)
                     }
                   />
                 </View>
@@ -572,6 +766,22 @@ export function ConsentsScreen() {
       <Text style={[type.caption, styles.mtL, { color: colors.textFaint }]}>
         {t('consents.footer')}
       </Text>
+      <ConfirmSheet
+        visible={!!stopping}
+        onClose={() => setStopping(null)}
+        title={t('cons.offQ')}
+        body={t('cons.offBody', {
+          name: stopping ? t(CONSENT_COPY[stopping].title) : '',
+        })}
+        confirmLabel={t('cons.offYes')}
+        onConfirm={() => {
+          const scope = stopping;
+          setStopping(null);
+          if (scope) {
+            setConsent(scope, false);
+          }
+        }}
+      />
     </Screen>
   );
 }
@@ -582,6 +792,13 @@ const FAQ: { q: StringKey; a: StringKey }[] = [1, 2, 3, 4, 5].map(n => ({
   q: `help.faq${n}.q` as StringKey,
   a: `help.faq${n}.a` as StringKey,
 }));
+
+const HELP_TYPES: { value: SupportType; label: StringKey }[] = [
+  { value: 'missing_payment', label: 'help.type.missing' },
+  { value: 'bug', label: 'help.type.bug' },
+  { value: 'feedback', label: 'help.type.feedback' },
+  { value: 'other', label: 'help.type.other' },
+];
 
 export function HelpScreen({ params }: ScreenProps<'Help'>) {
   const { colors } = useTheme();
@@ -599,7 +816,20 @@ export function HelpScreen({ params }: ScreenProps<'Help'>) {
       ? t('help.bugPh')
       : t('help.feedbackPh');
   return (
-    <Screen back title={t('help.title')} eyebrow={t('help.eyebrow')}>
+    <Screen
+      back
+      title={t('help.title')}
+      subtitle={t('help.sub')}
+      guide={{
+        key: 'help',
+        steps: [
+          { glyph: '❓', text: t('help.guide.1') },
+          { glyph: '✉️', text: t('help.guide.2') },
+          { glyph: '📤', text: t('help.guide.3') },
+        ],
+      }}
+    >
+      <SectionHeader title={t('help.faqTitle')} />
       {FAQ.map((f, i) => (
         <Card
           key={f.q}
@@ -610,6 +840,7 @@ export function HelpScreen({ params }: ScreenProps<'Help'>) {
           }`}
         >
           <Text style={[type.bodyStrong, { color: colors.text }]}>
+            {open === i ? '▾ ' : '▸ '}
             {t(f.q)}
           </Text>
           {open === i ? (
@@ -624,42 +855,43 @@ export function HelpScreen({ params }: ScreenProps<'Help'>) {
 
       <SectionHeader title={t('help.contact')} />
       {sent ? (
-        <Card variant="gold">
-          <Text style={[type.heading, { color: colors.text }]}>
-            {t('help.sent')}
-          </Text>
-          <Text style={[type.small, styles.mtSm, { color: colors.textMuted }]}>
-            {t('help.sentBody')}
-          </Text>
-          <Button
+        <SuccessPanel title={t('help.sent')} sentence={t('help.sentBody')}>
+          <BigActionButton
+            glyph="➕"
             label={t('help.addPayment')}
-            variant="outline"
-            style={styles.mtL}
             onPress={() => nav.openAddPayment()}
+            testID="help-add-payment"
           />
-          <Button
+          <BigActionButton
+            glyph="✉️"
             label={t('help.sendAnother')}
-            variant="ghost"
+            variant="secondary"
+            style={styles.mtSm}
             onPress={() => {
               setSent(false);
               setMessage('');
             }}
+            testID="help-send-another"
           />
-        </Card>
+        </SuccessPanel>
       ) : (
         <Card>
-          <SegmentedControl
-            options={[
-              { value: 'missing_payment', label: t('help.type.missing') },
-              { value: 'bug', label: t('help.type.bug') },
-              { value: 'feedback', label: t('help.type.feedback') },
-              { value: 'other', label: t('help.type.other') },
-            ]}
-            value={kind}
-            onChange={setKind}
-            accessibilityLabel={t('help.messageType')}
-          />
+          <Text style={[type.bodyStrong, styles.mbSm, { color: colors.text }]}>
+            {t('help.messageType')}
+          </Text>
+          <View style={styles.chips}>
+            {HELP_TYPES.map(o => (
+              <Chip
+                key={o.value}
+                label={t(o.label)}
+                selected={kind === o.value}
+                onPress={() => setKind(o.value)}
+              />
+            ))}
+          </View>
           <TextField
+            label={t('help.msgLabel')}
+            testID="help-message"
             value={message}
             onChangeText={setMessage}
             placeholder={placeholder}
@@ -667,8 +899,10 @@ export function HelpScreen({ params }: ScreenProps<'Help'>) {
             style={styles.mtL}
           />
           <InfoNote text={t('help.noSecrets')} />
-          <Button
+          <BigActionButton
+            glyph="📤"
             label={t('help.send')}
+            testID="help-send"
             disabled={message.trim().length < 5}
             onPress={async () => {
               const r = await mutate(api =>
@@ -692,7 +926,19 @@ export function AboutScreen() {
   const { t } = usePrefs();
   const { session } = useSession();
   return (
-    <Screen back title={t('about.title')}>
+    <Screen
+      back
+      title={t('about.title')}
+      subtitle={t('about.sub')}
+      guide={{
+        key: 'about',
+        steps: [
+          { glyph: '🔢', text: t('about.guide.1') },
+          { glyph: '👤', text: t('about.guide.2') },
+          { glyph: '⚙️', text: t('about.guide.3') },
+        ],
+      }}
+    >
       <Card variant="gold" style={styles.center}>
         <Text style={[type.display, { color: colors.gold }]}>MoneyTrack</Text>
         <Text style={[type.small, styles.mtSm, { color: colors.textMuted }]}>
@@ -735,5 +981,6 @@ const styles = StyleSheet.create({
   mtSm: { marginTop: spacing.sm },
   mtL: { marginTop: spacing.lg },
   mbSm: { marginBottom: spacing.sm },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   center: { alignItems: 'center', paddingVertical: spacing.xxxl },
 });

@@ -474,8 +474,8 @@ describe('account screen', () => {
     });
     const t = text(tree);
     expect(t).toContain('asha@example.com');
-    expect(t).toContain('✓ Email verified');
-    expect(t).toContain('Email & password');
+    expect(t).toContain('✓ Email checked');
+    expect(t).toContain('Email and password');
     expect(t).toContain('Google');
     expect(t).toContain('Change password');
 
