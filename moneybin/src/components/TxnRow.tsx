@@ -3,7 +3,8 @@ import { StyleSheet, Text, View } from 'react-native';
 import type { Transaction } from '../api/types';
 import { spacing, type, useTheme } from '../theme';
 import { formatTime } from '../utils/date';
-import { APP_LABELS, KIND_LABELS, txnTitle } from '../utils/labels';
+import { useT } from '../state/PrefsContext';
+import { APP_LABELS, txnTitle } from '../utils/labels';
 import { AmountText } from './AmountText';
 import { Avatar } from './Avatar';
 import { Badge } from './Badges';
@@ -19,8 +20,9 @@ export function TxnRow({
   showDate?: string;
 }) {
   const { colors } = useTheme();
+  const tr = useT();
   const title = txnTitle(t);
-  const purpose = t.note || t.category_name || KIND_LABELS[t.kind];
+  const purpose = t.note || t.category_name || tr(`ui.kind.${t.kind}`);
   const meta = [
     showDate ?? formatTime(t.occurred_at),
     t.app_source ? APP_LABELS[t.app_source] : null,
@@ -34,9 +36,10 @@ export function TxnRow({
       left={<Avatar name={title} size={42} muted={!t.person_id} />}
       title={title}
       subtitle={`${purpose} · ${meta}`}
-      accessibilityLabel={`${
-        t.direction === 'in' ? 'Received from' : 'Sent to'
-      } ${title}, ${purpose}, status ${t.status}`}
+      accessibilityLabel={tr(
+        t.direction === 'in' ? 'ui.txnA11yIn' : 'ui.txnA11yOut',
+        { name: title, purpose, status: tr(`ui.status.${t.status}`) },
+      )}
       right={
         <View style={styles.right}>
           <AmountText
@@ -47,18 +50,18 @@ export function TxnRow({
             strike={t.status === 'failed'}
           />
           <Text style={[type.caption, { color: colors.textFaint }]}>
-            {t.direction === 'in' ? 'Received' : 'Sent'}
+            {t.direction === 'in' ? tr('ui.received') : tr('ui.sent')}
           </Text>
           {t.status !== 'success' ? (
             <View style={styles.badge}>
               <Badge
-                label={t.status === 'pending' ? 'Pending' : t.status}
+                label={tr(`ui.status.${t.status}`)}
                 tone={t.status === 'pending' ? 'warning' : 'neutral'}
               />
             </View>
           ) : t.needs_review ? (
             <View style={styles.badge}>
-              <Badge label="Review" tone="gold" />
+              <Badge label={tr('ui.review')} tone="gold" />
             </View>
           ) : null}
         </View>

@@ -37,7 +37,7 @@ export function ListRow({
       <View style={styles.mid}>
         <Text
           style={[styles.title, danger && { color: colors.moneyOut }]}
-          numberOfLines={1}
+          numberOfLines={2}
         >
           {title}
         </Text>

@@ -54,6 +54,7 @@ export function Onboarding({
   const styles = useStyles(makeStyles);
   const insets = useSafeAreaInsets();
   const { session } = useSession();
+  const { t } = usePrefs();
   const [step, setStep] = useState<Step>(initialStep);
   const anim = useRef(new Animated.Value(1)).current;
 
@@ -88,7 +89,7 @@ export function Onboarding({
           <Pressable
             onPress={back}
             accessibilityRole="button"
-            accessibilityLabel="Back"
+            accessibilityLabel={t('common.back')}
             style={styles.backBtn}
           >
             <Icon name="chevronLeft" size={18} />
@@ -98,7 +99,10 @@ export function Onboarding({
         )}
         <View
           style={styles.progress}
-          accessibilityLabel={`Step ${idx + 1} of ${ORDER.length}`}
+          accessibilityLabel={t('onb.step', {
+            n: idx + 1,
+            total: ORDER.length,
+          })}
         >
           {ORDER.map((s, i) => (
             <View key={s} style={[styles.pDot, i <= idx && styles.pDotOn]} />
@@ -193,7 +197,9 @@ function Language({ onNext }: { onNext: () => void }) {
             variant={sel ? 'gold' : 'default'}
             style={styles.langCard}
             onPress={() => update({ language: l.code })}
-            accessibilityLabel={`${l.label}${sel ? ', selected' : ''}`}
+            accessibilityLabel={`${l.label}${
+              sel ? `, ${t('onb.selected')}` : ''
+            }`}
           >
             <View style={styles.flex}>
               <Text style={[type.heading, { color: colors.text }]}>
@@ -223,16 +229,12 @@ function Privacy({ onNext }: { onNext: () => void }) {
   const styles = useStyles(makeStyles);
   const { t } = usePrefs();
   const { colors } = useTheme();
-  const yes = [
-    'Payment alerts from PhonePe, Google Pay, Paytm and your bank apps',
-    'Amount, money in or out, payee name or UPI ID, reference and time',
-    'What you add yourself: people, purposes, notes',
-  ];
+  const yes = [t('privacy.yes1'), t('privacy.yes2'), t('privacy.yes3')];
   const never = [
-    'OTPs and verification codes',
-    'UPI PINs, card PINs or CVVs',
-    'Passwords',
-    'Personal chats or other notifications',
+    t('privacy.never1'),
+    t('privacy.never2'),
+    t('privacy.never3'),
+    t('privacy.never4'),
   ];
   return (
     <>
@@ -241,7 +243,7 @@ function Privacy({ onNext }: { onNext: () => void }) {
       </Text>
       <Card style={styles.mbL}>
         <Text style={[type.label, { color: colors.moneyIn }]}>
-          ✓ What we capture
+          ✓ {t('privacy.capture')}
         </Text>
         {yes.map(s => (
           <Text
@@ -254,7 +256,7 @@ function Privacy({ onNext }: { onNext: () => void }) {
       </Card>
       <Card variant="gold">
         <Text style={[type.label, { color: colors.moneyOut }]}>
-          ✕ What we never capture
+          ✕ {t('privacy.neverCapture')}
         </Text>
         {never.map(s => (
           <Text
@@ -265,12 +267,9 @@ function Privacy({ onNext }: { onNext: () => void }) {
           </Text>
         ))}
       </Card>
-      <Text style={[styles.p, styles.mtL]}>
-        Your data is yours: export it any time, and delete your account from
-        Settings. UPI IDs are masked in exports.
-      </Text>
+      <Text style={[styles.p, styles.mtL]}>{t('privacy.yours')}</Text>
       <Button
-        label="I understand"
+        label={t('privacy.understand')}
         onPress={onNext}
         style={styles.mtL}
         testID="privacy-continue"
@@ -320,17 +319,9 @@ function Notification({ onNext }: { onNext: () => void }) {
       <Text style={styles.h1} accessibilityRole="header">
         {t('notif.title')}
       </Text>
-      <Text style={styles.p}>
-        Allow notification access and payment alerts from supported apps are
-        recorded as they arrive — you add the who and why. Some alerts can be
-        missed, so you can always add or import payments too.
-      </Text>
+      <Text style={styles.p}>{t('notif.body')}</Text>
       <Card style={styles.mbL}>
-        {[
-          'Works with PhonePe, GPay, Paytm & bank apps',
-          'Runs on your phone; uploads only payment details',
-          'Turn it off any time in Settings',
-        ].map(s => (
+        {[t('notif.point1'), t('notif.point2'), t('notif.point3')].map(s => (
           <Text
             key={s}
             style={[type.body, styles.bullet, { color: colors.text }]}
@@ -340,13 +331,13 @@ function Notification({ onNext }: { onNext: () => void }) {
         ))}
       </Card>
       {!supported ? (
-        <InfoNote text="Automatic capture isn't available on this device. You can add payments manually or import CSV statements." />
+        <InfoNote text={t('notif.unsupported')} />
       ) : granted ? (
-        <InfoNote tone="gold" text="✓ Notification access is on." />
+        <InfoNote tone="gold" text={`✓ ${t('notif.on')}`} />
       ) : null}
       {supported && !granted ? (
         <Button
-          label="Allow notification access"
+          label={t('notif.allow')}
           onPress={() =>
             notificationCapture.openPermissionSettings().catch(() => undefined)
           }
@@ -372,24 +363,22 @@ function Start({ onPick }: { onPick: (a: StartAction | null) => void }) {
   const options: { key: StartAction; title: string; body: string }[] = [
     {
       key: 'manual',
-      title: 'Add a payment now',
-      body: 'Start with one payment — who, how much, and why.',
+      title: t('start.manual'),
+      body: t('start.manualSub'),
     },
     {
       key: 'import',
-      title: 'Import a bank CSV',
-      body: 'Bring in past months from your bank statement.',
+      title: t('start.import'),
+      body: t('start.importSub'),
     },
     {
       key: 'sample',
       title:
-        session?.mode === 'demo'
-          ? 'Explore the sample data'
-          : 'Look around with sample data',
+        session?.mode === 'demo' ? t('start.sampleDemo') : t('start.sample'),
       body:
         session?.mode === 'demo'
-          ? 'Two months of realistic payments are ready.'
-          : 'Switches to demo mode; sign in again later.',
+          ? t('start.sampleDemoSub')
+          : t('start.sampleSub'),
     },
   ];
   return (

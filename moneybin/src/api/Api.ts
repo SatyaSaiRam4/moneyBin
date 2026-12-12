@@ -42,6 +42,13 @@ import type {
   UUID,
 } from './types';
 
+/** A file chosen with the system picker (see src/native/documentPicker.ts). */
+export interface ImportFileInput {
+  uri: string;
+  name: string;
+  mimeType: string;
+}
+
 /**
  * The single data interface used by every screen. Implemented by
  * `realApi` (HTTP, src/api/realApi.ts) and `mockApi` (in-memory demo mode,
@@ -120,6 +127,11 @@ export interface Api {
   createImport(csvText: string, mapping?: ImportMapping): Promise<ImportJob>;
   getImport(id: UUID): Promise<ImportJob>;
   confirmImport(id: UUID, skip_rows: number[]): Promise<ImportJob>;
+  /** Upload a picked statement file (PDF/CSV). Optional: demo mode doesn't implement it. */
+  createImportFile?(
+    file: ImportFileInput,
+    opts?: { password?: string; mapping?: ImportMapping },
+  ): Promise<ImportJob>;
 
   // insights
   getReconciliation(): Promise<ReviewInbox>;

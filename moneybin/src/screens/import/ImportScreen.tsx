@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { ApiError } from '../../api/client';
 import type { ImportJob, ImportMapping } from '../../api/types';
 import {
   AmountText,
@@ -12,10 +13,17 @@ import {
   ListRow,
   Screen,
   SectionHeader,
+  Sheet,
   TextField,
 } from '../../components';
 import { useNav } from '../../navigation/NavContext';
+import {
+  documentPicker,
+  isPdf,
+  type PickedDocument,
+} from '../../native/documentPicker';
 import { useData } from '../../state/DataContext';
+import { usePrefs } from '../../state/PrefsContext';
 import { useApi } from '../../state/SessionContext';
 import { MIN_TOUCH, radii, spacing, type, useTheme } from '../../theme';
 import { parseCsv } from '../../utils/csv';
@@ -34,8 +42,24 @@ const SAMPLE = `Date,Narration,Ref No,Debit,Credit
 31/02/2025,BAD ROW EXAMPLE,X1,100,
 `;
 
+/** True when the server says the PDF needs a password (A04). */
+export function needsPdfPassword(e: unknown): boolean {
+  if (!(e instanceof ApiError)) {
+    return false;
+  }
+  if (e.code === 'pdf_password_required') {
+    return true;
+  }
+  const detail = JSON.stringify(e.details ?? '');
+  return (
+    (e.code === 'bad_request' || e.code === 'validation_error') &&
+    /password|encrypted/i.test(`${e.message} ${detail}`)
+  );
+}
+
 export function ImportScreen() {
   const api = useApi();
+  const { t } = usePrefs();
   const nav = useNav();
   const { invalidate } = useData();
   const { colors } = useTheme();
@@ -51,6 +75,11 @@ export function ImportScreen() {
     created: number;
     skipped: number;
   } | null>(null);
+  const [file, setFile] = useState<PickedDocument | null>(null);
+  const [picking2, setPicking2] = useState(false);
+  const [pwSheet, setPwSheet] = useState(false);
+  const [password, setPassword] = useState('');
+  const [pwError, setPwError] = useState<string | null>(null);
 
   const table = useMemo(() => (csv.trim() ? parseCsv(csv) : []), [csv]);
   const headers = table[0] ?? [];
@@ -64,24 +93,82 @@ export function ImportScreen() {
   const mappingValid =
     !!mapping.date && (!!mapping.amount || !!mapping.debit || !!mapping.credit);
 
+  const showPreview = (j: ImportJob) => {
+    setJob(j);
+    setSkip(
+      new Set(
+        j.rows.filter(r => r.error || r.duplicate_of_id).map(r => r.row_number),
+      ),
+    );
+    setStep('preview');
+  };
+
   const upload = async () => {
     setBusy(true);
     setError(null);
     try {
-      const j = await api.createImport(csv, mapping);
-      setJob(j);
-      setSkip(
-        new Set(
-          j.rows
-            .filter(r => r.error || r.duplicate_of_id)
-            .map(r => r.row_number),
-        ),
-      );
-      setStep('preview');
+      showPreview(await api.createImport(csv, mapping));
     } catch (e) {
       setError(e);
     } finally {
       setBusy(false);
+    }
+  };
+
+  /** Upload a picked PDF; asks for the statement password when the server needs one. */
+  const uploadPdf = async (doc: PickedDocument, pw?: string) => {
+    if (!api.createImportFile) {
+      setError(new Error(t('import.pdfDemo')));
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const j = await api.createImportFile(
+        { uri: doc.uri, name: doc.name, mimeType: doc.mimeType },
+        pw ? { password: pw } : undefined,
+      );
+      setPwSheet(false);
+      setPassword('');
+      showPreview(j);
+    } catch (e) {
+      if (needsPdfPassword(e)) {
+        setPwError(pw ? t('import.pdfWrongPassword') : null);
+        setPwSheet(true);
+      } else {
+        setError(e);
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const chooseFile = async () => {
+    setError(null);
+    setPicking2(true);
+    try {
+      const doc = await documentPicker.pick();
+      if (!doc) {
+        return;
+      }
+      setFile(doc);
+      if (isPdf(doc)) {
+        await uploadPdf(doc);
+        return;
+      }
+      const text = doc.text ?? '';
+      const rows = text.trim() ? parseCsv(text) : [];
+      if (rows.length < 2) {
+        setError(new Error(t('import.fileEmpty')));
+        return;
+      }
+      setCsv(text);
+      setMapping(guessMapping(rows[0]));
+      setStep('map');
+    } catch (e) {
+      setError(e);
+    } finally {
+      setPicking2(false);
     }
   };
 
@@ -114,31 +201,58 @@ export function ImportScreen() {
           ? true
           : () => setStep(step === 'preview' ? 'map' : 'paste')
       }
-      title="Import bank CSV"
-      eyebrow={`Step ${stepNo} of 4`}
+      title={t('import.title')}
+      eyebrow={t('import.step', { n: stepNo, total: 4 })}
     >
       {step === 'paste' ? (
         <>
+          <Card variant="gold">
+            <Text style={[type.bodyStrong, { color: colors.text }]}>
+              {t('import.fileTitle')}
+            </Text>
+            <Text
+              style={[type.small, styles.mtSm, { color: colors.textMuted }]}
+            >
+              {t('import.fileBody')}
+            </Text>
+            <Button
+              label={t('import.chooseFile')}
+              onPress={chooseFile}
+              loading={picking2 || busy}
+              style={styles.mtL}
+              testID="import-choose-file"
+            />
+            {file ? (
+              <Text
+                style={[type.caption, styles.mtSm, { color: colors.textMuted }]}
+                numberOfLines={1}
+              >
+                {t('import.chosen', {
+                  name: file.name,
+                  kb: Math.max(1, Math.round(file.size / 1024)),
+                })}
+              </Text>
+            ) : null}
+          </Card>
+          {error ? <ErrorState error={error} compact /> : null}
+          <SectionHeader title={t('import.orPaste')} />
           <Card>
             <Text style={[type.bodyStrong, { color: colors.text }]}>
-              How to import
+              {t('import.howTitle')}
             </Text>
-            {[
-              'Download a statement as CSV from net banking (Accounts → Statement → Download → CSV/Excel).',
-              'Open it, select all, copy, and paste below. The first row must be the column headers.',
-              'You will match columns, preview every row, and nothing is saved until you confirm.',
-            ].map((s, i) => (
-              <Text
-                key={s}
-                style={[type.small, styles.mtSm, { color: colors.textMuted }]}
-              >
-                {i + 1}. {s}
-              </Text>
-            ))}
+            {[t('import.how1'), t('import.how2'), t('import.how3')].map(
+              (s, i) => (
+                <Text
+                  key={s}
+                  style={[type.small, styles.mtSm, { color: colors.textMuted }]}
+                >
+                  {i + 1}. {s}
+                </Text>
+              ),
+            )}
           </Card>
-          <InfoNote text="Choosing a file directly from your phone is coming in a later update. For now, paste the CSV text." />
           <TextField
-            label="CSV text"
+            label={t('import.csvText')}
             value={csv}
             onChangeText={setCsv}
             multiline
@@ -149,16 +263,19 @@ export function ImportScreen() {
             <Text
               style={[type.caption, styles.mb, { color: colors.textMuted }]}
             >
-              Found {headers.length} columns and {table.length - 1} rows.
+              {t('import.found', {
+                cols: headers.length,
+                rows: table.length - 1,
+              })}
             </Text>
           ) : null}
           <Button
-            label="Continue"
+            label={t('common.continue')}
             onPress={goMap}
             disabled={table.length < 2}
           />
           <Button
-            label="Paste a sample statement"
+            label={t('import.sample')}
             variant="ghost"
             onPress={() => setCsv(SAMPLE)}
             style={styles.mtSm}
@@ -169,8 +286,7 @@ export function ImportScreen() {
       {step === 'map' ? (
         <>
           <Text style={[type.small, styles.mb, { color: colors.textMuted }]}>
-            Tell us which column holds what. We guessed — check each one. Use
-            either Amount (signed) or Debit/Credit.
+            {t('import.mapIntro')}
           </Text>
           <Card padded={false} style={styles.listCard}>
             {MAPPING_FIELDS.map((f, i) => {
@@ -179,15 +295,20 @@ export function ImportScreen() {
               return (
                 <ListRow
                   key={f.key}
-                  title={f.label}
+                  title={t(`import.field.${f.key}`)}
                   subtitle={
-                    col ? `"${col}" · e.g. ${sampleRow[idx] || '—'}` : f.hint
+                    col
+                      ? t('import.colExample', {
+                          col,
+                          ex: sampleRow[idx] || '—',
+                        })
+                      : t(`import.fieldHint.${f.key}`)
                   }
                   right={
                     col ? (
-                      <Badge label="Mapped" tone="in" />
+                      <Badge label={t('import.mapped')} tone="in" />
                     ) : (
-                      <Badge label="Not set" />
+                      <Badge label={t('import.notSet')} />
                     )
                   }
                   chevron
@@ -198,14 +319,11 @@ export function ImportScreen() {
             })}
           </Card>
           {!mappingValid ? (
-            <InfoNote
-              tone="warning"
-              text="Map a Date column and either Amount or Debit/Credit to continue."
-            />
+            <InfoNote tone="warning" text={t('import.mapInvalid')} />
           ) : null}
           {error ? <ErrorState error={error} onRetry={upload} compact /> : null}
           <Button
-            label="Preview import"
+            label={t('import.preview')}
             onPress={upload}
             loading={busy}
             disabled={!mappingValid}
@@ -213,13 +331,15 @@ export function ImportScreen() {
           />
           <OptionSheet
             visible={picking !== null}
-            title={`Column for ${
-              MAPPING_FIELDS.find(f => f.key === picking)?.label ?? ''
-            }`}
+            title={
+              picking
+                ? t('import.columnFor', { field: t(`import.field.${picking}`) })
+                : ''
+            }
             options={headers.map(h => ({
               value: h,
               label: h,
-              sub: `e.g. ${sampleRow[headers.indexOf(h)] ?? ''}`,
+              sub: t('import.eg', { ex: sampleRow[headers.indexOf(h)] ?? '' }),
             }))}
             value={picking ? mapping[picking] : undefined}
             onClose={() => setPicking(null)}
@@ -242,21 +362,20 @@ export function ImportScreen() {
       {step === 'preview' && job ? (
         <>
           <View style={styles.statRow}>
-            <Stat label="Rows" value={job.row_count} />
+            <Stat label={t('import.rows')} value={job.row_count} />
             <Stat
-              label="Errors"
+              label={t('import.errors')}
               value={job.error_count}
               tone={job.error_count ? 'out' : undefined}
             />
             <Stat
-              label="Duplicates"
+              label={t('import.duplicates')}
               value={job.duplicate_count}
               tone={job.duplicate_count ? 'warning' : undefined}
             />
           </View>
           <Text style={[type.caption, styles.mb, { color: colors.textMuted }]}>
-            Rows with errors can't be imported. Likely duplicates are skipped by
-            default — tap to include them.
+            {t('import.previewNote')}
           </Text>
           {job.rows.map(r => {
             const skipped = skip.has(r.row_number);
@@ -282,13 +401,15 @@ export function ImportScreen() {
                 }
                 accessibilityRole="checkbox"
                 accessibilityState={{ checked: !skipped, disabled: !!r.error }}
-                accessibilityLabel={`Row ${r.row_number}. ${
+                accessibilityLabel={`${t('import.rowN', {
+                  n: r.row_number,
+                })}. ${
                   r.error
-                    ? `Error: ${r.error}`
+                    ? `${t('import.errors')}: ${r.error}`
                     : r.duplicate_of_id
-                    ? 'Possible duplicate'
-                    : 'Ready'
-                }. ${skipped ? 'Skipped' : 'Will import'}`}
+                    ? t('import.possibleDup')
+                    : t('import.ready')
+                }. ${skipped ? t('import.skipped') : t('import.willImport')}`}
                 style={[
                   styles.previewRow,
                   {
@@ -318,7 +439,7 @@ export function ImportScreen() {
                     {r.data.counterparty_raw ?? '—'}
                   </Text>
                   <Text style={[type.caption, { color: colors.textMuted }]}>
-                    Row {r.row_number}
+                    {t('import.rowN', { n: r.row_number })}
                     {r.data.occurred_at
                       ? ` · ${formatDate(r.data.occurred_at, true)}`
                       : ''}
@@ -331,7 +452,7 @@ export function ImportScreen() {
                   ) : null}
                   {r.duplicate_of_id ? (
                     <Text style={[type.caption, { color: colors.warning }]}>
-                      ! Looks like a payment you already have
+                      ! {t('import.dupNote')}
                     </Text>
                   ) : null}
                 </View>
@@ -349,9 +470,10 @@ export function ImportScreen() {
             <ErrorState error={error} onRetry={confirm} compact />
           ) : null}
           <Button
-            label={`Import ${
-              job.rows.filter(r => !r.error && !skip.has(r.row_number)).length
-            } payments`}
+            label={t('import.importN', {
+              n: job.rows.filter(r => !r.error && !skip.has(r.row_number))
+                .length,
+            })}
             onPress={confirm}
             loading={busy}
             disabled={
@@ -371,7 +493,7 @@ export function ImportScreen() {
           <Text
             style={[type.title, { color: colors.text, textAlign: 'center' }]}
           >
-            Import complete
+            {t('import.complete')}
           </Text>
           <Text
             style={[
@@ -380,8 +502,10 @@ export function ImportScreen() {
               { color: colors.textMuted, textAlign: 'center' },
             ]}
           >
-            {result.created} payment{result.created === 1 ? '' : 's'} added ·{' '}
-            {result.skipped} skipped
+            {t('import.result', {
+              added: result.created,
+              skipped: result.skipped,
+            })}
           </Text>
           <Text
             style={[
@@ -390,29 +514,57 @@ export function ImportScreen() {
               { color: colors.textMuted, textAlign: 'center' },
             ]}
           >
-            Imported payments have no purpose yet. Add one in the review inbox
-            so people and budgets stay accurate.
+            {t('import.doneNote')}
           </Text>
           <Button
-            label="Review imported payments"
+            label={t('import.reviewImported')}
             onPress={() =>
               nav.pushInTab('transactions', 'Review', { tab: 'missing' })
             }
             style={styles.mtL}
           />
           <Button
-            label="Done"
+            label={t('common.done')}
             variant="ghost"
             onPress={nav.pop}
             style={styles.mtSm}
           />
         </Card>
       ) : null}
-      <SectionHeader title="Privacy" />
+      <SectionHeader title={t('import.privacy')} />
       <Text style={[type.caption, { color: colors.textFaint }]}>
-        Only dates, amounts, descriptions and references are read. Account
-        numbers in the file are not stored.
+        {t('import.privacyBody')}
       </Text>
+      <Sheet
+        visible={pwSheet}
+        onClose={() => {
+          setPwSheet(false);
+          setPassword('');
+        }}
+        title={t('import.pdfPasswordTitle')}
+        subtitle={file?.name}
+      >
+        <Text style={[type.small, styles.mb, { color: colors.textMuted }]}>
+          {t('import.pdfPasswordBody')}
+        </Text>
+        <TextField
+          label={t('import.pdfPassword')}
+          value={password}
+          onChangeText={v => {
+            setPassword(v);
+            setPwError(null);
+          }}
+          secureTextEntry
+          autoCapitalize="none"
+          error={pwError}
+        />
+        <Button
+          label={t('import.unlock')}
+          disabled={!password || !file}
+          loading={busy}
+          onPress={() => file && uploadPdf(file, password)}
+        />
+      </Sheet>
     </Screen>
   );
 }

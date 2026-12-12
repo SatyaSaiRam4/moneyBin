@@ -17,6 +17,7 @@ import {
   SafeAreaProvider,
 } from 'react-native-safe-area-context';
 import { MainApp } from './src/navigation/AppNavigator';
+import { AppLockGate } from './src/screens/lock/AppLockGate';
 import {
   Onboarding,
   type StartAction,
@@ -98,7 +99,7 @@ function Root() {
   return (
     <View style={[styles.root, { backgroundColor: colors.bg }]}>
       <StatusBar barStyle={colors.statusBar} />
-      {content}
+      <AppLockGate ready={prefsReady && sessionReady}>{content}</AppLockGate>
     </View>
   );
 }

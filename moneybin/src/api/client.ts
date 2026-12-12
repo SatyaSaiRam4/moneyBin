@@ -87,6 +87,7 @@ const KNOWN_CODES: ErrorCode[] = [
   'invalid_code',
   'rate_limited',
   'email_send_failed',
+  'pdf_password_required',
 ];
 
 function codeFromStatus(status: number): ClientErrorCode {

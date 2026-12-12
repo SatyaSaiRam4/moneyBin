@@ -2,6 +2,8 @@ import React from 'react';
 import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { MIN_TOUCH, radii, spacing, type, useStyles, useTheme } from '../theme';
 import type { Palette } from '../theme';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useT } from '../state/PrefsContext';
 import { Icon } from './Icon';
 
 export function SwitchRow({
@@ -60,21 +62,31 @@ export function KeyValue({
   );
 }
 
+/**
+ * Floating "+" button. Sits just above the floating tab bar (safe-area aware); screens that
+ * show it should pass `fabSpace` to <Screen> so the last content can scroll clear of it.
+ */
 export function Fab({
   onPress,
-  label = 'Add payment',
+  label,
 }: {
   onPress: () => void;
   label?: string;
 }) {
   const styles = useStyles(makeStyles);
   const { colors } = useTheme();
+  const t = useT();
+  const insets = useSafeAreaInsets();
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={label}
-      style={({ pressed }) => [styles.fab, pressed && styles.pressed]}
+      accessibilityLabel={label ?? t('ui.addPayment')}
+      style={({ pressed }) => [
+        styles.fab,
+        { bottom: 88 + Math.max(insets.bottom, spacing.md) },
+        pressed && styles.pressed,
+      ]}
     >
       <Icon name="plus" size={22} color={colors.onGold} />
     </Pressable>
@@ -176,7 +188,6 @@ const makeStyles = (c: Palette) =>
     fab: {
       position: 'absolute',
       right: spacing.xl,
-      bottom: 112,
       width: 58,
       height: 58,
       borderRadius: 29,

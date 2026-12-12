@@ -18,7 +18,7 @@ export function BarChart({
   labelEvery?: number;
 }) {
   const { colors } = useTheme();
-  const { prefs } = usePrefs();
+  const { prefs, t } = usePrefs();
   const max = Math.max(1, ...data.map(d => d.value));
   const total = data.reduce((s, d) => s + d.value, 0);
   const peak = data.reduce(
@@ -30,10 +30,12 @@ export function BarChart({
       accessible
       accessibilityLabel={
         prefs.privacyMode
-          ? 'Spending chart, amounts hidden'
-          : `Spending chart. Total ${formatPaise(total)}. Highest ${formatPaise(
-              peak.value,
-            )} on ${peak.label}.`
+          ? t('ui.chartHidden')
+          : t('ui.chartA11y', {
+              total: formatPaise(total),
+              peak: formatPaise(peak.value),
+              label: peak.label,
+            })
       }
     >
       <View style={[styles.bars, { height }]}>

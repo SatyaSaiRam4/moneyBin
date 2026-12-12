@@ -2,7 +2,7 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { TxnStatus } from '../api/types';
 import { radii, spacing, type, useTheme } from '../theme';
-import { STATUS_LABELS } from '../utils/labels';
+import { useT } from '../state/PrefsContext';
 
 type Tone = 'neutral' | 'gold' | 'in' | 'out' | 'warning';
 
@@ -45,12 +45,13 @@ export function StatusBadge({
   status: TxnStatus;
   estimated?: boolean;
 }) {
+  const t = useT();
   if (estimated) {
     return (
       <Badge
-        label="Estimated"
+        label={t('ui.estimated')}
         tone="warning"
-        accessibilityLabel="Estimated, not yet confirmed"
+        accessibilityLabel={t('ui.estimatedA11y')}
       />
     );
   }
@@ -72,9 +73,11 @@ export function StatusBadge({
       : '';
   return (
     <Badge
-      label={`${glyph}${STATUS_LABELS[status]}`}
+      label={`${glyph}${t(`ui.status.${status}`)}`}
       tone={tone}
-      accessibilityLabel={`Status ${STATUS_LABELS[status]}`}
+      accessibilityLabel={t('ui.statusA11y', {
+        status: t(`ui.status.${status}`),
+      })}
     />
   );
 }

@@ -12,21 +12,24 @@ import {
   SectionHeader,
   TextField,
 } from '../../components';
+import type { StringKey } from '../../i18n';
 import { authErrorMessage, PASSWORD_MIN } from '../../state/auth';
+import { usePrefs } from '../../state/PrefsContext';
 import { useSession } from '../../state/SessionContext';
 import { useToast } from '../../state/ToastContext';
 import { MIN_TOUCH, spacing, type, useTheme } from '../../theme';
 import { ConfirmSheet } from '../shared/Pickers';
 
-const PROVIDER_LABEL: Record<string, string> = {
-  password: 'Email & password',
-  google: 'Google',
+const PROVIDER_LABEL: Record<string, StringKey> = {
+  password: 'account.providerPassword',
+  google: 'account.providerGoogle',
 };
 
 export function AccountScreen() {
   const { session, user, api, signOut, updateName, changePassword } =
     useSession();
   const { colors } = useTheme();
+  const { t } = usePrefs();
   const { show } = useToast();
   const [confirmOut, setConfirmOut] = useState(false);
 
@@ -44,17 +47,16 @@ export function AccountScreen() {
 
   if (session?.mode !== 'real' || !user) {
     return (
-      <Screen back title="Account">
+      <Screen back title={t('account.title')}>
         <Card variant="gold">
           <Text style={[type.heading, { color: colors.text }]}>
-            You’re exploring the demo
+            {t('account.demoTitle')}
           </Text>
           <Text style={[type.small, styles.mtSm, { color: colors.textMuted }]}>
-            Demo mode has no account. Sign in or create one to keep your own
-            payments safely on the server.
+            {t('account.demoBody')}
           </Text>
           <Button
-            label="Leave demo & sign in"
+            label={t('account.leaveDemo')}
             variant="outline"
             onPress={() => signOut()}
             style={styles.mtL}
@@ -70,7 +72,7 @@ export function AccountScreen() {
   const saveName = async () => {
     setNameError(null);
     if (!name.trim()) {
-      setNameError('Name can’t be empty');
+      setNameError(t('account.nameEmpty'));
       return;
     }
     setSavingName(true);
@@ -78,7 +80,7 @@ export function AccountScreen() {
       await updateName(name);
       // Keep the app profile's display name in step (best effort).
       api?.updateMe({ display_name: name.trim() }).catch(() => undefined);
-      show({ message: 'Name saved' });
+      show({ message: t('account.nameSaved') });
     } catch (e) {
       setNameError(authErrorMessage(e));
     } finally {
@@ -99,13 +101,13 @@ export function AccountScreen() {
       setCurrent('');
       setNext('');
       setPwSubmitted(false);
-      show({ message: 'Password changed' });
+      show({ message: t('account.pwChanged') });
     } catch (e) {
       if (
         e instanceof ApiError &&
         (e.code === 'invalid_credentials' || e.status === 401)
       ) {
-        setCurrentErr('Current password is incorrect');
+        setCurrentErr(t('account.currentWrong'));
       } else {
         setPwError(authErrorMessage(e));
       }
@@ -118,23 +120,23 @@ export function AccountScreen() {
     <Pressable
       onPress={() => setShown(s => !s)}
       accessibilityRole="button"
-      accessibilityLabel={shown ? 'Hide passwords' : 'Show passwords'}
+      accessibilityLabel={shown ? t('account.hidePw') : t('account.showPw')}
       hitSlop={10}
       style={styles.toggle}
     >
       <Text style={[type.label, { color: colors.gold }]}>
-        {shown ? 'Hide' : 'Show'}
+        {shown ? t('account.hide') : t('account.show')}
       </Text>
     </Pressable>
   );
 
   return (
-    <Screen back title="Account" eyebrow="Sign-in & security">
+    <Screen back title={t('account.title')} eyebrow={t('account.eyebrow')}>
       <Card variant="gold" style={styles.profile}>
         <Avatar name={user.name || user.email} size={56} />
         <View style={styles.profileText}>
           <Text style={[type.heading, { color: colors.text }]}>
-            {user.name || 'No name yet'}
+            {user.name || t('account.noName')}
           </Text>
           <Text style={[type.small, { color: colors.textMuted }]}>
             {user.email}
@@ -143,8 +145,8 @@ export function AccountScreen() {
             <Badge
               label={
                 user.email_verified
-                  ? '✓ Email verified'
-                  : '! Email not verified'
+                  ? t('account.verified')
+                  : t('account.notVerified')
               }
               tone={user.email_verified ? 'in' : 'warning'}
             />
@@ -152,23 +154,23 @@ export function AccountScreen() {
         </View>
       </Card>
 
-      <SectionHeader title="Sign-in methods" />
+      <SectionHeader title={t('account.methods')} />
       <Card padded={false} style={styles.listCard}>
         {user.providers.map((p, i) => (
           <ListRow
             key={p}
-            title={PROVIDER_LABEL[p] ?? p}
-            subtitle={p === 'google' ? 'Continue with Google' : user.email}
-            right={<Badge label="Linked" tone="gold" />}
+            title={PROVIDER_LABEL[p] ? t(PROVIDER_LABEL[p]) : p}
+            subtitle={p === 'google' ? t('account.continueGoogle') : user.email}
+            right={<Badge label={t('account.linked')} tone="gold" />}
             divider={i < user.providers.length - 1}
           />
         ))}
       </Card>
 
-      <SectionHeader title="Name" />
+      <SectionHeader title={t('account.nameSection')} />
       <Card>
         <TextField
-          label="Display name"
+          label={t('account.displayName')}
           value={name}
           onChangeText={v => {
             setNameError(null);
@@ -179,7 +181,7 @@ export function AccountScreen() {
           testID="account-name"
         />
         <Button
-          label="Save name"
+          label={t('account.saveName')}
           variant="outline"
           onPress={saveName}
           loading={savingName}
@@ -190,10 +192,10 @@ export function AccountScreen() {
 
       {hasPassword ? (
         <>
-          <SectionHeader title="Change password" />
+          <SectionHeader title={t('account.changePw')} />
           <Card>
             <TextField
-              label="Current password"
+              label={t('account.currentPw')}
               value={current}
               onChangeText={v => {
                 setCurrentErr(null);
@@ -204,17 +206,17 @@ export function AccountScreen() {
               right={toggle}
               error={
                 currentErr ??
-                (pwSubmitted && !current ? 'Enter your current password' : null)
+                (pwSubmitted && !current ? t('account.enterCurrent') : null)
               }
               testID="account-current-password"
             />
             <TextField
-              label="New password"
+              label={t('account.newPw')}
               value={next}
               onChangeText={setNext}
               secureTextEntry={!shown}
               autoCapitalize="none"
-              hint={`At least ${PASSWORD_MIN} characters`}
+              hint={t('account.minChars', { n: PASSWORD_MIN })}
               error={
                 pwSubmitted && next.length < PASSWORD_MIN
                   ? `Use at least ${PASSWORD_MIN} characters`
@@ -224,7 +226,7 @@ export function AccountScreen() {
             />
             {pwError ? <InfoNote tone="warning" text={pwError} /> : null}
             <Button
-              label="Change password"
+              label={t('account.changePw')}
               variant="outline"
               onPress={savePassword}
               loading={pwBusy}
@@ -233,11 +235,11 @@ export function AccountScreen() {
           </Card>
         </>
       ) : (
-        <InfoNote text="You sign in with Google, so there’s no MoneyTrack password to manage." />
+        <InfoNote text={t('account.googleOnly')} />
       )}
 
       <Button
-        label="Sign out"
+        label={t('account.signOut')}
         variant="outline"
         onPress={() => setConfirmOut(true)}
         style={styles.mtXL}
@@ -246,9 +248,9 @@ export function AccountScreen() {
       <ConfirmSheet
         visible={confirmOut}
         onClose={() => setConfirmOut(false)}
-        title="Sign out?"
-        body="Your data stays safe on the server. Captured payments wait on this phone until you sign in again."
-        confirmLabel="Sign out"
+        title={t('account.signOutQ')}
+        body={t('account.signOutBody')}
+        confirmLabel={t('account.signOut')}
         onConfirm={() => {
           setConfirmOut(false);
           signOut();

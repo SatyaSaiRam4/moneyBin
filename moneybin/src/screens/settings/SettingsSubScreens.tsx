@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import { AppState, StyleSheet, Text, View } from 'react-native';
 import type {
   Account,
   AccountType,
@@ -23,6 +23,7 @@ import {
   TextField,
 } from '../../components';
 import { APP_VERSION, API_BASE_URL } from '../../config';
+import { localNotify } from '../../native/localNotify';
 import { notificationCapture } from '../../native/notificationCapture';
 import { useNav } from '../../navigation/NavContext';
 import type { ScreenProps } from '../../navigation/routes';
@@ -31,33 +32,36 @@ import { useSession } from '../../state/SessionContext';
 import { useToast } from '../../state/ToastContext';
 import { useMutate, useQuery } from '../../state/useQuery';
 import { spacing, type, useTheme } from '../../theme';
-import { formatDateTime, relativeTime } from '../../utils/date';
+import type { StringKey } from '../../i18n';
+import { relTime } from '../../i18n/format';
+import { formatDateTime } from '../../utils/date';
 import { paiseToInput, parseRupeesToPaise } from '../../utils/money';
 import { useCaptureStatus } from '../shared/hooks';
 import { ConfirmSheet } from '../shared/Pickers';
 
 // ---------------- Accounts ----------------
 
-const ACCOUNT_TYPES: { value: AccountType; label: string }[] = [
-  { value: 'bank', label: 'Bank' },
-  { value: 'wallet', label: 'Wallet' },
-  { value: 'cash', label: 'Cash' },
-  { value: 'credit_card', label: 'Card' },
+const ACCOUNT_TYPES: { value: AccountType; label: StringKey }[] = [
+  { value: 'bank', label: 'accounts.type.bank' },
+  { value: 'wallet', label: 'accounts.type.wallet' },
+  { value: 'cash', label: 'accounts.type.cash' },
+  { value: 'credit_card', label: 'accounts.type.card' },
 ];
 
 export function AccountsScreen() {
+  const { t } = usePrefs();
   const accounts = useQuery(api => api.listAccounts(), []);
   const [editing, setEditing] = useState<Account | 'new' | null>(null);
   return (
     <Screen
       back
-      title="Accounts"
-      eyebrow="Where money lives"
+      title={t('accounts.title')}
+      eyebrow={t('accounts.eyebrow')}
       refreshing={accounts.refreshing}
       onRefresh={accounts.refetch}
       right={
         <Button
-          label="Add"
+          label={t('common.add')}
           size="sm"
           variant="outline"
           icon="plus"
@@ -69,9 +73,9 @@ export function AccountsScreen() {
         {list =>
           list.length === 0 ? (
             <EmptyState
-              title="No accounts"
-              body="Add your bank, wallet or cash so payments can be tagged."
-              actionLabel="Add account"
+              title={t('accounts.none')}
+              body={t('accounts.noneBody')}
+              actionLabel={t('accounts.add')}
               onAction={() => setEditing('new')}
             />
           ) : (
@@ -81,7 +85,10 @@ export function AccountsScreen() {
                   key={a.id}
                   title={a.label}
                   subtitle={[
-                    ACCOUNT_TYPES.find(t => t.value === a.type)?.label,
+                    (() => {
+                      const at = ACCOUNT_TYPES.find(x => x.value === a.type);
+                      return at ? t(at.label) : null;
+                    })(),
                     a.masked_number,
                   ]
                     .filter(Boolean)
@@ -115,6 +122,7 @@ function AccountSheet({
   onClose: () => void;
 }) {
   const mutate = useMutate();
+  const { t } = usePrefs();
   const existing = item && item !== 'new' ? item : null;
   const [label, setLabel] = useState('');
   const [kind, setKind] = useState<AccountType>('bank');
@@ -134,38 +142,41 @@ function AccountSheet({
     <Sheet
       visible={!!item}
       onClose={onClose}
-      title={existing ? 'Edit account' : 'Add account'}
+      title={existing ? t('accounts.edit') : t('accounts.add')}
     >
       <SegmentedControl
-        options={ACCOUNT_TYPES}
+        options={ACCOUNT_TYPES.map(o => ({
+          value: o.value,
+          label: t(o.label),
+        }))}
         value={kind}
         onChange={setKind}
       />
       <TextField
-        label="Name"
+        label={t('accounts.name')}
         value={label}
         onChangeText={setLabel}
-        placeholder="e.g. HDFC Savings"
+        placeholder={t('accounts.namePh')}
         style={styles.mtL}
       />
       <TextField
-        label="Last 4 digits (optional)"
+        label={t('accounts.last4')}
         value={masked}
         onChangeText={setMasked}
         placeholder="XX1234"
         maxLength={8}
-        hint="Never enter the full account number."
+        hint={t('accounts.last4Hint')}
       />
       <TextField
-        label="Opening balance (optional)"
+        label={t('accounts.opening')}
         value={opening}
         onChangeText={setOpening}
         keyboardType="decimal-pad"
         prefix="₹"
-        error={ob === null ? 'Invalid amount' : null}
+        error={ob === null ? t('accounts.invalidAmount') : null}
       />
       <Button
-        label={existing ? 'Save' : 'Add account'}
+        label={existing ? t('common.save') : t('accounts.add')}
         disabled={!label.trim() || ob === null}
         onPress={async () => {
           const body = {
@@ -179,7 +190,7 @@ function AccountSheet({
               existing
                 ? api.updateAccount(existing.id, body)
                 : api.createAccount(body),
-            { success: 'Saved' },
+            { success: t('accounts.saved') },
           );
           if (r) {
             onClose();
@@ -188,7 +199,7 @@ function AccountSheet({
       />
       {existing ? (
         <Button
-          label="Delete account"
+          label={t('accounts.delete')}
           variant="danger"
           style={styles.mtSm}
           onPress={() => setConfirmDel(true)}
@@ -198,13 +209,13 @@ function AccountSheet({
         visible={confirmDel}
         danger
         onClose={() => setConfirmDel(false)}
-        title="Delete this account?"
-        body="Payments stay, but are no longer linked to this account."
-        confirmLabel="Delete"
+        title={t('accounts.deleteTitle')}
+        body={t('accounts.deleteBody')}
+        confirmLabel={t('common.delete')}
         onConfirm={async () => {
           setConfirmDel(false);
           await mutate(api => api.deleteAccount(existing!.id), {
-            success: 'Account deleted',
+            success: t('accounts.deleted'),
           });
           onClose();
         }}
@@ -216,6 +227,7 @@ function AccountSheet({
 // ---------------- Categories ----------------
 
 export function CategoriesScreen() {
+  const { t } = usePrefs();
   const cats = useQuery(api => api.listCategories(), []);
   const mutate = useMutate();
   const { colors } = useTheme();
@@ -224,12 +236,12 @@ export function CategoriesScreen() {
   return (
     <Screen
       back
-      title="Categories"
+      title={t('categories.title')}
       refreshing={cats.refreshing}
       onRefresh={cats.refetch}
       right={
         <Button
-          label="Add"
+          label={t('common.add')}
           size="sm"
           variant="outline"
           icon="plus"
@@ -254,9 +266,9 @@ export function CategoriesScreen() {
                 }
                 right={
                   c.is_system ? (
-                    <Badge label="Built-in" />
+                    <Badge label={t('categories.builtIn')} />
                   ) : (
-                    <Badge label="Yours" tone="gold" />
+                    <Badge label={t('categories.yours')} tone="gold" />
                   )
                 }
                 divider={i < list.length - 1}
@@ -268,23 +280,23 @@ export function CategoriesScreen() {
       <Sheet
         visible={adding}
         onClose={() => setAdding(false)}
-        title="New category"
+        title={t('categories.new')}
       >
         <TextField
-          label="Name"
+          label={t('accounts.name')}
           value={name}
           onChangeText={setName}
-          placeholder="e.g. Pets"
+          placeholder={t('categories.namePh')}
           autoCapitalize="words"
         />
         <Button
-          label="Add category"
+          label={t('categories.add')}
           disabled={!name.trim()}
           onPress={async () => {
             const r = await mutate(
               api =>
                 api.createCategory({ name: name.trim(), color: '#D4B483' }),
-              { success: 'Category added' },
+              { success: t('categories.added') },
             );
             if (r) {
               setName('');
@@ -300,7 +312,7 @@ export function CategoriesScreen() {
 // ---------------- Notifications ----------------
 
 export function NotificationSettingsScreen() {
-  const { prefs, update } = usePrefs();
+  const { prefs, update, t } = usePrefs();
   const { session } = useSession();
   const capture = useCaptureStatus();
   const mutate = useMutate();
@@ -322,40 +334,46 @@ export function NotificationSettingsScreen() {
         { silentError: true },
       );
     } catch {
-      show({ message: "Couldn't open settings on this device", tone: 'error' });
+      show({ message: t('notifSettings.openFailed'), tone: 'error' });
     }
   };
 
   return (
-    <Screen back title="Notifications" eyebrow="Capture & alerts">
+    <Screen
+      back
+      title={t('notifSettings.title')}
+      eyebrow={t('notifSettings.eyebrow')}
+    >
       <Card variant={capture.status === 'granted' ? 'gold' : 'default'}>
         <Badge
           label={
             capture.status === 'granted'
-              ? '✓ Capture on'
+              ? t('notifSettings.captureOn')
               : capture.status === 'unsupported'
-              ? 'Not available'
-              : '! Capture off'
+              ? t('notifSettings.notAvailable')
+              : t('notifSettings.captureOff')
           }
           tone={capture.status === 'granted' ? 'in' : 'warning'}
         />
         <Text style={[type.body, styles.mtSm, { color: colors.text }]}>
           {capture.status === 'unsupported'
-            ? 'Automatic capture works on Android only. On this device, add payments manually or import a CSV.'
-            : 'MoneyTrack reads payment alerts from PhonePe, Google Pay, Paytm and bank apps to record amount, payee and time. OTPs, PINs and passwords are never read or stored.'}
+            ? t('notifSettings.androidOnly')
+            : t('notifSettings.explain')}
         </Text>
         {capture.status === 'granted' ? (
           <Text style={[type.small, styles.mtSm, { color: colors.textMuted }]}>
-            Last capture {relativeTime(capture.lastCaptureAt)}
-            {session?.mode === 'demo' ? ' · demo mode does not upload' : ''}
+            {t('notifSettings.lastCapture', {
+              when: relTime(t, capture.lastCaptureAt),
+            })}
+            {session?.mode === 'demo' ? t('notifSettings.demoNoUpload') : ''}
           </Text>
         ) : null}
         {capture.status !== 'unsupported' ? (
           <Button
             label={
               capture.status === 'granted'
-                ? 'Open notification access settings'
-                : 'Allow notification access'
+                ? t('notifSettings.openAccess')
+                : t('notifSettings.allowAccess')
             }
             variant={capture.status === 'granted' ? 'outline' : 'primary'}
             onPress={openSettings}
@@ -364,39 +382,46 @@ export function NotificationSettingsScreen() {
         ) : null}
       </Card>
 
-      <SectionHeader title="Alerts we send you" />
+      <SectionHeader title={t('notifSettings.alertsWeSend')} />
+      <SystemNotificationsRow />
       <Card style={styles.prefCard}>
         <SwitchRow
-          title="Budget alerts"
-          subtitle="When a budget reaches its alert level"
+          title={t('notifSettings.paymentPrompt')}
+          subtitle={t('notifSettings.paymentPromptSub')}
+          value={prefs.notifyPaymentPrompts}
+          onValueChange={v => update({ notifyPaymentPrompts: v })}
+        />
+        <SwitchRow
+          title={t('notifSettings.budget')}
+          subtitle={t('notifSettings.budgetSub')}
           value={prefs.notifyBudgetAlerts}
           onValueChange={v => update({ notifyBudgetAlerts: v })}
         />
         <SwitchRow
-          title="Due-date reminders"
-          subtitle="Loans and bills due soon"
+          title={t('notifSettings.due')}
+          subtitle={t('notifSettings.dueSub')}
           value={prefs.notifyDueReminders}
           onValueChange={v => update({ notifyDueReminders: v })}
         />
         <SwitchRow
-          title="Weekly review digest"
-          subtitle="Items waiting in your review inbox"
+          title={t('notifSettings.digest')}
+          subtitle={t('notifSettings.digestSub')}
           value={prefs.notifyReviewDigest}
           onValueChange={v => update({ notifyReviewDigest: v })}
         />
       </Card>
 
-      <SectionHeader title="Quiet hours (IST)" />
+      <SectionHeader title={t('notifSettings.quietIst')} />
       <Card>
         <SwitchRow
-          title="Quiet hours"
-          subtitle="No alerts during these hours"
+          title={t('notifSettings.quiet')}
+          subtitle={t('notifSettings.quietSub')}
           value={qh.enabled}
           onValueChange={v => setQh({ ...qh, enabled: v })}
         />
         <View style={[styles.row, styles.mtL]}>
           <TextField
-            label="From"
+            label={t('notifSettings.from')}
             value={qh.start}
             onChangeText={v => setQh({ ...qh, start: v })}
             placeholder="22:00"
@@ -406,7 +431,7 @@ export function NotificationSettingsScreen() {
           />
           <View style={styles.gap} />
           <TextField
-            label="To"
+            label={t('notifSettings.to')}
             value={qh.end}
             onChangeText={v => setQh({ ...qh, end: v })}
             placeholder="07:00"
@@ -416,12 +441,12 @@ export function NotificationSettingsScreen() {
           />
         </View>
         <Button
-          label="Save quiet hours"
+          label={t('notifSettings.saveQuiet')}
           size="sm"
           disabled={!valid(qh.start) || !valid(qh.end)}
           onPress={() => {
             update({ quietHours: qh });
-            show({ message: 'Quiet hours saved' });
+            show({ message: t('notifSettings.quietSaved') });
           }}
         />
       </Card>
@@ -429,32 +454,80 @@ export function NotificationSettingsScreen() {
   );
 }
 
+/** Shows whether Android lets MoneyTrack post notifications, with a fix-it action. */
+function SystemNotificationsRow() {
+  const { colors } = useTheme();
+  const { t } = usePrefs();
+  const [granted, setGranted] = useState<boolean | null>(null);
+  const check = useCallback(() => {
+    localNotify.hasPermission().then(setGranted);
+  }, []);
+  useEffect(() => {
+    if (!localNotify.isSupported()) {
+      return;
+    }
+    check();
+    const sub = AppState.addEventListener('change', st => {
+      if (st === 'active') {
+        check();
+      }
+    });
+    return () => sub.remove();
+  }, [check]);
+  if (!localNotify.isSupported() || granted !== false) {
+    return null;
+  }
+  return (
+    <Card style={styles.sysCard}>
+      <Text style={[type.bodyStrong, { color: colors.text }]}>
+        {t('notifSettings.blocked')}
+      </Text>
+      <Text style={[type.small, styles.mtSm, { color: colors.textMuted }]}>
+        {t('notifSettings.blockedBody')}
+      </Text>
+      <Button
+        label={t('notifSettings.allow')}
+        size="sm"
+        onPress={async () => {
+          const ok = await localNotify.requestPermission();
+          if (!ok) {
+            await localNotify.openSettings();
+          }
+          check();
+        }}
+        style={styles.mtSm}
+      />
+    </Card>
+  );
+}
+
 // ---------------- Consents ----------------
 
-const CONSENT_COPY: Record<ConsentScope, { title: string; body: string }> = {
+const CONSENT_COPY: Record<
+  ConsentScope,
+  { title: StringKey; body: StringKey }
+> = {
   notification_capture: {
-    title: 'Payment notification capture',
-    body: 'Read UPI and bank payment alerts to record payments automatically.',
+    title: 'consents.capture.title',
+    body: 'consents.capture.body',
   },
   analytics: {
-    title: 'Anonymous usage analytics',
-    body: 'Helps us find bugs. Never includes amounts, names or UPI IDs.',
+    title: 'consents.analytics.title',
+    body: 'consents.analytics.body',
   },
-  ai: {
-    title: 'Smart suggestions',
-    body: 'Suggest purposes and people from your history. Processed for you only.',
-  },
+  ai: { title: 'consents.ai.title', body: 'consents.ai.body' },
 };
 
 export function ConsentsScreen() {
+  const { t } = usePrefs();
   const consents = useQuery(api => api.listConsents(), []);
   const mutate = useMutate();
   const { colors } = useTheme();
   return (
     <Screen
       back
-      title="Consents"
-      eyebrow="You're in control"
+      title={t('consents.title')}
+      eyebrow={t('consents.eyebrow')}
       refreshing={consents.refreshing}
       onRefresh={consents.refetch}
     >
@@ -466,10 +539,12 @@ export function ConsentsScreen() {
               return (
                 <View key={scope}>
                   <SwitchRow
-                    title={CONSENT_COPY[scope].title}
-                    subtitle={`${CONSENT_COPY[scope].body}${
+                    title={t(CONSENT_COPY[scope].title)}
+                    subtitle={`${t(CONSENT_COPY[scope].body)}${
                       c?.created_at
-                        ? `\nLast changed ${formatDateTime(c.created_at)}`
+                        ? `\n${t('consents.lastChanged', {
+                            when: formatDateTime(c.created_at),
+                          })}`
                         : ''
                     }`}
                     value={!!c?.granted}
@@ -477,7 +552,11 @@ export function ConsentsScreen() {
                       mutate(
                         api =>
                           api.setConsent({ scope, granted: v, version: '1' }),
-                        { success: v ? 'Consent given' : 'Consent withdrawn' },
+                        {
+                          success: v
+                            ? t('consents.given')
+                            : t('consents.withdrawn'),
+                        },
                       )
                     }
                   />
@@ -488,8 +567,7 @@ export function ConsentsScreen() {
         )}
       </QueryView>
       <Text style={[type.caption, styles.mtL, { color: colors.textFaint }]}>
-        Withdrawing a consent stops that processing from now on. Existing
-        records stay until you delete them.
+        {t('consents.footer')}
       </Text>
     </Screen>
   );
@@ -497,31 +575,14 @@ export function ConsentsScreen() {
 
 // ---------------- Help / support ----------------
 
-const FAQ: { q: string; a: string }[] = [
-  {
-    q: 'Why is "net outgoing" not what someone owes me?',
-    a: 'Net outgoing is everything you sent minus everything you received — including dinners and gifts. Only payments you mark as a Loan create an amount owed. Repayments reduce the oldest open loan first.',
-  },
-  {
-    q: 'A payment is missing',
-    a: 'Check notification access is on, then pull to refresh. Some banks only send SMS. You can add it manually or import a statement CSV — or report it below.',
-  },
-  {
-    q: 'I see the same payment twice',
-    a: 'The app flags likely duplicates in the review inbox. Compare them side by side and Merge, or Keep both if they are really separate.',
-  },
-  {
-    q: 'What do you read from notifications?',
-    a: 'Only payment alerts from known UPI and bank apps: amount, direction, payee, reference and time. Never OTPs, PINs or passwords.',
-  },
-  {
-    q: 'What does "Estimated" mean?',
-    a: 'Pending payments and anything still waiting for your review. Totals only count confirmed (successful) payments.',
-  },
-];
+const FAQ: { q: StringKey; a: StringKey }[] = [1, 2, 3, 4, 5].map(n => ({
+  q: `help.faq${n}.q` as StringKey,
+  a: `help.faq${n}.a` as StringKey,
+}));
 
 export function HelpScreen({ params }: ScreenProps<'Help'>) {
   const { colors } = useTheme();
+  const { t } = usePrefs();
   const mutate = useMutate();
   const nav = useNav();
   const [open, setOpen] = useState<number | null>(null);
@@ -530,48 +591,51 @@ export function HelpScreen({ params }: ScreenProps<'Help'>) {
   const [sent, setSent] = useState(false);
   const placeholder =
     kind === 'missing_payment'
-      ? 'Amount, date, app (PhonePe/GPay/Paytm/bank) and who it was with'
+      ? t('help.missingPh')
       : kind === 'bug'
-      ? 'What happened, and what did you expect?'
-      : 'Tell us what would make MoneyTrack better';
+      ? t('help.bugPh')
+      : t('help.feedbackPh');
   return (
-    <Screen back title="Help center" eyebrow="Answers & support">
+    <Screen back title={t('help.title')} eyebrow={t('help.eyebrow')}>
       {FAQ.map((f, i) => (
         <Card
           key={f.q}
           style={styles.mbSm}
           onPress={() => setOpen(open === i ? null : i)}
-          accessibilityLabel={`${f.q}. ${open === i ? 'Collapse' : 'Expand'}`}
+          accessibilityLabel={`${t(f.q)}. ${
+            open === i ? t('help.collapse') : t('help.expand')
+          }`}
         >
-          <Text style={[type.bodyStrong, { color: colors.text }]}>{f.q}</Text>
+          <Text style={[type.bodyStrong, { color: colors.text }]}>
+            {t(f.q)}
+          </Text>
           {open === i ? (
             <Text
               style={[type.small, styles.mtSm, { color: colors.textMuted }]}
             >
-              {f.a}
+              {t(f.a)}
             </Text>
           ) : null}
         </Card>
       ))}
 
-      <SectionHeader title="Contact us" />
+      <SectionHeader title={t('help.contact')} />
       {sent ? (
         <Card variant="gold">
           <Text style={[type.heading, { color: colors.text }]}>
-            ✓ Sent — thank you
+            {t('help.sent')}
           </Text>
           <Text style={[type.small, styles.mtSm, { color: colors.textMuted }]}>
-            We read every message. If you reported a missing payment, you can
-            also add it now.
+            {t('help.sentBody')}
           </Text>
           <Button
-            label="Add the payment"
+            label={t('help.addPayment')}
             variant="outline"
             style={styles.mtL}
             onPress={() => nav.openAddPayment()}
           />
           <Button
-            label="Send another"
+            label={t('help.sendAnother')}
             variant="ghost"
             onPress={() => {
               setSent(false);
@@ -583,14 +647,14 @@ export function HelpScreen({ params }: ScreenProps<'Help'>) {
         <Card>
           <SegmentedControl
             options={[
-              { value: 'missing_payment', label: 'Missing' },
-              { value: 'bug', label: 'Bug' },
-              { value: 'feedback', label: 'Feedback' },
-              { value: 'other', label: 'Other' },
+              { value: 'missing_payment', label: t('help.type.missing') },
+              { value: 'bug', label: t('help.type.bug') },
+              { value: 'feedback', label: t('help.type.feedback') },
+              { value: 'other', label: t('help.type.other') },
             ]}
             value={kind}
             onChange={setKind}
-            accessibilityLabel="Message type"
+            accessibilityLabel={t('help.messageType')}
           />
           <TextField
             value={message}
@@ -599,9 +663,9 @@ export function HelpScreen({ params }: ScreenProps<'Help'>) {
             multiline
             style={styles.mtL}
           />
-          <InfoNote text="Please don't include OTPs, PINs, passwords or full account numbers." />
+          <InfoNote text={t('help.noSecrets')} />
           <Button
-            label="Send"
+            label={t('help.send')}
             disabled={message.trim().length < 5}
             onPress={async () => {
               const r = await mutate(api =>
@@ -622,44 +686,43 @@ export function HelpScreen({ params }: ScreenProps<'Help'>) {
 
 export function AboutScreen() {
   const { colors } = useTheme();
+  const { t } = usePrefs();
   const { session } = useSession();
   return (
-    <Screen back title="About">
+    <Screen back title={t('about.title')}>
       <Card variant="gold" style={styles.center}>
         <Text style={[type.display, { color: colors.gold }]}>MoneyTrack</Text>
         <Text style={[type.small, styles.mtSm, { color: colors.textMuted }]}>
-          Every rupee. Every person. Every reason.
+          {t('brand.tagline')}
         </Text>
         <Text style={[type.caption, styles.mtL, { color: colors.textFaint }]}>
-          Version {APP_VERSION}
+          {t('about.version', { v: APP_VERSION })}
         </Text>
       </Card>
-      <SectionHeader title="Details" />
+      <SectionHeader title={t('about.details')} />
       <Card padded={false} style={styles.listCard}>
         <ListRow
-          title="Mode"
+          title={t('about.mode')}
           subtitle={
-            session?.mode === 'demo'
-              ? 'Demo (in-memory sample data)'
-              : 'Signed in'
+            session?.mode === 'demo' ? t('about.demoMode') : t('about.signedIn')
           }
         />
-        <ListRow title="Server" subtitle={API_BASE_URL} />
+        <ListRow title={t('about.server')} subtitle={API_BASE_URL} />
         <ListRow
-          title="Time zone"
-          subtitle="Asia/Kolkata (IST, UTC+05:30)"
+          title={t('about.timeZone')}
+          subtitle={t('about.tz')}
           divider={false}
         />
       </Card>
       <Text style={[type.caption, styles.mtL, { color: colors.textFaint }]}>
-        Made in India. Amounts are stored as whole paise and shown with Indian
-        digit grouping.
+        {t('about.footer')}
       </Text>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  sysCard: { marginBottom: spacing.md },
   flex: { flex: 1 },
   row: { flexDirection: 'row' },
   gap: { width: spacing.md },

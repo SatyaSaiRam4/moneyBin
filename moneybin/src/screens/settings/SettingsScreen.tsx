@@ -6,7 +6,6 @@ import {
   Button,
   Card,
   Icon,
-  InfoNote,
   ListRow,
   Screen,
   SectionHeader,
@@ -23,13 +22,13 @@ import { useSession } from '../../state/SessionContext';
 import { useToast } from '../../state/ToastContext';
 import { errorMessage, useMutate, useQuery } from '../../state/useQuery';
 import { spacing, type, useTheme } from '../../theme';
-import { relativeTime } from '../../utils/date';
+import { relTime } from '../../i18n/format';
 import { useCaptureStatus } from '../shared/hooks';
 import { ConfirmSheet } from '../shared/Pickers';
 
 export function SettingsScreen() {
   const nav = useNav();
-  const { prefs, update } = usePrefs();
+  const { prefs, update, t } = usePrefs();
   const { session, api, signOut, user } = useSession();
   const { colors } = useTheme();
   const { show } = useToast();
@@ -45,7 +44,9 @@ export function SettingsScreen() {
 
   const demo = session?.mode === 'demo';
   const displayName =
-    user?.name || me.data?.profile.display_name || (demo ? 'Demo user' : 'You');
+    user?.name ||
+    me.data?.profile.display_name ||
+    (demo ? t('settings.demoUser') : t('settings.you'));
   const email = user?.email ?? me.data?.email ?? null;
 
   const exportAll = async () => {
@@ -55,7 +56,7 @@ export function SettingsScreen() {
     setExporting(true);
     try {
       const csv = await api.exportData({ type: 'transactions', format: 'csv' });
-      await Share.share({ title: 'MoneyTrack export', message: csv });
+      await Share.share({ title: t('settings.exportTitle'), message: csv });
     } catch (e) {
       show({ message: errorMessage(e), tone: 'error' });
     } finally {
@@ -64,7 +65,7 @@ export function SettingsScreen() {
   };
 
   return (
-    <Screen title="Settings" eyebrow="Your account & privacy">
+    <Screen title={t('settings.title')} eyebrow={t('settings.eyebrow')}>
       <Card
         variant="gold"
         style={styles.profile}
@@ -76,7 +77,7 @@ export function SettingsScreen() {
           setName(me.data?.profile.display_name ?? '');
           setSheet('profile');
         }}
-        accessibilityLabel={`Account, ${displayName}. Open`}
+        accessibilityLabel={t('settings.accountA11y', { name: displayName })}
       >
         <Avatar name={displayName} size={56} />
         <View style={styles.profileText}>
@@ -84,16 +85,16 @@ export function SettingsScreen() {
             {displayName}
           </Text>
           <Text style={[type.small, { color: colors.textMuted }]}>
-            {email ?? (me.error ? 'Profile unavailable offline' : '—')}
+            {email ?? (me.error ? t('settings.profileOffline') : '—')}
           </Text>
           <View style={styles.mtXs}>
             <Badge
               label={
                 demo
-                  ? 'Demo mode — sample data'
+                  ? t('settings.demoBadge')
                   : user && !user.email_verified
-                  ? '! Email not verified'
-                  : '✓ Signed in'
+                  ? t('account.notVerified')
+                  : t('settings.signedIn')
               }
               tone={demo || (user && !user.email_verified) ? 'warning' : 'in'}
             />
@@ -104,18 +105,20 @@ export function SettingsScreen() {
 
       {!demo ? (
         <>
-          <SectionHeader title="Account" />
+          <SectionHeader title={t('settings.account')} />
           <Card padded={false} style={styles.listCard}>
             <ListRow
-              title="Account & sign-in"
+              title={t('settings.accountSignIn')}
               subtitle={
                 user
                   ? `${user.providers
                       .map(p =>
-                        p === 'google' ? 'Google' : 'Email & password',
+                        p === 'google'
+                          ? t('account.providerGoogle')
+                          : t('account.providerPassword'),
                       )
                       .join(' · ')}`
-                  : 'Name, password, sign-in methods'
+                  : t('settings.accountSub')
               }
               chevron
               onPress={() => nav.push('Account')}
@@ -125,22 +128,24 @@ export function SettingsScreen() {
         </>
       ) : null}
 
-      <SectionHeader title="Payment capture" />
+      <SectionHeader title={t('settings.paymentCapture')} />
       <Card padded={false} style={styles.listCard}>
         <ListRow
           title={
             capture.status === 'granted'
-              ? '✓ Notification capture on'
+              ? t('settings.captureOn')
               : capture.status === 'unsupported'
-              ? 'Capture not available on this device'
-              : '! Notification capture off'
+              ? t('settings.captureNA')
+              : t('settings.captureOff')
           }
           subtitle={
             capture.status === 'granted'
-              ? `Last capture ${relativeTime(capture.lastCaptureAt)}`
+              ? t('notifSettings.lastCapture', {
+                  when: relTime(t, capture.lastCaptureAt),
+                })
               : capture.status === 'unsupported'
-              ? 'Add payments manually or import CSV'
-              : 'Allow access to read UPI & bank alerts'
+              ? t('settings.captureNASub')
+              : t('settings.captureOffSub')
           }
           chevron
           onPress={() => nav.push('NotificationSettings')}
@@ -148,36 +153,36 @@ export function SettingsScreen() {
         />
       </Card>
 
-      <SectionHeader title="Money" />
+      <SectionHeader title={t('settings.money')} />
       <Card padded={false} style={styles.listCard}>
         <ListRow
-          title="Accounts"
-          subtitle="Banks, wallets, cash & cards"
+          title={t('accounts.title')}
+          subtitle={t('settings.accountsSub')}
           chevron
           onPress={() => nav.push('Accounts')}
         />
         <ListRow
-          title="Categories"
+          title={t('categories.title')}
           chevron
           onPress={() => nav.push('Categories')}
         />
         <ListRow
-          title="Import bank CSV"
+          title={t('settings.importCsv')}
           chevron
           onPress={() => nav.push('Import')}
         />
         <ListRow
-          title="Review inbox"
+          title={t('settings.reviewInbox')}
           chevron
           onPress={() => nav.push('Review')}
           divider={false}
         />
       </Card>
 
-      <SectionHeader title="Preferences" />
+      <SectionHeader title={t('settings.preferences')} />
       <Card style={styles.prefCard}>
         <ListRow
-          title="Language"
+          title={t('settings.language')}
           subtitle={LANGUAGES.find(l => l.code === prefs.language)?.native}
           chevron
           onPress={() => setSheet('language')}
@@ -189,76 +194,82 @@ export function SettingsScreen() {
               { color: colors.text, marginBottom: spacing.sm },
             ]}
           >
-            Theme
+            {t('settings.theme')}
           </Text>
           <SegmentedControl
             options={[
-              { value: 'dark', label: 'Noir' },
-              { value: 'light', label: 'Ivory' },
+              { value: 'dark', label: t('settings.themeNoir') },
+              { value: 'light', label: t('settings.themeIvory') },
             ]}
             value={prefs.theme}
             onChange={v => update({ theme: v })}
-            accessibilityLabel="Theme"
+            accessibilityLabel={t('settings.theme')}
           />
         </View>
         <SwitchRow
-          title="Privacy mode"
-          subtitle="Hide all amounts as ₹ •••• — handy in public"
+          title={t('settings.privacyMode')}
+          subtitle={t('settings.privacyModeSub')}
           value={prefs.privacyMode}
           onValueChange={v => update({ privacyMode: v })}
         />
-        <SwitchRow
-          title="App lock"
-          subtitle="Biometric / PIN lock is coming soon. This saves your choice."
-          value={prefs.appLock}
-          onValueChange={v => update({ appLock: v })}
+        <ListRow
+          title={t('security.title')}
+          subtitle={
+            prefs.appLock ? t('settings.lockOnSub') : t('settings.lockOffSub')
+          }
+          chevron
+          onPress={() => nav.push('Security')}
         />
         <ListRow
-          title="Notifications & quiet hours"
+          title={t('settings.notifQuiet')}
           chevron
           onPress={() => nav.push('NotificationSettings')}
           divider={false}
         />
       </Card>
 
-      <SectionHeader title="Privacy & data" />
+      <SectionHeader title={t('settings.privacyData')} />
       <Card padded={false} style={styles.listCard}>
         <ListRow
-          title="Consents"
-          subtitle="What you've allowed, and when"
+          title={t('consents.title')}
+          subtitle={t('settings.consentsSub')}
           chevron
           onPress={() => nav.push('Consents')}
         />
         <ListRow
-          title={exporting ? 'Preparing export…' : 'Export my data (CSV)'}
-          subtitle="UPI IDs are masked"
+          title={exporting ? t('settings.exporting') : t('settings.export')}
+          subtitle={t('settings.upiMasked')}
           onPress={exporting ? undefined : exportAll}
           chevron
         />
         <ListRow
-          title="Delete account"
+          title={t('settings.deleteAccount')}
           danger
           onPress={() => setSheet('delete1')}
           divider={false}
         />
       </Card>
 
-      <SectionHeader title="Help" />
+      <SectionHeader title={t('settings.help')} />
       <Card padded={false} style={styles.listCard}>
-        <ListRow title="Help center" chevron onPress={() => nav.push('Help')} />
         <ListRow
-          title="Report a missing payment"
+          title={t('help.title')}
+          chevron
+          onPress={() => nav.push('Help')}
+        />
+        <ListRow
+          title={t('settings.reportMissing')}
           chevron
           onPress={() => nav.push('Help', { type: 'missing_payment' })}
         />
         <ListRow
-          title="Send feedback"
+          title={t('settings.sendFeedback')}
           chevron
           onPress={() => nav.push('Help', { type: 'feedback' })}
         />
         <ListRow
-          title="About MoneyTrack"
-          subtitle={`Version ${APP_VERSION}`}
+          title={t('settings.about')}
+          subtitle={t('about.version', { v: APP_VERSION })}
           chevron
           onPress={() => nav.push('About')}
           divider={false}
@@ -266,7 +277,7 @@ export function SettingsScreen() {
       </Card>
 
       <Button
-        label={demo ? 'Leave demo & sign in' : 'Sign out'}
+        label={demo ? t('account.leaveDemo') : t('account.signOut')}
         variant="outline"
         onPress={() => setSheet('signout')}
         style={styles.mtL}
@@ -275,21 +286,21 @@ export function SettingsScreen() {
       <Sheet
         visible={sheet === 'profile'}
         onClose={() => setSheet(null)}
-        title="Profile"
+        title={t('settings.profile')}
       >
         <TextField
-          label="Display name"
+          label={t('account.displayName')}
           value={name}
           onChangeText={setName}
           autoCapitalize="words"
         />
         <Button
-          label="Save"
+          label={t('common.save')}
           disabled={!name.trim()}
           onPress={async () => {
             const r = await mutate(
               a => a.updateMe({ display_name: name.trim() }),
-              { success: 'Profile saved' },
+              { success: t('settings.profileSaved') },
             );
             if (r) {
               setSheet(null);
@@ -301,7 +312,7 @@ export function SettingsScreen() {
       <Sheet
         visible={sheet === 'language'}
         onClose={() => setSheet(null)}
-        title="Language"
+        title={t('settings.language')}
       >
         {LANGUAGES.map(l => (
           <ListRow
@@ -320,19 +331,14 @@ export function SettingsScreen() {
             }}
           />
         ))}
-        <InfoNote text="Full Telugu and Hindi translations are in progress; some screens stay in English for now." />
       </Sheet>
 
       <ConfirmSheet
         visible={sheet === 'signout'}
         onClose={() => setSheet(null)}
-        title={demo ? 'Leave demo?' : 'Sign out?'}
-        body={
-          demo
-            ? 'Demo data is discarded. You can explore again any time.'
-            : 'Your data stays safe on the server. Captured payments wait on this phone until you sign in again.'
-        }
-        confirmLabel={demo ? 'Leave demo' : 'Sign out'}
+        title={demo ? t('settings.leaveDemoQ') : t('account.signOutQ')}
+        body={demo ? t('settings.leaveDemoBody') : t('account.signOutBody')}
+        confirmLabel={demo ? t('settings.leaveDemo') : t('account.signOut')}
         onConfirm={() => {
           setSheet(null);
           signOut();
@@ -342,9 +348,9 @@ export function SettingsScreen() {
         visible={sheet === 'delete1'}
         onClose={() => setSheet(null)}
         danger
-        title="Delete your account?"
-        body="All payments, people, loans, budgets and goals will be permanently deleted. This cannot be undone."
-        confirmLabel="Continue"
+        title={t('settings.deleteQ')}
+        body={t('settings.deleteBody')}
+        confirmLabel={t('common.continue')}
         onConfirm={() => setSheet('delete2')}
       />
       <ConfirmSheet
@@ -352,9 +358,9 @@ export function SettingsScreen() {
         onClose={() => setSheet(null)}
         danger
         loading={deleting}
-        title="Are you absolutely sure?"
-        body="Last check. We'll schedule deletion and sign you out. Consider exporting your data first."
-        confirmLabel="Yes, delete everything"
+        title={t('settings.deleteQ2')}
+        body={t('settings.deleteBody2')}
+        confirmLabel={t('settings.deleteConfirm')}
         onConfirm={async () => {
           if (!api) {
             return;
@@ -363,7 +369,7 @@ export function SettingsScreen() {
           try {
             await api.deleteMyAccount();
             setSheet(null);
-            show({ message: 'Account deletion scheduled' });
+            show({ message: t('settings.deletionScheduled') });
             signOut();
           } catch (e) {
             show({ message: errorMessage(e), tone: 'error' });

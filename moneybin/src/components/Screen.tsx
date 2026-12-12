@@ -10,12 +10,15 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNav } from '../navigation/NavContext';
+import { useT } from '../state/PrefsContext';
 import { useSession } from '../state/SessionContext';
 import { MIN_TOUCH, spacing, type, useStyles, useTheme } from '../theme';
 import type { Palette } from '../theme';
 import { Icon } from './Icon';
 
 export const TAB_BAR_SPACE = 112;
+/** Extra bottom space so a floating action button never covers the last content. */
+export const FAB_SPACE = 58 + 24;
 
 interface Props {
   title?: string;
@@ -34,6 +37,8 @@ interface Props {
   tabBarSpace?: boolean;
   /** Fixed content rendered under the header, above the scroll area. */
   sticky?: React.ReactNode;
+  /** Reserve room at the bottom for a floating action button. */
+  fabSpace?: boolean;
 }
 
 export function Screen({
@@ -49,13 +54,18 @@ export function Screen({
   contentStyle,
   tabBarSpace = true,
   sticky,
+  fabSpace = false,
 }: Props) {
   const styles = useStyles(makeStyles);
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const nav = useNav();
+  const t = useT();
   const onBack = typeof back === 'function' ? back : back ? nav.pop : undefined;
-  const bottom = (tabBarSpace ? TAB_BAR_SPACE : spacing.xxl) + insets.bottom;
+  const bottom =
+    (tabBarSpace ? TAB_BAR_SPACE : spacing.xxl) +
+    (fabSpace ? FAB_SPACE : 0) +
+    insets.bottom;
 
   const header =
     title || onBack || right ? (
@@ -65,7 +75,7 @@ export function Screen({
             <Pressable
               onPress={onBack}
               accessibilityRole="button"
-              accessibilityLabel="Back"
+              accessibilityLabel={t('common.back')}
               style={styles.back}
               hitSlop={6}
             >
@@ -137,6 +147,7 @@ export function Screen({
 export function OfflineBanner() {
   const { online } = useSession();
   const { colors } = useTheme();
+  const t = useT();
   if (online) {
     return null;
   }
@@ -150,7 +161,7 @@ export function OfflineBanner() {
       accessibilityLiveRegion="polite"
     >
       <Text style={[type.caption, { color: colors.warning }]}>
-        Offline — showing what was last loaded. Changes need a connection.
+        {t('ui.offlineBanner')}
       </Text>
     </View>
   );

@@ -26,6 +26,7 @@ import {
   TextField,
 } from '../../components';
 import type { AddPaymentPrefill } from '../../navigation/routes';
+import { usePrefs } from '../../state/PrefsContext';
 import { useMutate } from '../../state/useQuery';
 import {
   MIN_TOUCH,
@@ -43,7 +44,6 @@ import {
   istToUtcISO,
   toIST,
 } from '../../utils/date';
-import { KIND_LABELS } from '../../utils/labels';
 import { formatPaise } from '../../utils/money';
 import { useAccounts, useCategories } from '../shared/hooks';
 import { PersonPickerSheet, type PersonChoice } from '../shared/Pickers';
@@ -157,6 +157,7 @@ function Flow({
 }) {
   const styles = useStyles(makeStyles);
   const { colors } = useTheme();
+  const { t } = usePrefs();
   const insets = useSafeAreaInsets();
   const mutate = useMutate();
   const accounts = useAccounts();
@@ -267,9 +268,9 @@ function Flow({
           app_source: account?.type === 'cash' ? 'cash' : null,
         }),
       {
-        success: `${direction === 'out' ? 'Sent' : 'Received'} ${formatPaise(
-          paise,
-        )} saved`,
+        success: t(direction === 'out' ? 'add.savedOut' : 'add.savedIn', {
+          amount: formatPaise(paise),
+        }),
       },
     );
     setSaving(false);
@@ -279,13 +280,15 @@ function Flow({
   };
 
   const titles: Record<Step, string> = {
-    amount: 'How much?',
-    direction: 'Money in or out?',
-    account: 'Which account?',
-    person: direction === 'out' ? 'Who did you pay?' : 'Who paid you?',
-    purpose: 'What was it for?',
-    status: 'Has it gone through?',
-    confirm: 'Confirm',
+    amount: t('add.title.amount'),
+    direction: t('add.title.direction'),
+    account: t('add.title.account'),
+    person: t(
+      direction === 'out' ? 'add.title.personOut' : 'add.title.personIn',
+    ),
+    purpose: t('add.title.purpose'),
+    status: t('add.title.status'),
+    confirm: t('add.title.confirm'),
   };
 
   return (
@@ -302,7 +305,9 @@ function Flow({
         <Pressable
           onPress={back}
           accessibilityRole="button"
-          accessibilityLabel={stepIdx === 0 ? 'Close' : 'Back'}
+          accessibilityLabel={
+            stepIdx === 0 ? t('common.close') : t('common.back')
+          }
           style={styles.iconBtn}
         >
           <Icon
@@ -313,7 +318,10 @@ function Flow({
         </Pressable>
         <View
           style={styles.dots}
-          accessibilityLabel={`Step ${stepIdx + 1} of ${steps.length}`}
+          accessibilityLabel={t('onb.step', {
+            n: stepIdx + 1,
+            total: steps.length,
+          })}
         >
           {steps.map((s, i) => (
             <View
@@ -329,10 +337,12 @@ function Flow({
         <Pressable
           onPress={onClose}
           accessibilityRole="button"
-          accessibilityLabel="Cancel"
+          accessibilityLabel={t('common.cancel')}
           style={styles.iconBtn}
         >
-          <Text style={[type.small, { color: colors.textMuted }]}>Cancel</Text>
+          <Text style={[type.small, { color: colors.textMuted }]}>
+            {t('common.cancel')}
+          </Text>
         </Pressable>
       </View>
       <Text style={styles.title} accessibilityRole="header">
@@ -344,7 +354,9 @@ function Flow({
           <View style={styles.amountBox}>
             <Text
               style={styles.amountBig}
-              accessibilityLabel={`Amount ${formatPaise(paise)}`}
+              accessibilityLabel={t('add.amountA11y', {
+                amount: formatPaise(paise),
+              })}
               adjustsFontSizeToFit
               numberOfLines={1}
             >
@@ -358,8 +370,9 @@ function Flow({
             </Text>
             {prefill.person_name ? (
               <Text style={[type.small, { color: colors.textMuted }]}>
-                {prefill.direction === 'in' ? 'from' : 'to'}{' '}
-                {prefill.person_name}
+                {t(prefill.direction === 'in' ? 'add.fromName' : 'add.toName', {
+                  name: prefill.person_name,
+                })}
               </Text>
             ) : null}
           </View>
@@ -371,7 +384,11 @@ function Flow({
                   onPress={() => press(k)}
                   accessibilityRole="button"
                   accessibilityLabel={
-                    k === '⌫' ? 'Delete' : k === '.' ? 'Decimal point' : k
+                    k === '⌫'
+                      ? t('common.delete')
+                      : k === '.'
+                      ? t('add.decimal')
+                      : k
                   }
                   style={({ pressed }) => [
                     styles.key,
@@ -384,7 +401,7 @@ function Flow({
             )}
           </View>
           <Button
-            label="Continue"
+            label={t('common.continue')}
             onPress={next}
             disabled={paise <= 0}
             testID="amount-continue"
@@ -404,7 +421,7 @@ function Flow({
                 next();
               }}
               accessibilityLabel={
-                d === 'out' ? 'Sent, money out' : 'Received, money in'
+                d === 'out' ? t('add.sentA11y') : t('add.receivedA11y')
               }
             >
               <View
@@ -424,12 +441,10 @@ function Flow({
               </View>
               <View style={styles.flex}>
                 <Text style={[type.heading, { color: colors.text }]}>
-                  {d === 'out' ? 'Sent' : 'Received'}
+                  {d === 'out' ? t('add.sent') : t('add.received')}
                 </Text>
                 <Text style={[type.small, { color: colors.textMuted }]}>
-                  {d === 'out'
-                    ? 'Money went out of your account'
-                    : 'Money came into your account'}
+                  {d === 'out' ? t('add.sentSub') : t('add.receivedSub')}
                 </Text>
               </View>
             </Card>
@@ -443,7 +458,7 @@ function Flow({
             <ListRow
               key={a.id}
               title={a.label}
-              subtitle={[a.type.replace('_', ' '), a.masked_number]
+              subtitle={[t(`add.acct.${a.type}`), a.masked_number]
                 .filter(Boolean)
                 .join(' · ')}
               right={
@@ -458,13 +473,10 @@ function Flow({
             />
           ))}
           {accounts.error ? (
-            <InfoNote
-              tone="warning"
-              text="Couldn't load accounts — you can skip this."
-            />
+            <InfoNote tone="warning" text={t('add.accountsError')} />
           ) : null}
           <Button
-            label="Skip — not sure"
+            label={t('add.skipNotSure')}
             variant="ghost"
             onPress={() => {
               setAccount(null);
@@ -485,21 +497,19 @@ function Flow({
                   {person.display_name}
                 </Text>
                 <Text style={[type.small, { color: colors.textMuted }]}>
-                  {person.id
-                    ? 'Existing person'
-                    : 'Will be added as a new person'}
+                  {person.id ? t('add.existingPerson') : t('add.newPerson')}
                 </Text>
               </View>
             </Card>
           ) : null}
           <Button
-            label={person ? 'Choose someone else' : 'Search or add a person'}
+            label={person ? t('add.chooseElse') : t('add.searchPerson')}
             variant="outline"
             icon="search"
             onPress={() => setPersonSheet(true)}
           />
           <Button
-            label="No person — a shop or bill"
+            label={t('add.noPerson')}
             variant="ghost"
             onPress={() => {
               setPerson(null);
@@ -508,7 +518,11 @@ function Flow({
             style={styles.mt}
           />
           <View style={styles.flex} />
-          <Button label="Continue" onPress={next} disabled={!person} />
+          <Button
+            label={t('common.continue')}
+            onPress={next}
+            disabled={!person}
+          />
           <PersonPickerSheet
             visible={personSheet}
             onClose={() => setPersonSheet(false)}
@@ -526,7 +540,7 @@ function Flow({
             {PURPOSES.map(p => (
               <Chip
                 key={p}
-                label={p}
+                label={t(`add.purpose.${p}`)}
                 selected={purpose === p}
                 onPress={() => setPurpose(purpose === p ? null : p)}
               />
@@ -540,30 +554,44 @@ function Flow({
               text={
                 purpose === 'Loan'
                   ? direction === 'out'
-                    ? `Recorded as ${KIND_LABELS.loan_given}: ${
-                        person?.display_name ?? 'they'
-                      } will owe you this amount.`
-                    : `Recorded as ${KIND_LABELS.loan_taken}: you will owe ${
-                        person?.display_name ?? 'them'
-                      } this amount.`
+                    ? t(
+                        person
+                          ? 'add.loanGivenNote'
+                          : 'add.loanGivenNoteNoName',
+                        {
+                          kind: t('add.kind.loan_given'),
+                          name: person?.display_name ?? '',
+                        },
+                      )
+                    : t(
+                        person
+                          ? 'add.loanTakenNote'
+                          : 'add.loanTakenNoteNoName',
+                        {
+                          kind: t('add.kind.loan_taken'),
+                          name: person?.display_name ?? '',
+                        },
+                      )
                   : purpose === 'Repayment'
-                  ? 'Reduces the oldest open loan with this person first.'
+                  ? t('add.repaymentNote')
                   : purpose === 'Gift'
-                  ? 'Gifts are never counted as money owed.'
-                  : `Recorded as ${KIND_LABELS[mapping.kind]}${
-                      mapping.category ? ` · ${mapping.category}` : ''
-                    }.`
+                  ? t('add.giftNote')
+                  : t('add.recordedAs', {
+                      kind: `${t(`add.kind.${mapping.kind}`)}${
+                        mapping.category ? ` · ${mapping.category}` : ''
+                      }`,
+                    })
               }
             />
           ) : null}
           <TextField
-            label="Note (optional)"
+            label={t('add.noteLabel')}
             value={note}
             onChangeText={setNote}
-            placeholder="e.g. Dinner at Paradise"
+            placeholder={t('add.notePh')}
             multiline
           />
-          <Button label="Continue" onPress={next} />
+          <Button label={t('common.continue')} onPress={next} />
         </ScrollView>
       ) : null}
 
@@ -571,18 +599,18 @@ function Flow({
         <View style={styles.flex}>
           <SegmentedControl
             options={[
-              { value: 'success', label: '✓ Completed' },
-              { value: 'pending', label: '◷ Pending' },
+              { value: 'success', label: `✓ ${t('add.completed')}` },
+              { value: 'pending', label: `◷ ${t('add.pending')}` },
             ]}
             value={status === 'pending' ? 'pending' : 'success'}
             onChange={v => setStatus(v as TxnStatus)}
-            accessibilityLabel="Payment status"
+            accessibilityLabel={t('add.statusA11y')}
           />
           <Text style={[type.small, styles.help, { color: colors.textMuted }]}>
-            Pending payments are shown but not counted until confirmed.
+            {t('add.pendingNote')}
           </Text>
           <Text style={[type.label, styles.mtL, { color: colors.textMuted }]}>
-            When
+            {t('add.when')}
           </Text>
           <View style={styles.chipWrap}>
             {[0, 1, 2, 3].map(o => (
@@ -590,9 +618,9 @@ function Flow({
                 key={o}
                 label={
                   o === 0
-                    ? 'Today'
+                    ? t('add.today')
                     : o === 1
-                    ? 'Yesterday'
+                    ? t('add.yesterday')
                     : formatDayKey(addDaysToKey(today, -o))
                 }
                 selected={dayOffset === o}
@@ -601,7 +629,7 @@ function Flow({
             ))}
           </View>
           <View style={styles.flex} />
-          <Button label="Review" onPress={next} />
+          <Button label={t('add.review')} onPress={next} />
         </View>
       ) : null}
 
@@ -615,25 +643,38 @@ function Flow({
               alwaysVisible
             />
             <Text style={[type.small, { color: colors.textMuted }]}>
-              {direction === 'out' ? 'Sent' : 'Received'}
               {person
-                ? ` ${direction === 'out' ? 'to' : 'from'} ${
-                    person.display_name
-                  }`
-                : ''}
+                ? t(direction === 'out' ? 'add.sentTo' : 'add.receivedFrom', {
+                    name: person.display_name,
+                  })
+                : direction === 'out'
+                ? t('add.sent')
+                : t('add.received')}
             </Text>
           </Card>
-          <KeyValue label="Kind" value={KIND_LABELS[mapping.kind]} />
-          <KeyValue label="Category" value={mapping.category ?? '—'} />
-          <KeyValue label="Note" value={note.trim() || '—'} />
-          <KeyValue label="Account" value={account?.label ?? 'Not set'} />
           <KeyValue
-            label="Status"
-            value={status === 'success' ? 'Completed' : 'Pending'}
+            label={t('add.kv.kind')}
+            value={t(`add.kind.${mapping.kind}`)}
           />
-          <KeyValue label="Date" value={formatDayKey(dayKey, true)} />
+          <KeyValue
+            label={t('add.kv.category')}
+            value={mapping.category ?? '—'}
+          />
+          <KeyValue label={t('add.kv.note')} value={note.trim() || '—'} />
+          <KeyValue
+            label={t('add.kv.account')}
+            value={account?.label ?? t('add.notSet')}
+          />
+          <KeyValue
+            label={t('add.kv.status')}
+            value={status === 'success' ? t('add.completed') : t('add.pending')}
+          />
+          <KeyValue
+            label={t('add.kv.date')}
+            value={formatDayKey(dayKey, true)}
+          />
           <Button
-            label="Save payment"
+            label={t('add.save')}
             onPress={save}
             loading={saving}
             style={styles.mtL}

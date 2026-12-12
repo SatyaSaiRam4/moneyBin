@@ -1,0 +1,167 @@
+import React from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { radii, spacing, type, useStyles, type Palette } from '../theme';
+
+export type PinKey =
+  | '0'
+  | '1'
+  | '2'
+  | '3'
+  | '4'
+  | '5'
+  | '6'
+  | '7'
+  | '8'
+  | '9'
+  | 'del'
+  | 'bio';
+
+/** Row of PIN dots: filled for entered digits, outlined for the rest. */
+export function PinDots({
+  length,
+  filled,
+  error,
+}: {
+  length: number;
+  filled: number;
+  error?: boolean;
+}) {
+  const styles = useStyles(makeStyles);
+  return (
+    <View
+      style={styles.dots}
+      accessible
+      accessibilityLabel={`${filled} of ${length}`}
+    >
+      {Array.from({ length }, (_, i) => (
+        <View
+          key={i}
+          style={[
+            styles.dot,
+            i < filled && styles.dotOn,
+            error && styles.dotError,
+          ]}
+        />
+      ))}
+    </View>
+  );
+}
+
+/** Serif numeric keypad, same feel as the add-payment amount pad. */
+export function PinPad({
+  onKey,
+  showBiometric,
+  biometricLabel,
+  deleteLabel,
+  disabled,
+}: {
+  onKey: (k: PinKey) => void;
+  showBiometric?: boolean;
+  biometricLabel: string;
+  deleteLabel: string;
+  disabled?: boolean;
+}) {
+  const styles = useStyles(makeStyles);
+  const keys: (PinKey | null)[] = [
+    '1',
+    '2',
+    '3',
+    '4',
+    '5',
+    '6',
+    '7',
+    '8',
+    '9',
+    showBiometric ? 'bio' : null,
+    '0',
+    'del',
+  ];
+  return (
+    <View style={styles.pad}>
+      {keys.map((k, i) =>
+        k === null ? (
+          <View key={`empty-${i}`} style={styles.key} />
+        ) : (
+          <Pressable
+            key={k}
+            disabled={disabled}
+            onPress={() => onKey(k)}
+            accessibilityRole="button"
+            accessibilityLabel={
+              k === 'del' ? deleteLabel : k === 'bio' ? biometricLabel : k
+            }
+            testID={`pin-${k}`}
+            style={({ pressed }) => [styles.key, pressed && styles.keyPressed]}
+          >
+            {k === 'bio' ? (
+              <FingerprintGlyph />
+            ) : (
+              <Text
+                style={[styles.keyText, k === 'del' && styles.delText]}
+                maxFontSizeMultiplier={1.4}
+              >
+                {k === 'del' ? '⌫' : k}
+              </Text>
+            )}
+          </Pressable>
+        ),
+      )}
+    </View>
+  );
+}
+
+/** Concentric arcs suggesting a fingerprint, drawn with plain Views. */
+function FingerprintGlyph() {
+  const styles = useStyles(makeStyles);
+  return (
+    <View style={styles.fp}>
+      {[26, 18, 10].map(s => (
+        <View
+          key={s}
+          style={[
+            styles.fpRing,
+            { width: s, height: s, borderRadius: s / 2, top: 13 - s / 2 },
+          ]}
+        />
+      ))}
+    </View>
+  );
+}
+
+const makeStyles = (c: Palette) =>
+  StyleSheet.create({
+    dots: {
+      flexDirection: 'row',
+      justifyContent: 'center',
+      marginVertical: spacing.xl,
+    },
+    dot: {
+      width: 14,
+      height: 14,
+      borderRadius: 7,
+      borderWidth: 1.5,
+      borderColor: c.gold,
+      marginHorizontal: spacing.sm,
+    },
+    dotOn: { backgroundColor: c.gold },
+    dotError: { borderColor: c.moneyOut, backgroundColor: c.moneyOutBg },
+    pad: { flexDirection: 'row', flexWrap: 'wrap', width: '100%' },
+    key: {
+      width: '33.33%',
+      minHeight: 64,
+      paddingVertical: spacing.sm,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: radii.md,
+    },
+    keyPressed: { backgroundColor: c.surface2 },
+    keyText: { fontFamily: type.serif, fontSize: 28, color: c.text },
+    delText: { fontSize: 24, color: c.textMuted },
+    fp: { width: 26, height: 26, alignItems: 'center' },
+    fpRing: {
+      position: 'absolute',
+      borderWidth: 1.5,
+      borderColor: c.gold,
+      borderBottomColor: 'transparent',
+    },
+  });

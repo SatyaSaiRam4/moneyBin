@@ -6,6 +6,7 @@ import { transactionsResource } from './resources/transactions';
 import { personsResource } from './resources/persons';
 import { obligationsResource } from './resources/obligations';
 import { importsResource } from './resources/imports';
+import { importFilesResource } from './resources/importFiles';
 import { insightsResource } from './resources/insights';
 import { planningResource } from './resources/planning';
 import { miscResource } from './resources/misc';
@@ -22,6 +23,7 @@ export function createRealApi(deps: ClientDeps): Api {
     ...personsResource(http),
     ...obligationsResource(http),
     ...importsResource(http),
+    ...importFilesResource(http),
     ...insightsResource(http),
     ...planningResource(http),
     ...miscResource(http),

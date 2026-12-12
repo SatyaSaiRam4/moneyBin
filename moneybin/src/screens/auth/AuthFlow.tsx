@@ -11,7 +11,8 @@ import {
   SLOW_HINT_MS,
   type AuthConfig,
 } from '../../state/auth';
-import { usePrefs } from '../../state/PrefsContext';
+import type { TFunction } from '../../i18n';
+import { useT } from '../../state/PrefsContext';
 import { useSession } from '../../state/SessionContext';
 import { MIN_TOUCH, spacing, type, useStyles, useTheme } from '../../theme';
 import type { Palette } from '../../theme';
@@ -22,6 +23,34 @@ export type AuthView = 'signin' | 'signup' | 'verify' | 'forgot' | 'reset';
 
 const codeOf = (e: unknown): string | undefined =>
   (e as ApiError | undefined)?.code;
+
+const AUTH_ERR_KEYS = {
+  network: 'auth.err.network',
+  timeout: 'auth.err.timeout',
+  invalid_credentials: 'auth.err.invalidCredentials',
+  email_taken: 'auth.err.emailTaken',
+  email_not_verified: 'auth.err.notVerified',
+  invalid_code: 'auth.err.invalidCode',
+  rate_limited: 'auth.err.rateLimited',
+  email_send_failed: 'auth.err.sendFailed',
+  server: 'auth.err.server',
+} as const;
+
+const GENERIC_ERR = 'Something went wrong. Please try again.';
+const RATE_LIMIT_ERR = 'Too many attempts. Please wait a minute and try again.';
+
+/** Localized auth error; server-provided detail (e.g. rate-limit wait) is kept as-is. */
+export function authError(e: unknown, t: TFunction): string {
+  const msg = authErrorMessage(e);
+  const code = codeOf(e);
+  if (code && code in AUTH_ERR_KEYS) {
+    if (code === 'rate_limited' && msg !== RATE_LIMIT_ERR) {
+      return msg;
+    }
+    return t(AUTH_ERR_KEYS[code as keyof typeof AUTH_ERR_KEYS]);
+  }
+  return msg === GENERIC_ERR ? t('auth.err.generic') : msg;
+}
 
 // ---------------- hooks ----------------
 
@@ -120,28 +149,33 @@ function ShowHide({
   onToggle: () => void;
 }) {
   const styles = useStyles(makeStyles);
+  const t = useT();
   return (
     <Pressable
       onPress={onToggle}
       accessibilityRole="button"
-      accessibilityLabel={shown ? 'Hide password' : 'Show password'}
+      accessibilityLabel={
+        shown ? t('auth.hidePassword') : t('auth.showPassword')
+      }
       hitSlop={10}
       style={styles.showHide}
     >
-      <Text style={styles.showHideText}>{shown ? 'Hide' : 'Show'}</Text>
+      <Text style={styles.showHideText}>
+        {shown ? t('auth.hide') : t('auth.show')}
+      </Text>
     </Pressable>
   );
 }
 
 function WakingHint({ visible }: { visible: boolean }) {
   const styles = useStyles(makeStyles);
+  const t = useT();
   if (!visible) {
     return null;
   }
   return (
     <Text style={styles.waking} accessibilityLiveRegion="polite">
-      Waking up the server… the first sign-in after a quiet spell can take up to
-      a minute.
+      {t('auth.waking')}
     </Text>
   );
 }
@@ -170,6 +204,7 @@ export function passwordStrength(pw: string): 0 | 1 | 2 | 3 {
 function StrengthMeter({ password }: { password: string }) {
   const styles = useStyles(makeStyles);
   const { colors } = useTheme();
+  const t = useT();
   const s = passwordStrength(password);
   const tone = [
     colors.surface3,
@@ -179,16 +214,19 @@ function StrengthMeter({ password }: { password: string }) {
   ][s];
   const label =
     password.length === 0
-      ? `At least ${PASSWORD_MIN} characters`
+      ? t('auth.pw.atLeast', { n: PASSWORD_MIN })
       : password.length < PASSWORD_MIN
-      ? `${PASSWORD_MIN - password.length} more character${
-          PASSWORD_MIN - password.length === 1 ? '' : 's'
-        }`
+      ? t(
+          PASSWORD_MIN - password.length === 1
+            ? 'auth.pw.more.one'
+            : 'auth.pw.more.other',
+          { n: PASSWORD_MIN - password.length },
+        )
       : s === 3
-      ? 'Strong password'
+      ? t('auth.pw.strong')
       : s === 2
-      ? 'Good — longer with symbols is stronger'
-      : 'Okay — add numbers or symbols';
+      ? t('auth.pw.good')
+      : t('auth.pw.okay');
   return (
     <View style={styles.strength}>
       <View style={styles.strengthBars}>
@@ -219,6 +257,7 @@ export function AuthFlow({
   const [email, setEmail] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
   const config = useAuthConfig();
+  const t = useT();
 
   const go = (v: AuthView, msg: string | null = null) => {
     setNotice(msg);
@@ -258,12 +297,7 @@ export function AuthFlow({
           setEmail={setEmail}
           config={config}
           notice={notice}
-          onUnverified={() =>
-            go(
-              'verify',
-              'Your email isn’t verified yet. We just sent a fresh code.',
-            )
-          }
+          onUnverified={() => go('verify', t('auth.notVerifiedNotice'))}
           onForgot={() => go('forgot')}
           onSignUp={() => go('signup')}
         />
@@ -290,7 +324,7 @@ function SignIn({
 }) {
   const styles = useStyles(makeStyles);
   const { colors } = useTheme();
-  const { t } = usePrefs();
+  const t = useT();
   const { signIn, signInWithGoogle, startDemo } = useSession();
   const [password, setPassword] = useState('');
   const [shown, setShown] = useState(false);
@@ -300,8 +334,8 @@ function SignIn({
   const slow = useSlowHint(busy !== null);
 
   const emailErr =
-    submitted && !isValidEmail(email) ? 'Enter a valid email address' : null;
-  const pwErr = submitted && !password ? 'Enter your password' : null;
+    submitted && !isValidEmail(email) ? t('auth.err.email') : null;
+  const pwErr = submitted && !password ? t('auth.err.password') : null;
   const googleClientId = config?.google_web_client_id ?? null;
   const showGoogle = !!googleClientId && googleSignIn.isSupported();
 
@@ -319,7 +353,7 @@ function SignIn({
         onUnverified();
         return;
       }
-      setError(authErrorMessage(e));
+      setError(authError(e, t));
     } finally {
       setBusy(null);
     }
@@ -335,7 +369,7 @@ function SignIn({
       await signInWithGoogle(googleClientId);
     } catch (e) {
       if (!(e instanceof GoogleSignInError && e.code === 'CANCELLED')) {
-        setError(authErrorMessage(e));
+        setError(authError(e, t));
       }
     } finally {
       setBusy(null);
@@ -345,9 +379,9 @@ function SignIn({
   return (
     <>
       <Text style={styles.h1} accessibilityRole="header">
-        Welcome back
+        {t('auth.welcomeBack')}
       </Text>
-      <Text style={styles.p}>Sign in to keep every rupee in one place.</Text>
+      <Text style={styles.p}>{t('auth.signInSub')}</Text>
       {notice ? <InfoNote tone="gold" text={notice} /> : null}
 
       {showGoogle ? (
@@ -357,12 +391,12 @@ function SignIn({
             loading={busy === 'google'}
             disabled={busy === 'email'}
           />
-          <Divider label="or with email" />
+          <Divider label={t('auth.orEmail')} />
         </>
       ) : null}
 
       <TextField
-        label="Email"
+        label={t('auth.email')}
         value={email}
         onChangeText={setEmail}
         keyboardType="email-address"
@@ -372,7 +406,7 @@ function SignIn({
         testID="signin-email"
       />
       <TextField
-        label="Password"
+        label={t('auth.password')}
         value={password}
         onChangeText={setPassword}
         secureTextEntry={!shown}
@@ -384,14 +418,14 @@ function SignIn({
         style={styles.mb0}
       />
       <LinkText
-        label="Forgot password?"
+        label={t('auth.forgot')}
         onPress={onForgot}
         align="flex-end"
         testID="forgot-link"
       />
       {error ? <InfoNote tone="warning" text={error} /> : null}
       <Button
-        label="Sign in"
+        label={t('login.title')}
         onPress={submit}
         loading={busy === 'email'}
         disabled={busy === 'google'}
@@ -400,9 +434,9 @@ function SignIn({
       />
       <WakingHint visible={slow} />
       <View style={styles.switchRow}>
-        <Text style={styles.switchText}>New to MoneyTrack?</Text>
+        <Text style={styles.switchText}>{t('auth.newHere')}</Text>
         <LinkText
-          label="Create account"
+          label={t('login.signup')}
           onPress={onSignUp}
           testID="to-signup"
         />
@@ -410,7 +444,7 @@ function SignIn({
 
       <Card style={styles.demoCard}>
         <Text style={[type.heading, { color: colors.text }]}>
-          Just looking?
+          {t('auth.justLooking')}
         </Text>
         <Text
           style={[
@@ -447,6 +481,7 @@ function SignUp({
 }) {
   const styles = useStyles(makeStyles);
   const { signUp } = useSession();
+  const t = useT();
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
   const [shown, setShown] = useState(false);
@@ -457,16 +492,14 @@ function SignUp({
   const slow = useSlowHint(busy);
   const min = config?.password_min_length ?? PASSWORD_MIN;
 
-  const nameErr = submitted && !name.trim() ? 'Tell us what to call you' : null;
+  const nameErr = submitted && !name.trim() ? t('auth.err.name') : null;
   const emailErr = taken
-    ? 'This email already has an account'
+    ? t('auth.err.taken')
     : submitted && !isValidEmail(email)
-    ? 'Enter a valid email address'
+    ? t('auth.err.email')
     : null;
   const pwErr =
-    submitted && password.length < min
-      ? `Use at least ${min} characters`
-      : null;
+    submitted && password.length < min ? t('auth.err.pwMin', { n: min }) : null;
 
   const submit = async () => {
     setSubmitted(true);
@@ -483,7 +516,7 @@ function SignUp({
       if (codeOf(e) === 'email_taken') {
         setTaken(true);
       } else {
-        setError(authErrorMessage(e));
+        setError(authError(e, t));
       }
     } finally {
       setBusy(false);
@@ -493,28 +526,23 @@ function SignUp({
   return (
     <>
       <Text style={styles.h1} accessibilityRole="header">
-        Create your account
+        {t('auth.createTitle')}
       </Text>
-      <Text style={styles.p}>
-        We’ll email you a 6-digit code to confirm it’s you.
-      </Text>
+      <Text style={styles.p}>{t('auth.createSub')}</Text>
       {config && !config.email_enabled ? (
-        <InfoNote
-          tone="warning"
-          text="Email delivery isn’t switched on for this server yet, so verification codes may not arrive."
-        />
+        <InfoNote tone="warning" text={t('auth.emailOff')} />
       ) : null}
       <TextField
-        label="Name"
+        label={t('auth.name')}
         value={name}
         onChangeText={setName}
         autoCapitalize="words"
-        placeholder="Your name"
+        placeholder={t('auth.namePh')}
         error={nameErr}
         testID="signup-name"
       />
       <TextField
-        label="Email"
+        label={t('auth.email')}
         value={email}
         onChangeText={v => {
           setTaken(false);
@@ -528,13 +556,13 @@ function SignUp({
       />
       {taken ? (
         <LinkText
-          label="Sign in instead"
+          label={t('auth.signInInstead')}
           onPress={onSignIn}
           align="flex-start"
         />
       ) : null}
       <TextField
-        label="Password"
+        label={t('auth.password')}
         value={password}
         onChangeText={setPassword}
         secureTextEntry={!shown}
@@ -547,20 +575,21 @@ function SignUp({
       />
       <StrengthMeter password={password} />
       {error ? <InfoNote tone="warning" text={error} /> : null}
-      <Text style={styles.consent}>
-        By creating an account you agree to MoneyTrack’s Terms of Service and
-        Privacy Policy.
-      </Text>
+      <Text style={styles.consent}>{t('auth.consent')}</Text>
       <Button
-        label="Create account"
+        label={t('login.signup')}
         onPress={submit}
         loading={busy}
         testID="signup-submit"
       />
       <WakingHint visible={slow} />
       <View style={styles.switchRow}>
-        <Text style={styles.switchText}>Already have an account?</Text>
-        <LinkText label="Sign in" onPress={onSignIn} testID="to-signin" />
+        <Text style={styles.switchText}>{t('auth.haveAccount')}</Text>
+        <LinkText
+          label={t('login.title')}
+          onPress={onSignIn}
+          testID="to-signin"
+        />
       </View>
     </>
   );
@@ -575,6 +604,7 @@ function ResendRow({
 }) {
   const styles = useStyles(makeStyles);
   const { resendCode } = useSession();
+  const t = useT();
   const { left, restart } = useCountdown(RESEND_COOLDOWN_S);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{
@@ -586,10 +616,10 @@ function ResendRow({
     setMsg(null);
     try {
       await resendCode(email, purpose);
-      setMsg({ text: 'A new code is on its way.', tone: 'gold' });
+      setMsg({ text: t('auth.codeSent'), tone: 'gold' });
       restart();
     } catch (e) {
-      setMsg({ text: authErrorMessage(e), tone: 'warning' });
+      setMsg({ text: authError(e, t), tone: 'warning' });
       if (codeOf(e) === 'rate_limited') {
         restart();
       }
@@ -601,17 +631,19 @@ function ResendRow({
     <>
       {msg ? <InfoNote tone={msg.tone} text={msg.text} /> : null}
       <View style={styles.resendRow}>
-        <Text style={styles.switchText}>Didn’t get it?</Text>
+        <Text style={styles.switchText}>{t('auth.didntGet')}</Text>
         {left > 0 ? (
           <Text style={styles.countdown} testID="resend-countdown">
-            {`Resend in ${Math.floor(left / 60)}:${String(left % 60).padStart(
-              2,
-              '0',
-            )}`}
+            {t('auth.resendIn', {
+              time: `${Math.floor(left / 60)}:${String(left % 60).padStart(
+                2,
+                '0',
+              )}`,
+            })}
           </Text>
         ) : (
           <LinkText
-            label={busy ? 'Sending…' : 'Resend code'}
+            label={busy ? t('auth.sending') : t('auth.resend')}
             onPress={busy ? () => undefined : resend}
             testID="resend-code"
           />
@@ -632,6 +664,7 @@ function Verify({
 }) {
   const styles = useStyles(makeStyles);
   const { verifyEmail } = useSession();
+  const t = useT();
   const [digits, setDigits] = useState(emptyCode);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -648,7 +681,7 @@ function Verify({
     try {
       await verifyEmail(email, code);
     } catch (e) {
-      setError(authErrorMessage(e));
+      setError(authError(e, t));
       if (codeOf(e) === 'invalid_code') {
         setDigits(emptyCode());
       }
@@ -661,12 +694,12 @@ function Verify({
   return (
     <>
       <Text style={styles.h1} accessibilityRole="header">
-        Check your email
+        {t('auth.checkEmail')}
       </Text>
       <Text style={styles.p}>
-        Enter the 6-digit code we sent to{' '}
-        <Text style={styles.strong}>{email.trim().toLowerCase()}</Text>. It
-        expires in 10 minutes.
+        {t('auth.verifyBefore')}{' '}
+        <Text style={styles.strong}>{email.trim().toLowerCase()}</Text>
+        {t('auth.verifyAfter')}
       </Text>
       {notice ? <InfoNote tone="gold" text={notice} /> : null}
       <CodeInput
@@ -681,7 +714,7 @@ function Verify({
       />
       {error ? <InfoNote tone="warning" text={error} /> : null}
       <Button
-        label="Verify & continue"
+        label={t('auth.verify')}
         onPress={() => submit(digits.join(''))}
         loading={busy}
         disabled={digits.join('').length !== CODE_LENGTH}
@@ -689,7 +722,7 @@ function Verify({
       />
       <WakingHint visible={slow} />
       <ResendRow email={email} purpose="verify_email" />
-      <LinkText label="Use a different email" onPress={onBack} />
+      <LinkText label={t('auth.differentEmail')} onPress={onBack} />
     </>
   );
 }
@@ -707,12 +740,13 @@ function Forgot({
 }) {
   const styles = useStyles(makeStyles);
   const { forgotPassword } = useSession();
+  const t = useT();
   const [submitted, setSubmitted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const slow = useSlowHint(busy);
   const emailErr =
-    submitted && !isValidEmail(email) ? 'Enter a valid email address' : null;
+    submitted && !isValidEmail(email) ? t('auth.err.email') : null;
 
   const submit = async () => {
     setSubmitted(true);
@@ -725,7 +759,7 @@ function Forgot({
       await forgotPassword(email);
       onSent();
     } catch (e) {
-      setError(authErrorMessage(e));
+      setError(authError(e, t));
     } finally {
       setBusy(false);
     }
@@ -734,14 +768,11 @@ function Forgot({
   return (
     <>
       <Text style={styles.h1} accessibilityRole="header">
-        Reset your password
+        {t('auth.resetTitle')}
       </Text>
-      <Text style={styles.p}>
-        Enter your account email. If it’s registered, we’ll send a 6-digit reset
-        code.
-      </Text>
+      <Text style={styles.p}>{t('auth.resetSub')}</Text>
       <TextField
-        label="Email"
+        label={t('auth.email')}
         value={email}
         onChangeText={setEmail}
         keyboardType="email-address"
@@ -753,13 +784,13 @@ function Forgot({
       />
       {error ? <InfoNote tone="warning" text={error} /> : null}
       <Button
-        label="Send reset code"
+        label={t('auth.sendReset')}
         onPress={submit}
         loading={busy}
         testID="forgot-submit"
       />
       <WakingHint visible={slow} />
-      <LinkText label="Back to sign in" onPress={onBack} />
+      <LinkText label={t('auth.backToSignIn')} onPress={onBack} />
     </>
   );
 }
@@ -767,6 +798,7 @@ function Forgot({
 function Reset({ email, onBack }: { email: string; onBack: () => void }) {
   const styles = useStyles(makeStyles);
   const { resetPassword } = useSession();
+  const t = useT();
   const [digits, setDigits] = useState(emptyCode);
   const [password, setPassword] = useState('');
   const [shown, setShown] = useState(false);
@@ -778,7 +810,7 @@ function Reset({ email, onBack }: { email: string; onBack: () => void }) {
   const codeErr = submitted && code.length !== CODE_LENGTH;
   const pwErr =
     submitted && password.length < PASSWORD_MIN
-      ? `Use at least ${PASSWORD_MIN} characters`
+      ? t('auth.err.pwMin', { n: PASSWORD_MIN })
       : null;
 
   const submit = async () => {
@@ -791,7 +823,7 @@ function Reset({ email, onBack }: { email: string; onBack: () => void }) {
     try {
       await resetPassword(email, code, password);
     } catch (e) {
-      setError(authErrorMessage(e));
+      setError(authError(e, t));
       if (codeOf(e) === 'invalid_code') {
         setDigits(emptyCode());
       }
@@ -803,14 +835,14 @@ function Reset({ email, onBack }: { email: string; onBack: () => void }) {
   return (
     <>
       <Text style={styles.h1} accessibilityRole="header">
-        Choose a new password
+        {t('auth.newPwTitle')}
       </Text>
       <Text style={styles.p}>
-        If <Text style={styles.strong}>{email.trim().toLowerCase()}</Text> has
-        an account, a reset code is on its way. Enter it below with your new
-        password.
+        {t('auth.resetBefore')}{' '}
+        <Text style={styles.strong}>{email.trim().toLowerCase()}</Text>{' '}
+        {t('auth.resetAfter')}
       </Text>
-      <Text style={styles.fieldLabel}>Reset code</Text>
+      <Text style={styles.fieldLabel}>{t('auth.resetCode')}</Text>
       <CodeInput
         value={digits}
         onChange={d => {
@@ -821,7 +853,7 @@ function Reset({ email, onBack }: { email: string; onBack: () => void }) {
         disabled={busy}
       />
       <TextField
-        label="New password"
+        label={t('auth.newPassword')}
         value={password}
         onChangeText={setPassword}
         secureTextEntry={!shown}
@@ -835,7 +867,7 @@ function Reset({ email, onBack }: { email: string; onBack: () => void }) {
       <StrengthMeter password={password} />
       {error ? <InfoNote tone="warning" text={error} /> : null}
       <Button
-        label="Save & sign in"
+        label={t('auth.saveSignIn')}
         onPress={submit}
         loading={busy}
         style={styles.mtL}
@@ -843,7 +875,7 @@ function Reset({ email, onBack }: { email: string; onBack: () => void }) {
       />
       <WakingHint visible={slow} />
       <ResendRow email={email} purpose="reset_password" />
-      <LinkText label="Use a different email" onPress={onBack} />
+      <LinkText label={t('auth.differentEmail')} onPress={onBack} />
     </>
   );
 }

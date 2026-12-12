@@ -105,6 +105,7 @@ test.each(['light', 'dark'] as const)(
       ['settings', 'Help', { type: 'missing_payment' }],
       ['settings', 'About', undefined],
       ['settings', 'Account', undefined],
+      ['settings', 'Security', undefined],
     ];
     for (const [tab, name, params] of visits) {
       await ReactTestRenderer.act(async () => {

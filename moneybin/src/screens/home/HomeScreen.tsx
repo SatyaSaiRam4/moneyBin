@@ -30,67 +30,35 @@ import {
   useTheme,
 } from '../../theme';
 import type { Palette } from '../../theme';
-import {
-  greeting,
-  istDayKey,
-  istMonthKey,
-  monthLabel,
-  relativeTime,
-  toIST,
-} from '../../utils/date';
+import { greetingText, longToday, monthName, relTime } from '../../i18n/format';
+import { istDayKey, istMonthKey } from '../../utils/date';
 import { formatPaise } from '../../utils/money';
 import { useCaptureStatus } from '../shared/hooks';
 
-const WEEKDAYS = [
-  'Sunday',
-  'Monday',
-  'Tuesday',
-  'Wednesday',
-  'Thursday',
-  'Friday',
-  'Saturday',
-];
-const MONTHS = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-];
-
 export function HomeScreen() {
   const nav = useNav();
-  const { prefs, update } = usePrefs();
+  const { prefs, update, t } = usePrefs();
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);
   const month = istMonthKey();
   const dash = useQuery(api => api.getDashboard(month), [month]);
   const me = useQuery(api => api.getMe(), []);
-  const now = toIST(new Date());
   const name = me.data?.profile.display_name;
-  const eyebrow = `${WEEKDAYS[now.getUTCDay()]}, ${now.getUTCDate()} ${
-    MONTHS[now.getUTCMonth()]
-  }`;
+  const eyebrow = longToday(t);
 
   return (
     <View style={styles.flex}>
       <Screen
         eyebrow={eyebrow}
-        title={`${greeting()}${name ? `, ${name}` : ''}`}
+        title={`${greetingText(t)}${name ? `, ${name}` : ''}`}
+        fabSpace
         refreshing={dash.refreshing}
         onRefresh={dash.refetch}
         right={
           <Pressable
             onPress={() => update({ privacyMode: !prefs.privacyMode })}
             accessibilityRole="switch"
-            accessibilityLabel="Privacy mode, hide amounts"
+            accessibilityLabel={t('home.privacyA11y')}
             accessibilityState={{ checked: prefs.privacyMode }}
             style={[
               styles.privacy,
@@ -103,7 +71,7 @@ export function HomeScreen() {
                 { color: prefs.privacyMode ? colors.gold : colors.textMuted },
               ]}
             >
-              {prefs.privacyMode ? '••••' : '₹ Hide'}
+              {prefs.privacyMode ? '••••' : t('home.hide')}
             </Text>
           </Pressable>
         }
@@ -112,13 +80,14 @@ export function HomeScreen() {
           {d => <HomeBody d={d} month={month} />}
         </QueryView>
       </Screen>
-      <Fab onPress={() => nav.openAddPayment()} />
+      <Fab onPress={() => nav.openAddPayment()} label={t('home.addPayment')} />
     </View>
   );
 }
 
 function HomeBody({ d, month }: { d: Dashboard; month: string }) {
   const nav = useNav();
+  const { t } = usePrefs();
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);
   const { hiddenIds } = useData();
@@ -128,13 +97,15 @@ function HomeBody({ d, month }: { d: Dashboard; month: string }) {
 
   const budgetTotal = d.budget_total_paise;
   const spentRatio = budgetTotal ? d.budget_spent_paise / budgetTotal : 0;
-  const recent = d.recent.filter(t => !hiddenIds.has(t.id));
+  const recent = d.recent.filter(x => !hiddenIds.has(x.id));
 
   return (
     <>
       {/* Hero */}
       <Card variant="gold" style={styles.hero}>
-        <Text style={styles.label}>{monthLabel(month)} · cash flow</Text>
+        <Text style={styles.label}>
+          {t('home.cashFlow', { month: monthName(t, month) })}
+        </Text>
         <AmountText
           paise={d.cash_flow_paise}
           size="hero"
@@ -142,12 +113,10 @@ function HomeBody({ d, month }: { d: Dashboard; month: string }) {
           arrow={false}
           color={colors.text}
         />
-        <Text style={styles.caption}>
-          Confirmed payments only · pending & failed excluded
-        </Text>
+        <Text style={styles.caption}>{t('home.confirmedOnly')}</Text>
         <View style={styles.heroRow}>
           <View style={styles.flex}>
-            <Text style={styles.label}>Income</Text>
+            <Text style={styles.label}>{t('home.income')}</Text>
             <AmountText
               paise={d.income_paise}
               direction="in"
@@ -159,7 +128,7 @@ function HomeBody({ d, month }: { d: Dashboard; month: string }) {
             style={[styles.vRule, { backgroundColor: colors.hairlineGold }]}
           />
           <View style={[styles.flex, styles.padL]}>
-            <Text style={styles.label}>Expenses</Text>
+            <Text style={styles.label}>{t('home.expenses')}</Text>
             <AmountText
               paise={d.expense_paise}
               direction="out"
@@ -175,7 +144,7 @@ function HomeBody({ d, month }: { d: Dashboard; month: string }) {
         <Card
           style={[styles.flex, styles.ringCard]}
           onPress={() => nav.pushInTab('plan', 'Budgets')}
-          accessibilityLabel="Budgets"
+          accessibilityLabel={t('home.budgets')}
         >
           <ProgressRing
             size={108}
@@ -190,8 +159,8 @@ function HomeBody({ d, month }: { d: Dashboard; month: string }) {
             }
             accessibilityLabel={
               budgetTotal
-                ? `Budget ${Math.round(spentRatio * 100)} percent used`
-                : 'No budget set'
+                ? t('home.budgetA11y', { pct: Math.round(spentRatio * 100) })
+                : t('home.noBudgetSet')
             }
           >
             {budgetTotal ? (
@@ -206,92 +175,97 @@ function HomeBody({ d, month }: { d: Dashboard; month: string }) {
                       : colors.text
                   }
                 />
-                <Text style={styles.tiny}>
-                  {(d.budget_remaining_paise ?? 0) < 0 ? 'over' : 'left'}
+                <Text style={styles.tiny} maxFontSizeMultiplier={1.3}>
+                  {(d.budget_remaining_paise ?? 0) < 0
+                    ? t('home.over')
+                    : t('home.left')}
                 </Text>
               </>
             ) : (
-              <Text style={styles.tiny}>No budget</Text>
+              <Text style={styles.tiny} maxFontSizeMultiplier={1.3}>
+                {t('home.noBudget')}
+              </Text>
             )}
           </ProgressRing>
-          <Text style={[styles.label, styles.mtSm]}>Budget</Text>
+          <Text style={[styles.label, styles.mtSm]}>{t('home.budget')}</Text>
         </Card>
         <View style={[styles.flex, styles.tiles]}>
           <Card
             style={styles.tile}
             onPress={() => nav.switchTab('people')}
-            accessibilityLabel={`Owed to you ${formatPaise(
+            accessibilityLabel={`${t('home.owedToYou')} ${formatPaise(
               d.receivable_paise,
             )}`}
           >
-            <Text style={styles.label}>Owed to you</Text>
+            <Text style={styles.label}>{t('home.owedToYou')}</Text>
             <AmountText
               paise={d.receivable_paise}
               direction="in"
               size="md"
               decimals="never"
             />
-            <Text style={styles.tiny}>Confirmed loans</Text>
+            <Text style={styles.tiny}>{t('home.confirmedLoans')}</Text>
           </Card>
           <Card
             style={[styles.tile, styles.mtSm]}
             onPress={() => nav.switchTab('people')}
-            accessibilityLabel={`You owe ${formatPaise(d.payable_paise)}`}
+            accessibilityLabel={`${t('home.youOwe')} ${formatPaise(
+              d.payable_paise,
+            )}`}
           >
-            <Text style={styles.label}>You owe</Text>
+            <Text style={styles.label}>{t('home.youOwe')}</Text>
             <AmountText
               paise={d.payable_paise}
               direction="out"
               size="md"
               decimals="never"
             />
-            <Text style={styles.tiny}>Confirmed loans</Text>
+            <Text style={styles.tiny}>{t('home.confirmedLoans')}</Text>
           </Card>
         </View>
       </View>
 
       {/* Accuracy */}
-      <SectionHeader title="Accuracy" />
+      <SectionHeader title={t('home.accuracy')} />
       <Card padded={false}>
         <AccuracyRow
           label={
             d.review_count > 0
-              ? `${d.review_count} item${
-                  d.review_count === 1 ? '' : 's'
-                } to review`
-              : 'Nothing to review'
+              ? t(
+                  d.review_count === 1
+                    ? 'home.toReview.one'
+                    : 'home.toReview.other',
+                  { n: d.review_count },
+                )
+              : t('home.nothingToReview')
           }
           detail={
-            d.review_count > 0
-              ? 'Missing purpose, duplicates, unknown people'
-              : 'Your records look complete'
+            d.review_count > 0 ? t('home.reviewDetail') : t('home.complete')
           }
           tone={d.review_count > 0 ? 'warning' : 'ok'}
           onPress={() => nav.push('Review')}
         />
         <AccuracyRow
-          label={`Last sync ${relativeTime(d.last_sync_at)}`}
+          label={t('home.lastSync', { when: relTime(t, d.last_sync_at) })}
           detail={
-            api?.mode === 'demo'
-              ? 'Demo data — nothing is synced'
-              : 'Captured payments upload when you open the app'
+            api?.mode === 'demo' ? t('home.demoNoSync') : t('home.syncDetail')
           }
           tone={d.last_sync_at ? 'ok' : 'warning'}
         />
         <AccuracyRow
           label={
             capture.status === 'granted'
-              ? 'Payment capture on'
+              ? t('home.captureOn')
               : capture.status === 'unsupported'
-              ? 'Payment capture unavailable'
-              : 'Payment capture off'
+              ? t('home.captureUnavailable')
+              : t('home.captureOff')
           }
           detail={
             capture.status === 'granted'
-              ? 'PhonePe, GPay, Paytm & bank alerts are read'
+              ? t('home.captureOnDetail')
               : capture.status === 'unsupported'
-              ? 'Add payments manually or import a CSV'
-              : 'Tap to allow notification access'
+              ? t('home.captureUnavailableDetail')
+              : t('home.captureOffDetail')
           }
           tone={capture.status === 'granted' ? 'ok' : 'warning'}
           onPress={
@@ -304,7 +278,7 @@ function HomeBody({ d, month }: { d: Dashboard; month: string }) {
       </Card>
 
       {/* Daily spend */}
-      <SectionHeader title="Daily spend" />
+      <SectionHeader title={t('home.dailySpend')} />
       <Card>
         {d.daily_spend.some(x => x.total_paise > 0) ? (
           <BarChart
@@ -319,16 +293,16 @@ function HomeBody({ d, month }: { d: Dashboard; month: string }) {
           <EmptyState
             compact
             icon="plan"
-            title="No spending yet"
-            body="Bars appear as payments are recorded this month."
+            title={t('home.noSpending')}
+            body={t('home.noSpendingBody')}
           />
         )}
       </Card>
 
       {/* Top categories */}
       <SectionHeader
-        title="Top categories"
-        actionLabel="Reports"
+        title={t('home.topCategories')}
+        actionLabel={t('home.reports')}
         onAction={() => nav.pushInTab('plan', 'Reports')}
       />
       <Card>
@@ -341,40 +315,37 @@ function HomeBody({ d, month }: { d: Dashboard; month: string }) {
             }))}
           />
         ) : (
-          <EmptyState compact icon="plan" title="No categories yet" />
+          <EmptyState compact icon="plan" title={t('home.noCategories')} />
         )}
       </Card>
 
       {/* Recent */}
       <SectionHeader
-        title="Recent activity"
-        actionLabel="See all"
+        title={t('home.recent')}
+        actionLabel={t('common.seeAll')}
         onAction={() => nav.switchTab('transactions')}
       />
       <Card padded={false} style={styles.listCard}>
         {recent.length ? (
-          recent.map(t => (
+          recent.map(x => (
             <TxnRow
-              key={t.id}
-              t={t}
-              onPress={() => nav.push('TransactionDetail', { id: t.id })}
+              key={x.id}
+              t={x}
+              onPress={() => nav.push('TransactionDetail', { id: x.id })}
             />
           ))
         ) : (
           <EmptyState
             compact
-            title="No payments yet"
-            body="Add your first payment or import a bank CSV."
-            actionLabel="Add payment"
+            title={t('home.noPayments')}
+            body={t('home.noPaymentsBody')}
+            actionLabel={t('home.addPayment')}
             onAction={() => nav.openAddPayment()}
           />
         )}
       </Card>
       {api?.mode === 'demo' ? (
-        <InfoNote
-          tone="gold"
-          text="You're exploring demo data. Sign in from Settings to track your own money."
-        />
+        <InfoNote tone="gold" text={t('home.demoNote')} />
       ) : null}
     </>
   );

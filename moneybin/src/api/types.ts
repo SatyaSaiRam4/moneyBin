@@ -60,7 +60,8 @@ export type ErrorCode =
   | 'invalid_credentials'
   | 'invalid_code'
   | 'rate_limited'
-  | 'email_send_failed';
+  | 'email_send_failed'
+  | 'pdf_password_required';
 
 export interface Page<T> {
   items: T[];

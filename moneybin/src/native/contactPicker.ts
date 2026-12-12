@@ -13,7 +13,9 @@ const native: NativeContactPicker | undefined =
 /** Normalise an Indian phone number for display/storage: "+91 98765 43210" → "9876543210". */
 export function normalizePhone(raw: string): string {
   const digits = raw.replace(/[^0-9+]/g, '');
-  const plain = digits.replace(/^\+?91(?=\d{10}$)/, '').replace(/^0(?=\d{10}$)/, '');
+  const plain = digits
+    .replace(/^\+?91(?=\d{10}$)/, '')
+    .replace(/^0(?=\d{10}$)/, '');
   return plain.replace(/\+/g, '');
 }
 

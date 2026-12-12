@@ -16,6 +16,7 @@ import {
 } from '../screens/plan/PlanTools';
 import { ReviewScreen } from '../screens/review/ReviewScreen';
 import { AccountScreen } from '../screens/settings/AccountScreen';
+import { SecurityScreen } from '../screens/settings/SecurityScreen';
 import { SettingsScreen } from '../screens/settings/SettingsScreen';
 import {
   AboutScreen,
@@ -28,6 +29,7 @@ import {
 import { TransactionDetailScreen } from '../screens/transactions/TransactionDetailScreen';
 import { TransactionsScreen } from '../screens/transactions/TransactionsScreen';
 import { startCaptureSync } from '../services/captureSync';
+import { NativeBridges } from '../services/NativeBridges';
 import { useData } from '../state/DataContext';
 import { useSession } from '../state/SessionContext';
 import { useToast } from '../state/ToastContext';
@@ -62,6 +64,7 @@ const SCREENS: ScreenMap = {
   Consents: ConsentsScreen,
   Help: HelpScreen,
   About: AboutScreen,
+  Security: SecurityScreen,
 };
 
 const TAB_ORDER: TabKey[] = [
@@ -147,6 +150,7 @@ function Main({ initialAction }: { initialAction?: StartAction | null }) {
       ))}
       <TabBar />
       <AddPaymentFlow prefill={nav.addPayment} onClose={nav.closeAddPayment} />
+      <NativeBridges />
     </View>
   );
 }
