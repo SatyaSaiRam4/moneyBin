@@ -53,7 +53,9 @@ test('Ask MoneyTrack: consent gate, ask, citations, settings', async () => {
   let tree: ReactTestRenderer.ReactTestRenderer | undefined;
   await ReactTestRenderer.act(async () => {
     tree = ReactTestRenderer.create(
-      <PrefsProvider initial={{ onboarded: true, theme: 'dark' }}>
+      <PrefsProvider
+        initial={{ onboarded: true, theme: 'dark', seenGuides: ['ask'] }}
+      >
         <SessionProvider initialSession={{ mode: 'demo' }}>
           <ThemeProvider name="dark">
             <DataProvider>
@@ -75,26 +77,29 @@ test('Ask MoneyTrack: consent gate, ask, citations, settings', async () => {
   await press(t, 'Ask a question. Ask about your money');
   await flush();
   let text = allText(t);
-  expect(text).toContain('Sent to Google Gemini');
-  expect(text).toContain('Never sent');
+  expect(text).toContain('What we send to Google’s AI');
+  expect(text).toContain('What we never send');
 
-  await press(t, 'Allow AI assistant');
+  await press(
+    t,
+    'Yes, turn on questions. You can turn it off any time in Settings',
+  );
   await flush();
   text = allText(t);
-  expect(text).toContain('Try asking');
-  expect(text).toContain('Insights');
+  expect(text).toContain('Tap a question to ask it');
+  expect(text).toContain('Things we noticed');
 
   await press(t, 'Ask: How much does Sagar K owe me?');
   await flush();
   text = allText(t);
-  expect(text).toContain('From your records');
+  expect(text).toContain('From your payments');
   expect(text).toContain('Sagar K owes you ₹2,000');
-  expect(text).toContain('Evidence');
+  expect(text).toContain('Where this comes from (tap to open)');
 
   // citation opens the person
   await press(t, 'Open person: Sagar K · ₹2,000');
   await flush();
-  expect(allText(t)).toContain('Net outgoing is not the same as money owed.');
+  expect(allText(t)).toContain('Everything between you and Sagar K.');
 
   // Settings → AI assistant
   await ReactTestRenderer.act(async () => {
@@ -102,7 +107,7 @@ test('Ask MoneyTrack: consent gate, ask, citations, settings', async () => {
   });
   await flush();
   text = allText(t);
-  expect(text).toContain('Assistant allowed');
+  expect(text).toContain('Questions are on');
   expect(text).toContain('2 messages saved');
   expect(text).not.toContain("Couldn't load this");
 
