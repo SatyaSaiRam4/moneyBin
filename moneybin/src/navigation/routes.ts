@@ -37,6 +37,16 @@ export interface RouteParams {
   AiSettings: undefined;
   // groups (E01-E07)
   GroupDetail: { id: string };
+  // insights & planning
+  Forecast: undefined;
+  ComparePeriods: undefined;
+  AnnualSummary: undefined;
+  MoneyLeaks: undefined;
+  Subscriptions: undefined;
+  UpcomingDues: undefined;
+  EmergencyFund: undefined;
+  NetWorth: undefined;
+  PlanningSettings: undefined;
 }
 
 export type ReviewTab =

@@ -39,6 +39,7 @@ import {
   toIST,
 } from '../../utils/date';
 import { formatPaise } from '../../utils/money';
+import { BudgetAlertBanner, UpcomingDuesCard } from '../insights/widgets';
 import { useCaptureStatus } from '../shared/hooks';
 
 const WEEKDAYS = [
@@ -182,6 +183,8 @@ function HomeBody({ d, month }: { d: Dashboard; month: string }) {
         </View>
       </Card>
 
+      <BudgetAlertBanner />
+
       {/* Budget ring + owes tiles */}
       <View style={styles.row2}>
         <Card
@@ -261,6 +264,14 @@ function HomeBody({ d, month }: { d: Dashboard; month: string }) {
           </Card>
         </View>
       </View>
+
+      {/* Upcoming dues (D12) */}
+      <SectionHeader
+        title="Upcoming dues"
+        actionLabel="Forecast"
+        onAction={() => nav.pushInTab('plan', 'Forecast')}
+      />
+      <UpcomingDuesCard limit={3} />
 
       {/* Accuracy */}
       <SectionHeader title="Accuracy" />

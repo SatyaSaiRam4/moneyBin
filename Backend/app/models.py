@@ -98,6 +98,9 @@ class Account(Base):
     masked_number: Mapped[Optional[str]] = mapped_column(String(50))
     currency: Mapped[str] = mapped_column(String(3), nullable=False, default="INR", server_default="INR")
     opening_balance_paise: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0, server_default="0")
+    # user-entered balance (net worth / forecast); credit_card = amount owed
+    current_balance_paise: Mapped[Optional[int]] = mapped_column(BigInteger)
+    balance_as_of: Mapped[Optional[date]] = mapped_column(Date)
     created_at: Mapped[datetime] = _created()
     updated_at: Mapped[datetime] = _updated()
 
@@ -354,6 +357,7 @@ class Budget(Base):
     category_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("categories.id", ondelete="CASCADE"))
     limit_paise: Mapped[int] = mapped_column(BigInteger, nullable=False)
     alert_percent: Mapped[int] = mapped_column(Integer, nullable=False, default=80, server_default="80")
+    rollover: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
     created_at: Mapped[datetime] = _created()
     updated_at: Mapped[datetime] = _updated()
 
@@ -364,6 +368,7 @@ class Goal(Base):
     __tablename__ = "goals"
     __table_args__ = (
         CheckConstraint("target_paise > 0", name="ck_goals_target_positive"),
+        _in("goal_type", ("savings", "emergency", "sinking_fund"), "ck_goals_goal_type"),
         CheckConstraint("saved_paise >= 0", name="ck_goals_saved_nonneg"),
     )
     id: Mapped[uuid.UUID] = _pk()
@@ -372,6 +377,8 @@ class Goal(Base):
     target_paise: Mapped[int] = mapped_column(BigInteger, nullable=False)
     saved_paise: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0, server_default="0")
     target_date: Mapped[Optional[date]] = mapped_column(Date)
+    goal_type: Mapped[str] = mapped_column(String(20), nullable=False, default="savings", server_default="savings")
+    monthly_contribution_paise: Mapped[Optional[int]] = mapped_column(BigInteger)
     created_at: Mapped[datetime] = _created()
     updated_at: Mapped[datetime] = _updated()
 
@@ -380,6 +387,7 @@ class RecurringItem(Base):
     __tablename__ = "recurring_items"
     __table_args__ = (
         _in("cadence", CADENCES, "ck_recurring_items_cadence"),
+        _in("type", ("bill", "emi", "card_bill", "subscription"), "ck_recurring_items_type"),
         CheckConstraint("amount_paise > 0", name="ck_recurring_items_amount_positive"),
     )
     id: Mapped[uuid.UUID] = _pk()
@@ -390,6 +398,11 @@ class RecurringItem(Base):
     next_due: Mapped[date] = mapped_column(Date, nullable=False)
     category_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("categories.id", ondelete="SET NULL"))
     active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=text("true"))
+    type: Mapped[str] = mapped_column(String(20), nullable=False, default="bill", server_default="bill")
+    principal_paise: Mapped[Optional[int]] = mapped_column(BigInteger)
+    tenure_months: Mapped[Optional[int]] = mapped_column(Integer)
+    start_date: Mapped[Optional[date]] = mapped_column(Date)
+    counterparty_key: Mapped[Optional[str]] = mapped_column(String(300))
     created_at: Mapped[datetime] = _created()
     updated_at: Mapped[datetime] = _updated()
 
@@ -748,3 +761,65 @@ class GroupSharedTransaction(Base):
     transaction_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("transactions.id", ondelete="CASCADE"), nullable=False)
     include_note: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
     created_at: Mapped[datetime] = _created()
+
+
+# ---------------- insights & planning ----------------
+INCOME_MODES = ("regular", "irregular")
+INSIGHT_MARK_KINDS = ("leak", "subscription")
+INSIGHT_VERDICTS = ("avoidable", "fine", "dismissed")
+
+
+class CategoryRule(Base):
+    """Learned counterparty -> category mapping (one row per key+category, counts confirmations)."""
+
+    __tablename__ = "category_rules"
+    __table_args__ = (
+        UniqueConstraint("owner_id", "counterparty_key", "category_id", name="uq_category_rules_owner_key_category"),
+        CheckConstraint("confirmations >= 1", name="ck_category_rules_confirmations_positive"),
+    )
+    id: Mapped[uuid.UUID] = _pk()
+    owner_id: Mapped[uuid.UUID] = _owner()
+    counterparty_key: Mapped[str] = mapped_column(String(300), nullable=False)
+    label: Mapped[str] = mapped_column(String(300), nullable=False)
+    category_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("categories.id", ondelete="CASCADE"), nullable=False)
+    confirmations: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default=text("1"))
+    last_confirmed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
+    created_at: Mapped[datetime] = _created()
+    updated_at: Mapped[datetime] = _updated()
+
+    category: Mapped[Category] = relationship(lazy="joined")
+
+
+class PlanningSettings(Base):
+    __tablename__ = "planning_settings"
+    __table_args__ = (
+        CheckConstraint("salary_day IS NULL OR salary_day BETWEEN 1 AND 31", name="ck_planning_settings_salary_day"),
+        CheckConstraint("emergency_months BETWEEN 1 AND 24", name="ck_planning_settings_emergency_months"),
+        _in("income_mode", INCOME_MODES, "ck_planning_settings_income_mode"),
+    )
+    id: Mapped[uuid.UUID] = _pk()
+    owner_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False, unique=True)
+    salary_day: Mapped[Optional[int]] = mapped_column(Integer)
+    use_salary_cycle: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
+    income_mode: Mapped[str] = mapped_column(String(20), nullable=False, default="regular", server_default="regular")
+    emergency_months: Mapped[int] = mapped_column(Integer, nullable=False, default=6, server_default=text("6"))
+    created_at: Mapped[datetime] = _created()
+    updated_at: Mapped[datetime] = _updated()
+
+
+class InsightMark(Base):
+    """User verdicts on insights: money leaks (avoidable/fine) and dismissed subscription suggestions."""
+
+    __tablename__ = "insight_marks"
+    __table_args__ = (
+        UniqueConstraint("owner_id", "kind", "key", name="uq_insight_marks_owner_kind_key"),
+        _in("kind", INSIGHT_MARK_KINDS, "ck_insight_marks_kind"),
+        _in("verdict", INSIGHT_VERDICTS, "ck_insight_marks_verdict"),
+    )
+    id: Mapped[uuid.UUID] = _pk()
+    owner_id: Mapped[uuid.UUID] = _owner()
+    kind: Mapped[str] = mapped_column(String(20), nullable=False)
+    key: Mapped[str] = mapped_column(String(300), nullable=False)
+    verdict: Mapped[str] = mapped_column(String(20), nullable=False)
+    created_at: Mapped[datetime] = _created()
+    updated_at: Mapped[datetime] = _updated()

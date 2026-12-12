@@ -19,6 +19,8 @@ from ..auth import CurrentUser, current_user
 from ..errors import bad_request, validation_error
 from ..models import Budget, Category, Obligation, RecurringItem, Refund, SourceEvent, Transaction
 from ..services import analytics, finance
+from ..services import planning as planning_rules
+from ..services import planning_db
 from ..services.common import check_owned, get_owned, obligation_outstanding, paginate, parse_bound, tx_out
 
 router = APIRouter()
@@ -26,10 +28,12 @@ router = APIRouter()
 
 # ---------------- budgets ----------------
 def budget_out(db: Session, b: Budget, today: Optional[date] = None) -> dict:
+    carry = planning_db.budget_carry(db, b, today)
     return {
         "id": b.id, "name": b.name, "period": b.period, "category_id": b.category_id,
         "category_name": b.category.name if b.category else None, "limit_paise": b.limit_paise,
         "spent_paise": analytics.budget_spent(db, b, today), "alert_percent": b.alert_percent,
+        "rollover": b.rollover, "carried_over_paise": carry, "effective_limit_paise": b.limit_paise + carry,
         "created_at": b.created_at,
     }
 
@@ -77,6 +81,7 @@ def delete_budget(bid: uuid.UUID, user: CurrentUser = Depends(current_user), db:
 # ---------------- dashboard ----------------
 @router.get("/dashboard", response_model=schemas.DashboardOut, tags=["dashboard"])
 def dashboard(month: Optional[str] = Query(None, pattern=r"^\d{4}-\d{2}$"),
+              period: Literal["month", "salary_cycle"] = "month",
               user: CurrentUser = Depends(current_user), db: Session = Depends(get_db)):
     owner = user.user_id
     try:
@@ -84,6 +89,18 @@ def dashboard(month: Optional[str] = Query(None, pattern=r"^\d{4}-\d{2}$"),
     except ValueError:
         raise validation_error("month must be YYYY-MM")
     start, end = finance.month_bounds(year, mon)
+    first_day, n_days = date(year, mon, 1), calendar.monthrange(year, mon)[1]
+    if period == "salary_cycle":  # D05: salary cycle containing today (or the month's salary day)
+        settings = planning_db.get_settings(db, owner)
+        if not settings.salary_day:
+            raise validation_error("set salary_day in planning settings first")
+        if month is None:
+            c_start, c_end = planning_rules.salary_cycle_bounds(finance.today_ist(), settings.salary_day)
+        else:  # the cycle that starts on this month's salary day
+            c_start = planning_rules.anchor_day(year, mon, settings.salary_day)
+            c_end = planning_rules.add_months(c_start, 1, settings.salary_day)
+        start, end = finance.ist_day_start_utc(c_start), finance.ist_day_start_utc(c_end)
+        first_day, n_days = c_start, (c_end - c_start).days
     txs = analytics.counting_transactions(db, owner, start, end)
     income = finance.total_income(txs)
     expense = finance.total_expense(txs)
@@ -123,9 +140,8 @@ def dashboard(month: Optional[str] = Query(None, pattern=r"^\d{4}-\d{2}$"),
         c = finance.expense_contribution(t)
         if c:
             daily[finance.ist_date(t.occurred_at)] += c
-    days = calendar.monthrange(year, mon)[1]
-    daily_spend = [{"date": date(year, mon, d), "total_paise": daily.get(date(year, mon, d), 0)}
-                   for d in range(1, days + 1)]
+    daily_spend = [{"date": first_day + timedelta(days=i), "total_paise": daily.get(first_day + timedelta(days=i), 0)}
+                   for i in range(n_days)]
 
     return {
         "period": {"from_": start, "to": end},

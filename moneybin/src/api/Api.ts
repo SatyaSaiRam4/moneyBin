@@ -46,13 +46,14 @@ import type {
   UUID,
 } from './types';
 import type { GroupsApi } from './groups/GroupsApi';
+import type { PlanningApi } from './planningApi';
 
 /**
  * The single data interface used by every screen. Implemented by
  * `realApi` (HTTP, src/api/realApi.ts) and `mockApi` (in-memory demo mode,
  * src/api/mock/mockApi.ts).
  */
-export interface Api {
+export interface Api extends PlanningApi {
   readonly mode: 'real' | 'demo';
 
   // me

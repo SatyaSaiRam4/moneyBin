@@ -38,6 +38,8 @@ ObligationDirection = Literal["receivable", "payable"]
 ObligationState = Literal["open", "settled", "written_off", "disputed"]
 AliasType = Literal["upi_id", "name", "phone", "account"]
 Paise = Annotated[int, Field(gt=0)]
+RecurringType = Literal["bill", "emi", "card_bill", "subscription"]
+GoalType = Literal["savings", "emergency", "sinking_fund"]
 
 T = TypeVar("T")
 
@@ -87,6 +89,8 @@ class AccountOut(Out):
     masked_number: Optional[str]
     currency: str
     opening_balance_paise: int
+    current_balance_paise: Optional[int] = None
+    balance_as_of: Optional[date] = None
     created_at: UTCDateTime
 
 
@@ -102,6 +106,8 @@ class AccountPatch(In):
     label: Optional[str] = Field(None, min_length=1, max_length=200)
     masked_number: Optional[str] = Field(None, max_length=50)
     opening_balance_paise: Optional[int] = None
+    current_balance_paise: Optional[int] = None
+    balance_as_of: Optional[date] = None
 
 
 class CategoryOut(Out):
@@ -332,6 +338,9 @@ class BudgetOut(Out):
     limit_paise: int
     spent_paise: int
     alert_percent: int
+    rollover: bool = False
+    carried_over_paise: int = 0
+    effective_limit_paise: int = 0
     created_at: UTCDateTime
 
 
@@ -341,6 +350,7 @@ class BudgetIn(In):
     category_id: Optional[uuid.UUID] = None
     limit_paise: Paise
     alert_percent: int = Field(80, ge=1, le=100)
+    rollover: bool = False
 
 
 class BudgetPatch(In):
@@ -349,6 +359,7 @@ class BudgetPatch(In):
     category_id: Optional[uuid.UUID] = None
     limit_paise: Optional[Paise] = None
     alert_percent: Optional[int] = Field(None, ge=1, le=100)
+    rollover: Optional[bool] = None
 
 
 class GoalOut(Out):
@@ -357,6 +368,8 @@ class GoalOut(Out):
     target_paise: int
     saved_paise: int
     target_date: Optional[date]
+    goal_type: str = "savings"
+    monthly_contribution_paise: Optional[int] = None
     created_at: UTCDateTime
 
 
@@ -365,6 +378,8 @@ class GoalIn(In):
     target_paise: Paise
     saved_paise: int = Field(0, ge=0)
     target_date: Optional[date] = None
+    goal_type: GoalType = "savings"
+    monthly_contribution_paise: Optional[Paise] = None
 
 
 class GoalPatch(In):
@@ -372,6 +387,8 @@ class GoalPatch(In):
     target_paise: Optional[Paise] = None
     saved_paise: Optional[int] = Field(None, ge=0)
     target_date: Optional[date] = None
+    goal_type: Optional[GoalType] = None
+    monthly_contribution_paise: Optional[Paise] = None
 
 
 class ContributeIn(In):
@@ -386,6 +403,11 @@ class RecurringOut(Out):
     next_due: date
     category_id: Optional[uuid.UUID]
     active: bool
+    type: str = "bill"
+    principal_paise: Optional[int] = None
+    tenure_months: Optional[int] = None
+    start_date: Optional[date] = None
+    counterparty_key: Optional[str] = None
 
 
 class RecurringIn(In):
@@ -395,6 +417,10 @@ class RecurringIn(In):
     next_due: date
     category_id: Optional[uuid.UUID] = None
     active: bool = True
+    type: RecurringType = "bill"
+    principal_paise: Optional[Paise] = None
+    tenure_months: Optional[int] = Field(None, ge=1, le=600)
+    start_date: Optional[date] = None
 
 
 class RecurringPatch(In):
@@ -404,6 +430,10 @@ class RecurringPatch(In):
     next_due: Optional[date] = None
     category_id: Optional[uuid.UUID] = None
     active: Optional[bool] = None
+    type: Optional[RecurringType] = None
+    principal_paise: Optional[Paise] = None
+    tenure_months: Optional[int] = Field(None, ge=1, le=600)
+    start_date: Optional[date] = None
 
 
 class RefundOut(Out):

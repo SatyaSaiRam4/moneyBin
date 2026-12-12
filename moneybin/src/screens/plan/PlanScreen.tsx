@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import {
-  AmountText,
+  Badge,
   Card,
   ErrorState,
   ListRow,
@@ -14,21 +14,21 @@ import {
 import { useNav } from '../../navigation/NavContext';
 import { useQuery } from '../../state/useQuery';
 import { spacing, type, useTheme } from '../../theme';
-import { formatDayKey } from '../../utils/date';
 import { formatPaise } from '../../utils/money';
+import { BudgetAlertBanner, UpcomingDuesCard } from '../insights/widgets';
 
 export function PlanScreen() {
   const nav = useNav();
   const { colors } = useTheme();
   const budgets = useQuery(api => api.listBudgets(), []);
   const goals = useQuery(api => api.listGoals(), []);
-  const recurring = useQuery(api => api.listRecurring(), []);
+  const suggestions = useQuery(api => api.listRecurringSuggestions(), []);
   const refunds = useQuery(api => api.listRefunds(), []);
   const refreshing = budgets.refreshing || goals.refreshing;
   const refetch = () => {
     budgets.refetch();
     goals.refetch();
-    recurring.refetch();
+    suggestions.refetch();
     refunds.refetch();
   };
 
@@ -64,6 +64,7 @@ export function PlanScreen() {
           rest over the days left.
         </Text>
       </Card>
+      <BudgetAlertBanner max={3} />
 
       <SectionHeader
         title="Budgets"
@@ -179,40 +180,72 @@ export function PlanScreen() {
       )}
 
       <SectionHeader
-        title="Upcoming bills"
+        title="Upcoming dues"
         actionLabel="Manage"
         onAction={() => nav.push('Recurring')}
       />
+      <UpcomingDuesCard />
+
+      <SectionHeader title="Insights" />
       <Card padded={false} style={styles.listCard}>
-        {recurring.loading ? (
-          <LoadingSkeleton hero={false} rows={2} />
-        ) : recurring.error && !recurring.data ? (
-          <ErrorState
-            error={recurring.error}
-            onRetry={recurring.reload}
-            compact
-          />
-        ) : (recurring.data ?? []).filter(r => r.active).length === 0 ? (
-          <ListRow
-            title="No recurring bills"
-            subtitle="Add rent, EMIs or subscriptions"
-            onPress={() => nav.push('Recurring')}
-            divider={false}
-          />
-        ) : (
-          (recurring.data ?? [])
-            .filter(r => r.active)
-            .slice(0, 4)
-            .map((r, i, arr) => (
-              <ListRow
-                key={r.id}
-                title={r.name}
-                subtitle={`Due ${formatDayKey(r.next_due)} · ${r.cadence}`}
-                right={<AmountText paise={r.amount_paise} size="sm" />}
-                divider={i < arr.length - 1}
-              />
-            ))
-        )}
+        <ListRow
+          title="Cash-flow forecast"
+          subtitle="Will my money last until salary? · estimate"
+          chevron
+          onPress={() => nav.push('Forecast')}
+        />
+        <ListRow
+          title="Compare periods"
+          subtitle="What went up or down, and why"
+          chevron
+          onPress={() => nav.push('ComparePeriods')}
+        />
+        <ListRow
+          title="Money leaks"
+          subtitle="Small repeat spends that add up"
+          chevron
+          onPress={() => nav.push('MoneyLeaks')}
+        />
+        <ListRow
+          title="Detected bills & subscriptions"
+          subtitle={
+            suggestions.data?.length
+              ? `${suggestions.data.length} new to confirm`
+              : 'Repeating payments we spotted'
+          }
+          right={
+            suggestions.data?.length ? (
+              <Badge label={String(suggestions.data.length)} tone="gold" />
+            ) : undefined
+          }
+          chevron
+          onPress={() => nav.push('Subscriptions')}
+        />
+        <ListRow
+          title="Emergency fund"
+          subtitle="Months of essentials · irregular income"
+          chevron
+          onPress={() => nav.push('EmergencyFund')}
+        />
+        <ListRow
+          title="Net worth"
+          subtitle="Accounts, savings, loans & cards"
+          chevron
+          onPress={() => nav.push('NetWorth')}
+        />
+        <ListRow
+          title="Year in review"
+          subtitle="Income, spending, savings rate & highlights"
+          chevron
+          onPress={() => nav.push('AnnualSummary')}
+        />
+        <ListRow
+          title="Planning settings"
+          subtitle="Salary day, salary cycle, learned categories"
+          chevron
+          onPress={() => nav.push('PlanningSettings')}
+          divider={false}
+        />
       </Card>
 
       <SectionHeader title="More" />

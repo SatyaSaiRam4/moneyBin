@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.errors import install_error_handlers
 from app.routers import auth, basic, events, exports, imports, insights, obligations, persons, transactions
 from app.routers import groups
+from app.routers import planning
 from connections import get_db
 
 logging.basicConfig(level=logging.INFO)
@@ -46,7 +47,8 @@ def db_check(db: Session = Depends(get_db)):
 
 
 v1 = APIRouter(prefix="/v1")
-for module in (auth, basic, transactions, events, persons, obligations, imports, insights, exports, groups):
+for module in (auth, basic, transactions, events, persons, obligations, imports, insights, exports, groups,
+               planning):
     v1.include_router(module.router)
 app.include_router(v1)
 

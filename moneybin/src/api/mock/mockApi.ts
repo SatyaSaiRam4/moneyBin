@@ -29,6 +29,7 @@ import {
 import { createSeedDb } from './seed';
 import { createMockAi } from './mockAi';
 import { createMockGroupsApi } from '../groups/mockGroups';
+import { withMockPlanning, type BaseMockApi } from './planning';
 
 export interface MockOptions {
   latencyMs?: number;
@@ -213,7 +214,7 @@ export function createMockApi(opts: MockOptions = {}): Api & { db: MockDb } {
     t.updated_at = now().toISOString();
   };
 
-  const api: Api & { db: MockDb } = {
+  const api: BaseMockApi = {
     mode: 'demo',
     db,
 
@@ -937,5 +938,5 @@ export function createMockApi(opts: MockOptions = {}): Api & { db: MockDb } {
     ...createMockAi(db, respond),
     groups: createMockGroupsApi(db, now, latency),
   };
-  return api;
+  return withMockPlanning(api, latency);
 }

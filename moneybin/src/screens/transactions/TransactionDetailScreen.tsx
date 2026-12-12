@@ -20,6 +20,7 @@ import {
   TxnRow,
 } from '../../components';
 import { useNav } from '../../navigation/NavContext';
+import { CategorySuggestionChip } from '../insights/widgets';
 import type { ScreenProps } from '../../navigation/routes';
 import { useData } from '../../state/DataContext';
 import { useApi } from '../../state/SessionContext';
@@ -199,6 +200,7 @@ function Detail({ t }: { t: Transaction }) {
             t.category_name ?? 'not set'
           }. Change`}
         />
+        <CategorySuggestionChip t={t} />
         <ListRow
           title={KIND_LABELS[t.kind]}
           subtitle="Kind — decides loans, repayments & gifts"

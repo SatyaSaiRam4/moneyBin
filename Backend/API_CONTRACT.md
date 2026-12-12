@@ -278,3 +278,43 @@ Net per member = paid − owed + settlements paid − settlements received. `sim
 | DELETE | /groups/{id}/shared-transactions/{transaction_id} | own rows only → 204 |
 
 Public (no auth, outside /v1): `GET /j/{token}` → HTML page explaining how to install MoneyTrack with an "Open in MoneyTrack" (`moneytrack://join/{token}`) button; never shows group details; invalid signature → 404 page. Env `PUBLIC_BASE_URL` (default `https://moneybin.onrender.com`) builds `web_url`.
+
+---
+
+# Insights & planning (v1) — C05, D04, D05, D07, D09, D10, D12, D14–D18
+
+Migration `811ee61edeea` (down_revision `b6865b828bba`): new tables `category_rules`, `planning_settings`, `insight_marks` (RLS on); new columns `accounts.current_balance_paise|balance_as_of`, `budgets.rollover`, `goals.goal_type|monthly_contribution_paise`, `recurring_items.type|principal_paise|tenure_months|start_date|counterparty_key`.
+
+Rules: only `status=success`, non-merged transactions count; spending excludes self transfers, loans/repayments, investments and card payments. Every projection/inferred figure carries `is_estimate: true` and/or an `assumptions:[str]` list and must be shown as an estimate. Dates are Asia/Kolkata `YYYY-MM-DD`; ranges are `{from, to}` with `to` exclusive.
+
+## Additions to existing shapes (add-only)
+- Account: `current_balance_paise|null` (user-entered; credit card = amount owed), `balance_as_of|null`.
+- Budget: `rollover: bool`, `carried_over_paise` (unused amount of the previous period when rollover is on; overspend never carries; 0 if the budget did not exist then), `effective_limit_paise = limit + carried_over`. POST/PATCH accept `rollover`. Budgets repeat every period (recurring by design).
+- Goal: `goal_type: "savings"|"emergency"|"sinking_fund"`, `monthly_contribution_paise|null` (sinking-fund plan). POST/PATCH accept both.
+- Recurring: `type: "bill"|"emi"|"card_bill"|"subscription"` (default `bill`), `principal_paise|null`, `tenure_months|null` (1–600), `start_date|null` (first EMI), `counterparty_key|null` (set when confirmed from a suggestion). POST/PATCH accept all but `counterparty_key`.
+- `GET /v1/dashboard?period=month|salary_cycle` — `salary_cycle` uses the cycle containing today (or, with `month`, the cycle starting on that month's salary day); 422 if no `salary_day`.
+- `POST/PATCH /v1/transactions` — when a category is set, the counterparty→category rule gets one confirmation (C05).
+
+## Endpoints
+| Method | Path | Notes / response |
+|---|---|---|
+| GET | /v1/category-rules | Page of `{id, counterparty_key, label, category_id, category_name, confirmations, last_confirmed_at}` |
+| DELETE | /v1/category-rules/{id} | 204 |
+| GET | /v1/transactions/{id}/category-suggestion | `CategorySuggestion {transaction_id, category_id|null, category_name|null, confidence 0–1, confirmations, total_confirmations, counterparty_key|null, basis|null}`; key = `person:<id>` if linked else normalized counterparty; confidence = top/total × n/(n+1) |
+| GET | /v1/category-suggestions?limit= | `{items:[{transaction: Transaction, suggestion: CategorySuggestion}]}` uncategorized payments with a suggestion (one-tap accept = PATCH the transaction) |
+| GET / PATCH | /v1/planning/settings | `{salary_day|null (1–31), use_salary_cycle, income_mode:"regular"|"irregular", emergency_months (1–24, default 6), current_period:{from,to}, period_type:"month"|"salary_cycle", detected_salary|null:{counterparty_key, label, typical_amount_paise, typical_day, months_seen, last_credit_on, confidence, note}}`. PATCH any of the 4 settings; `use_salary_cycle` needs `salary_day` (422). Salary detection = largest credit (income/unclassified) recurring in ≥2 months within ±20%, last ~6 months; labelled "Detected, not confirmed". |
+| GET | /v1/forecast?available_paise=&period=month|salary_cycle | `{is_estimate, period, period_type, starting_balance_paise, balance_source:"user_entered"|"accounts"|"none", needs_balance, avg_daily_spend_paise (last 60 days, excl. recurring payees), scheduled_out_paise, scheduled:[{date, name, amount_paise (negative), source}], ending_balance_paise, lowest_balance_paise, runout_date|null, lasts_period, days:[{date, balance_paise, spend_paise, scheduled_paise, labels}], assumptions}` from today to end of period. Income is not projected. |
+| GET | /v1/leaks | `{window_days:90, items:[{key, merchant, reason:"frequent_small"|"subscription"|"marked_avoidable", count, per_month_count, avg_amount_paise, monthly_cost_paise, yearly_cost_paise, last_at|null, verdict:"avoidable"|"fine"|null, note}], avoidable_monthly_paise, avoidable_yearly_paise, potential_monthly_paise, potential_yearly_paise, assumptions}`. Frequent small = same payee ≥4 times in a 30-day stretch, median ≤ ₹500; active `subscription` recurring items are listed for review. |
+| POST | /v1/leaks/mark | `{key, verdict:"avoidable"|"fine"|null}` → 204 (null clears) |
+| GET | /v1/recurring-suggestions | `{items:[{key, name, amount_paise, cadence, type, occurrences, last_paid_on, next_due, confidence, category_id|null, basis, cancellation_tip}]}` — same payee, amount ±10% of median, ≥3 times, weekly/monthly/yearly interval; excludes existing recurring items, dismissed keys and stale series |
+| POST | /v1/recurring-suggestions/confirm | `{key, name?, amount_paise?, cadence?, type?, next_due?, category_id?}` → 201 Recurring; 404 if the key is not a current suggestion (unless name, amount and next_due are all given) |
+| POST | /v1/recurring-suggestions/dismiss | `{key}` → 204 |
+| GET | /v1/upcoming-dues?days=30 | `{days, items:[{source:"recurring"|"obligation", id, name, type:"bill"|"emi"|"card_bill"|"subscription"|"payable", amount_paise, due_date, days_left, overdue, cadence|null, remaining_installments|null, outstanding_estimate_paise|null}], total_paise, overdue_count}` — active recurring occurrences (EMIs stop after the last instalment) + open payables with a due date; overdue items included |
+| GET | /v1/compare?period=month|salary_cycle|custom&month=&from=&to= | `{period_type, current:{from,to,income_paise,expense_paise}, previous:{…}, expense_change_paise, expense_change_percent|null, in_progress, rows:[{category_id|null, name, current_paise, previous_paise, change_paise, change_percent|null, top_merchant|null, sentence}], increases (top 3), decreases (top 3), sentences:[str]}` e.g. "Food up ₹2,300 (+38%), mainly Swiggy." |
+| GET | /v1/emergency-fund | `{is_estimate, months, suggested_months:6, essential_monthly_paise, essential_basis:"essential_categories"|"all_spending"|"none", essential_categories, history:[{month, amount_paise}] (last 3 full months), target_paise, saved_paise, goal_id|null, progress, months_covered|null, assumptions}` |
+| POST | /v1/emergency-fund | `{months?, saved_paise?}` → creates/updates the `emergency` goal (target = months × essentials); returns EmergencyFund |
+| GET | /v1/income-baseline | `{is_estimate, income_mode, months:[{month, amount_paise}], lowest_income_paise, average_income_paise, commitments_monthly_paise, commitments:[{name, monthly_paise}], suggested_spending_budget_paise (= lowest − commitments), assumptions}` |
+| PUT | /v1/accounts/{id}/balance | `{current_balance_paise|null, balance_as_of?}` → Account (null clears; as_of defaults to today) |
+| GET | /v1/net-worth | `{assets:[Line], liabilities:[Line], total_assets_paise, total_liabilities_paise, net_worth_paise, assumptions}`; Line = `{label, kind:"account"|"goal"|"receivable"|"credit_card"|"payable"|"emi", amount_paise, basis:"manual"|"calculated", as_of|null, note|null, ref_id|null}`. Calculated account balance = opening + recorded flows on that account. No live balances. |
+| GET | /v1/annual-summary?year= | `{year, income_paise, expense_paise, savings_paise, savings_rate|null, transaction_count, top_categories:[{id|null, name, total_paise, share, count}], top_merchants:[…], top_people:[{person_id, name, sent_paise, received_paise, count}], months:[{month, income_paise, expense_paise}] (12), biggest_month|null, lowest_month|null, biggest_expense|null:{transaction_id, label, amount_paise, occurred_at}, highlights:[str]}` |
+| GET | /v1/budgets/alerts | `{items:[{budget_id, name, period, level:"near"|"exceeded", spent_paise, limit_paise (effective), percent, alert_percent, message}]}` — near = spent ≥ alert_percent of limit; exceeded = spent > limit. For in-app banners / local notifications. |

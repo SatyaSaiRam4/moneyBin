@@ -14,6 +14,7 @@ from ..auth import CurrentUser, current_user
 from ..errors import bad_request, conflict, validation_error
 from ..models import Account, Category, Person, Transaction, TransactionSource, TransactionSplit
 from ..services import ledger
+from ..services.planning_db import learn_category
 from ..services.common import (
     audit, check_owned, find_or_create_person, get_owned, paginate, parse_bound, tx_out, tx_snapshot,
 )
@@ -93,6 +94,7 @@ def create(body: schemas.TransactionIn, user: CurrentUser = Depends(current_user
         category_id=body.category_id, note=body.note, tags=body.tags, reference=body.reference,
         app_source=body.app_source, counterparty_raw=body.counterparty_raw, source="manual",
     )
+    learn_category(db, tx)  # C05: remember counterparty -> category
     audit(db, user.user_id, "transaction", tx.id, "create", None, tx_snapshot(tx))
     db.commit()
     db.refresh(tx)
@@ -163,6 +165,8 @@ def update(tx_id: uuid.UUID, body: schemas.TransactionPatch, user: CurrentUser =
     if ledger_changed:
         ledger.sync_transaction(db, tx)
     db.refresh(tx)
+    if data.get("category_id") is not None and str(data["category_id"]) != before.get("category_id"):
+        learn_category(db, tx)  # C05: user set/changed the category
     audit(db, user.user_id, "transaction", tx.id, "update", before, tx_snapshot(tx))
     db.commit()
     db.refresh(tx)
