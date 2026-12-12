@@ -10,6 +10,7 @@ import React, {
 import type { Api } from '../api/Api';
 import { createMockApi } from '../api/mock/mockApi';
 import { createRealApi } from '../api/realApi';
+import { withOfflineQueue } from '../services/offlineQueue';
 import { googleSignIn } from '../native/googleSignIn';
 import { secureStore } from '../native/secureStore';
 import {
@@ -186,11 +187,15 @@ export function SessionProvider({
       return createMockApi();
     }
     if (mode === 'real') {
-      return createRealApi({
-        getToken: () => manager.getAccessToken(),
-        onUnauthorized: () => manager.refresh(),
-        onConnectivity: setOnline,
-      });
+      // offline manual entries are queued per signed-in user (A13)
+      return withOfflineQueue(
+        createRealApi({
+          getToken: () => manager.getAccessToken(),
+          onUnauthorized: () => manager.refresh(),
+          onConnectivity: setOnline,
+        }),
+        () => manager.current()?.user.id ?? null,
+      );
     }
     return null;
   }, [mode, manager]);

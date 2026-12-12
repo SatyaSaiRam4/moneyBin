@@ -43,6 +43,10 @@ COLUMNS = ["date", "time", "direction", "amount_inr", "amount_paise", "kind", "s
 
 @router.post("")
 def export(body: schemas.ExportIn, user: CurrentUser = Depends(current_user), db: Session = Depends(get_db)):
+    if body.format != "csv" or body.type == "all":
+        from .privacy import export_document  # pdf person report / full json export
+
+        return export_document(body, user, db)
     person_id = None
     filename = "moneytrack-transactions.csv"
     if body.type == "person":

@@ -41,6 +41,8 @@ import {
 import { formatPaise } from '../../utils/money';
 import { BudgetAlertBanner, UpcomingDuesCard } from '../insights/widgets';
 import { useCaptureStatus } from '../shared/hooks';
+import { GRADE_LABEL } from '../accuracy/HealthScreen';
+import { usePendingSyncCount } from '../../services/useOfflineSync';
 
 const WEEKDAYS = [
   'Sunday',
@@ -137,6 +139,8 @@ function HomeBody({ d, month }: { d: Dashboard; month: string }) {
   const { hiddenIds } = useData();
   const { api } = useSession();
   const capture = useCaptureStatus();
+  const health = useQuery(a => a.getTransactionHealth(), []);
+  const pendingSync = usePendingSyncCount();
   const today = istDayKey(new Date());
 
   const budgetTotal = d.budget_total_paise;
@@ -292,6 +296,27 @@ function HomeBody({ d, month }: { d: Dashboard; month: string }) {
           tone={d.review_count > 0 ? 'warning' : 'ok'}
           onPress={() => nav.push('Review')}
         />
+        <AccuracyRow
+          label={
+            health.data
+              ? `Record health ${health.data.score}/100 · ${
+                  GRADE_LABEL[health.data.grade]
+                }`
+              : 'Record health'
+          }
+          detail="Duplicates, statement gaps, transfers & more"
+          tone={!health.data || health.data.score >= 75 ? 'ok' : 'warning'}
+          onPress={() => nav.push('Health')}
+        />
+        {pendingSync > 0 ? (
+          <AccuracyRow
+            label={`${pendingSync} change${
+              pendingSync === 1 ? '' : 's'
+            } waiting to sync`}
+            detail="Saved on this phone; uploads when you’re back online"
+            tone="warning"
+          />
+        ) : null}
         <AccuracyRow
           label={`Last sync ${relativeTime(d.last_sync_at)}`}
           detail={

@@ -27,7 +27,24 @@ def _allocations_of(db: Session, tx: Transaction) -> list[SettlementAllocation]:
     ).scalars())
 
 
-def sync_transaction(db: Session, tx: Transaction, reallocate: bool = True) -> None:
+def _inr(paise: int) -> str:
+    return f"\u20b9{paise // 100:,}" + (f".{paise % 100:02d}" if paise % 100 else "")
+
+
+def _manual_invalid_reason(tx: Transaction, ob, alloc: SettlementAllocation, used: int, counting: bool):
+    if ob is None:
+        return "its obligation no longer exists"
+    if not counting:
+        return "the payment is no longer successful"
+    expected = "in" if ob.direction == "receivable" else "out"
+    if tx.direction != expected:
+        return f"a {ob.direction} is settled by {'money in' if expected == 'in' else 'money out'}"
+    if used + alloc.amount_paise > tx.amount_paise:
+        return "it is more than the payment amount"
+    return None
+
+
+def sync_transaction(db: Session, tx: Transaction, reallocate: bool = True) -> list[str]:
     """Derive obligations/allocations from a transaction after create/update/merge.
 
     - loan_given / loan_taken (counting, with a person) -> one auto obligation.
@@ -67,12 +84,26 @@ def sync_transaction(db: Session, tx: Transaction, reallocate: bool = True) -> N
         db.delete(stale)
     db.flush()
 
-    # 2. allocations paid by this transaction
+    # 2. allocations paid by this transaction. Manual settlements (made explicitly by the
+    #    user) are kept while still valid; only automatic FIFO allocations are recomputed.
+    warnings: list[str] = []
     if reallocate or not counting:
-        for alloc in _allocations_of(db, tx):
+        manual_total = 0
+        allocs = sorted(_allocations_of(db, tx), key=lambda a: (a.created_at is None, a.created_at))
+        for alloc in allocs:
             ob = db.get(Obligation, alloc.obligation_id)
             if ob is not None:
                 touched[ob.id] = ob
+            if alloc.manual:
+                reason = _manual_invalid_reason(tx, ob, alloc, manual_total, counting)
+                if reason is None:
+                    manual_total += alloc.amount_paise
+                    continue
+                warnings.append(
+                    f"A manual settlement of {_inr(alloc.amount_paise)}"
+                    f"{' to ' + ob.person.display_name if ob is not None and ob.person else ''}"
+                    f" was removed: {reason}."
+                )
             db.delete(alloc)
         db.flush()
 
@@ -88,7 +119,8 @@ def sync_transaction(db: Session, tx: Transaction, reallocate: bool = True) -> N
             ).unique().scalars())
             for ob in candidates:
                 db.refresh(ob, ["allocations"])
-            plan = finance.fifo_allocate([(ob, obligation_outstanding(ob)) for ob in candidates], tx.amount_paise)
+            plan = finance.fifo_allocate([(ob, obligation_outstanding(ob)) for ob in candidates],
+                                         tx.amount_paise - manual_total)
             for ob, amount in plan:
                 db.add(SettlementAllocation(
                     owner_id=tx.owner_id, obligation_id=ob.id, transaction_id=tx.id, amount_paise=amount
@@ -98,6 +130,7 @@ def sync_transaction(db: Session, tx: Transaction, reallocate: bool = True) -> N
 
     refresh_states(db, touched.values())
     db.flush()
+    return warnings
 
 
 def detach_transaction(db: Session, tx: Transaction) -> None:

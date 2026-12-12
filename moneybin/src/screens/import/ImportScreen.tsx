@@ -6,6 +6,7 @@ import {
   Badge,
   Button,
   Card,
+  Chip,
   ErrorState,
   Icon,
   InfoNote,
@@ -22,6 +23,7 @@ import { parseCsv } from '../../utils/csv';
 import { formatDate } from '../../utils/date';
 import { guessMapping, MAPPING_FIELDS } from '../../utils/importParse';
 import { OptionSheet } from '../transactions/TransactionsScreen';
+import { useAccounts } from '../shared/hooks';
 
 type Step = 'paste' | 'map' | 'preview' | 'done';
 
@@ -46,6 +48,8 @@ export function ImportScreen() {
   const [job, setJob] = useState<ImportJob | null>(null);
   const [skip, setSkip] = useState<Set<number>>(new Set());
   const [busy, setBusy] = useState(false);
+  const accounts = useAccounts();
+  const [accountId, setAccountId] = useState<string | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [result, setResult] = useState<{
     created: number;
@@ -68,7 +72,18 @@ export function ImportScreen() {
     setBusy(true);
     setError(null);
     try {
-      const j = await api.createImport(csv, mapping);
+      const j = await api.createImport(
+        csv,
+        mapping,
+        accountId ? { account_id: accountId } : undefined,
+      );
+      if (j.status === 'failed') {
+        // unparseable file: the server keeps a failed import record with the reason
+        setError(
+          new Error(j.error_message || 'This statement could not be read.'),
+        );
+        return;
+      }
       setJob(j);
       setSkip(
         new Set(
@@ -236,6 +251,27 @@ export function ImportScreen() {
               setPicking(null);
             }}
           />
+          {accounts.data?.length ? (
+            <>
+              <SectionHeader title="Statement account (optional)" />
+              <View style={styles.chips}>
+                {accounts.data.map(a => (
+                  <Chip
+                    key={a.id}
+                    label={a.label}
+                    selected={accountId === a.id}
+                    onPress={() =>
+                      setAccountId(accountId === a.id ? null : a.id)
+                    }
+                    accessibilityLabel={`Statement is for ${a.label}`}
+                  />
+                ))}
+              </View>
+              <Text style={[type.caption, { color: colors.textFaint }]}>
+                Lets reconciliation compare only this account’s payments.
+              </Text>
+            </>
+          ) : null}
         </>
       ) : null}
 
@@ -393,6 +429,15 @@ export function ImportScreen() {
             Imported payments have no purpose yet. Add one in the review inbox
             so people and budgets stay accurate.
           </Text>
+          {job ? (
+            <Button
+              label="Reconcile with your records"
+              variant="outline"
+              onPress={() => nav.push('StatementRecon', { importId: job.id })}
+              style={styles.mtL}
+              accessibilityHint="Shows statement rows missing in the app, extra payments and amount differences"
+            />
+          ) : null}
           <Button
             label="Review imported payments"
             onPress={() =>
@@ -442,6 +487,7 @@ function Stat({
 }
 
 const styles = StyleSheet.create({
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   flex: { flex: 1 },
   mb: { marginBottom: spacing.md },
   mtSm: { marginTop: spacing.sm },

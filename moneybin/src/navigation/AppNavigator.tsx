@@ -47,6 +47,13 @@ import {
 import { TransactionDetailScreen } from '../screens/transactions/TransactionDetailScreen';
 import { TransactionsScreen } from '../screens/transactions/TransactionsScreen';
 import { startCaptureSync } from '../services/captureSync';
+import { useOfflineSync } from '../services/useOfflineSync';
+import {
+  AccountDetailScreen,
+  DataPrivacyScreen,
+  HealthScreen,
+  StatementReconScreen,
+} from '../screens/accuracy';
 import { useData } from '../state/DataContext';
 import { useSession } from '../state/SessionContext';
 import { useToast } from '../state/ToastContext';
@@ -93,6 +100,10 @@ const SCREENS: ScreenMap = {
   EmergencyFund: EmergencyFundScreen,
   NetWorth: NetWorthScreen,
   PlanningSettings: PlanningSettingsScreen,
+  StatementRecon: StatementReconScreen,
+  Health: HealthScreen,
+  AccountDetail: AccountDetailScreen,
+  DataPrivacy: DataPrivacyScreen,
 };
 
 const TAB_ORDER: TabKey[] = [
@@ -125,6 +136,7 @@ function Main({ initialAction }: { initialAction?: StartAction | null }) {
   const { invalidate } = useData();
   const { show } = useToast();
   const { colors } = useTheme();
+  useOfflineSync(); // replay offline transaction writes (A13)
 
   // One-shot action chosen at the end of onboarding.
   const actionDone = useRef(false);

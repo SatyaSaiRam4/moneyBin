@@ -85,12 +85,15 @@ def verify_supabase_token(token: str) -> dict:
     raise unauthorized("invalid token")
 
 
-def ensure_profile(db: Session, user: CurrentUser) -> None:
+def ensure_profile(db: Session, user: CurrentUser, require_account: bool = False) -> None:
     """Create the profile and seed system categories on first access (idempotent)."""
     exists = db.execute(select(Profile.id).where(Profile.owner_id == user.user_id)).first()
     if exists:
         return
     account = db.execute(select(User.email, User.name).where(User.id == user.user_id)).first()
+    if require_account and account is None:
+        # e.g. a still-unexpired access token of a deleted account: never resurrect its data
+        raise unauthorized("account no longer exists")
     email = (account.email if account else None) or user.email
     name = account.name if account else None
     db.execute(
@@ -131,5 +134,6 @@ def _user_from_request(request: Request) -> CurrentUser:
 
 def current_user(request: Request, db: Session = Depends(get_db)) -> CurrentUser:
     user = _user_from_request(request)
-    ensure_profile(db, user)
+    token = request.headers.get("Authorization", "").partition(" ")[2].strip()
+    ensure_profile(db, user, require_account=bool(token) and own_tokens.is_own_token(token))
     return user

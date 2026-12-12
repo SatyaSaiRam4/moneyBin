@@ -12,6 +12,7 @@ import { miscResource } from './resources/misc';
 import { aiResource } from './resources/ai';
 import { groupsResource } from './groups/realGroups';
 import { planningPlusResource } from './resources/planningPlus';
+import { accuracyResource } from './resources/accuracy';
 
 /** HTTP implementation of the Api interface against Backend/API_CONTRACT.md. */
 export function createRealApi(deps: ClientDeps): Api {
@@ -31,5 +32,6 @@ export function createRealApi(deps: ClientDeps): Api {
     ...aiResource(http),
     groups: groupsResource(http),
     ...planningPlusResource(http),
+    ...accuracyResource(http, deps.baseUrl),
   };
 }

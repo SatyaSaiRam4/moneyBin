@@ -318,3 +318,93 @@ Rules: only `status=success`, non-merged transactions count; spending excludes s
 | GET | /v1/net-worth | `{assets:[Line], liabilities:[Line], total_assets_paise, total_liabilities_paise, net_worth_paise, assumptions}`; Line = `{label, kind:"account"|"goal"|"receivable"|"credit_card"|"payable"|"emi", amount_paise, basis:"manual"|"calculated", as_of|null, note|null, ref_id|null}`. Calculated account balance = opening + recorded flows on that account. No live balances. |
 | GET | /v1/annual-summary?year= | `{year, income_paise, expense_paise, savings_paise, savings_rate|null, transaction_count, top_categories:[{id|null, name, total_paise, share, count}], top_merchants:[…], top_people:[{person_id, name, sent_paise, received_paise, count}], months:[{month, income_paise, expense_paise}] (12), biggest_month|null, lowest_month|null, biggest_expense|null:{transaction_id, label, amount_paise, occurred_at}, highlights:[str]}` |
 | GET | /v1/budgets/alerts | `{items:[{budget_id, name, period, level:"near"|"exceeded", spent_paise, limit_paise (effective), percent, alert_percent, message}]}` — near = spent ≥ alert_percent of limit; exceeded = spent > limit. For in-app banners / local notifications. |
+
+---
+
+# Accuracy, data integrity & privacy (v1 additions)
+
+Migration `bb3c01971c4b` (down_revision `b6865b828bba`): `transactions.client_id` (unique per owner when set) + `transactions.transfer_review`; `settlement_allocations.manual`; `imports.error_message|source_type|account_id`; `obligations.counterparty_status|counterparty_note|counterparty_responded_at`; new tables `person_merges`, `share_links` (RLS on).
+
+## Changes to existing endpoints (additive)
+- `POST /v1/transactions` accepts optional `client_id` (8–100 chars, offline idempotency key). A retry with the same `client_id` returns the original transaction with **200** instead of creating another (first create = 201). Transaction gains `client_id|null` and `warnings: [str]`.
+- `PATCH /v1/transactions/{id}`: manual settlements (made with `POST /obligations/{id}/settlements`) are **kept** when the edit leaves them valid (payment still successful, right direction, total ≤ amount); only automatic FIFO allocations are recomputed (with the amount left after manual ones). Invalid manual settlements are removed and explained in `warnings`.
+- `POST /v1/imports`: multipart `file` may be `.csv` **or `.pdf`** (text-based statement; tables or text lines). Optional form fields `password` (protected PDFs; used in memory only, never stored) and `account_id` (statement account; used by reconciliation and set on created transactions). Missing/wrong PDF password → 400 `bad_request` with `details.reason` = `password_required` | `password_incorrect`. A file that cannot be parsed now returns **201** with `status:"failed"`, `error_message`, `rows: []` (confirm → 409). Import gains `error_message|null`, `source_type: "csv"|"pdf"`, `account_id|null`. PDF rows create transactions with `source:"pdf_import"`.
+- Obligation gains `counterparty_status: null|"confirmed"|"disputed"` and `counterparty_note|null` (answers from a share link).
+- `POST /v1/exports` also accepts `format:"pdf"` (type `person`) and `type:"all", format:"json"`; options `hide_notes`, `hide_gift_amounts` (pdf), `delivery: "inline"|"link"` (json).
+
+## Statement reconciliation (A09)
+| Method | Path | Notes |
+|---|---|---|
+| GET | /v1/reconciliation/statement/{import_id} | StatementReconciliation (below) |
+| POST | /v1/reconciliation/statement/{import_id}/add | `{row_numbers:[int]}` (empty = all missing) → creates the missing rows as transactions; returns the new report + `created_count`. Rows not currently missing → 422. Import must be confirmed (409). |
+| POST | /v1/reconciliation/flag | `{transaction_ids:[uuid]}` → sets `needs_review` → `{flagged:int}` |
+| GET | /v1/reconciliation/statements | `?limit=10` → `{items:[{import_id, filename, status, account_id, created_at, period, summary, gap_count}]}` (confirmed imports, newest first) |
+
+StatementReconciliation:
+```
+{import_id, filename, status, account_id|null, created_at,
+ period: {from:"YYYY-MM-DD", to:"YYYY-MM-DD"} | null,
+ summary: {statement_rows, matched, missing_in_app, missing_in_statement, amount_mismatches,
+           statement_in_paise, statement_out_paise, app_in_paise, app_out_paise},
+ matched: [{row_number, transaction_id}],
+ missing_in_app: [{row_number, data: ImportRowData}],
+ missing_in_statement: [Transaction],
+ amount_mismatches: [{row_number, data, transaction: Transaction, difference_paise}]}   // statement − app
+```
+Ledger compared = successful, non-merged transactions in the statement's IST date range; with `account_id` only that account's (plus rows created by the import), otherwise all except cash / wallet accounts. Match order: row's created transaction → same reference → duplicate link → same amount+direction ±1 day → similar counterparty ±1 day with a different amount (= mismatch).
+
+## Transfer detection (A17) — suggestions only, user confirms
+| Method | Path | Notes |
+|---|---|---|
+| GET | /v1/transfers/suggestions | `{items:[TransferSuggestion], total}` |
+| POST | /v1/transfers/suggestions/confirm | `{transaction_ids:[uuid], kind:"self_transfer"|"card_payment"}` → `{transactions:[Transaction]}` |
+| POST | /v1/transfers/suggestions/dismiss | `{transaction_ids:[uuid]}` → `{dismissed:int}` (not suggested again) |
+
+TransferSuggestion: `{id, rule:"pair"|"own_account"|"wallet_topup"|"card_bill", suggested_kind, reason, confidence:"high"|"medium", transactions:[Transaction]}`. Rules: same amount out/in within 2 days between two different own accounts (or two different apps, no person); counterparty names an own account (label or last 4 digits); Paytm/PhonePe/Amazon Pay/MobiKwik wallet top-up; credit-card bill (CC / credit card / BillDesk / CRED + a credit-card account or "credit card" in the text). Last 365 days.
+
+## Transaction health (A18)
+`GET /v1/accuracy/health` →
+```
+{score: 0..100, grade:"excellent"|"good"|"fair"|"needs_attention", total_transactions,
+ items:[{key, label, count, penalty, description, link:{screen:"Review", tab}}],
+ explanation:[str], generated_at}
+```
+keys: `duplicates`, `reconciliation_gaps` (last 5 confirmed imports), `unknown_person`, `uncategorized`, `missing_notes`, `unmatched_refunds`, `transfer_suggestions`, `pending_too_long`. Score = 100 − Σ penalty (count-based penalties capped; uncategorised / missing notes scale with their share of all payments). `tab` values: `duplicates|statements|person|missing|refunds|transfers|pending`.
+
+## Balances (A15)
+`GET /v1/accounts/{id}/balance-history?from=YYYY-MM-DD&to=YYYY-MM-DD` (default last 90 days, max 2 years) →
+`{account_id, label, type, opening_balance_paise, start_balance_paise, current_balance_paise, from, to, points:[{date, balance_paise, in_paise, out_paise}], note}`; balance = opening balance + successful non-merged transactions with this `account_id` (credit cards: out raises the balance owed).
+
+## Person unmerge (B05)
+- `POST /v1/persons/{id}/merge` now records the merge.
+- `GET /v1/persons/{id}/merges` → `{items:[{id, kept_person_id, merged_person_id, merged_name, moved_transaction_count, moved_obligation_count, alias_count, created_at, undone_at, can_undo}]}` (not undone)
+- `POST /v1/persons/{id}/unmerge` `{merge_id}` → `{kept_person_id, restored_person_id, moved_back_transactions}`: re-creates the merged person (same id, name, note, aliases), moves back its transactions/obligations that still point at the kept person, removes the aliases the merge added, re-runs automatic loan allocations. Twice → 409.
+
+## Exports: person PDF (B10) and full JSON (F06)
+- `POST /v1/exports {type:"person", person_id, format:"pdf", from?, to?, hide_notes?, hide_gift_amounts?}` → `{token, path:"/v1/exports/{token}", expires_at, filename, content_type:"application/pdf", includes:[str]}`.
+- `POST /v1/exports {type:"all", format:"json"}` → the export document directly (`application/json`, attachment). With `delivery:"link"` → same link shape as above.
+- `GET /v1/exports/{token}` — **no bearer** (the signed token is the credential, valid 10 min) → `application/pdf` / `application/json`; invalid/expired → 410 `gone`.
+- PDF: header, totals (sent, received, net outgoing, outstanding both ways), loans & dues, history; UPI IDs masked, references never printed; `hide_notes` removes notes; `hide_gift_amounts` hides gift amounts and leaves them out of totals.
+- Export document: `{format:"moneytrack-export", version:1, exported_at, owner_id, account:{id,email,name,email_verified,created_at,sign_in_methods}|null, counts:{table:int}, tables:{<table>:[row]}}` — every owned table; password/token/code hashes are never included.
+
+## Restore (F07)
+`POST /v1/account/restore` body = export document (≤ 25 MB) → `{status:"restored", counts:{table:int}}`. Only into an **empty** account (seeded system categories allowed), else 409 with `details.reason:"account_not_empty"`; wrong format → 422. All ids are re-generated; system categories map by name. Restored: accounts, categories, persons, aliases, imports(+rows), transactions(+splits, sources), obligations, allocations, budgets, goals, recurring, refunds, consents, profile preferences.
+
+## Account deletion
+- `DELETE /v1/account` → `{status:"scheduled"}` (unchanged); purge after 7 days.
+- `GET /v1/account/deletion` → `{status:"none"|"scheduled", scheduled_for|null}`
+- `POST /v1/account/cancel-deletion` → `{status:"cancelled"|"none", scheduled_for:null}`
+- `POST /v1/account/delete-now {confirm:"DELETE"}` → `{status:"deleted"}` (anything else → 422)
+- Purge deletes every owned row in every table plus `users`, `user_identities`, `refresh_tokens`, `auth_codes` (by email). Runs on backend startup (lifespan; idempotent, batches of 50). An unexpired access token of a deleted account gets 401 and never re-creates a profile.
+
+## Settlement share links (B11)
+- `POST /v1/persons/{id}/share-links` `{days?: 1..7}` → 201 `{id, person_id, state:"active", expires_at, created_at, response|null, response_note|null, responded_at|null, token, path:"/s/{token}", url}` (token shown once; only its hash is stored)
+- `GET /v1/persons/{id}/share-links` → `{items:[ShareLink without token]}` with `state: "active"|"expired"|"revoked"`
+- `DELETE /v1/share-links/{id}` → 204 (revoke)
+- Public (no login, outside /v1): `GET /s/{token}` → read-only HTML: the person's open loans/dues with the owner and the net balance (no notes, references or UPI IDs). `POST /s/{token}/respond` form `action=confirm|dispute`, `note?` (≤500) → sets `response` on the link and `counterparty_status/note` on that person's open obligations (state is not changed). Expired/revoked/unknown → 410 page.
+
+## Security
+- Rate limits (in-memory token buckets, per process): `/v1/auth/*` 10/min per IP and per user; other `/v1/*` and `/s/*` 120/min per IP and per user → 429 `rate_limited`, `details.retry_after`, `Retry-After` header. IP = last `X-Forwarded-For` hop. `RATE_LIMIT_ENABLED=false` disables (tests).
+- Body size: 6 MB (25 MB for `/v1/account/restore`) → 413 `payload_too_large`.
+- Headers on every response: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Strict-Transport-Security`, `Permissions-Policy`, `Cross-Origin-Opener-Policy`; `/v1/*` also `Cache-Control: no-store`; share pages send a strict `Content-Security-Policy`.
+- New error codes: `rate_limited` (now general), `payload_too_large`, `gone`.

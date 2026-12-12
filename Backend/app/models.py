@@ -162,6 +162,10 @@ class Import(Base):
     error_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     duplicate_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     mapping: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB)
+    # accuracy additions: failed-parse message, statement kind (csv|pdf), statement account
+    error_message: Mapped[Optional[str]] = mapped_column(Text)
+    source_type: Mapped[str] = mapped_column(String(10), nullable=False, default="csv", server_default="csv")
+    account_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("accounts.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = _created()
     updated_at: Mapped[datetime] = _updated()
 
@@ -201,6 +205,8 @@ class Transaction(Base):
         Index("ix_transactions_owner_occurred", "owner_id", "occurred_at"),
         Index("ix_transactions_owner_person_occurred", "owner_id", "person_id", "occurred_at"),
         Index("ix_transactions_owner_reference", "owner_id", "reference"),
+        Index("uq_transactions_owner_client_id", "owner_id", "client_id", unique=True,
+              postgresql_where=text("client_id IS NOT NULL")),
     )
     id: Mapped[uuid.UUID] = _pk()
     owner_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
@@ -228,6 +234,9 @@ class Transaction(Base):
         ForeignKey("transactions.id", ondelete="SET NULL")
     )
     import_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("imports.id", ondelete="SET NULL"))
+    # offline idempotency key (unique per owner when set) and self-transfer suggestion review state
+    client_id: Mapped[Optional[str]] = mapped_column(String(100))
+    transfer_review: Mapped[Optional[str]] = mapped_column(String(20))
     created_at: Mapped[datetime] = _created()
     updated_at: Mapped[datetime] = _updated()
 
@@ -317,6 +326,10 @@ class Obligation(Base):
     )
     auto_created: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
     opened_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
+    # the other person's answer via a settlement share link: confirmed | disputed
+    counterparty_status: Mapped[Optional[str]] = mapped_column(String(20))
+    counterparty_note: Mapped[Optional[str]] = mapped_column(Text)
+    counterparty_responded_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = _created()
     updated_at: Mapped[datetime] = _updated()
 
@@ -338,6 +351,8 @@ class SettlementAllocation(Base):
         ForeignKey("transactions.id", ondelete="CASCADE"), nullable=False, index=True
     )
     amount_paise: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    # true when created explicitly via POST /obligations/{id}/settlements (kept across edits)
+    manual: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
     created_at: Mapped[datetime] = _created()
 
     obligation: Mapped[Obligation] = relationship(back_populates="allocations")
@@ -823,3 +838,40 @@ class InsightMark(Base):
     verdict: Mapped[str] = mapped_column(String(20), nullable=False)
     created_at: Mapped[datetime] = _created()
     updated_at: Mapped[datetime] = _updated()
+
+
+# ---------------- accuracy / privacy ----------------
+class PersonMerge(Base):
+    """A person merge, recorded so it can be undone (B05)."""
+
+    __tablename__ = "person_merges"
+    id: Mapped[uuid.UUID] = _pk()
+    owner_id: Mapped[uuid.UUID] = _owner()
+    kept_person_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("persons.id", ondelete="CASCADE"), nullable=False, index=True)
+    merged_person_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    # {display_name, contact_ref, note, created_at, aliases:[{alias_type, value, confirmed}]}
+    merged_person: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    moved_transaction_ids: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
+    moved_obligation_ids: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
+    added_alias_ids: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
+    kept_fields: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    undone_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = _created()
+
+
+class ShareLink(Base):
+    """Read-only settlement summary link for one person (B11). Only the token hash is stored."""
+
+    __tablename__ = "share_links"
+    id: Mapped[uuid.UUID] = _pk()
+    owner_id: Mapped[uuid.UUID] = _owner()
+    person_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("persons.id", ondelete="CASCADE"), nullable=False,
+                                                 index=True)
+    token_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    revoked_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    response: Mapped[Optional[str]] = mapped_column(String(20))
+    response_note: Mapped[Optional[str]] = mapped_column(Text)
+    responded_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = _created()

@@ -5,7 +5,7 @@ import type { ImportJob } from '../types';
 export const importsResource = (
   http: HttpClient,
 ): Pick<Api, 'createImport' | 'getImport' | 'confirmImport'> => ({
-  createImport: (csvText, mapping) => {
+  createImport: (csvText, mapping, opts) => {
     // The backend expects multipart/form-data with a `file` part named import.csv.
     // React Native's FormData cannot reliably carry an in-memory Blob, so the
     // multipart body is encoded by hand (equivalent on the wire).
@@ -18,6 +18,11 @@ export const importsResource = (
         `--${boundary}\r\nContent-Disposition: form-data; name="mapping"\r\n\r\n${JSON.stringify(
           mapping,
         )}\r\n`,
+      );
+    }
+    if (opts?.account_id) {
+      parts.push(
+        `--${boundary}\r\nContent-Disposition: form-data; name="account_id"\r\n\r\n${opts.account_id}\r\n`,
       );
     }
     const body = `${parts.join('')}--${boundary}--\r\n`;

@@ -40,6 +40,7 @@ import { KIND_LABELS } from '../../utils/labels';
 import { formatPaise } from '../../utils/money';
 import { ConfirmSheet, PersonPickerSheet } from '../shared/Pickers';
 import { ShareLedgerButton } from '../groups/ShareLedgerButton';
+import { PersonAccuracySection } from './PersonAccuracy';
 
 type Range = 'all' | '30d' | '90d' | 'year';
 const RANGE_OPTS: { value: Range; label: string }[] = [
@@ -429,6 +430,8 @@ function Body({
             ))}
         </Card>
       )}
+
+      <PersonAccuracySection person={p} range={r} />
 
       <SectionHeader title="More" />
       <Button

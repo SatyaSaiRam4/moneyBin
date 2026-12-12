@@ -2,6 +2,7 @@
  * Demo-mode (in-memory) implementation of the insights & planning API.
  * Mirrors Backend/app/routers/planning.py rules on the mock database.
  */
+import type { AccuracyApi } from '../accuracyTypes';
 import type { Api } from '../Api';
 import { ApiError } from '../client';
 import type { PlanningApi } from '../planningApi';
@@ -371,12 +372,14 @@ export function planningState(db: MockDb): MockPlanningState {
 
 // ---------------- implementation ----------------
 /** The core mock api (everything except the planning methods). */
-export type BaseMockApi = Omit<Api, keyof PlanningApi> & { db: MockDb };
+export type BaseMockApi = Omit<Api, keyof PlanningApi | keyof AccuracyApi> & {
+  db: MockDb;
+};
 
 export function withMockPlanning(
   base: BaseMockApi,
   latency: number,
-): Api & { db: MockDb } {
+): Omit<Api, keyof AccuracyApi> & { db: MockDb } {
   const db = base.db;
   const st = planningState(db);
   // originals, captured before the wrappers below replace them on `base`
@@ -1822,5 +1825,7 @@ export function withMockPlanning(
       return { ...r, ...extras };
     },
   };
-  return Object.assign(base, extra, wrapped);
+  return Object.assign(base, extra, wrapped) as Omit<Api, keyof AccuracyApi> & {
+    db: MockDb;
+  };
 }

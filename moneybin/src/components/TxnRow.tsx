@@ -49,7 +49,15 @@ export function TxnRow({
           <Text style={[type.caption, { color: colors.textFaint }]}>
             {t.direction === 'in' ? 'Received' : 'Sent'}
           </Text>
-          {t.status !== 'success' ? (
+          {t.pending_sync ? (
+            <View style={styles.badge}>
+              <Badge
+                label="Pending sync"
+                tone="warning"
+                accessibilityLabel="Saved offline, waiting to sync"
+              />
+            </View>
+          ) : t.status !== 'success' ? (
             <View style={styles.badge}>
               <Badge
                 label={t.status === 'pending' ? 'Pending' : t.status}

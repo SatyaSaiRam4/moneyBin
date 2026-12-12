@@ -16,9 +16,9 @@ from connections import get_db
 from .. import schemas
 from ..auth import CurrentUser, current_user
 from ..errors import bad_request, conflict
-from ..models import Import, ImportRow, Transaction, TransactionSource
-from ..services import finance
-from ..services.common import get_owned
+from ..models import Account, Import, ImportRow, Transaction, TransactionSource
+from ..services import finance, pdf_import
+from ..services.common import check_owned, get_owned
 from ..services.csv_import import MAX_BYTES, parse_csv
 from ..services.transactions import add_source, create_transaction, match_person_by_alias
 
@@ -84,20 +84,27 @@ def import_out(imp: Import, created_count: int = 0) -> dict:
         "created_count": created_count,
         "rows": [{"row_number": r.row_number, "data": r.data, "error": r.error, "duplicate_of_id": r.duplicate_of_id}
                  for r in imp.rows],
+        "error_message": imp.error_message, "source_type": imp.source_type or "csv", "account_id": imp.account_id,
     }
 
 
 @router.post("", response_model=schemas.ImportOut, status_code=201)
 async def create_import(file: UploadFile = File(...), mapping: Optional[str] = Form(None),
+                        password: Optional[str] = Form(None), account_id: Optional[uuid.UUID] = Form(None),
                         user: CurrentUser = Depends(current_user), db: Session = Depends(get_db)):
     filename = (file.filename or "upload.csv").strip()
-    if not filename.lower().endswith(".csv"):
-        raise bad_request("only .csv files are supported")
+    lower = filename.lower()
+    if not (lower.endswith(".csv") or lower.endswith(".pdf")):
+        raise bad_request("only .csv and .pdf statements are supported")
     content = await file.read(MAX_BYTES + 1)
     if len(content) > MAX_BYTES:
         raise bad_request("file too large (max 5 MB)")
     if not content.strip():
         raise bad_request("file is empty")
+    source_type = "pdf" if lower.endswith(".pdf") else "csv"
+    if source_type == "pdf" and not pdf_import.is_pdf(content):
+        raise bad_request("this file is not a PDF")
+    check_owned(db, Account, account_id, user.user_id, "account")
     mapping_obj = None
     if mapping:
         try:
@@ -106,17 +113,29 @@ async def create_import(file: UploadFile = File(...), mapping: Optional[str] = F
                 raise ValueError
         except ValueError:
             raise bad_request("mapping must be a JSON object")
+    sha = hashlib.sha256(content).hexdigest()
     try:
-        parsed = parse_csv(content, mapping_obj)
-    except ValueError as exc:
-        raise bad_request(str(exc))
-    except Exception:
-        raise bad_request("could not parse CSV")
-    if len(parsed) > 20000:
-        raise bad_request("too many rows (max 20000)")
+        if source_type == "pdf":
+            parsed = pdf_import.parse_pdf(content, password, mapping_obj)
+        else:
+            parsed = parse_csv(content, mapping_obj)
+        if len(parsed) > 20000:
+            raise ValueError("too many rows (max 20000)")
+    except pdf_import.PdfPasswordError as exc:
+        # the password is never stored; the client asks the user and uploads again
+        raise bad_request(str(exc), {"reason": "password_required" if exc.missing else "password_incorrect"})
+    except Exception as exc:  # unparseable statement: keep a failed import record with the reason
+        message = str(exc) if isinstance(exc, ValueError) and str(exc) else f"could not parse {source_type.upper()}"
+        failed = Import(owner_id=user.user_id, filename=filename[:300], status="failed", mapping=mapping_obj,
+                        file_sha256=sha, error_message=message[:1000], source_type=source_type,
+                        account_id=account_id)
+        db.add(failed)
+        db.commit()
+        db.refresh(failed)
+        return import_out(failed)
 
     imp = Import(owner_id=user.user_id, filename=filename[:300], status="preview", mapping=mapping_obj,
-                 file_sha256=hashlib.sha256(content).hexdigest())
+                 file_sha256=sha, source_type=source_type, account_id=account_id)
     valid: list[tuple[int, dict]] = []
     for pr in parsed:
         data = {"occurred_at": None, "amount_paise": pr.amount_paise, "direction": pr.direction,
@@ -168,16 +187,18 @@ def confirm_import(iid: uuid.UUID, body: Optional[schemas.ImportConfirmIn] = Non
         if dup_id is not None:
             r.duplicate_of_id = dup_id
             target = db.get(Transaction, dup_id)
+            src_kind = "pdf_import" if imp.source_type == "pdf" else "csv_import"
             has_csv = db.execute(select(TransactionSource.id).where(
-                TransactionSource.transaction_id == dup_id, TransactionSource.source == "csv_import")).first()
+                TransactionSource.transaction_id == dup_id, TransactionSource.source == src_kind)).first()
             if target is not None and not has_csv:
-                add_source(db, target, source="csv_import", app_source="bank", reference=ref, import_row_id=r.id)
+                add_source(db, target, source=src_kind, app_source="bank", reference=ref, import_row_id=r.id)
             continue
         occurred = datetime.fromisoformat(d["occurred_at"].replace("Z", "+00:00"))
         person_id = match_person_by_alias(db, owner, d.get("counterparty_raw"))
         tx = create_transaction(
             db, owner, amount_paise=d["amount_paise"], direction=d["direction"], occurred_at=occurred,
-            source="csv_import", kind="unclassified", status="success", person_id=person_id,
+            source="pdf_import" if imp.source_type == "pdf" else "csv_import", kind="unclassified",
+            status="success", person_id=person_id, account_id=imp.account_id,
             reference=ref, counterparty_raw=d.get("counterparty_raw"), note=d.get("note"), app_source="bank",
             import_id=imp.id, import_row_id=r.id,
         )

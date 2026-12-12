@@ -115,7 +115,7 @@ def add_settlement(oid: uuid.UUID, body: schemas.SettlementIn, user: CurrentUser
     if body.amount_paise > tx_remaining:
         raise validation_error("amount exceeds transaction amount remaining", {"remaining_paise": tx_remaining})
     db.add(SettlementAllocation(owner_id=user.user_id, obligation_id=ob.id, transaction_id=tx.id,
-                                amount_paise=body.amount_paise))
+                                amount_paise=body.amount_paise, manual=True))
     db.flush()
     refresh_states(db, [ob])
     audit(db, user.user_id, "obligation", ob.id, "settlement", None,

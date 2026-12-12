@@ -47,6 +47,11 @@ export interface RouteParams {
   EmergencyFund: undefined;
   NetWorth: undefined;
   PlanningSettings: undefined;
+  // accuracy & privacy
+  StatementRecon: { importId: string };
+  Health: undefined;
+  AccountDetail: { id: string };
+  DataPrivacy: undefined;
 }
 
 export type ReviewTab =
@@ -54,7 +59,9 @@ export type ReviewTab =
   | 'person'
   | 'duplicates'
   | 'refunds'
-  | 'pending';
+  | 'pending'
+  | 'transfers'
+  | 'statements';
 
 export type RouteName = keyof RouteParams;
 

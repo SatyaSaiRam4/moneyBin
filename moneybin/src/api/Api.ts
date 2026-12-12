@@ -47,6 +47,7 @@ import type {
 } from './types';
 import type { GroupsApi } from './groups/GroupsApi';
 import type { PlanningApi } from './planningApi';
+import type { AccuracyApi } from './accuracyTypes';
 
 /**
  * The single data interface used by every screen. Implemented by
@@ -123,7 +124,11 @@ export interface Api extends PlanningApi {
   ): Promise<Obligation>;
 
   // imports
-  createImport(csvText: string, mapping?: ImportMapping): Promise<ImportJob>;
+  createImport(
+    csvText: string,
+    mapping?: ImportMapping,
+    opts?: { account_id?: UUID },
+  ): Promise<ImportJob>;
   getImport(id: UUID): Promise<ImportJob>;
   confirmImport(id: UUID, skip_rows: number[]): Promise<ImportJob>;
 
@@ -179,3 +184,7 @@ export interface Api extends PlanningApi {
   // groups, shared expenses, household (E01-E07, B12)
   readonly groups: GroupsApi;
 }
+
+/** Accuracy, data-integrity & privacy methods (src/api/accuracyTypes.ts) are part of Api. */
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type, @typescript-eslint/no-empty-interface
+export interface Api extends AccuracyApi {}
