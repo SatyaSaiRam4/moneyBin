@@ -1,13 +1,10 @@
 import React, { useState } from 'react';
 import { Linking, Share, StyleSheet, Text, View } from 'react-native';
-import type {
-  ExportLink,
-  PersonMerge,
-  ShareLink,
-} from '../../api/accuracyTypes';
+import type { ExportLink, PersonMerge } from '../../api/accuracyTypes';
 import type { Person } from '../../api/types';
 import {
   Badge,
+  BigActionButton,
   Button,
   Card,
   Icon,
@@ -18,6 +15,7 @@ import {
   SwitchRow,
 } from '../../components';
 import { useNav } from '../../navigation/NavContext';
+import { useT } from '../../state/PrefsContext';
 import { useApi } from '../../state/SessionContext';
 import { useToast } from '../../state/ToastContext';
 import { errorMessage, useMutate, useQuery } from '../../state/useQuery';
@@ -26,8 +24,9 @@ import { formatDate, formatDateTime } from '../../utils/date';
 import { ConfirmSheet } from '../shared/Pickers';
 
 /**
- * Person detail additions: merge history with Undo (B05), settlement share links (B11)
- * and the PDF report with redaction options (B10).
+ * Person detail additions: merge history with Undo (B05), "paid back" share links (B11)
+ * and the PDF report with redaction options (B10). Person detail places each part where it
+ * fits (report button sits behind "More options"); PersonAccuracySection renders all three.
  */
 export function PersonAccuracySection({
   person,
@@ -36,30 +35,24 @@ export function PersonAccuracySection({
   person: Person;
   range: { from?: string; to?: string };
 }) {
-  const merges = useQuery(a => a.listPersonMerges(person.id), [person.id]);
-  const links = useQuery(a => a.listShareLinks(person.id), [person.id]);
-  const [reportOpen, setReportOpen] = useState(false);
+  const t = useT();
   return (
     <>
-      {merges.data?.length ? (
-        <MergedFrom person={person} merges={merges.data} />
-      ) : null}
-      <Settlement person={person} links={links.data ?? []} />
-      <SectionHeader title="Report" />
-      <Button
-        label="PDF report…"
-        variant="outline"
-        onPress={() => setReportOpen(true)}
-        accessibilityHint="Choose what to include, then open or share the PDF"
-      />
-      <ReportSheet
-        visible={reportOpen}
-        onClose={() => setReportOpen(false)}
-        person={person}
-        range={range}
-      />
+      <PersonMergeHistory person={person} />
+      <PaidBackLinkCard person={person} />
+      <SectionHeader title={t('pacc.report')} />
+      <PersonReportButton person={person} range={range} />
     </>
   );
+}
+
+/** "Joined into this person" list with "Separate again" (only shown when there were merges). */
+export function PersonMergeHistory({ person }: { person: Person }) {
+  const merges = useQuery(a => a.listPersonMerges(person.id), [person.id]);
+  if (!merges.data?.length) {
+    return null;
+  }
+  return <MergedFrom person={person} merges={merges.data} />;
 }
 
 function MergedFrom({
@@ -69,52 +62,61 @@ function MergedFrom({
   person: Person;
   merges: PersonMerge[];
 }) {
+  const t = useT();
   const mutate = useMutate();
   const nav = useNav();
   const { colors } = useTheme();
   const [undo, setUndo] = useState<PersonMerge | null>(null);
   const [busy, setBusy] = useState(false);
+  const another = t('pa.another');
   return (
     <>
-      <SectionHeader title="Merged from…" />
+      <SectionHeader title={t('pa.mergedTitle')} />
       <Card padded={false} style={styles.list}>
-        {merges.map((m, i) => (
-          <ListRow
-            key={m.id}
-            title={m.merged_name ?? 'Another person'}
-            subtitle={`Merged ${formatDate(m.created_at)} · ${
-              m.moved_transaction_count
-            } payment${m.moved_transaction_count === 1 ? '' : 's'}${
-              m.moved_obligation_count
-                ? ` · ${m.moved_obligation_count} loan${
-                    m.moved_obligation_count === 1 ? '' : 's'
-                  }`
-                : ''
-            }`}
-            divider={i < merges.length - 1}
-            right={
-              <Button
-                label="Undo"
-                size="sm"
-                variant="outline"
-                onPress={() => setUndo(m)}
-                accessibilityHint={`Separates ${m.merged_name} from ${person.display_name} again`}
-              />
-            }
-          />
-        ))}
+        {merges.map((m, i) => {
+          const moved = t(
+            m.moved_transaction_count === 1 ? 'pa.moved1' : 'pa.movedN',
+            { n: m.moved_transaction_count },
+          );
+          const loans = m.moved_obligation_count
+            ? ` · ${t(
+                m.moved_obligation_count === 1 ? 'pa.loans1' : 'pa.loansN',
+                { n: m.moved_obligation_count },
+              )}`
+            : '';
+          return (
+            <ListRow
+              key={m.id}
+              title={m.merged_name ?? another}
+              subtitle={`${t('pa.joinedOn', {
+                date: formatDate(m.created_at),
+              })} · ${moved}${loans}`}
+              divider={i < merges.length - 1}
+              right={
+                <Button
+                  label={t('pa.separate')}
+                  size="sm"
+                  variant="outline"
+                  onPress={() => setUndo(m)}
+                  accessibilityHint={t('pa.separateHint', {
+                    other: m.merged_name ?? another,
+                    name: person.display_name,
+                  })}
+                />
+              }
+            />
+          );
+        })}
       </Card>
       <Text style={[type.caption, styles.mtXs, { color: colors.textFaint }]}>
-        Undo restores the other person with their aliases, payments and loans.
+        {t('pa.separateNote')}
       </Text>
       <ConfirmSheet
         visible={!!undo}
         onClose={() => setUndo(null)}
-        title={`Separate ${undo?.merged_name ?? 'this person'}?`}
-        body={`Payments and loans that came from ${
-          undo?.merged_name ?? 'them'
-        } move back to them. Changes you made to those payments since are kept.`}
-        confirmLabel="Undo merge"
+        title={t('pa.separateTitle', { other: undo?.merged_name ?? another })}
+        body={t('pa.separateBody', { other: undo?.merged_name ?? another })}
+        confirmLabel={t('pa.separate')}
         loading={busy}
         onConfirm={async () => {
           if (!undo) {
@@ -122,7 +124,7 @@ function MergedFrom({
           }
           setBusy(true);
           const r = await mutate(a => a.unmergePerson(person.id, undo.id), {
-            success: `${undo.merged_name ?? 'Person'} restored`,
+            success: t('pa.restored', { other: undo.merged_name ?? another }),
           });
           setBusy(false);
           setUndo(null);
@@ -135,14 +137,19 @@ function MergedFrom({
   );
 }
 
-function Settlement({ person, links }: { person: Person; links: ShareLink[] }) {
+/** Send the person a private link so they can agree (or not) with what is owed. */
+export function PaidBackLinkCard({ person }: { person: Person }) {
+  const t = useT();
   const api = useApi();
   const mutate = useMutate();
   const { show } = useToast();
   const { colors } = useTheme();
+  const linksQ = useQuery(a => a.listShareLinks(person.id), [person.id]);
+  const links = linksQ.data ?? [];
   const [creating, setCreating] = useState(false);
   const active = links.filter(l => l.state === 'active');
   const answered = links.find(l => l.response);
+  const name = person.display_name;
 
   const share = async () => {
     setCreating(true);
@@ -150,11 +157,11 @@ function Settlement({ person, links }: { person: Person; links: ShareLink[] }) {
       const l = await api.createShareLink(person.id);
       const url = l.url ?? (l.path ? api.absoluteUrl(l.path) : null);
       if (!url) {
-        throw new Error('Could not create a link');
+        throw new Error(t('pa.linkFailed'));
       }
       await Share.share({
-        title: 'Settlement summary',
-        message: `Here’s our settlement summary on MoneyTrack — please Confirm or Dispute (no sign-in needed, valid 7 days): ${url}`,
+        title: t('pa.shareTitle'),
+        message: t('pa.shareMessage', { url }),
       });
     } catch (e) {
       show({ message: errorMessage(e), tone: 'error' });
@@ -165,37 +172,39 @@ function Settlement({ person, links }: { person: Person; links: ShareLink[] }) {
 
   return (
     <>
-      <SectionHeader title="Settle up" />
+      <SectionHeader title={t('pa.linkTitle', { name })} />
       <Card>
         <Text style={[type.body, { color: colors.text }]}>
-          Send {person.display_name} a private, read-only summary of what’s
-          owed. They can confirm or dispute it without an account.
+          {t('pa.linkBody', { name })}
         </Text>
         {answered ? (
           <View style={styles.mtSm}>
             <Badge
               label={
                 answered.response === 'confirmed'
-                  ? `✓ Confirmed by ${person.display_name}`
-                  : `! Disputed by ${person.display_name}`
+                  ? t('pa.agreed', { name })
+                  : t('pa.notAgreed', { name })
               }
               tone={answered.response === 'confirmed' ? 'in' : 'warning'}
             />
             {answered.response_note ? (
               <Text
-                style={[type.small, styles.mtXs, { color: colors.textMuted }]}
+                style={[type.body, styles.mtXs, { color: colors.textMuted }]}
               >
                 “{answered.response_note}”
               </Text>
             ) : null}
           </View>
         ) : null}
-        <Button
-          label="Share settlement link"
+        <BigActionButton
+          glyph="📤"
+          label={t('pa.shareBtn')}
+          hint={t('pa.shareHint')}
+          variant="secondary"
           onPress={share}
           loading={creating}
           style={styles.mtL}
-          accessibilityHint="Creates a link valid for 7 days and opens the share sheet"
+          testID="person-share-link"
         />
         {active.map(l => (
           <View
@@ -203,26 +212,59 @@ function Settlement({ person, links }: { person: Person; links: ShareLink[] }) {
             style={[styles.linkRow, { borderColor: colors.border }]}
           >
             <Icon name="swap" size={14} color={colors.textMuted} />
-            <Text
-              style={[type.caption, styles.flex, { color: colors.textMuted }]}
-            >
-              Link active until {formatDateTime(l.expires_at)}
-              {l.response ? ` · ${l.response}` : ''}
+            <Text style={[type.body, styles.flex, { color: colors.textMuted }]}>
+              {t('pa.linkUntil', { date: formatDateTime(l.expires_at) })}
+              {l.response
+                ? ` · ${
+                    l.response === 'confirmed'
+                      ? t('pa.respAgreed')
+                      : t('pa.respNotAgreed')
+                  }`
+                : ''}
             </Text>
             <Button
-              label="Revoke"
+              label={t('pa.stopLink')}
               size="sm"
-              variant="ghost"
+              variant="outline"
               onPress={() =>
                 mutate(a => a.revokeShareLink(l.id), {
-                  success: 'Link switched off',
+                  success: t('pa.linkStopped'),
                 })
               }
-              accessibilityHint="The link stops working immediately"
+              accessibilityHint={t('pa.stopLinkHint')}
             />
           </View>
         ))}
       </Card>
+    </>
+  );
+}
+
+/** "📄 PDF report" button + the sheet with what to include. */
+export function PersonReportButton({
+  person,
+  range,
+}: {
+  person: Person;
+  range: { from?: string; to?: string };
+}) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button
+        label={t('pa.pdfBtn')}
+        variant="outline"
+        onPress={() => setOpen(true)}
+        accessibilityHint={t('pa.pdfHint')}
+        testID="person-pdf"
+      />
+      <ReportSheet
+        visible={open}
+        onClose={() => setOpen(false)}
+        person={person}
+        range={range}
+      />
     </>
   );
 }
@@ -238,6 +280,7 @@ function ReportSheet({
   person: Person;
   range: { from?: string; to?: string };
 }) {
+  const t = useT();
   const api = useApi();
   const { show } = useToast();
   const { colors } = useTheme();
@@ -247,14 +290,12 @@ function ReportSheet({
   const [made, setMade] = useState<ExportLink | null>(null);
 
   const includes = [
-    'Name, period and totals (sent, received, net, outstanding)',
-    'Loans & dues with settled and outstanding amounts',
-    'Payment history — dates, types and amounts',
-    'UPI IDs masked (sa****@okaxis); references never printed',
-    hideNotes ? 'Notes hidden' : 'Notes included',
-    hideGifts
-      ? 'Gift amounts hidden and left out of totals'
-      : 'Gift amounts shown',
+    t('pa.inc.1'),
+    t('pa.inc.2'),
+    t('pa.inc.3'),
+    t('pa.inc.4'),
+    hideNotes ? t('pa.inc.notesHidden') : t('pa.inc.notesShown'),
+    hideGifts ? t('pa.inc.giftsHidden') : t('pa.inc.giftsShown'),
   ];
 
   const go = async (mode: 'open' | 'share') => {
@@ -275,7 +316,7 @@ function ReportSheet({
       } else {
         await Share.share({
           title: l.filename,
-          message: `${person.display_name} — MoneyTrack report (link valid 10 minutes): ${url}`,
+          message: t('pa.pdfShareMessage', { name: person.display_name, url }),
         });
       }
     } catch (e) {
@@ -289,61 +330,61 @@ function ReportSheet({
     <Sheet
       visible={visible}
       onClose={onClose}
-      title="PDF report"
+      title={t('pa.pdfTitle')}
       subtitle={person.display_name}
       footer={
         <View style={styles.row}>
-          <Button
-            label="Open PDF"
+          <BigActionButton
+            glyph="📄"
+            label={t('pa.pdfOpen')}
             style={styles.flex}
             loading={busy === 'open'}
             onPress={() => go('open')}
+            testID="pdf-open"
           />
           <View style={styles.gap} />
-          <Button
-            label="Share"
-            variant="outline"
+          <BigActionButton
+            glyph="📤"
+            label={t('pa.pdfShare')}
+            variant="secondary"
             style={styles.flex}
             loading={busy === 'share'}
             onPress={() => go('share')}
+            testID="pdf-share"
           />
         </View>
       }
     >
       <SwitchRow
-        title="Hide notes"
-        subtitle="Leave your private notes out"
+        title={t('pa.hideNotes')}
+        subtitle={t('pa.hideNotesSub')}
         value={hideNotes}
         onValueChange={setHideNotes}
       />
       <SwitchRow
-        title="Hide gift amounts"
-        subtitle="Gifts show as “hidden” and aren’t totalled"
+        title={t('pa.hideGifts')}
+        subtitle={t('pa.hideGiftsSub')}
         value={hideGifts}
         onValueChange={setHideGifts}
       />
-      <Text style={[type.label, styles.mtL, { color: colors.gold }]}>
-        WHAT’S INCLUDED
+      <Text style={[type.bodyStrong, styles.mtL, { color: colors.gold }]}>
+        {t('pa.included')}
       </Text>
       {includes.map(line => (
         <View key={line} style={styles.incRow}>
-          <Icon name="check" size={12} color={colors.gold} />
-          <Text style={[type.small, styles.flex, { color: colors.text }]}>
+          <Icon name="check" size={14} color={colors.gold} />
+          <Text style={[type.body, styles.flex, { color: colors.text }]}>
             {line}
           </Text>
         </View>
       ))}
       {made && !made.path ? (
         <View style={styles.mtSm}>
-          <InfoNote
-            tone="warning"
-            text="Demo mode can’t generate PDFs. Sign in to create a real report."
-          />
+          <InfoNote tone="warning" text={t('pa.pdfDemo')} />
         </View>
       ) : (
         <Text style={[type.caption, styles.mtSm, { color: colors.textFaint }]}>
-          The download link works for 10 minutes and needs no sign-in, so share
-          it only with people you trust.
+          {t('pa.pdfLinkNote')}
         </Text>
       )}
     </Sheet>

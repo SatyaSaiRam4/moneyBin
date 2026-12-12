@@ -384,7 +384,7 @@ describe('accuracy screens render in demo mode', () => {
       ['home', 'Review', { tab: 'transfers' }, 'Possible self-transfer'],
       ['home', 'Review', { tab: 'statements' }, 'Statement gaps'],
       ['home', 'StatementRecon', { importId }, 'Missing in app'],
-      ['people', 'PersonDetail', { id: personId }, 'Share settlement link'],
+      ['people', 'PersonDetail', { id: personId }, 'Money lent or borrowed'],
     ];
     for (const [tab, name, params, expected] of visits) {
       await ReactTestRenderer.act(async () => {

@@ -4,24 +4,25 @@ import type { Obligation, Person } from '../../api/types';
 import {
   Avatar,
   Badge,
-  Button,
+  BigActionButton,
   Card,
-  EmptyState,
   ErrorState,
   Icon,
   ListRow,
   LoadingSkeleton,
+  PlainEmptyState,
   Screen,
-  Sheet,
   TextField,
 } from '../../components';
 import { useNav } from '../../navigation/NavContext';
-import { ContactPickButton } from '../shared/ContactPick';
-import { usePrefs, useT } from '../../state/PrefsContext';
-import { useMutate, useQuery } from '../../state/useQuery';
+import { useT } from '../../state/PrefsContext';
+import { useQuery } from '../../state/useQuery';
 import { spacing, type, useTheme } from '../../theme';
-import { formatPaise } from '../../utils/money';
 import { GroupsSection, PeopleGroupsToggle } from '../groups/GroupsSection';
+import { useMoneyText } from '../insights/widgets';
+import { AddPersonSheet } from './AddPersonSheet';
+
+export { AddPersonSheet };
 
 export interface NetPosition {
   receivable: number;
@@ -51,26 +52,30 @@ export function netPositions(obs: Obligation[]): Map<string, NetPosition> {
 }
 
 export function NetBadge({ pos }: { pos?: NetPosition }) {
-  const { prefs } = usePrefs();
+  const t = useT();
+  const money = useMoneyText();
   if (!pos || !pos.hasAny) {
     return null;
   }
   const net = pos.receivable - pos.payable;
-  const amt = (p: number) =>
-    prefs.privacyMode ? '••••' : formatPaise(p, { decimals: 'never' });
   if (net > 0) {
-    return <Badge tone="in" label={`↓ owes you ${amt(net)}`} />;
+    return (
+      <Badge tone="in" label={`↓ ${t('people.badge.owesYou', { amount: money(net) })}`} />
+    );
   }
   if (net < 0) {
-    return <Badge tone="out" label={`↑ you owe ${amt(-net)}`} />;
+    return (
+      <Badge tone="out" label={`↑ ${t('people.badge.youOwe', { amount: money(-net) })}`} />
+    );
   }
-  return <Badge tone="neutral" label="✓ settled" />;
+  return <Badge tone="neutral" label={t('people.badge.clear')} />;
 }
 
 export function PeopleScreen() {
   const t = useT();
   const nav = useNav();
   const { colors } = useTheme();
+  const money = useMoneyText();
   const [q, setQ] = useState('');
   const [debounced, setDebounced] = useState('');
   const [adding, setAdding] = useState(false);
@@ -103,8 +108,6 @@ export function PeopleScreen() {
     return { r, p };
   }, [positions]);
 
-  const owedText = useMasked(totals.r);
-  const oweText = useMasked(totals.p);
   const list = persons.data ?? [];
   const sorted = [...list].sort((a: Person, b: Person) => {
     const pa = positions.get(a.id);
@@ -114,9 +117,23 @@ export function PeopleScreen() {
     return nb - na || a.display_name.localeCompare(b.display_name);
   });
 
+  const guide = {
+    key: 'people',
+    autoOpen: true,
+    steps: [
+      { glyph: '👤', text: t('people.guide.1') },
+      { glyph: '👆', text: t('people.guide.2') },
+      { glyph: '🤝', text: t('people.guide.3') },
+    ],
+  };
+
   if (section === 'groups') {
     return (
-      <Screen title="People" eyebrow="Who, why, and who owes whom">
+      <Screen
+        title={t('people.title')}
+        subtitle={t('people.groupsSub')}
+        guide={guide}
+      >
         <PeopleGroupsToggle value={section} onChange={setSection} />
         <GroupsSection />
       </Screen>
@@ -126,52 +143,61 @@ export function PeopleScreen() {
   return (
     <Screen
       title={t('people.title')}
-      eyebrow={t('people.eyebrow')}
+      subtitle={t('people.sub')}
+      guide={guide}
       refreshing={persons.refreshing}
       onRefresh={() => {
         persons.refetch();
         obligations.refetch();
       }}
-      right={
-        <Button
-          label="Add"
-          size="sm"
-          variant="outline"
-          icon="plus"
-          onPress={() => setAdding(true)}
-        />
-      }
     >
       <PeopleGroupsToggle value={section} onChange={setSection} />
       <View style={styles.summary}>
-        <Card style={styles.flex}>
-          <Text style={[type.label, { color: colors.textMuted }]}>
-            Owed to you
+        <Card
+          style={styles.flex}
+          accessibilityLabel={t('people.owedA11y', { amount: money(totals.r) })}
+        >
+          <Text style={[type.body, { color: colors.textMuted }]}>
+            {t('people.owedToYou')}
           </Text>
           <Text style={[type.amount, { color: colors.moneyIn }]}>
-            ↓ {owedText}
+            ↓ {money(totals.r)}
           </Text>
         </Card>
         <View style={styles.gap} />
-        <Card style={styles.flex}>
-          <Text style={[type.label, { color: colors.textMuted }]}>You owe</Text>
+        <Card
+          style={styles.flex}
+          accessibilityLabel={t('people.oweA11y', { amount: money(totals.p) })}
+        >
+          <Text style={[type.body, { color: colors.textMuted }]}>
+            {t('people.youOwe')}
+          </Text>
           <Text style={[type.amount, { color: colors.moneyOut }]}>
-            ↑ {oweText}
+            ↑ {money(totals.p)}
           </Text>
         </Card>
       </View>
-      <Text style={[type.caption, styles.caption, { color: colors.textFaint }]}>
-        Only confirmed loans count. Everyday payments to a person are not
-        treated as debt.
+      <Text style={[type.caption, styles.caption, { color: colors.textMuted }]}>
+        {t('people.onlyLoans')}
       </Text>
+      <BigActionButton
+        glyph="＋"
+        label={t('people.add')}
+        hint={t('people.addHint')}
+        onPress={() => setAdding(true)}
+        testID="people-add"
+        style={styles.mb}
+      />
       <TextField
+        label={t('people.searchLabel')}
         value={q}
         onChangeText={setQ}
         placeholder={t('people.search')}
+        testID="people-search"
         left={
           <Icon
             name="search"
-            size={16}
+            size={18}
             color={colors.textMuted}
             style={styles.icon}
           />
@@ -183,20 +209,23 @@ export function PeopleScreen() {
         <ErrorState error={persons.error} onRetry={persons.reload} />
       ) : sorted.length === 0 ? (
         debounced ? (
-          <EmptyState
-            icon="search"
+          <PlainEmptyState
+            glyph="🔎"
             title={t('people.noneFound')}
-            body={`No person matches "${debounced}".`}
-            actionLabel={`Add "${debounced}"`}
+            body={t('people.noneFoundBody', { q: debounced })}
+            actionLabel={t('people.addNamed', { q: debounced })}
+            actionGlyph="＋"
             onAction={() => setAdding(true)}
           />
         ) : (
-          <EmptyState
-            icon="people"
+          <PlainEmptyState
+            glyph="🤝"
             title={t('people.none')}
-            body="People appear as you tag payments. You can also add someone now."
-            actionLabel="Add person"
+            body={t('people.noneBody')}
+            actionLabel={t('people.add')}
+            actionGlyph="＋"
             onAction={() => setAdding(true)}
+            testID="people-empty"
           />
         )
       ) : (
@@ -210,7 +239,7 @@ export function PeopleScreen() {
                 p.aliases.find(a => a.alias_type === 'upi_id')?.value ??
                 null
               }
-              left={<Avatar name={p.display_name} size={44} />}
+              left={<Avatar name={p.display_name} size={48} />}
               right={<NetBadge pos={positions.get(p.id)} />}
               chevron
               divider={i < sorted.length - 1}
@@ -229,120 +258,12 @@ export function PeopleScreen() {
   );
 }
 
-function useMasked(p: number) {
-  const { prefs } = usePrefs();
-  return prefs.privacyMode ? '••••' : formatPaise(p, { decimals: 'never' });
-}
-
-export function AddPersonSheet({
-  visible,
-  onClose,
-  onCreated,
-  initialName = '',
-}: {
-  visible: boolean;
-  onClose: () => void;
-  onCreated?: (id: string) => void;
-  initialName?: string;
-}) {
-  const t = useT();
-  const mutate = useMutate();
-  const [name, setName] = useState(initialName);
-  const [note, setNote] = useState('');
-  const [upi, setUpi] = useState('');
-  const [phone, setPhone] = useState('');
-  useEffect(() => {
-    if (visible) {
-      setName(initialName);
-      setNote('');
-      setUpi('');
-      setPhone('');
-    }
-  }, [visible, initialName]);
-  const upiErr =
-    upi && !/^[\w.-]+@[\w.-]+$/.test(upi.trim())
-      ? 'UPI IDs look like name@bank'
-      : null;
-  return (
-    <Sheet visible={visible} onClose={onClose} title={t('people.add')}>
-      <TextField
-        label="Name"
-        value={name}
-        onChangeText={setName}
-        autoCapitalize="words"
-        placeholder="e.g. Sagar K"
-      />
-      <ContactPickButton
-        onPicked={c => {
-          setName(c.name);
-          setPhone(c.phone);
-        }}
-      />
-      {phone ? (
-        <TextField
-          label={t('people.phoneFromContacts')}
-          value={phone}
-          onChangeText={setPhone}
-          keyboardType="phone-pad"
-        />
-      ) : null}
-      <TextField
-        label="UPI ID (optional)"
-        value={upi}
-        onChangeText={setUpi}
-        autoCapitalize="none"
-        placeholder="name@okbank"
-        error={upiErr}
-      />
-      <TextField
-        label="Note (optional)"
-        value={note}
-        onChangeText={setNote}
-        placeholder="e.g. College friend"
-      />
-      <Button
-        label="Add person"
-        disabled={!name.trim() || !!upiErr}
-        onPress={async () => {
-          const p = await mutate(
-            async api => {
-              const created = await api.createPerson({
-                display_name: name.trim(),
-                note: note.trim() || null,
-              });
-              if (phone.trim()) {
-                await api.addAlias(created.id, {
-                  alias_type: 'phone',
-                  value: phone.trim(),
-                  confirmed: true,
-                });
-              }
-              if (upi.trim()) {
-                await api.addAlias(created.id, {
-                  alias_type: 'upi_id',
-                  value: upi.trim(),
-                  confirmed: true,
-                });
-              }
-              return created;
-            },
-            { success: `${name.trim()} added` },
-          );
-          if (p) {
-            onClose();
-            onCreated?.(p.id);
-          }
-        }}
-      />
-    </Sheet>
-  );
-}
-
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   summary: { flexDirection: 'row' },
   gap: { width: spacing.md },
   caption: { marginTop: spacing.sm, marginBottom: spacing.lg },
+  mb: { marginBottom: spacing.lg },
   icon: { marginRight: spacing.sm },
   listCard: { paddingHorizontal: spacing.lg },
 });
