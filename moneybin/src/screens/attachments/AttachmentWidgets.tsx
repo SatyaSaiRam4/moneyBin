@@ -23,7 +23,7 @@ import { attachmentAudioUri, attachmentImageUri } from '../../services/receiptMe
 import { usePrefs } from '../../state/PrefsContext';
 import { useApi } from '../../state/SessionContext';
 import { useToast } from '../../state/ToastContext';
-import { radii, spacing, type, useTheme } from '../../theme';
+import { MIN_TOUCH, radii, spacing, type, useTheme } from '../../theme';
 
 /** Camera / gallery chooser for a receipt photo (demo mode without a camera offers a sample). */
 export function AddReceiptSheet({
@@ -67,29 +67,33 @@ export function AddReceiptSheet({
       {supported ? (
         <>
           <ListRow
-            title={t('media.receipt.camera')}
+            title={`📷 ${t('media.receipt.camera')}`}
             subtitle={t('media.receipt.cameraSub')}
             chevron
             onPress={() => run(() => mediaCapture.captureReceiptPhoto())}
-            accessibilityLabel={t('media.receipt.camera')}
+            accessibilityLabel={`${t('media.receipt.camera')}. ${t(
+              'media.receipt.cameraSub',
+            )}`}
           />
           <ListRow
-            title={t('media.receipt.gallery')}
+            title={`🖼️ ${t('media.receipt.gallery')}`}
             subtitle={t('media.receipt.gallerySub')}
             chevron
             onPress={() => run(() => mediaCapture.pickReceiptImage())}
-            accessibilityLabel={t('media.receipt.gallery')}
+            accessibilityLabel={`${t('media.receipt.gallery')}. ${t(
+              'media.receipt.gallerySub',
+            )}`}
             divider={api.mode === 'demo'}
           />
         </>
       ) : (
-        <Text style={[type.small, styles.mb]}>
+        <Text style={[type.body, styles.mb]}>
           {t('media.receipt.unsupported')}
         </Text>
       )}
       {api.mode === 'demo' ? (
         <ListRow
-          title={t('media.receipt.sample')}
+          title={`🧾 ${t('media.receipt.sample')}`}
           subtitle={t('media.receipt.sampleSub')}
           chevron
           divider={false}
@@ -275,7 +279,7 @@ export function VoiceChip({
             <View style={[styles.playGlyph, { borderLeftColor: colors.onGold }]} />
           )}
         </View>
-        <Text style={[type.small, styles.chipText, { color: colors.goldLight }]}>
+        <Text style={[type.body, styles.chipText, { color: colors.goldLight }]}>
           {playing ? formatDuration(pos) : formatDuration(durationMs)}
         </Text>
         {pending ? <Badge label={t('media.pendingUpload')} tone="warning" /> : null}
@@ -290,7 +294,7 @@ export function VoiceChip({
       </View>
       {transcript ? (
         <Text
-          numberOfLines={2}
+          numberOfLines={3}
           style={[type.caption, styles.chipTranscript, { color: colors.textMuted }]}
         >
           “{transcript}”
@@ -342,12 +346,17 @@ export function ReceiptViewer({
             accessibilityRole="button"
             accessibilityLabel={t('common.close')}
             hitSlop={10}
-            style={styles.iconBtn}
+            style={styles.closeBtn}
+            testID="receipt-viewer-close"
           >
             <Icon name="close" color="#F4EFE6" />
+            <Text style={[type.button, styles.closeText]}>
+              {t('common.close')}
+            </Text>
           </Pressable>
-          <Text style={[type.label, styles.viewerTitle]}>{t('media.receipt.viewerTitle')}</Text>
-          <View style={styles.iconBtn} />
+          <Text style={[type.bodyStrong, styles.viewerTitle]}>
+            {t('media.receipt.viewerTitle')}
+          </Text>
         </View>
         <ScrollView
           style={styles.flex}
@@ -382,13 +391,14 @@ export function ReceiptViewer({
             </Pressable>
           </ScrollView>
         </ScrollView>
-        <Text style={[type.caption, styles.viewerHint]}>{t('media.receipt.zoomHint')}</Text>
+        <Text style={[type.body, styles.viewerHint]}>
+          {t('media.receipt.zoomHint')}
+        </Text>
         <View style={styles.viewerActions}>
           {onRead ? (
             <Button
-              label={t('media.ocr.readAgain')}
+              label={`🔄 ${t('media.ocr.readAgain')}`}
               variant="outline"
-              size="sm"
               onPress={onRead}
               style={styles.flex}
             />
@@ -396,9 +406,8 @@ export function ReceiptViewer({
           {onRead && onDelete ? <View style={styles.gap} /> : null}
           {onDelete ? (
             <Button
-              label={t('media.delete')}
+              label={`🗑 ${t('media.delete')}`}
               variant="danger"
-              size="sm"
               onPress={onDelete}
               style={styles.flex}
             />
@@ -431,7 +440,7 @@ const styles = StyleSheet.create({
     borderRadius: radii.lg,
     padding: spacing.sm,
     marginBottom: spacing.sm,
-    minHeight: 44,
+    minHeight: MIN_TOUCH,
   },
   chipTop: { flexDirection: 'row', alignItems: 'center' },
   playCircle: {
@@ -463,9 +472,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     marginBottom: spacing.sm,
   },
-  viewerTitle: { flex: 1, textAlign: 'center', color: '#F4EFE6' },
-  iconBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  viewerTitle: { flex: 1, textAlign: 'right', color: '#F4EFE6' },
+  closeBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: MIN_TOUCH,
+    paddingRight: spacing.md,
+  },
+  closeText: { color: '#F4EFE6', marginLeft: spacing.sm },
   viewerBody: { flexGrow: 1, alignItems: 'center', justifyContent: 'center' },
-  viewerHint: { textAlign: 'center', color: '#9A948A', marginVertical: spacing.sm },
+  viewerHint: { textAlign: 'center', color: '#C9C3B8', marginVertical: spacing.sm },
   viewerActions: { flexDirection: 'row', paddingHorizontal: spacing.lg },
 });

@@ -7,12 +7,14 @@ import type {
 } from '../../api/attachmentTypes';
 import { RETENTION_CHOICES } from '../../api/attachmentTypes';
 import {
+  BigActionButton,
   Button,
   Card,
   Chip,
-  EmptyState,
   InfoNote,
   ListRow,
+  MoreOptions,
+  PlainEmptyState,
   ProgressBar,
   QueryView,
   Screen,
@@ -54,7 +56,16 @@ export function VaultScreen(_props: ScreenProps<'Vault'>) {
     <Screen
       back
       title={t('vault.title')}
-      eyebrow={t('vault.eyebrow')}
+      subtitle={t('vault.sub')}
+      guide={{
+        key: 'vault',
+        autoOpen: false,
+        steps: [
+          { glyph: '🧾', text: t('vault.guide.1') },
+          { glyph: '⏳', text: t('vault.guide.2') },
+          { glyph: '🗑', text: t('vault.guide.3') },
+        ],
+      }}
       tabBarSpace
     >
       <QueryView query={usage}>{u => <Vault usage={u} />}</QueryView>
@@ -93,7 +104,7 @@ function Vault({ usage }: { usage: AttachmentUsage }) {
   return (
     <>
       <Card variant="gold">
-        <Text style={[type.label, { color: colors.textMuted }]}>
+        <Text style={[type.caption, { color: colors.textMuted }]}>
           {t('vault.storage')}
         </Text>
         <Text
@@ -116,7 +127,7 @@ function Vault({ usage }: { usage: AttachmentUsage }) {
             pct: Math.round(frac * 100),
           })}
         />
-        <Text style={[type.small, styles.mt, { color: colors.textMuted }]}>
+        <Text style={[type.body, styles.mt, { color: colors.textMuted }]}>
           {t('vault.counts', {
             receipts: usage.by_kind.receipt.count,
             voice: usage.by_kind.voice.count,
@@ -127,7 +138,7 @@ function Vault({ usage }: { usage: AttachmentUsage }) {
       <InfoNote tone="gold" text={t('vault.privacy')} />
 
       <SectionHeader title={t('vault.autoDelete')} />
-      <Text style={[type.small, styles.mb, { color: colors.textMuted }]}>
+      <Text style={[type.body, styles.mb, { color: colors.textMuted }]}>
         {t('vault.autoDeleteSub')}
       </Text>
       <View style={styles.chips}>
@@ -195,10 +206,15 @@ function Vault({ usage }: { usage: AttachmentUsage }) {
                       .join(' · ')}
                     right={
                       <Button
-                        label={t('media.delete')}
+                        label={`🗑 ${t('media.delete')}`}
                         variant="ghost"
-                        size="sm"
                         onPress={() => setToDelete(a)}
+                        accessibilityHint={t('vault.rowDeleteA11y', {
+                          name:
+                            a.kind === 'receipt'
+                              ? t('vault.receipt')
+                              : t('vault.voiceNote'),
+                        })}
                       />
                     }
                     onPress={
@@ -228,24 +244,29 @@ function Vault({ usage }: { usage: AttachmentUsage }) {
               ))}
             </Card>
           ) : (
-            <EmptyState
-              compact
-              icon="inbox"
+            <PlainEmptyState
+              glyph="🧾"
               title={t('vault.emptyTitle')}
               body={t('vault.emptyBody')}
+              actionGlyph="📋"
+              actionLabel={t('vault.emptyAction')}
+              onAction={() => nav.switchTab('transactions')}
+              testID="vault-empty"
             />
           )
         }
       </QueryView>
 
       {usage.count ? (
-        <Button
-          label={t('vault.deleteAll')}
-          variant="danger"
-          onPress={() => setConfirmAll(true)}
-          style={styles.mtL}
-          testID="vault-delete-all"
-        />
+        <MoreOptions testID="vault-more">
+          <BigActionButton
+            glyph="🗑"
+            label={t('vault.deleteAll')}
+            variant="danger"
+            onPress={() => setConfirmAll(true)}
+            testID="vault-delete-all"
+          />
+        </MoreOptions>
       ) : null}
 
       <ReceiptViewer
@@ -316,7 +337,6 @@ function Vault({ usage }: { usage: AttachmentUsage }) {
 const styles = StyleSheet.create({
   used: { marginTop: spacing.xs, marginBottom: spacing.sm },
   mt: { marginTop: spacing.sm },
-  mtL: { marginTop: spacing.lg, marginBottom: spacing.xl },
   mb: { marginBottom: spacing.sm },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   listCard: { paddingHorizontal: spacing.lg },

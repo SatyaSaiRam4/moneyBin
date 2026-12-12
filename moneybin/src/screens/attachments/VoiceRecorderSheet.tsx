@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { VOICE_MAX_MS } from '../../api/attachmentTypes';
 import { DEMO_VOICE_URI } from '../../api/mock/mockMediaAssets';
 import {
+  BigActionButton,
   Button,
   InfoNote,
   ProgressBar,
@@ -330,7 +331,8 @@ export function VoiceRecorderSheet({
       tall
       footer={
         <>
-          <Button
+          <BigActionButton
+            glyph="✓"
             label={t('media.voice.save')}
             disabled={!rec || recording || dictating}
             loading={saving}
@@ -346,7 +348,12 @@ export function VoiceRecorderSheet({
               }
             }}
           />
-          <Button label={t('common.cancel')} variant="ghost" onPress={onClose} />
+          <Button
+            label={`✕ ${t('common.cancel')}`}
+            variant="ghost"
+            onPress={onClose}
+            testID="voice-cancel"
+          />
         </>
       }
     >
@@ -379,7 +386,7 @@ export function VoiceRecorderSheet({
                   recording ? t('media.voice.stop') : t('media.voice.record')
                 }
               />
-              <Text style={[type.small, styles.hint, { color: colors.textMuted }]}>
+              <Text style={[type.body, styles.hint, { color: colors.textMuted }]}>
                 {recording ? t('media.voice.tapToStop') : t('media.voice.tapToRecord')}
               </Text>
             </>
@@ -388,19 +395,23 @@ export function VoiceRecorderSheet({
               <ProgressBar progress={progress} accessibilityLabel={t('media.voice.progressA11y', { pct: Math.round(progress * 100) })} />
               <View style={styles.row}>
                 <Button
-                  label={playing ? t('media.voice.stopPlayback') : t('media.voice.play')}
+                  label={
+                    playing
+                      ? `■ ${t('media.voice.stopPlayback')}`
+                      : `▶ ${t('media.voice.play')}`
+                  }
                   variant="outline"
-                  size="sm"
                   onPress={togglePlay}
                   style={styles.flex}
+                  testID="voice-play"
                 />
                 <View style={styles.gap} />
                 <Button
-                  label={t('media.voice.reRecord')}
+                  label={`🔄 ${t('media.voice.reRecord')}`}
                   variant="ghost"
-                  size="sm"
                   onPress={start}
                   style={styles.flex}
+                  testID="voice-rerecord"
                 />
               </View>
             </View>
@@ -420,9 +431,12 @@ export function VoiceRecorderSheet({
         />
         {canDictate ? (
           <Button
-            label={dictating ? t('media.dictate.listening') : t('media.dictate.button')}
+            label={
+              dictating
+                ? `👂 ${t('media.dictate.listening')}`
+                : `🎤 ${t('media.dictate.button')}`
+            }
             variant="outline"
-            size="sm"
             disabled={recording}
             onPress={dictating ? () => speechToText.stop() : dictate}
             accessibilityHint={t('media.dictate.hint')}
@@ -435,7 +449,7 @@ export function VoiceRecorderSheet({
             onValueChange={setUseAsNote}
           />
         ) : null}
-        <Text style={[type.caption, { color: colors.textFaint }]}>
+        <Text style={[type.caption, { color: colors.textMuted }]}>
           {t('media.voice.privacy')}
         </Text>
       </View>
