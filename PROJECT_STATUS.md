@@ -1,6 +1,6 @@
 # MoneyTrack — Project Status (single source of truth)
 
-Last updated: **11 Dec 2026** · Repo: https://github.com/SatyaSaiRam4/moneyBin · Backend: https://moneybin.onrender.com
+Last updated: **12 Dec 2026** · Repo: https://github.com/SatyaSaiRam4/moneyBin · Backend: https://moneybin.onrender.com
 
 Legend: ✅ Done · 🟡 Partly done · ⬜ Not started · 🔑 Needs a key/decision from you
 
@@ -36,7 +36,9 @@ Legend: ✅ Done · 🟡 Partly done · ⬜ Not started · 🔑 Needs a key/deci
 | Render health check path `/health` | ⬜ | Set in Render → Settings (optional) |
 | Supabase Postgres + migrations applied | ✅ | Row Level Security turned on for all tables |
 | Auth is backend-owned (users, refresh tokens, codes tables) | ✅ | Supabase Auth not used |
-| Google Cloud: Web client (ID in Render) + Android client (`com.moneybin`, debug SHA-1) | ✅ | Release keystore will need its own SHA-1 added |
+| Google Cloud: Web client (ID in Render) + Android client (`com.moneybin`, debug SHA-1) | ✅ | |
+| Google Cloud: 2nd Android client with **release** SHA-1 | ⬜ 🔑 | Needed for Google sign-in in the release APK |
+| Render env `ATTACHMENTS_KEY` (base64 of 32 random bytes) | ⬜ 🔑 | Encrypts receipts/voice notes. Without it a key derived from `JWT_SECRET` is used. Set it before real use: changing it later makes existing files unreadable |
 | Reset Supabase DB password (it was shared in chat) | ⬜ | Then update Render `DATABASE_URL` + `Backend/.env` |
 | Separate dev / staging / prod environments | ⬜ | Blueprint §2 |
 | CI (GitHub Actions: backend on Postgres 17, app tsc/eslint/jest, Android parser tests) | ✅ | Deploy is Render auto-deploy |
@@ -175,7 +177,7 @@ Legend: ✅ Done · 🟡 Partly done · ⬜ Not started · 🔑 Needs a key/deci
 | Loading / empty / error / offline states on every screen | ✅ |
 
 Design: Noir & Champagne (dark) + Ivory (light), Playfair Display serif bundled (Motorola font issue fixed), floating tab bar.
-Known UI nits: floating "+" button overlaps the "You owe" card on Home; app icon/name not branded.
+Known UI nits: check that the floating "+" button no longer overlaps the "You owe" card on Home. Branding is done.
 
 ---
 
@@ -276,16 +278,19 @@ Current automated tests: Backend 44 ✅ · App (Jest) 17 ✅ · Android parser (
 
 1. Google consent screen uses the shared project branding (Memo/MyApp project) — consider a separate MoneyTrack project before public launch.
 2. Notification parser untested on real alerts.
-3. Release APK signed with debug key (fine for your phone, not for Play Store).
-4. App lock toggle does nothing yet.
-5. Account deletion does not purge data.
-6. CSV import is paste-only (no file picker); PDF/SMS import missing.
+3. ~~Release APK signed with debug key~~: fixed, own release key.
+4. ~~App lock toggle does nothing~~: fixed (biometric/PIN lock).
+5. ~~Account deletion does not purge data~~: fixed (7-day grace + purge, includes attachments).
+6. ~~CSV paste-only / no PDF~~: fixed (file picker, PDF). SMS import still missing.
 7. Editing a transaction's amount/kind/status/person clears manual settlements linked to it.
 8. Unparseable CSV returns an error instead of a "failed" import record.
 9. iOS: no capture, no secure storage (Android-first by design).
-10. Floating "+" overlaps a Home card; launcher name "moneybin" + default icon.
+10. Branding done (MoneyTrack + monogram icon). Check whether the floating "+" still overlaps a Home card.
 11. Render free plan cold starts (~50s).
 12. DB password was shared in chat — rotate it.
+13. Receipts & voice notes not yet tested on a real phone. OCR models come from Google Play services: the first scan needs internet if Play services hasn't downloaded them yet.
+14. Voice dictation is a separate button (Android can't transcribe a saved recording).
+15. If the app is killed after an offline payment syncs but before its photo uploads, the photo lands in the vault unlinked.
 
 ---
 
@@ -298,7 +303,10 @@ Current automated tests: Backend 44 ✅ · App (Jest) 17 ✅ · Android parser (
 | 3 | Real payment alerts test | Enable Notification access on your phone, make small payments | Parser tuning |
 | 4 | Firebase project (`google-services.json`) | Firebase console | Push reminders, budget alerts |
 | 5 | Final app name + icon | Your decision | Branding, Play listing |
-| 6 | OpenAI API key (later) | platform.openai.com | AI assistant, natural-language questions |
+| 6 | ~~OpenAI key~~ | — | AI uses Gemini ✅ |
+| 8 | `ATTACHMENTS_KEY` in Render | Run `python3 -c "import os,base64;print(base64.b64encode(os.urandom(32)).decode())"` | Receipt/voice vault encryption |
+| 9 | 2nd Google Android OAuth client with release SHA-1 `F9:65:95:EF:E9:C2:3E:A7:88:D8:62:55:A2:D8:68:6A:E2:00:13:9F` | Google Cloud → Credentials | Google sign-in in release APK |
+| 10 | Account Aggregator (bank link) | Needs a registered business (PAN/GSTIN) | Automatic bank statements — parked |
 | 7 | Sentry DSN (optional) | sentry.io | Crash monitoring |
 
 ---
@@ -319,3 +327,4 @@ Current automated tests: Backend 44 ✅ · App (Jest) 17 ✅ · Android parser (
 | 11 Dec 2026 | Release APK on phone; Playfair font bundled; header padding + capture wording fixed |
 | 11 Dec 2026 | Login + Google SSO live (backend-owned auth, Brevo email codes); 66 backend + 48 app tests |
 | 12 Dec 2026 | Big batch: insights & planning, accuracy & privacy, groups/family, AI assistant (Gemini), app lock, pickers, local notifications, te/hi, branding, release key, CI. 142 backend + 95 app + 28 Android tests |
+| 12 Dec 2026 | Receipts with on-device OCR (A16), voice notes + dictation (C06), encrypted vault (F14); migration 736136cd0b18 tested on prod copy; APK kept at 58 MB (Play-services OCR). 157 backend + 121 app tests |
