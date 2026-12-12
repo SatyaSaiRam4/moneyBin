@@ -4,12 +4,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Cart, ProductLookup } from '../../api/cartTypes';
 import {
   Badge,
+  BigActionButton,
   Button,
-  EmptyState,
   ErrorState,
   Icon,
   InfoNote,
   LoadingSkeleton,
+  PlainEmptyState,
   Screen,
   Sheet,
 } from '../../components';
@@ -39,9 +40,7 @@ import { BudgetBar, CartAmount, budgetColor, useMoney } from './CartWidgets';
 import { BillSheet, FinishSheet } from './FinishSheet';
 import { ItemSheet, type ItemDraft } from './ItemSheet';
 
-export const ROW_HEIGHT = 78;
-
-// ---------------- item row (memoised, fixed height) ----------------
+// ---------------- item row (memoised; grows with the font size) ----------------
 interface RowProps {
   item: LocalItem;
   currency: string;
@@ -71,66 +70,69 @@ const ItemRow = memo(function ItemRowImpl({ item, currency, readOnly, onEdit, on
       ? t(`cart.src.${item.price_source}` as StringKey)
       : null;
   return (
-    <Pressable
-      style={styles.row}
-      onPress={() => onEdit(item.id)}
-      accessibilityRole="button"
-      accessibilityLabel={t('cart.itemA11y', {
-        name: item.name,
-        qty,
-        amount: priced ? money(total, currency) : t('cart.needsPrice'),
-      })}
-      testID={`cart-row-${item.id}`}
-    >
-      <View style={styles.rowMain}>
-        <Text style={styles.name} numberOfLines={1}>
-          {item.name}
-        </Text>
-        <View style={styles.subRow}>
-          <Text style={styles.sub} numberOfLines={1}>
-            {sub}
+    <View style={styles.row}>
+      <Pressable
+        style={({ pressed }) => [styles.rowTop, pressed && styles.pressed]}
+        onPress={() => onEdit(item.id)}
+        accessibilityRole="button"
+        accessibilityLabel={t('cart.itemA11y', {
+          name: item.name,
+          qty,
+          amount: priced ? money(total, currency) : t('cart.needsPrice'),
+        })}
+        accessibilityHint={readOnly ? undefined : t('cart.itemHint')}
+        testID={`cart-row-${item.id}`}
+      >
+        <View style={styles.rowMain}>
+          <Text style={styles.name} numberOfLines={2}>
+            {item.name}
           </Text>
+          <Text style={styles.sub}>{sub}</Text>
           {tag ? (
-            <Text
-              style={[styles.tag, { color: priced ? colors.goldLight : colors.warning }]}
-              numberOfLines={1}
-            >
-              {tag}
+            <Text style={[styles.tag, { color: priced ? colors.gold : colors.warning }]}>
+              {priced ? tag : `⚠ ${tag}`}
             </Text>
           ) : null}
         </View>
-      </View>
+        <View style={styles.amount}>
+          {priced ? (
+            <CartAmount paise={total} currency={currency} style={type.amount} />
+          ) : (
+            <Text style={[type.body, { color: colors.warning }]}>—</Text>
+          )}
+          {!readOnly ? <Text style={styles.editHint}>{t('cart.tapToEdit')}</Text> : null}
+        </View>
+      </Pressable>
       {!readOnly ? (
         <View style={styles.stepper}>
           <Pressable
             onPress={() => onStep(item.id, -1)}
-            style={styles.stepBtn}
+            style={({ pressed }) => [styles.stepBtn, pressed && styles.pressed]}
             accessibilityRole="button"
             accessibilityLabel={t('cart.qty.dec', { name: item.name })}
-            hitSlop={4}
+            testID={`cart-dec-${item.id}`}
           >
             <Text style={styles.stepTxt}>−</Text>
           </Pressable>
+          <Text
+            style={styles.qty}
+            accessibilityLabel={t('cart.qty.now', { qty })}
+            accessibilityLiveRegion="polite"
+          >
+            {qty}
+          </Text>
           <Pressable
             onPress={() => onStep(item.id, 1)}
-            style={styles.stepBtn}
+            style={({ pressed }) => [styles.stepBtn, pressed && styles.pressed]}
             accessibilityRole="button"
             accessibilityLabel={t('cart.qty.inc', { name: item.name })}
-            hitSlop={4}
             testID={`cart-inc-${item.id}`}
           >
             <Text style={styles.stepTxt}>+</Text>
           </Pressable>
         </View>
       ) : null}
-      <View style={styles.amount}>
-        {priced ? (
-          <CartAmount paise={total} currency={currency} />
-        ) : (
-          <Text style={[type.caption, { color: colors.warning }]}>—</Text>
-        )}
-      </View>
-    </Pressable>
+    </View>
   );
 });
 
@@ -173,6 +175,7 @@ function ActiveCart({ cart }: { cart: LocalCart }) {
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [finishing, setFinishing] = useState(false);
   const [billCart, setBillCart] = useState<Cart | null>(null);
+  const [doneMessage, setDoneMessage] = useState<string | null>(null);
   const sheetOpen = !!editing || !!draft;
   const canScan = smartScan.isSupported();
 
@@ -438,6 +441,16 @@ function ActiveCart({ cart }: { cart: LocalCart }) {
       back
       title={cart.store_name ?? t('cart.noStore')}
       eyebrow={t('cart.status.active')}
+      subtitle={t('cart.session.sub')}
+      guide={{
+        key: 'cart',
+        title: t('cart.guide.title'),
+        steps: [
+          { glyph: '📷', text: t('cart.guide.1') },
+          { glyph: '🧮', text: t('cart.guide.2') },
+          { glyph: '✅', text: t('cart.guide.3') },
+        ],
+      }}
       scroll={false}
       tabBarSpace={false}
       right={
@@ -445,10 +458,11 @@ function ActiveCart({ cart }: { cart: LocalCart }) {
           onPress={() => setConfirmCancel(true)}
           accessibilityRole="button"
           accessibilityLabel={t('cart.menu.cancel')}
-          style={styles.iconBtn}
-          hitSlop={6}
+          style={({ pressed }) => [styles.textBtn, pressed && styles.pressed]}
+          testID="cart-cancel"
         >
-          <Icon name="close" size={16} color={colors.textMuted} />
+          <Icon name="close" size={14} color={colors.text} />
+          <Text style={styles.textBtnLabel}>{t('cart.menu.cancel')}</Text>
         </Pressable>
       }
     >
@@ -461,14 +475,17 @@ function ActiveCart({ cart }: { cart: LocalCart }) {
         data={items}
         keyExtractor={keyOf}
         renderItem={renderItem}
-        getItemLayout={layoutOf}
-        initialNumToRender={14}
+        initialNumToRender={12}
         maxToRenderPerBatch={20}
         windowSize={9}
         removeClippedSubviews
         contentContainerStyle={styles.listContent}
         ListEmptyComponent={
-          <EmptyState icon="inbox" title={t('cart.emptyTitle')} body={t('cart.emptyBody')} />
+          <PlainEmptyState
+            glyph="🛒"
+            title={t('cart.emptyTitle')}
+            body={t('cart.emptyBody')}
+          />
         }
         testID="cart-list"
       />
@@ -477,24 +494,22 @@ function ActiveCart({ cart }: { cart: LocalCart }) {
         testID="cart-bar"
       >
         {totals.unpriced_count ? (
-          <Text style={[type.caption, styles.unpriced, { color: colors.warning }]}>
+          <Text style={[type.small, styles.unpriced, { color: colors.warning }]}>
+            ⚠{' '}
             {totals.unpriced_count === 1
               ? t('cart.unpriced.one')
               : t('cart.unpriced.other', { n: totals.unpriced_count })}
           </Text>
         ) : null}
         <View style={styles.barRow}>
-          <View>
-            <Text style={styles.barLabel}>{t('cart.bar.items')}</Text>
-            <Text style={styles.barValue} testID="cart-bar-qty">
-              {totals.piece_count + totals.weighted_count}
-            </Text>
-          </View>
-          <View style={styles.barCenter}>
+          <View style={styles.flex}>
             <Text style={styles.barLabel}>{t('cart.bar.total')}</Text>
             <View testID="cart-bar-total">
-              <CartAmount paise={totals.total_paise} currency={currency} style={type.amount} />
+              <CartAmount paise={totals.total_paise} currency={currency} style={type.amountLarge} />
             </View>
+            <Text style={styles.barSmall} testID="cart-bar-qty">
+              {itemCountLabel(t, totals.piece_count + totals.weighted_count)}
+            </Text>
           </View>
           <View style={styles.barRight}>
             <Text style={styles.barLabel}>
@@ -509,39 +524,38 @@ function ActiveCart({ cart }: { cart: LocalCart }) {
                 <CartAmount
                   paise={Math.abs(remaining)}
                   currency={currency}
-                  style={{ color: budgetColor(colors, state) }}
+                  style={{ ...type.amount, color: budgetColor(colors, state) }}
                 />
               </View>
             ) : null}
           </View>
         </View>
         <BudgetBar totals={totals} warnPercent={cart.warn_percent} currency={currency} compact />
+        <BigActionButton
+          label={t('cart.scan')}
+          glyph="📷"
+          onPress={() => runScan('barcode')}
+          style={styles.mtSm}
+          testID="cart-scan"
+        />
         <View style={styles.actions}>
-          <Button
+          <BigActionButton
             label={t('cart.addManual')}
-            variant="outline"
-            size="sm"
+            glyph="✍️"
+            variant="secondary"
             onPress={() => {
               setEditing(null);
               setLookup(null);
               setReading(null);
               setDraft({});
             }}
-            style={styles.flex}
+            style={[styles.flex, styles.mr]}
             testID="cart-add-manual"
           />
-          <Button
-            label={t('cart.scan')}
-            size="sm"
-            icon="search"
-            onPress={() => runScan('barcode')}
-            style={styles.flex}
-            testID="cart-scan"
-          />
-          <Button
+          <BigActionButton
             label={t('cart.finish')}
-            variant="ghost"
-            size="sm"
+            glyph="✅"
+            variant="secondary"
             onPress={() => {
               if (!items.length) {
                 show({ message: t('cart.finish.empty') });
@@ -577,7 +591,8 @@ function ActiveCart({ cart }: { cart: LocalCart }) {
         subtitle={t('cart.scan.again.body')}
       >
         {again && again.item.unit === 'pc' ? (
-          <Button
+          <BigActionButton
+            glyph="＋"
             label={t('cart.scan.again.plusOne', {
               n: Math.floor(again.item.qty_milli / 1000) + 1,
             })}
@@ -590,9 +605,10 @@ function ActiveCart({ cart }: { cart: LocalCart }) {
             testID="cart-again-plus"
           />
         ) : null}
-        <Button
+        <BigActionButton
+          glyph="➕"
           label={t('cart.scan.again.separate')}
-          variant="outline"
+          variant="secondary"
           onPress={() => {
             const a = again!;
             setAgain(null);
@@ -638,14 +654,16 @@ function ActiveCart({ cart }: { cart: LocalCart }) {
         visible={finishing}
         cartId={cart.id}
         onClose={() => setFinishing(false)}
-        onDone={c => {
+        onDone={(c, message) => {
           setFinishing(false);
+          setDoneMessage(message);
           setBillCart(c);
         }}
       />
       <BillSheet
         visible={!!billCart}
         cart={billCart}
+        doneMessage={doneMessage}
         onClose={() => {
           setBillCart(null);
           nav.pop();
@@ -656,11 +674,10 @@ function ActiveCart({ cart }: { cart: LocalCart }) {
 }
 
 const keyOf = (i: LocalItem) => i.id;
-const layoutOf = (_: unknown, index: number) => ({
-  length: ROW_HEIGHT,
-  offset: ROW_HEIGHT * index,
-  index,
-});
+
+function itemCountLabel(t: (k: StringKey, v?: Record<string, string | number>) => string, n: number) {
+  return n === 1 ? t('cart.items.one', { n }) : t('cart.items.other', { n });
+}
 
 function QrSheet({
   info,
@@ -779,7 +796,7 @@ function FinishedCart({ id, local }: { id: string; local?: LocalCart }) {
         <View style={styles.barRow}>
           <View>
             <Text style={styles.barLabel}>{t('cart.estimate')}</Text>
-            <CartAmount paise={cart.estimated_total_paise} currency={cart.currency} />
+            <CartAmount paise={cart.estimated_total_paise} currency={cart.currency} style={type.amount} />
           </View>
           <View style={styles.barRight}>
             {cart.payment ? (
@@ -788,25 +805,28 @@ function FinishedCart({ id, local }: { id: string; local?: LocalCart }) {
                 label={t('cart.paid', { amount: money(cart.payment.amount_paise, cart.currency) })}
               />
             ) : (
-              <Text style={[type.caption, { color: colors.textMuted }]}>
+              <Text style={[type.small, { color: colors.textMuted }]}>
                 {cart.status === 'completed' ? t('cart.notLinked') : ''}
               </Text>
             )}
           </View>
         </View>
-        <View style={[styles.actions, styles.mb]}>
+        <View style={styles.mb}>
           {cart.status === 'completed' ? (
-            <Button
+            <BigActionButton
               label={t('cart.bill.title')}
-              variant="outline"
-              size="sm"
+              hint={t('cart.bill.hint')}
+              glyph="🧾"
               onPress={() => setBill(true)}
-              style={styles.flex}
+              style={styles.mtSm}
+              testID="cart-bill"
             />
           ) : (
-            <Button
+            <BigActionButton
               label={t('cart.resume')}
-              size="sm"
+              glyph="🛒"
+              style={styles.mtSm}
+              testID="cart-resume"
               onPress={async () => {
                 const c = await mutate(a => a.resumeCart(id));
                 if (c) {
@@ -816,22 +836,20 @@ function FinishedCart({ id, local }: { id: string; local?: LocalCart }) {
                   show({ message: t('cart.resumed') });
                 }
               }}
-              style={styles.flex}
             />
           )}
           <Button
-            label={t('cart.remove')}
+            label={`🗑  ${t('cart.remove')}`}
             variant="ghost"
-            size="sm"
             onPress={() => setConfirmRemove(true)}
-            style={styles.flex}
+            style={styles.mtSm}
+            testID="cart-remove"
           />
         </View>
       </View>
       <FlatList
         data={items}
         keyExtractor={keyOf}
-        getItemLayout={layoutOf}
         renderItem={({ item }) => (
           <ItemRow item={item} currency={cart.currency} readOnly onEdit={noop} onStep={noop} />
         )}
@@ -868,44 +886,59 @@ const makeStyles = (c: Palette) =>
     flex: { flex: 1 },
     pad: { paddingHorizontal: spacing.xl },
     mb: { marginBottom: spacing.md },
+    mr: { marginRight: spacing.sm },
     mtSm: { marginTop: spacing.sm },
+    pressed: { opacity: 0.7 },
     listContent: { paddingHorizontal: spacing.xl, paddingBottom: spacing.xl },
-    iconBtn: {
-      width: MIN_TOUCH,
-      height: MIN_TOUCH,
-      borderRadius: MIN_TOUCH / 2,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: c.borderStrong,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    row: {
-      height: ROW_HEIGHT,
+    textBtn: {
       flexDirection: 'row',
       alignItems: 'center',
+      minHeight: MIN_TOUCH - 8,
+      paddingHorizontal: spacing.md,
+      borderRadius: radii.pill,
+      borderWidth: 1,
+      borderColor: c.borderStrong,
+    },
+    textBtnLabel: { ...type.small, fontWeight: '600', color: c.text, marginLeft: spacing.xs },
+    row: {
+      paddingVertical: spacing.md,
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: c.border,
     },
+    rowTop: { flexDirection: 'row', alignItems: 'flex-start', minHeight: MIN_TOUCH },
     rowMain: { flex: 1, paddingRight: spacing.sm },
-    name: { ...type.bodyStrong, color: c.text },
-    subRow: { flexDirection: 'row', alignItems: 'center', marginTop: 2 },
-    sub: { ...type.caption, color: c.textMuted, flexShrink: 1 },
-    tag: { ...type.caption, fontWeight: '600', marginLeft: spacing.sm, flexShrink: 0 },
-    stepper: { flexDirection: 'row', gap: spacing.xs, marginRight: spacing.sm },
+    name: { ...type.bodyStrong, fontSize: 18, color: c.text },
+    sub: { ...type.small, color: c.textMuted, marginTop: 2 },
+    tag: { ...type.small, fontWeight: '600', marginTop: 2 },
+    amount: { minWidth: 80, alignItems: 'flex-end' },
+    editHint: { ...type.caption, color: c.textMuted, marginTop: 2 },
+    stepper: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      marginTop: spacing.sm,
+    },
     stepBtn: {
       width: MIN_TOUCH,
       height: MIN_TOUCH,
-      borderRadius: radii.sm,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: c.borderStrong,
+      borderRadius: radii.md,
+      borderWidth: 1,
+      borderColor: c.hairlineGold,
       backgroundColor: c.surface2,
       alignItems: 'center',
       justifyContent: 'center',
     },
-    stepTxt: { ...type.bodyStrong, fontSize: 18, color: c.gold },
-    amount: { minWidth: 72, alignItems: 'flex-end' },
+    stepTxt: { fontSize: 28, lineHeight: 32, fontWeight: '700', color: c.gold },
+    qty: {
+      ...type.amount,
+      fontSize: 22,
+      lineHeight: 28,
+      color: c.text,
+      minWidth: 84,
+      textAlign: 'center',
+      paddingHorizontal: spacing.sm,
+    },
     bar: {
-      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopWidth: 1,
       borderTopColor: c.hairlineGold,
       backgroundColor: c.surface,
       paddingHorizontal: spacing.xl,
@@ -913,9 +946,8 @@ const makeStyles = (c: Palette) =>
     },
     unpriced: { marginBottom: spacing.xs },
     barRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
-    barCenter: { alignItems: 'center', flex: 1 },
-    barRight: { alignItems: 'flex-end' },
+    barRight: { alignItems: 'flex-end', marginLeft: spacing.md },
     barLabel: { ...type.label, color: c.textMuted },
-    barValue: { ...type.amount, color: c.text },
-    actions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
+    barSmall: { ...type.small, color: c.textMuted },
+    actions: { flexDirection: 'row', marginTop: spacing.sm },
   });

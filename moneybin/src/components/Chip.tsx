@@ -54,9 +54,9 @@ const makeStyles = (c: Palette) =>
       marginRight: spacing.sm,
       marginBottom: spacing.sm,
     },
-    compact: { minHeight: 32, paddingHorizontal: spacing.md },
+    compact: { minHeight: 44, paddingHorizontal: spacing.md },
     selected: { borderColor: c.gold, backgroundColor: c.goldMuted },
     pressed: { opacity: 0.75 },
-    text: { ...type.small, color: c.textMuted },
+    text: { ...type.body, color: c.text },
     textSel: { color: c.goldLight, fontWeight: '600' },
   });

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import type {
   AppSource,
   Category,
@@ -9,19 +9,22 @@ import type {
   TxnStatus,
 } from '../../api/types';
 import {
+  BigActionButton,
   Button,
   Card,
   Chip,
-  EmptyState,
   Fab,
   Icon,
   ListRow,
+  PlainEmptyState,
   QueryView,
   Screen,
   Sheet,
+  SwitchRow,
   TextField,
   TxnRow,
 } from '../../components';
+import type { StringKey } from '../../i18n';
 import { useNav } from '../../navigation/NavContext';
 import type { ScreenProps } from '../../navigation/routes';
 import { useData } from '../../state/DataContext';
@@ -36,22 +39,17 @@ import {
   monthRange,
   shiftMonth,
 } from '../../utils/date';
-import {
-  APP_LABELS,
-  KIND_LABELS,
-  ALL_KINDS,
-  STATUS_LABELS,
-} from '../../utils/labels';
+import { APP_LABELS, ALL_KINDS, STATUS_LABELS } from '../../utils/labels';
 import { formatPaise } from '../../utils/money';
 import { CategoryPickerSheet } from '../shared/Pickers';
 
 type DateRange = 'all' | '7d' | 'month' | 'last_month' | '90d';
-const DATE_LABELS: Record<DateRange, string> = {
-  all: 'Any date',
-  '7d': 'Last 7 days',
-  month: 'This month',
-  last_month: 'Last month',
-  '90d': 'Last 90 days',
+const DATE_KEYS: Record<DateRange, StringKey> = {
+  all: 'tx.date.all',
+  '7d': 'tx.date.7d',
+  month: 'tx.date.month',
+  last_month: 'tx.date.lastMonth',
+  '90d': 'tx.date.90d',
 };
 
 function rangeFor(r: DateRange): { from?: string; to?: string } {
@@ -70,14 +68,35 @@ function rangeFor(r: DateRange): { from?: string; to?: string } {
   }
 }
 
-type SheetKind = null | 'kind' | 'app' | 'date' | 'category' | 'status';
+/** Bank / cash / other get translated; app names (PhonePe, GPay, Paytm) stay as they are. */
+export function useAppLabel() {
+  const tr = useT();
+  return (a: AppSource) =>
+    a === 'bank' || a === 'cash' || a === 'other'
+      ? tr(`tx.app.${a}`)
+      : APP_LABELS[a];
+}
 
+type SheetKind =
+  | null
+  | 'filters'
+  | 'kind'
+  | 'app'
+  | 'date'
+  | 'category'
+  | 'status';
+
+/**
+ * Payments list: search, two everyday filters (money out / money in) and "When", with the rest
+ * behind "More filters". Grouped by day with what was spent that day.
+ */
 export function TransactionsScreen({ params }: ScreenProps<'Transactions'>) {
   const tr = useT();
   const nav = useNav();
   const { colors } = useTheme();
   const { hiddenIds } = useData();
   const { prefs } = usePrefs();
+  const appLabel = useAppLabel();
   const [q, setQ] = useState('');
   const [debounced, setDebounced] = useState('');
   const [direction, setDirection] = useState<'in' | 'out' | undefined>(
@@ -134,6 +153,10 @@ export function TransactionsScreen({ params }: ScreenProps<'Transactions'>) {
     [direction, status, kind, app, category, needsReview].filter(
       v => v !== undefined && v !== null,
     ).length + (range !== 'all' ? 1 : 0);
+  // filters that live in the "More filters" sheet
+  const moreCount = [status, kind, app, category, needsReview].filter(
+    v => v !== undefined && v !== null,
+  ).length;
 
   const clearAll = () => {
     setDirection(undefined);
@@ -154,7 +177,7 @@ export function TransactionsScreen({ params }: ScreenProps<'Transactions'>) {
         left={
           <Icon
             name="search"
-            size={16}
+            size={18}
             color={colors.textMuted}
             style={styles.searchIcon}
           />
@@ -162,58 +185,43 @@ export function TransactionsScreen({ params }: ScreenProps<'Transactions'>) {
         style={styles.search}
         testID="txn-search"
       />
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={styles.chips}
-        keyboardShouldPersistTaps="handled"
-      >
+      <View style={styles.chips}>
         <Chip
-          label="↑ Sent"
+          label={`↑ ${tr('tx.filter.out')}`}
           selected={direction === 'out'}
           onPress={() => setDirection(direction === 'out' ? undefined : 'out')}
-          accessibilityLabel="Only money sent"
+          accessibilityLabel={tr('tx.filter.outA11y')}
         />
         <Chip
-          label="↓ Received"
+          label={`↓ ${tr('tx.filter.in')}`}
           selected={direction === 'in'}
           onPress={() => setDirection(direction === 'in' ? undefined : 'in')}
-          accessibilityLabel="Only money received"
+          accessibilityLabel={tr('tx.filter.inA11y')}
         />
         <Chip
-          label={status ? STATUS_LABELS[status] : 'Status ▾'}
-          selected={!!status}
-          onPress={() => setSheet('status')}
-        />
-        <Chip
-          label={kind ? KIND_LABELS[kind] : 'Kind ▾'}
-          selected={!!kind}
-          onPress={() => setSheet('kind')}
-        />
-        <Chip
-          label={app ? APP_LABELS[app] : 'App ▾'}
-          selected={!!app}
-          onPress={() => setSheet('app')}
-        />
-        <Chip
-          label={range !== 'all' ? DATE_LABELS[range] : 'Date ▾'}
+          label={
+            range !== 'all' ? tr(DATE_KEYS[range]) : `${tr('tx.filter.when')} ▾`
+          }
           selected={range !== 'all'}
           onPress={() => setSheet('date')}
         />
         <Chip
-          label={category ? category.name : 'Category ▾'}
-          selected={!!category}
-          onPress={() => setSheet('category')}
-        />
-        <Chip
-          label="Needs review"
-          selected={!!needsReview}
-          onPress={() => setNeedsReview(needsReview ? undefined : true)}
+          label={
+            moreCount
+              ? tr('tx.filter.moreN', { n: moreCount })
+              : `${tr('tx.filter.more')} ▾`
+          }
+          selected={moreCount > 0}
+          onPress={() => setSheet('filters')}
+          accessibilityLabel={tr('tx.filter.moreA11y')}
         />
         {activeCount > 0 ? (
-          <Chip label={`Clear (${activeCount})`} onPress={clearAll} />
+          <Chip
+            label={`✕ ${tr('tx.filter.clear', { n: activeCount })}`}
+            onPress={clearAll}
+          />
         ) : null}
-      </ScrollView>
+      </View>
     </View>
   );
 
@@ -221,16 +229,27 @@ export function TransactionsScreen({ params }: ScreenProps<'Transactions'>) {
     <View style={styles.flex}>
       <Screen
         title={tr('tx.title')}
-        eyebrow={tr('tx.eyebrow')}
+        subtitle={tr('tx.sub')}
+        guide={{
+          key: 'transactions',
+          steps: [
+            { glyph: '🔍', text: tr('tx.guide.1') },
+            { glyph: '👆', text: tr('tx.guide.2') },
+            { glyph: '＋', text: tr('tx.guide.3') },
+          ],
+        }}
         sticky={sticky}
+        fabSpace
         refreshing={query.refreshing}
         onRefresh={query.refetch}
         right={
           <Button
-            label="Review"
+            label={`✓ ${tr('tx.check')}`}
             size="sm"
             variant="outline"
             onPress={() => nav.push('Review')}
+            accessibilityHint={tr('tx.checkHint')}
+            testID="tx-review"
           />
         }
       >
@@ -239,22 +258,28 @@ export function TransactionsScreen({ params }: ScreenProps<'Transactions'>) {
             const items = page.items.filter(t => !hiddenIds.has(t.id));
             if (!items.length) {
               return activeCount || debounced ? (
-                <EmptyState
-                  icon="search"
+                <PlainEmptyState
+                  glyph="🔍"
                   title={tr('tx.noMatches')}
-                  body="Try a different search or clear filters."
-                  actionLabel="Clear filters"
+                  body={tr('tx.noMatchesBody')}
+                  actionLabel={tr('tx.clearFilters')}
+                  actionGlyph="✕"
                   onAction={() => {
                     clearAll();
                     setQ('');
                   }}
                 />
               ) : (
-                <EmptyState
+                <PlainEmptyState
+                  glyph="🧾"
                   title={tr('tx.none')}
-                  body="Add one manually, allow payment capture, or import a bank CSV."
-                  actionLabel="Import CSV"
-                  onAction={() => nav.push('Import')}
+                  body={tr('tx.noneBody')}
+                  actionLabel={tr('home.addPayment')}
+                  actionGlyph="＋"
+                  onAction={() => nav.openAddPayment()}
+                  secondaryLabel={tr('tx.importCsv')}
+                  secondaryGlyph="📄"
+                  onSecondary={() => nav.push('Import')}
                 />
               );
             }
@@ -269,14 +294,19 @@ export function TransactionsScreen({ params }: ScreenProps<'Transactions'>) {
                   return (
                     <View key={day} style={styles.group}>
                       <View style={styles.dayHead}>
-                        <Text style={[type.label, { color: colors.textMuted }]}>
+                        <Text
+                          style={[type.bodyStrong, { color: colors.text }]}
+                          accessibilityRole="header"
+                        >
                           {dayHeading(day)}
                         </Text>
                         {out > 0 && !prefs.privacyMode ? (
                           <Text
-                            style={[type.caption, { color: colors.textFaint }]}
+                            style={[type.small, { color: colors.textMuted }]}
                           >
-                            ↑ {formatPaise(out, { decimals: 'never' })} sent
+                            {tr('tx.daySpent', {
+                              amount: formatPaise(out, { decimals: 'never' }),
+                            })}
                           </Text>
                         ) : null}
                       </View>
@@ -296,18 +326,20 @@ export function TransactionsScreen({ params }: ScreenProps<'Transactions'>) {
                 })}
                 <Text
                   style={[
-                    type.caption,
+                    type.small,
                     styles.count,
-                    { color: colors.textFaint },
+                    { color: colors.textMuted },
                   ]}
                 >
-                  Showing {items.length} of {page.total}
+                  {tr('tx.showing', { n: items.length, total: page.total })}
                 </Text>
                 {page.total > page.items.length ? (
-                  <Button
-                    label="Load more"
-                    variant="outline"
+                  <BigActionButton
+                    label={tr('tx.loadMore')}
+                    glyph="⬇"
+                    variant="secondary"
                     onPress={() => setLimit(l => l + 50)}
+                    testID="tx-load-more"
                   />
                 ) : null}
               </>
@@ -315,14 +347,58 @@ export function TransactionsScreen({ params }: ScreenProps<'Transactions'>) {
           }}
         </QueryView>
       </Screen>
-      <Fab onPress={() => nav.openAddPayment()} />
+      <Fab onPress={() => nav.openAddPayment()} label={tr('home.addPayment')} />
+
+      <Sheet
+        visible={sheet === 'filters'}
+        title={tr('tx.filter.moreTitle')}
+        subtitle={tr('tx.filter.moreSub')}
+        onClose={() => setSheet(null)}
+      >
+        <ListRow
+          title={status ? tr(`ui.status.${status}`) : tr('tx.any')}
+          subtitle={tr('tx.status')}
+          chevron
+          onPress={() => setSheet('status')}
+        />
+        <ListRow
+          title={kind ? tr(`ui.kind.${kind}`) : tr('tx.any')}
+          subtitle={tr('tx.kind')}
+          chevron
+          onPress={() => setSheet('kind')}
+        />
+        <ListRow
+          title={app ? appLabel(app) : tr('tx.any')}
+          subtitle={tr('tx.source')}
+          chevron
+          onPress={() => setSheet('app')}
+        />
+        <ListRow
+          title={category ? category.name : tr('tx.any')}
+          subtitle={tr('tx.category')}
+          chevron
+          onPress={() => setSheet('category')}
+        />
+        <SwitchRow
+          title={tr('tx.filter.review')}
+          subtitle={tr('tx.filter.reviewSub')}
+          value={!!needsReview}
+          onValueChange={v => setNeedsReview(v ? true : undefined)}
+        />
+        <BigActionButton
+          label={tr('tx.filter.show')}
+          glyph="✓"
+          onPress={() => setSheet(null)}
+          style={styles.sheetNote}
+        />
+      </Sheet>
 
       <OptionSheet
         visible={sheet === 'status'}
         title={tr('tx.status')}
         options={(Object.keys(STATUS_LABELS) as TxnStatus[]).map(s => ({
           value: s,
-          label: STATUS_LABELS[s],
+          label: tr(`ui.status.${s}`),
         }))}
         value={status}
         onPick={v => {
@@ -334,7 +410,7 @@ export function TransactionsScreen({ params }: ScreenProps<'Transactions'>) {
       <OptionSheet
         visible={sheet === 'kind'}
         title={tr('tx.kind')}
-        options={ALL_KINDS.map(k => ({ value: k, label: KIND_LABELS[k] }))}
+        options={ALL_KINDS.map(k => ({ value: k, label: tr(`ui.kind.${k}`) }))}
         value={kind}
         onPick={v => {
           setKind(v);
@@ -347,7 +423,7 @@ export function TransactionsScreen({ params }: ScreenProps<'Transactions'>) {
         title={tr('tx.source')}
         options={(Object.keys(APP_LABELS) as AppSource[]).map(a => ({
           value: a,
-          label: APP_LABELS[a],
+          label: appLabel(a),
         }))}
         value={app}
         onPick={v => {
@@ -359,9 +435,9 @@ export function TransactionsScreen({ params }: ScreenProps<'Transactions'>) {
       <OptionSheet
         visible={sheet === 'date'}
         title={tr('tx.dateRange')}
-        options={(Object.keys(DATE_LABELS) as DateRange[])
+        options={(Object.keys(DATE_KEYS) as DateRange[])
           .filter(r => r !== 'all')
-          .map(r => ({ value: r, label: DATE_LABELS[r] }))}
+          .map(r => ({ value: r, label: tr(DATE_KEYS[r]) }))}
         value={range === 'all' ? undefined : range}
         onPick={v => {
           setRange(v ?? 'all');
@@ -382,6 +458,7 @@ export function TransactionsScreen({ params }: ScreenProps<'Transactions'>) {
   );
 }
 
+/** Pick one value (or "Any"). Used by filters here, the payment detail and the import screen. */
 export function OptionSheet<T extends string>({
   visible,
   title,
@@ -398,6 +475,7 @@ export function OptionSheet<T extends string>({
   onClose: () => void;
 }) {
   const { colors } = useTheme();
+  const tr = useT();
   return (
     <Sheet
       visible={visible}
@@ -406,13 +484,16 @@ export function OptionSheet<T extends string>({
       tall={options.length > 7}
     >
       <ListRow
-        title="Any"
+        title={tr('tx.any')}
         onPress={() => onPick(undefined)}
         right={
           value === undefined ? (
-            <Icon name="check" size={16} color={colors.gold} />
+            <Icon name="check" size={18} color={colors.gold} />
           ) : undefined
         }
+        accessibilityLabel={`${tr('tx.any')}${
+          value === undefined ? `, ${tr('onb.selected')}` : ''
+        }`}
       />
       {options.map(o => (
         <ListRow
@@ -422,11 +503,11 @@ export function OptionSheet<T extends string>({
           onPress={() => onPick(o.value)}
           right={
             value === o.value ? (
-              <Icon name="check" size={16} color={colors.gold} />
+              <Icon name="check" size={18} color={colors.gold} />
             ) : undefined
           }
           accessibilityLabel={`${o.label}${
-            value === o.value ? ', selected' : ''
+            value === o.value ? `, ${tr('onb.selected')}` : ''
           }`}
         />
       ))}
@@ -449,14 +530,16 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   search: { marginBottom: spacing.sm },
   searchIcon: { marginRight: spacing.sm },
-  chips: { marginBottom: spacing.sm, flexGrow: 0 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', marginBottom: spacing.xs },
   group: { marginBottom: spacing.md },
   dayHead: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    flexWrap: 'wrap',
     marginVertical: spacing.sm,
   },
   card: { paddingHorizontal: spacing.lg },
   count: { textAlign: 'center', marginVertical: spacing.lg },
+  sheetNote: { marginTop: spacing.lg },
 });

@@ -5,12 +5,14 @@ import {
   AmountText,
   Avatar,
   Badge,
+  BigActionButton,
   Button,
   Card,
   EmptyState,
   InfoNote,
   KeyValue,
   ListRow,
+  MoreOptions,
   QueryView,
   Screen,
   SectionHeader,
@@ -20,21 +22,21 @@ import {
   TxnRow,
 } from '../../components';
 import { useNav } from '../../navigation/NavContext';
-import { CategorySuggestionChip } from '../insights/widgets';
+import { CategorySuggestionChip, useMoneyText } from '../insights/widgets';
 import type { ScreenProps } from '../../navigation/routes';
 import { useData } from '../../state/DataContext';
+import { useT } from '../../state/PrefsContext';
 import { useApi } from '../../state/SessionContext';
 import { useToast } from '../../state/ToastContext';
 import { useMutate, useQuery } from '../../state/useQuery';
 import { spacing, type, useTheme } from '../../theme';
-import { addDaysToKey, formatDateTime, istDayKey } from '../../utils/date';
 import {
-  APP_LABELS,
-  KIND_LABELS,
-  SOURCE_LABELS,
-  STATUS_LABELS,
-  txnTitle,
-} from '../../utils/labels';
+  addDaysToKey,
+  formatDate,
+  formatDateTime,
+  istDayKey,
+} from '../../utils/date';
+import { STATUS_LABELS, txnTitle } from '../../utils/labels';
 import {
   formatPaise,
   paiseToInput,
@@ -43,10 +45,11 @@ import {
 import { useCategories } from '../shared/hooks';
 import {
   CategoryPickerSheet,
+  ConfirmSheet,
   KindPickerSheet,
   PersonPickerSheet,
 } from '../shared/Pickers';
-import { OptionSheet } from './TransactionsScreen';
+import { OptionSheet, useAppLabel } from './TransactionsScreen';
 import { AttachmentsSection } from '../attachments/AttachmentsSection';
 
 type SheetName =
@@ -57,20 +60,57 @@ type SheetName =
   | 'status'
   | 'split'
   | 'merge'
-  | 'refund';
+  | 'refund'
+  | 'delete';
 
 export function TransactionDetailScreen({
   params,
 }: ScreenProps<'TransactionDetail'>) {
+  const tr = useT();
+  const money = useMoneyText();
   const query = useQuery(api => api.getTransaction(params.id), [params.id]);
+  const t = query.data;
+  const name = t ? t.person_name ?? t.counterparty_raw : null;
+  const subtitle = t
+    ? t.direction === 'out'
+      ? name
+        ? tr('detail.sentenceOutTo', {
+            amount: money(t.amount_paise),
+            name,
+            date: formatDate(t.occurred_at),
+          })
+        : tr('detail.sentenceOut', {
+            amount: money(t.amount_paise),
+            date: formatDate(t.occurred_at),
+          })
+      : name
+      ? tr('detail.sentenceInFrom', {
+          amount: money(t.amount_paise),
+          name,
+          date: formatDate(t.occurred_at),
+        })
+      : tr('detail.sentenceIn', {
+          amount: money(t.amount_paise),
+          date: formatDate(t.occurred_at),
+        })
+    : undefined;
   return (
     <Screen
       back
-      title={query.data ? txnTitle(query.data) : 'Payment'}
-      eyebrow="Payment"
+      title={t ? txnTitle(t) : tr('detail.title')}
+      eyebrow={tr('detail.title')}
+      subtitle={subtitle}
+      guide={{
+        key: 'txnDetail',
+        steps: [
+          { glyph: '👆', text: tr('detail.guide.1') },
+          { glyph: '📷', text: tr('detail.guide.2') },
+          { glyph: '⚙️', text: tr('detail.guide.3') },
+        ],
+      }}
       tabBarSpace
     >
-      <QueryView query={query}>{t => <Detail t={t} />}</QueryView>
+      <QueryView query={query}>{x => <Detail t={x} />}</QueryView>
     </Screen>
   );
 }
@@ -78,25 +118,28 @@ export function TransactionDetailScreen({
 function Detail({ t }: { t: Transaction }) {
   const nav = useNav();
   const api = useApi();
+  const tr = useT();
   const mutate = useMutate();
   const { colors } = useTheme();
   const { show } = useToast();
   const { hide, unhide, invalidate } = useData();
+  const appLabel = useAppLabel();
   const [sheet, setSheet] = useState<SheetName>(null);
   const [note, setNote] = useState(t.note ?? '');
   useEffect(() => setNote(t.note ?? ''), [t.note]);
 
   const patch = (
     p: Parameters<typeof api.updateTransaction>[1],
-    msg = 'Saved',
+    msg = tr('detail.saved'),
   ) => mutate(a => a.updateTransaction(t.id, p), { success: msg });
 
   const onDelete = () => {
+    setSheet(null);
     hide(t.id);
     nav.pop();
     show({
-      message: 'Payment deleted',
-      actionLabel: 'Undo',
+      message: tr('detail.deleted'),
+      actionLabel: tr('cart.undo'),
       onAction: () => unhide(t.id),
       onTimeout: () => {
         api
@@ -104,20 +147,22 @@ function Detail({ t }: { t: Transaction }) {
           .then(() => invalidate())
           .catch(() => {
             unhide(t.id);
-            show({ message: "Couldn't delete — restored", tone: 'error' });
+            show({ message: tr('detail.deleteFailed'), tone: 'error' });
           });
       },
     });
   };
 
   const estimated = t.status === 'pending' || t.needs_review;
-  const name = t.person_name ?? t.counterparty_raw ?? 'Unknown';
+  const name = t.person_name ?? t.counterparty_raw ?? tr('detail.unknown');
+  const kindLabel = tr(`ui.kind.${t.kind}`);
+  const statusLabel = tr(`ui.status.${t.status}`);
 
   return (
     <>
       <Card variant="gold" style={styles.hero}>
         <Text style={[type.label, { color: colors.textMuted }]}>
-          {t.direction === 'in' ? 'Received from' : 'Sent to'}
+          {t.direction === 'in' ? tr('detail.receivedFrom') : tr('detail.sentTo')}
         </Text>
         <Text
           style={[
@@ -134,13 +179,10 @@ function Detail({ t }: { t: Transaction }) {
           strike={t.status === 'failed'}
         />
         <Text
-          style={[
-            type.small,
-            { color: colors.textMuted, marginTop: spacing.xs },
-          ]}
+          style={[type.body, { color: colors.textMuted, marginTop: spacing.xs }]}
         >
-          {t.direction === 'in' ? '↓ Received' : '↑ Sent'} ·{' '}
-          {formatDateTime(t.occurred_at)} IST
+          {t.direction === 'in' ? `↓ ${tr('ui.received')}` : `↑ ${tr('ui.sent')}`}{' '}
+          · {formatDateTime(t.occurred_at)}
         </Text>
         <View style={styles.badges}>
           <StatusBadge status={t.status} />
@@ -148,163 +190,197 @@ function Detail({ t }: { t: Transaction }) {
           {estimated ? (
             <StatusBadge status={t.status} estimated />
           ) : (
-            <Badge label="✓ Confirmed record" tone="in" />
+            <Badge label={`✓ ${tr('detail.confirmed')}`} tone="in" />
           )}
           <View style={styles.sp} />
-          <Badge label={KIND_LABELS[t.kind]} tone="gold" />
+          <Badge label={kindLabel} tone="gold" />
         </View>
         {t.status !== 'success' ? (
           <InfoNote
             tone="warning"
-            text={`${
-              STATUS_LABELS[t.status]
-            } payments are not counted in totals, budgets or what people owe.`}
+            text={tr('detail.notCounted', { status: statusLabel })}
           />
         ) : null}
       </Card>
 
       {t.merged_into_id ? (
-        <InfoNote
-          tone="warning"
-          text="This record was merged into another payment and is hidden from totals."
-        />
+        <InfoNote tone="warning" text={tr('detail.mergedNote')} />
       ) : null}
 
-      <SectionHeader title="Details" />
+      <SectionHeader title={tr('detail.about')} />
+      <Text style={[type.body, styles.tapHint, { color: colors.textMuted }]}>
+        {tr('detail.tapToChange')}
+      </Text>
       <Card padded={false} style={styles.listCard}>
         <ListRow
-          title={t.person_name ?? 'Add person'}
+          title={t.person_name ?? tr('detail.addPerson')}
           subtitle={
             t.person_name
-              ? 'Person'
+              ? tr('detail.who')
               : t.counterparty_raw
-              ? `Payee shows as "${t.counterparty_raw}"`
-              : 'Who was this with?'
+              ? tr('detail.payeeShows', { name: t.counterparty_raw })
+              : tr('detail.whoAsk')
           }
           left={
             <Avatar
               name={t.person_name ?? '?'}
-              size={36}
+              size={40}
               muted={!t.person_name}
             />
           }
           chevron
           onPress={() => setSheet('person')}
-          accessibilityLabel={`Person: ${t.person_name ?? 'not set'}. Change`}
+          accessibilityLabel={tr('detail.personA11y', {
+            name: t.person_name ?? tr('detail.notSet'),
+          })}
         />
         <ListRow
-          title={t.category_name ?? 'Add category'}
-          subtitle="Category"
+          title={t.category_name ?? tr('detail.addCategory')}
+          subtitle={tr('detail.category')}
           chevron
           onPress={() => setSheet('category')}
-          accessibilityLabel={`Category: ${
-            t.category_name ?? 'not set'
-          }. Change`}
+          accessibilityLabel={tr('detail.categoryA11y', {
+            name: t.category_name ?? tr('detail.notSet'),
+          })}
         />
         <CategorySuggestionChip t={t} />
         <ListRow
-          title={KIND_LABELS[t.kind]}
-          subtitle="Kind — decides loans, repayments & gifts"
+          title={kindLabel}
+          subtitle={tr('detail.kind')}
           chevron
           onPress={() => setSheet('kind')}
-          accessibilityLabel={`Kind: ${KIND_LABELS[t.kind]}. Change`}
+          accessibilityLabel={tr('detail.kindA11y', { name: kindLabel })}
         />
         <ListRow
-          title={STATUS_LABELS[t.status]}
-          subtitle="Status"
+          title={statusLabel}
+          subtitle={tr('detail.status')}
           chevron
           onPress={() => setSheet('status')}
           divider={false}
-          accessibilityLabel={`Status: ${STATUS_LABELS[t.status]}. Change`}
+          accessibilityLabel={tr('detail.statusA11y', { name: statusLabel })}
         />
       </Card>
 
-      <SectionHeader title="Purpose" />
+      <SectionHeader title={tr('detail.purpose')} />
       <TextField
         value={note}
         onChangeText={setNote}
-        placeholder="What was it for? e.g. Dinner, bike repair"
+        placeholder={tr('detail.purposePh')}
         multiline
         right={undefined}
+        testID="detail-note"
       />
       {note !== (t.note ?? '') ? (
-        <Button
-          label="Save purpose"
-          size="sm"
-          onPress={() => patch({ note: note.trim() || null }, 'Purpose saved')}
+        <BigActionButton
+          label={tr('detail.savePurpose')}
+          glyph="✓"
+          onPress={() =>
+            patch({ note: note.trim() || null }, tr('detail.purposeSaved'))
+          }
+          testID="detail-save-note"
         />
       ) : null}
 
       <AttachmentsSection t={t} />
 
-      <SectionHeader
-        title="Splits"
-        actionLabel={t.splits.length ? 'Edit' : 'Split'}
-        onAction={() => setSheet('split')}
-      />
-      <SplitsView t={t} />
-
-      <SectionHeader title="Source evidence" />
-      <Card>
-        <KeyValue label="Captured from" value={SOURCE_LABELS[t.source]} />
-        <KeyValue
-          label="App"
-          value={t.app_source ? APP_LABELS[t.app_source] : '—'}
+      <MoreOptions
+        label={tr('detail.more')}
+        openLabel={tr('simple.fewerOptions')}
+        initiallyOpen={!!t.merged_into_id}
+        testID="detail-more"
+      >
+        <SectionHeader
+          title={tr('detail.splits')}
+          actionLabel={t.splits.length ? tr('common.edit') : tr('detail.split')}
+          onAction={() => setSheet('split')}
         />
-        <KeyValue label="Payee as shown" value={t.counterparty_raw} />
-        <KeyValue label="Reference / UTR" value={t.reference} />
-        {t.source_memo ? (
-          <KeyValue label="Notes from source" value={t.source_memo} />
-        ) : null}
-        <KeyValue
-          label="Recorded"
-          value={`${formatDateTime(t.created_at)} IST`}
-        />
-      </Card>
+        <SplitsView t={t} />
 
-      <SectionHeader title="Tidy up" />
-      <View style={styles.actions}>
-        {t.merged_into_id ? (
-          <Button
-            label="Unmerge"
-            variant="outline"
-            icon="swap"
+        <SectionHeader title={tr('detail.source')} />
+        <Card>
+          <KeyValue
+            label={tr('detail.capturedFrom')}
+            value={tr(`ui.source.${t.source}`)}
+          />
+          <KeyValue
+            label={tr('detail.app')}
+            value={t.app_source ? appLabel(t.app_source) : '—'}
+          />
+          <KeyValue label={tr('detail.payeeAsShown')} value={t.counterparty_raw} />
+          <KeyValue label={tr('detail.reference')} value={t.reference} />
+          {t.source_memo ? (
+            <KeyValue label={tr('detail.sourceNotes')} value={t.source_memo} />
+          ) : null}
+          <KeyValue
+            label={tr('detail.recorded')}
+            value={`${formatDateTime(t.created_at)} IST`}
+          />
+        </Card>
+
+        <SectionHeader title={tr('detail.tidy')} />
+        <View style={styles.actions}>
+          {t.merged_into_id ? (
+            <BigActionButton
+              label={tr('detail.unmerge')}
+              glyph="↔"
+              variant="secondary"
+              onPress={() =>
+                mutate(a => a.unmergeTransaction(t.id), {
+                  success: tr('detail.unmerged'),
+                })
+              }
+            />
+          ) : (
+            <BigActionButton
+              label={tr('detail.merge')}
+              hint={tr('detail.mergeHint')}
+              glyph="⧉"
+              variant="secondary"
+              onPress={() => setSheet('merge')}
+              testID="detail-merge"
+            />
+          )}
+          {t.direction === 'out' ? (
+            <BigActionButton
+              label={tr('detail.refund')}
+              hint={tr('detail.refundHint')}
+              glyph="↩️"
+              variant="secondary"
+              onPress={() => setSheet('refund')}
+              style={styles.mt}
+              testID="detail-refund"
+            />
+          ) : null}
+          <BigActionButton
+            label={tr('detail.report')}
+            glyph="🚩"
+            variant="secondary"
             onPress={() =>
-              mutate(a => a.unmergeTransaction(t.id), { success: 'Unmerged' })
+              nav.pushInTab('settings', 'Help', { type: 'missing_payment' })
             }
-          />
-        ) : (
-          <Button
-            label="Merge a duplicate into this"
-            variant="outline"
-            icon="swap"
-            onPress={() => setSheet('merge')}
-          />
-        )}
-        {t.direction === 'out' ? (
-          <Button
-            label="Expect a refund"
-            variant="outline"
-            onPress={() => setSheet('refund')}
             style={styles.mt}
           />
-        ) : null}
-        <Button
-          label="Report as missing / wrong"
-          variant="ghost"
-          onPress={() =>
-            nav.pushInTab('settings', 'Help', { type: 'missing_payment' })
-          }
-          style={styles.mt}
-        />
-        <Button
-          label="Delete payment"
-          variant="danger"
-          onPress={onDelete}
-          style={styles.mt}
-        />
-      </View>
+        </View>
+      </MoreOptions>
 
+      <BigActionButton
+        label={tr('detail.delete')}
+        glyph="🗑"
+        variant="danger"
+        onPress={() => setSheet('delete')}
+        style={styles.delete}
+        testID="detail-delete"
+      />
+
+      <ConfirmSheet
+        visible={sheet === 'delete'}
+        onClose={() => setSheet(null)}
+        title={tr('detail.deleteTitle')}
+        body={tr('detail.deleteBody')}
+        confirmLabel={tr('detail.deleteYes')}
+        danger
+        onConfirm={onDelete}
+      />
       <PersonPickerSheet
         visible={sheet === 'person'}
         onClose={() => setSheet(null)}
@@ -312,7 +388,7 @@ function Detail({ t }: { t: Transaction }) {
           setSheet(null);
           patch(
             p.id ? { person_id: p.id } : { person_name: p.display_name },
-            `Linked to ${p.display_name}`,
+            tr('detail.linkedTo', { name: p.display_name }),
           );
         }}
       />
@@ -322,7 +398,7 @@ function Detail({ t }: { t: Transaction }) {
         onClose={() => setSheet(null)}
         onPick={(c: Category | null) => {
           setSheet(null);
-          patch({ category_id: c?.id ?? null }, 'Category saved');
+          patch({ category_id: c?.id ?? null }, tr('detail.categorySaved'));
         }}
       />
       <KindPickerSheet
@@ -332,22 +408,25 @@ function Detail({ t }: { t: Transaction }) {
         onClose={() => setSheet(null)}
         onPick={k => {
           setSheet(null);
-          patch({ kind: k }, `Marked as ${KIND_LABELS[k]}`);
+          patch({ kind: k }, tr('detail.markedAs', { name: tr(`ui.kind.${k}`) }));
         }}
       />
       <OptionSheet
         visible={sheet === 'status'}
-        title="Status"
+        title={tr('detail.status')}
         options={(Object.keys(STATUS_LABELS) as TxnStatus[]).map(s => ({
           value: s,
-          label: STATUS_LABELS[s],
+          label: tr(`ui.status.${s}`),
         }))}
         value={t.status}
         onClose={() => setSheet(null)}
         onPick={s => {
           setSheet(null);
           if (s) {
-            patch({ status: s }, `Status: ${STATUS_LABELS[s]}`);
+            patch(
+              { status: s },
+              tr('detail.statusSaved', { name: tr(`ui.status.${s}`) }),
+            );
           }
         }}
       />
@@ -372,12 +451,12 @@ function Detail({ t }: { t: Transaction }) {
 
 function SplitsView({ t }: { t: Transaction }) {
   const cats = useCategories();
+  const tr = useT();
   const { colors } = useTheme();
   if (!t.splits.length) {
     return (
-      <Text style={[type.small, { color: colors.textMuted }]}>
-        Not split. Split one payment across categories, e.g. groceries +
-        household.
+      <Text style={[type.body, { color: colors.textMuted }]}>
+        {tr('detail.notSplit')}
       </Text>
     );
   }
@@ -389,7 +468,7 @@ function SplitsView({ t }: { t: Transaction }) {
           title={
             cats.data?.find(c => c.id === s.category_id)?.name ??
             s.note ??
-            'Category'
+            tr('detail.category')
           }
           subtitle={s.note}
           right={<AmountText paise={s.amount_paise} size="sm" />}
@@ -411,6 +490,7 @@ function SplitSheet({
 }) {
   const cats = useCategories();
   const mutate = useMutate();
+  const tr = useT();
   const { colors } = useTheme();
   const [rows, setRows] = useState<{ category_id: string; amount: string }[]>(
     [],
@@ -440,19 +520,19 @@ function SplitSheet({
   const valid =
     diff === 0 && rows.every((r, i) => r.category_id && parsed[i] > 0);
   const catName = (id: string) =>
-    cats.data?.find(c => c.id === id)?.name ?? 'Choose category';
+    cats.data?.find(c => c.id === id)?.name ?? tr('detail.chooseCategory');
   return (
     <Sheet
       visible={visible}
       onClose={onClose}
-      title="Split payment"
-      subtitle={`Parts must add up to ${formatPaise(t.amount_paise)}`}
+      title={tr('detail.splitTitle')}
+      subtitle={tr('detail.splitSub', { amount: formatPaise(t.amount_paise) })}
       tall
       footer={
         <>
           <Text
             style={[
-              type.small,
+              type.body,
               {
                 color: diff === 0 ? colors.moneyIn : colors.warning,
                 marginBottom: spacing.sm,
@@ -460,13 +540,13 @@ function SplitSheet({
             ]}
           >
             {diff === 0
-              ? '✓ Adds up exactly'
+              ? `✓ ${tr('detail.splitExact')}`
               : diff > 0
-              ? `${formatPaise(diff)} left to assign`
-              : `${formatPaise(-diff)} too much`}
+              ? tr('detail.splitLeft', { amount: formatPaise(diff) })
+              : tr('detail.splitTooMuch', { amount: formatPaise(-diff) })}
           </Text>
           <Button
-            label="Save splits"
+            label={tr('detail.splitSave')}
             disabled={!valid}
             onPress={async () => {
               const r = await mutate(
@@ -478,7 +558,7 @@ function SplitSheet({
                       amount_paise: parsed[i],
                     })),
                   ),
-                { success: 'Split saved' },
+                { success: tr('detail.splitSaved') },
               );
               if (r) {
                 onClose();
@@ -487,11 +567,11 @@ function SplitSheet({
           />
           {t.splits.length ? (
             <Button
-              label="Remove split"
+              label={tr('detail.splitRemove')}
               variant="ghost"
               onPress={async () => {
                 await mutate(a => a.setSplits(t.id, []), {
-                  success: 'Split removed',
+                  success: tr('detail.splitRemoved'),
                 });
                 onClose();
               }}
@@ -524,7 +604,7 @@ function SplitSheet({
         </View>
       ))}
       <Button
-        label="Add part"
+        label={tr('detail.splitAdd')}
         variant="ghost"
         icon="plus"
         onPress={() =>
@@ -561,6 +641,7 @@ function MergeSheet({
 }) {
   const mutate = useMutate();
   const api = useApi();
+  const tr = useT();
   const { show } = useToast();
   const { invalidate } = useData();
   const day = istDayKey(t.occurred_at);
@@ -581,8 +662,8 @@ function MergeSheet({
     <Sheet
       visible={visible}
       onClose={onClose}
-      title="Merge a duplicate"
-      subtitle="The chosen record is folded into this one and hidden from totals. You can undo."
+      title={tr('detail.mergeTitle')}
+      subtitle={tr('detail.mergeSub')}
       tall
     >
       <QueryView query={candidates}>
@@ -593,8 +674,8 @@ function MergeSheet({
               <EmptyState
                 compact
                 icon="swap"
-                title="No likely duplicates"
-                body="Nothing with the same amount within 3 days."
+                title={tr('detail.mergeNone')}
+                body={tr('detail.mergeNoneBody')}
               />
             );
           }
@@ -612,8 +693,8 @@ function MergeSheet({
                     if (r) {
                       onClose();
                       show({
-                        message: 'Merged duplicate',
-                        actionLabel: 'Undo',
+                        message: tr('detail.merged'),
+                        actionLabel: tr('cart.undo'),
                         onAction: () => {
                           api
                             .unmergeTransaction(x.id)
@@ -643,24 +724,25 @@ function RefundSheet({
   onClose: () => void;
 }) {
   const mutate = useMutate();
+  const tr = useT();
   const [amount, setAmount] = useState(paiseToInput(t.amount_paise));
   const [note, setNote] = useState('');
   const paise = parseRupeesToPaise(amount);
   const err =
     paise === null || paise <= 0
-      ? 'Enter an amount'
+      ? tr('detail.refundErrAmount')
       : paise > t.amount_paise
-      ? 'More than the payment'
+      ? tr('detail.refundErrTooMuch')
       : null;
   return (
     <Sheet
       visible={visible}
       onClose={onClose}
-      title="Expect a refund"
-      subtitle="We'll track it until the money comes back."
+      title={tr('detail.refund')}
+      subtitle={tr('detail.refundSub')}
     >
       <TextField
-        label="Expected amount"
+        label={tr('detail.refundAmount')}
         value={amount}
         onChangeText={setAmount}
         keyboardType="decimal-pad"
@@ -668,13 +750,13 @@ function RefundSheet({
         error={amount ? err : null}
       />
       <TextField
-        label="Note"
+        label={tr('add.kv.note')}
         value={note}
         onChangeText={setNote}
-        placeholder="e.g. Returned headphones"
+        placeholder={tr('detail.refundNotePh')}
       />
       <Button
-        label="Track refund"
+        label={tr('detail.refundTrack')}
         disabled={!!err}
         onPress={async () => {
           const r = await mutate(
@@ -684,7 +766,7 @@ function RefundSheet({
                 expected_paise: paise!,
                 note,
               }),
-            { success: 'Refund tracked in Plan' },
+            { success: tr('detail.refundTracked') },
           );
           if (r) {
             onClose();
@@ -701,8 +783,10 @@ const styles = StyleSheet.create({
   badges: { flexDirection: 'row', flexWrap: 'wrap', marginTop: spacing.md },
   sp: { width: spacing.sm },
   listCard: { paddingHorizontal: spacing.lg },
-  actions: { marginBottom: spacing.xl },
+  tapHint: { marginBottom: spacing.sm },
+  actions: { marginBottom: spacing.md },
   mt: { marginTop: spacing.sm },
+  delete: { marginTop: spacing.xl, marginBottom: spacing.lg },
   splitRow: { flexDirection: 'row', alignItems: 'flex-start' },
-  splitAmt: { width: 130, marginLeft: spacing.sm },
+  splitAmt: { width: 140, marginLeft: spacing.sm },
 });

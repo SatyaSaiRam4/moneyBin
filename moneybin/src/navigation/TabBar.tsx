@@ -17,7 +17,10 @@ const TABS: { key: TabKey; icon: IconName; label: StringKey }[] = [
   { key: 'settings', icon: 'settings', label: 'tab.settings' },
 ];
 
-/** Floating pill tab bar with a champagne active indicator. */
+/**
+ * Floating tab bar: five tabs, each a drawn icon **and** a word (Simple UI rule 10).
+ * The active tab gets a gold pill behind it, so it is clear without relying on colour alone.
+ */
 export function TabBar() {
   const nav = useNav();
   const { t } = usePrefs();
@@ -44,30 +47,28 @@ export function TabBar() {
               onPress={() => nav.switchTab(tab.key)}
               accessibilityRole="tab"
               accessibilityLabel={label}
+              accessibilityHint={t('simple.tabHint')}
               accessibilityState={{ selected: active }}
-              style={styles.item}
+              style={({ pressed }) => [styles.item, pressed && styles.pressed]}
               testID={`tab-${tab.key}`}
             >
-              <View
-                style={[
-                  styles.indicator,
-                  active && { backgroundColor: colors.gold },
-                ]}
-              />
-              <Icon
-                name={tab.icon}
-                size={20}
-                color={active ? colors.gold : colors.textMuted}
-              />
+              <View style={[styles.iconPill, active && styles.iconPillOn]}>
+                <Icon
+                  name={tab.icon}
+                  size={22}
+                  color={active ? colors.onGold : colors.textMuted}
+                />
+              </View>
               <Text
                 style={[
                   styles.label,
-                  { color: active ? colors.goldLight : colors.textMuted },
+                  { color: active ? colors.text : colors.textMuted },
+                  active && styles.labelOn,
                 ]}
                 numberOfLines={1}
                 adjustsFontSizeToFit
-                minimumFontScale={0.75}
-                maxFontSizeMultiplier={1.3}
+                minimumFontScale={0.8}
+                maxFontSizeMultiplier={1.4}
               >
                 {label}
               </Text>
@@ -88,7 +89,7 @@ const makeStyles = (c: Palette) =>
       borderRadius: radii.pill,
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: c.hairlineGold,
-      paddingHorizontal: spacing.sm,
+      paddingHorizontal: spacing.xs,
       shadowColor: c.shadow,
       shadowOpacity: 0.4,
       shadowRadius: 20,
@@ -99,21 +100,25 @@ const makeStyles = (c: Palette) =>
       flex: 1,
       alignItems: 'center',
       justifyContent: 'center',
-      minHeight: MIN_TOUCH + 18,
-      paddingTop: 6,
+      minHeight: MIN_TOUCH + 16,
+      paddingTop: 8,
       paddingBottom: 8,
+      paddingHorizontal: 2,
     },
-    indicator: {
-      width: 18,
-      height: 2,
-      borderRadius: 1,
-      marginBottom: 6,
-      backgroundColor: 'transparent',
+    pressed: { opacity: 0.7 },
+    iconPill: {
+      width: 52,
+      height: 32,
+      borderRadius: 16,
+      alignItems: 'center',
+      justifyContent: 'center',
     },
+    iconPillOn: { backgroundColor: c.gold },
     label: {
-      fontSize: 10,
+      fontSize: 14,
+      lineHeight: 18,
       marginTop: 4,
-      letterSpacing: 0.6,
       fontWeight: '600',
     },
+    labelOn: { fontWeight: '700' },
   });

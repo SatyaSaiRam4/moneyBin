@@ -71,8 +71,8 @@ test('Ask MoneyTrack: consent gate, ask, citations, settings', async () => {
   await flush();
   const t = tree!;
 
-  // Home header entry point
-  await press(t, 'Ask MoneyTrack, AI assistant');
+  // Home "Ask a question" tile
+  await press(t, 'Ask a question. Ask about your money');
   await flush();
   let text = allText(t);
   expect(text).toContain('Sent to Google Gemini');

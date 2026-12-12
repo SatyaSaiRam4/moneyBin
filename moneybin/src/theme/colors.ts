@@ -25,7 +25,7 @@ export interface Palette {
   statusBar: 'light-content' | 'dark-content';
 }
 
-/** "Noir & Champagne" — default dark theme. */
+/** "Noir & Champagne" — default dark theme. Every text colour meets WCAG AA (≥4.5:1) on all surfaces. */
 export const noir: Palette = {
   name: 'noir',
   bg: '#0B0B0D',
@@ -40,8 +40,8 @@ export const noir: Palette = {
   goldMuted: 'rgba(212,180,131,0.14)',
   onGold: '#0B0B0D',
   text: '#F4EFE6',
-  textMuted: '#8E8A83',
-  textFaint: '#77736C',
+  textMuted: '#B5AFA5', // 7.8–9:1 on noir surfaces (was #8E8A83)
+  textFaint: '#A29C92', // ≥5.5:1 on every noir surface (was #77736C)
   moneyIn: '#7FC8A9',
   moneyInBg: 'rgba(127,200,169,0.12)',
   moneyOut: '#E58F8F',
@@ -53,7 +53,7 @@ export const noir: Palette = {
   statusBar: 'light-content',
 };
 
-/** "Ivory" — light theme. Text colours meet WCAG AA (≥4.5:1) on bg/surface. */
+/** "Ivory" — light theme. Every text colour meets WCAG AA (≥4.5:1) on bg, surface, surface2 and surface3. */
 export const ivory: Palette = {
   name: 'ivory',
   bg: '#F7F4EE',
@@ -63,18 +63,18 @@ export const ivory: Palette = {
   border: 'rgba(26,24,20,0.08)',
   borderStrong: 'rgba(26,24,20,0.16)',
   hairlineGold: 'rgba(133,101,47,0.38)',
-  gold: '#85652F',
-  goldLight: '#B8925A',
+  gold: '#76561F', // ≥5:1 on every ivory surface
+  goldLight: '#7A5A24', // used as text: ≥4.7:1 (was #B8925A, 2.6:1)
   goldMuted: 'rgba(133,101,47,0.12)',
   onGold: '#FFFDF9',
   text: '#1A1814',
-  textMuted: '#6E6A63',
-  textFaint: '#726C62',
-  moneyIn: '#257553',
+  textMuted: '#55514A', // ≥5.9:1 on every ivory surface
+  textFaint: '#5C574F', // ≥5.4:1
+  moneyIn: '#1E6646',
   moneyInBg: 'rgba(46,138,100,0.10)',
-  moneyOut: '#A8433F',
+  moneyOut: '#983A36',
   moneyOutBg: 'rgba(185,80,77,0.10)',
-  warning: '#8F5C0C',
+  warning: '#7A4E08',
   warningBg: 'rgba(168,109,18,0.12)',
   overlay: 'rgba(26,24,20,0.45)',
   shadow: '#3A2E1C',

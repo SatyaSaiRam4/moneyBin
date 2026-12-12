@@ -2,9 +2,11 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import type { ProductLookup } from '../../api/cartTypes';
 import {
+  BigActionButton,
   Button,
   Chip,
   InfoNote,
+  MoreOptions,
   SegmentedControl,
   Sheet,
   TextField,
@@ -216,6 +218,24 @@ export function ItemSheet({
     onSave(built.value, { next });
   };
 
+  /** −/+ next to the quantity: 1 piece, 50 g/ml, or half a kg/L at a time. */
+  const bumpQty = (dir: 1 | -1) => {
+    const step = unit === 'pc' ? 1 : unit === 'g' || unit === 'ml' ? 50 : 0.5;
+    const cur = Number(qty.replace(',', '.'));
+    const base = Number.isFinite(cur) ? cur : 0;
+    const nextQ = Math.max(step, Math.round((base + dir * step) * 1000) / 1000);
+    setQty(String(nextQ));
+  };
+  // keep "More options" open when this item already uses one of them
+  const hasAdvanced = !!(
+    item &&
+    (item.brand ||
+      item.mrp_paise ||
+      item.discount_paise ||
+      item.discount_bps ||
+      !item.tax_inclusive)
+  );
+
   const priceLabel = t(
     `cart.item.pricePer.${unit === 'pc' ? 'pc' : unit === 'g' || unit === 'kg' ? 'kg' : 'l'}` as StringKey,
   );
@@ -234,13 +254,13 @@ export function ItemSheet({
       footer={
         <View>
           <View style={styles.totalRow}>
-            <Text style={[type.label, { color: colors.textMuted }]}>
+            <Text style={[type.bodyStrong, { color: colors.text }]}>
               {t('cart.item.lineTotal')}
             </Text>
             {built.preview?.priced ? (
-              <CartAmount paise={built.preview.line_total_paise} currency={currency} />
+              <CartAmount paise={built.preview.line_total_paise} currency={currency} style={type.amount} />
             ) : (
-              <Text style={[type.caption, { color: colors.warning }]}>
+              <Text style={[type.small, { color: colors.warning }]}>
                 {t('cart.item.noTotal')}
               </Text>
             )}
@@ -297,26 +317,40 @@ export function ItemSheet({
         maxLength={200}
         testID="cart-item-name"
       />
-      <TextField
-        label={t('cart.item.brand')}
-        value={brand}
-        onChangeText={setBrand}
-        maxLength={200}
-      />
       <Text style={[type.label, styles.label, { color: colors.textMuted }]}>
         {t('cart.item.unit')}
       </Text>
       <SegmentedControl options={unitOpts} value={unit} onChange={setUnit} />
+      <Text style={[type.label, styles.qtyLabel, { color: colors.textMuted }]}>
+        {`${t('cart.item.qty')} (${t(`cart.unit.${unit}` as StringKey)})`}
+      </Text>
       <View style={styles.qtyRow}>
+        <Pressable
+          onPress={() => bumpQty(-1)}
+          style={[styles.stepBtn, { borderColor: colors.hairlineGold, backgroundColor: colors.surface2 }]}
+          accessibilityRole="button"
+          accessibilityLabel={t('cart.item.qtyLess')}
+          testID="cart-item-qty-dec"
+        >
+          <Text style={[styles.stepTxt, { color: colors.gold }]}>−</Text>
+        </Pressable>
         <TextField
-          label={`${t('cart.item.qty')} (${t(`cart.unit.${unit}` as StringKey)})`}
           value={qty}
           onChangeText={setQty}
           keyboardType="decimal-pad"
           error={touched ? built.errors.qty : null}
-          style={styles.flex}
+          style={styles.qtyField}
           testID="cart-item-qty"
         />
+        <Pressable
+          onPress={() => bumpQty(1)}
+          style={[styles.stepBtn, { borderColor: colors.hairlineGold, backgroundColor: colors.surface2 }]}
+          accessibilityRole="button"
+          accessibilityLabel={t('cart.item.qtyMore')}
+          testID="cart-item-qty-inc"
+        >
+          <Text style={[styles.stepTxt, { color: colors.gold }]}>+</Text>
+        </Pressable>
       </View>
 
       {last && last.price_paise !== null ? (
@@ -379,15 +413,26 @@ export function ItemSheet({
         </View>
       ) : null}
       {canScan && onScanPrice ? (
-        <Button
+        <BigActionButton
           label={t('cart.item.scanMrp')}
-          variant="outline"
-          size="sm"
-          icon="search"
+          glyph="📷"
+          variant="secondary"
           onPress={onScanPrice}
           style={styles.scanBtn}
+          testID="cart-item-scan-price"
         />
       ) : null}
+      <MoreOptions
+        label={t('cart.item.more')}
+        initiallyOpen={hasAdvanced}
+        testID="cart-item-more"
+      >
+      <TextField
+        label={t('cart.item.brand')}
+        value={brand}
+        onChangeText={setBrand}
+        maxLength={200}
+      />
       <TextField
         label={t('cart.item.mrp')}
         value={mrp}
@@ -455,6 +500,7 @@ export function ItemSheet({
           {t('cart.inclTax', { amount: money(built.preview.included_tax_paise, currency) })}
         </Text>
       ) : null}
+      </MoreOptions>
     </Sheet>
   );
 }
@@ -469,7 +515,18 @@ const styles = StyleSheet.create({
     marginBottom: spacing.sm,
   },
   label: { marginBottom: spacing.sm },
-  qtyRow: { flexDirection: 'row', marginTop: spacing.md },
+  qtyLabel: { marginTop: spacing.lg, marginBottom: spacing.sm },
+  qtyRow: { flexDirection: 'row', alignItems: 'flex-start' },
+  qtyField: { flex: 1, marginHorizontal: spacing.sm, marginBottom: spacing.md },
+  stepBtn: {
+    width: MIN_TOUCH,
+    height: MIN_TOUCH,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepTxt: { fontSize: 28, lineHeight: 32, fontWeight: '700' },
   last: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -480,7 +537,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginVertical: spacing.sm },
-  scanBtn: { alignSelf: 'flex-start', marginBottom: spacing.lg },
+  scanBtn: { marginBottom: spacing.sm },
   switchRow: {
     flexDirection: 'row',
     alignItems: 'center',

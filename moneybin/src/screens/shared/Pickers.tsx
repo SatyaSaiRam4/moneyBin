@@ -13,7 +13,8 @@ import {
   TextField,
 } from '../../components';
 import { spacing, type, useTheme } from '../../theme';
-import { KIND_LABELS, KINDS_BY_DIRECTION } from '../../utils/labels';
+import { KINDS_BY_DIRECTION } from '../../utils/labels';
+import { useT } from '../../state/PrefsContext';
 import { ContactPickRow } from './ContactPick';
 import { useCategories, usePersons } from './hooks';
 
@@ -26,7 +27,7 @@ export function PersonPickerSheet({
   visible,
   onClose,
   onPick,
-  title = 'Who was it?',
+  title,
   excludeId,
   allowCreate = true,
 }: {
@@ -37,6 +38,7 @@ export function PersonPickerSheet({
   excludeId?: string;
   allowCreate?: boolean;
 }) {
+  const tr = useT();
   const [q, setQ] = useState('');
   const persons = usePersons(q.trim() || undefined);
   const { colors } = useTheme();
@@ -45,11 +47,17 @@ export function PersonPickerSheet({
     p => p.display_name.toLowerCase() === q.trim().toLowerCase(),
   );
   return (
-    <Sheet visible={visible} onClose={onClose} title={title} tall>
+    <Sheet
+      visible={visible}
+      onClose={onClose}
+      title={title ?? tr('pick.person.title')}
+      subtitle={tr('pick.person.sub')}
+      tall
+    >
       <TextField
         value={q}
         onChangeText={setQ}
-        placeholder="Search by name or UPI ID"
+        placeholder={tr('pick.person.search')}
         left={
           <Icon
             name="search"
@@ -76,8 +84,8 @@ export function PersonPickerSheet({
       ) : null}
       {allowCreate && q.trim() && !exact ? (
         <ListRow
-          title={`Create "${q.trim()}"`}
-          subtitle="Add as a new person"
+          title={tr('pick.person.create', { name: q.trim() })}
+          subtitle={tr('pick.person.createSub')}
           left={<Avatar name={q} size={40} />}
           onPress={() => {
             onPick({ id: null, display_name: q.trim() });
@@ -92,8 +100,8 @@ export function PersonPickerSheet({
       ) : list.length === 0 && !q ? (
         <EmptyState
           icon="people"
-          title="No people yet"
-          body="Type a name above to add someone."
+          title={tr('pick.person.none')}
+          body={tr('pick.person.noneBody')}
           compact
         />
       ) : (
@@ -126,10 +134,16 @@ export function CategoryPickerSheet({
   allowNone?: boolean;
 }) {
   const cats = useCategories();
+  const tr = useT();
   return (
-    <Sheet visible={visible} onClose={onClose} title="Category" tall>
+    <Sheet
+      visible={visible}
+      onClose={onClose}
+      title={tr('pick.category.title')}
+      tall
+    >
       {allowNone ? (
-        <ListRow title="No category" onPress={() => onPick(null)} />
+        <ListRow title={tr('pick.category.none')} onPress={() => onPick(null)} />
       ) : null}
       {cats.loading ? (
         <LoadingSkeleton hero={false} rows={6} />
@@ -170,30 +184,31 @@ export function KindPickerSheet({
   value?: TxnKind;
 }) {
   const { colors } = useTheme();
+  const tr = useT();
   const help: Partial<Record<TxnKind, string>> = {
-    loan_given: 'Creates an amount they owe you',
-    loan_taken: 'Creates an amount you owe them',
-    repayment_received: 'Reduces what they owe you (oldest loan first)',
-    repayment_made: 'Reduces what you owe them (oldest loan first)',
-    gift_given: 'Never counted as owed',
-    gift_received: 'Never counted as owed',
-    self_transfer: 'Between your own accounts — not spending',
+    loan_given: tr('pick.kind.help.loan_given'),
+    loan_taken: tr('pick.kind.help.loan_taken'),
+    repayment_received: tr('pick.kind.help.repayment_received'),
+    repayment_made: tr('pick.kind.help.repayment_made'),
+    gift_given: tr('pick.kind.help.gift'),
+    gift_received: tr('pick.kind.help.gift'),
+    self_transfer: tr('pick.kind.help.self_transfer'),
   };
   return (
     <Sheet
       visible={visible}
       onClose={onClose}
-      title="What kind of payment?"
+      title={tr('pick.kind.title')}
       tall
     >
       {KINDS_BY_DIRECTION[direction].map(k => (
         <ListRow
           key={k}
-          title={KIND_LABELS[k]}
+          title={tr(`ui.kind.${k}`)}
           subtitle={help[k]}
           onPress={() => onPick(k)}
-          accessibilityLabel={`${KIND_LABELS[k]}${
-            value === k ? ', selected' : ''
+          accessibilityLabel={`${tr(`ui.kind.${k}`)}${
+            value === k ? `, ${tr('onb.selected')}` : ''
           }`}
           right={
             value === k ? (
@@ -227,12 +242,13 @@ export function ConfirmSheet({
   loading?: boolean;
 }) {
   const { colors } = useTheme();
+  const tr = useT();
   return (
     <Sheet visible={visible} onClose={onClose} title={title}>
       <Text
         style={[
-          type.body,
-          { color: colors.textMuted, marginBottom: spacing.xl },
+          type.lead,
+          { color: colors.text, marginBottom: spacing.xl },
         ]}
       >
         {body}
@@ -244,7 +260,7 @@ export function ConfirmSheet({
         loading={loading}
       />
       <Button
-        label="Cancel"
+        label={tr('common.cancel')}
         variant="ghost"
         onPress={onClose}
         style={styles.cancel}

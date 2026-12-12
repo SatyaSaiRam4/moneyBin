@@ -93,7 +93,7 @@ export function Button({
 const makeStyles = (c: Palette) =>
   StyleSheet.create({
     base: {
-      minHeight: 52,
+      minHeight: MIN_TOUCH,
       borderRadius: radii.pill,
       paddingHorizontal: spacing.xxl,
       alignItems: 'center',
@@ -114,6 +114,6 @@ const makeStyles = (c: Palette) =>
     disabled: { opacity: 0.4 },
     row: { flexDirection: 'row', alignItems: 'center' },
     icon: { marginRight: spacing.sm },
-    label: { ...type.bodyStrong, letterSpacing: 0.4 },
-    labelSm: { ...type.small, fontWeight: '600', letterSpacing: 0.3 },
+    label: { ...type.bodyStrong, fontSize: 18, letterSpacing: 0.2, textAlign: 'center' },
+    labelSm: { ...type.small, fontWeight: '600', letterSpacing: 0.2 },
   });

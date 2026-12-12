@@ -42,13 +42,7 @@ export function EmptyState({
       <Text style={styles.title}>{title}</Text>
       {body ? <Text style={styles.body}>{body}</Text> : null}
       {actionLabel && onAction ? (
-        <Button
-          label={actionLabel}
-          onPress={onAction}
-          variant="outline"
-          size="sm"
-          style={styles.btn}
-        />
+        <Button label={actionLabel} onPress={onAction} style={styles.btn} />
       ) : null}
     </View>
   );
@@ -205,7 +199,7 @@ const makeStyles = (c: Palette) =>
     },
     title: { ...type.heading, color: c.text, textAlign: 'center' },
     body: {
-      ...type.small,
+      ...type.body,
       color: c.textMuted,
       textAlign: 'center',
       marginTop: spacing.sm,

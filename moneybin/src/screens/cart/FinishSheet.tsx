@@ -3,11 +3,13 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 import type { Cart, PaymentCandidate, Reconciliation } from '../../api/cartTypes';
 import { ApiError } from '../../api/client';
 import {
+  BigActionButton,
   Button,
   Card,
   InfoNote,
-  SegmentedControl,
   Sheet,
+  StepButtons,
+  StepHeader,
   TextField,
 } from '../../components';
 import { mediaCapture } from '../../native/mediaCapture';
@@ -80,20 +82,22 @@ function CandidateRow({
       ]}
     >
       <View style={styles.flex}>
-        <Text style={[type.bodyStrong, { color: colors.text }]} numberOfLines={1}>
+        <Text style={[type.bodyStrong, { color: colors.text }]} numberOfLines={2}>
+          {selected ? '✓ ' : ''}
           {c.label ?? '—'}
         </Text>
-        <Text style={[type.caption, { color: colors.textMuted }]} numberOfLines={2}>
-          {sub}
-        </Text>
-        <Text style={[type.caption, { color: colors.textMuted }]}>{diff}</Text>
+        <Text style={[type.small, { color: colors.textMuted }]}>{sub}</Text>
+        <Text style={[type.small, { color: colors.textMuted }]}>{diff}</Text>
       </View>
       <CartAmount paise={c.amount_paise} currency={currency} />
     </Pressable>
   );
 }
 
-/** Finish shopping: link a captured payment, record a new one (after a duplicate check), or neither. */
+/**
+ * "I'm done shopping" in two plain steps: Did you pay already? → Yes, find my payment /
+ * Yes, add it now / Not paid yet → confirm. A duplicate check runs before recording.
+ */
 export function FinishSheet({
   visible,
   cartId,
@@ -103,7 +107,7 @@ export function FinishSheet({
   visible: boolean;
   cartId: string;
   onClose: () => void;
-  onDone: (cart: Cart) => void;
+  onDone: (cart: Cart, message: string) => void;
 }) {
   const { api } = useSession();
   const { colors } = useTheme();
@@ -116,6 +120,8 @@ export function FinishSheet({
   const estimate = local ? cartTotals(local).total_paise : 0;
   const unpriced = local ? cartTotals(local).unpriced_count : 0;
   const [mode, setMode] = useState<Mode>('link');
+  // step 0: "Did you pay already?" · step 1: details for the chosen answer
+  const [step, setStep] = useState(0);
   const [cands, setCands] = useState<PaymentCandidate[] | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [amount, setAmount] = useState('');
@@ -150,6 +156,7 @@ export function FinishSheet({
   useEffect(() => {
     if (visible) {
       setDups(null);
+      setStep(0);
       setAmount(estimate > 0 ? paiseToInput(estimate) : '');
       load();
     }
@@ -166,12 +173,11 @@ export function FinishSheet({
       const cart = await api.completeCart(cartId, body);
       cartStore.forget(cartId);
       invalidate();
-      show({
-        message: cart.payment
-          ? t('cart.finish.done', { amount: money(cart.payment.amount_paise, currency) })
-          : t('cart.finish.doneNone'),
-      });
-      onDone(cart);
+      const message = cart.payment
+        ? t('cart.finish.done', { amount: money(cart.payment.amount_paise, currency) })
+        : t('cart.finish.doneNone');
+      show({ message });
+      onDone(cart, message);
     } catch (e) {
       const d = duplicateCandidates(e);
       if (d) {
@@ -222,9 +228,9 @@ export function FinishSheet({
               onPress={() => undefined}
             />
             {!d.linked_cart_id ? (
-              <Button
+              <BigActionButton
                 label={t('cart.finish.linkInstead')}
-                size="sm"
+                glyph="🔗"
                 onPress={() => finish({ mode: 'link', transaction_id: d.transaction_id })}
                 loading={busy}
                 style={styles.mtSm}
@@ -232,9 +238,10 @@ export function FinishSheet({
             ) : null}
           </View>
         ))}
-        <Button
+        <BigActionButton
           label={t('cart.finish.recordAnyway')}
-          variant={linkable.length ? 'ghost' : 'primary'}
+          glyph="✍️"
+          variant={linkable.length ? 'secondary' : 'primary'}
           onPress={() =>
             recordPaise &&
             finish({ mode: 'record', amount_paise: recordPaise, client_id: clientId, force: true })
@@ -247,6 +254,13 @@ export function FinishSheet({
     );
   }
 
+  const modeTitle =
+    mode === 'link'
+      ? t('cart.finish.linkQ')
+      : mode === 'record'
+      ? t('cart.finish.recordQ')
+      : t('cart.finish.noneQ');
+
   return (
     <Sheet
       visible={visible}
@@ -254,85 +268,141 @@ export function FinishSheet({
       title={t('cart.finish.title')}
       tall
       footer={
-        <Button
-          label={confirmLabel}
-          onPress={submit}
-          disabled={disabled}
-          loading={busy}
-          testID="cart-finish-confirm"
-        />
+        step === 0 ? null : (
+          <StepButtons
+            onBack={() => setStep(0)}
+            onNext={submit}
+            nextLabel={confirmLabel}
+            nextGlyph="✓"
+            nextDisabled={disabled}
+            nextLoading={busy}
+            nextTestID="cart-finish-confirm"
+          />
+        )
       }
     >
-      <Card variant="gold">
-        <Text style={[type.label, { color: colors.textMuted }]}>{t('cart.finish.estimate')}</Text>
-        <CartAmount paise={estimate} currency={currency} style={type.amountLarge} />
-        {unpriced ? (
-          <Text style={[type.caption, { color: colors.warning }]}>
-            {unpriced === 1
-              ? t('cart.unpriced.one')
-              : t('cart.unpriced.other', { n: unpriced })}
+      {step === 0 ? (
+        <>
+          <StepHeader
+            step={1}
+            total={2}
+            title={t('cart.finish.paidQ')}
+            subtitle={t('cart.finish.paidHint')}
+          />
+          <Card variant="gold">
+            <Text style={[type.label, { color: colors.textMuted }]}>{t('cart.finish.estimate')}</Text>
+            <CartAmount paise={estimate} currency={currency} style={type.amountLarge} />
+            {unpriced ? (
+              <Text style={[type.small, { color: colors.warning }]}>
+                ⚠{' '}
+                {unpriced === 1
+                  ? t('cart.unpriced.one')
+                  : t('cart.unpriced.other', { n: unpriced })}
+              </Text>
+            ) : null}
+          </Card>
+          {error ? (
+            <View>
+              <InfoNote tone="warning" text={error} />
+              <Button label={t('common.retry')} variant="outline" size="sm" onPress={load} />
+            </View>
+          ) : null}
+          <BigActionButton
+            label={t('cart.finish.link')}
+            hint={
+              cands === null
+                ? t('cart.finish.linkSub')
+                : cands.length === 1
+                ? t('cart.finish.found.one')
+                : cands.length
+                ? t('cart.finish.found.other', { n: cands.length })
+                : t('cart.finish.found.none')
+            }
+            glyph="🔎"
+            variant={cands && cands.length ? 'primary' : 'secondary'}
+            onPress={() => {
+              setMode('link');
+              setStep(1);
+            }}
+            style={styles.mtLg}
+            testID="cart-finish-link"
+          />
+          <BigActionButton
+            label={t('cart.finish.record')}
+            hint={t('cart.finish.recordSub')}
+            glyph="✍️"
+            variant={cands && !cands.length ? 'primary' : 'secondary'}
+            onPress={() => {
+              setMode('record');
+              setStep(1);
+            }}
+            style={styles.mtSm}
+            testID="cart-finish-record"
+          />
+          <BigActionButton
+            label={t('cart.finish.none')}
+            hint={t('cart.finish.noneSub')}
+            glyph="⏳"
+            variant="secondary"
+            onPress={() => {
+              setMode('none');
+              setStep(1);
+            }}
+            style={styles.mtSm}
+            testID="cart-finish-none"
+          />
+        </>
+      ) : (
+        <>
+          <StepHeader step={2} total={2} title={modeTitle} />
+          {error ? (
+            <View>
+              <InfoNote tone="warning" text={error} />
+              <Button label={t('common.retry')} variant="outline" size="sm" onPress={load} />
+            </View>
+          ) : null}
+          <Text style={[type.body, styles.mb, { color: colors.textMuted }]}>
+            {mode === 'link'
+              ? t('cart.finish.linkSub')
+              : mode === 'record'
+              ? t('cart.finish.recordSub')
+              : t('cart.finish.noneSub')}
           </Text>
-        ) : null}
-      </Card>
-      {error ? (
-        <View>
-          <InfoNote tone="warning" text={error} />
-          <Button label={t('common.retry')} variant="outline" size="sm" onPress={load} />
-        </View>
-      ) : null}
-      <Text style={[type.label, styles.mtLg, { color: colors.textMuted }]}>
-        {t('cart.finish.how')}
-      </Text>
-      <SegmentedControl
-        options={[
-          { value: 'link', label: t('cart.finish.link') },
-          { value: 'record', label: t('cart.finish.record') },
-          { value: 'none', label: t('cart.finish.none') },
-        ]}
-        value={mode}
-        onChange={v => setMode(v as Mode)}
-      />
-      <Text style={[type.caption, styles.mtSm, { color: colors.textMuted }]}>
-        {mode === 'link'
-          ? t('cart.finish.linkSub')
-          : mode === 'record'
-          ? t('cart.finish.recordSub')
-          : t('cart.finish.noneSub')}
-      </Text>
-      {mode === 'link' ? (
-        cands === null && !error ? (
-          <ActivityIndicator color={colors.gold} style={styles.mtLg} />
-        ) : cands && cands.length ? (
-          <View style={styles.mtLg}>
-            <Text style={[type.label, styles.mb, { color: colors.textMuted }]}>
-              {t('cart.finish.candidates')}
-            </Text>
-            {cands.map(c => (
-              <CandidateRow
-                key={c.transaction_id}
-                c={c}
-                currency={currency}
-                selected={selected === c.transaction_id}
-                onPress={() => setSelected(c.transaction_id)}
-              />
-            ))}
-          </View>
-        ) : cands ? (
-          <InfoNote text={t('cart.finish.noCandidates')} />
-        ) : null
-      ) : null}
-      {mode === 'record' ? (
-        <TextField
-          label={t('cart.finish.amount')}
-          value={amount}
-          onChangeText={setAmount}
-          keyboardType="decimal-pad"
-          prefix={currency === 'INR' ? '₹' : currency}
-          hint={t('cart.finish.amountHint')}
-          style={styles.mtLg}
-          testID="cart-finish-amount"
-        />
-      ) : null}
+          {mode === 'link' ? (
+            cands === null && !error ? (
+              <ActivityIndicator color={colors.gold} style={styles.mtLg} />
+            ) : cands && cands.length ? (
+              <View>
+                <Text style={[type.label, styles.mb, { color: colors.textMuted }]}>
+                  {t('cart.finish.candidates')}
+                </Text>
+                {cands.map(c => (
+                  <CandidateRow
+                    key={c.transaction_id}
+                    c={c}
+                    currency={currency}
+                    selected={selected === c.transaction_id}
+                    onPress={() => setSelected(c.transaction_id)}
+                  />
+                ))}
+              </View>
+            ) : cands ? (
+              <InfoNote text={t('cart.finish.noCandidates')} />
+            ) : null
+          ) : null}
+          {mode === 'record' ? (
+            <TextField
+              label={t('cart.finish.amount')}
+              value={amount}
+              onChangeText={setAmount}
+              keyboardType="decimal-pad"
+              prefix={currency === 'INR' ? '₹' : currency}
+              hint={t('cart.finish.amountHint')}
+              testID="cart-finish-amount"
+            />
+          ) : null}
+        </>
+      )}
     </Sheet>
   );
 }
@@ -342,10 +412,13 @@ export function BillSheet({
   visible,
   cart,
   onClose,
+  doneMessage,
 }: {
   visible: boolean;
   cart: Cart | null;
   onClose: () => void;
+  /** Shown on top right after "I'm done shopping" — the plain confirmation of what was saved. */
+  doneMessage?: string | null;
 }) {
   const { api } = useSession();
   const { colors } = useTheme();
@@ -442,34 +515,54 @@ export function BillSheet({
       tall
       footer={
         result ? (
-          <Button label={t('common.done')} onPress={onClose} />
+          <BigActionButton label={t('common.done')} glyph="👍" onPress={onClose} />
         ) : (
-          <Button
-            label={t('cart.bill.compare')}
-            onPress={compare}
-            loading={busy}
-            disabled={!parseRupeesToPaise(total)}
-            testID="cart-bill-compare"
-          />
+          <View>
+            <BigActionButton
+              label={t('cart.bill.compare')}
+              glyph="🧾"
+              onPress={compare}
+              loading={busy}
+              disabled={!parseRupeesToPaise(total)}
+              testID="cart-bill-compare"
+            />
+            <Button
+              label={t('cart.bill.notNow')}
+              variant="ghost"
+              onPress={onClose}
+              style={styles.mtSm}
+              testID="cart-bill-skip"
+            />
+          </View>
         )
       }
     >
+      {doneMessage ? (
+        <View
+          style={[styles.done, { backgroundColor: colors.moneyInBg, borderColor: colors.moneyIn }]}
+          accessibilityRole="alert"
+          testID="cart-done-message"
+        >
+          <Text style={[type.heading, { color: colors.moneyIn }]}>✓ {t('cart.finish.saved')}</Text>
+          <Text style={[type.lead, { color: colors.text }]}>{doneMessage}</Text>
+        </View>
+      ) : null}
       {!result ? (
         <>
-          <Text style={[type.small, { color: colors.textMuted }]}>{t('cart.bill.body')}</Text>
+          <Text style={[type.body, { color: colors.textMuted }]}>{t('cart.bill.body')}</Text>
           {mediaCapture.isSupported() || demo ? (
             <View style={[styles.rowGap, styles.mtLg]}>
-              <Button
+              <BigActionButton
                 label={t('cart.bill.photo')}
-                variant="outline"
-                size="sm"
+                glyph="📷"
+                variant="secondary"
                 onPress={() => take(false)}
                 style={styles.flex}
               />
-              <Button
+              <BigActionButton
                 label={t('cart.bill.pick')}
-                variant="ghost"
-                size="sm"
+                glyph="🖼️"
+                variant="secondary"
                 onPress={() => take(true)}
                 style={styles.flex}
               />
@@ -562,11 +655,11 @@ function BillList({
       <Text style={[type.label, styles.mb, { color: colors.textMuted }]}>{title}</Text>
       {rows.map((r, i) => (
         <View key={`${r.name}-${i}`} style={[styles.between, styles.billRow]}>
-          <Text style={[type.small, styles.flex, { color: colors.text }]} numberOfLines={1}>
+          <Text style={[type.body, styles.flex, { color: colors.text }]} numberOfLines={2}>
             {r.name}
             {r.note ? <Text style={{ color: colors.warning }}>{`  ${r.note}`}</Text> : null}
           </Text>
-          <CartAmount paise={r.amount} currency={currency} style={type.small} />
+          <CartAmount paise={r.amount} currency={currency} style={type.body} />
         </View>
       ))}
     </View>
@@ -580,7 +673,13 @@ const styles = StyleSheet.create({
   mtLg: { marginTop: spacing.lg },
   rowGap: { flexDirection: 'row', gap: spacing.sm },
   between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  billRow: { paddingVertical: 6 },
+  billRow: { paddingVertical: 8 },
+  done: {
+    borderWidth: 1,
+    borderRadius: radii.md,
+    padding: spacing.lg,
+    marginBottom: spacing.lg,
+  },
   cand: {
     flexDirection: 'row',
     alignItems: 'center',

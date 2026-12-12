@@ -36,8 +36,9 @@ test('renders the app in demo mode (home dashboard)', async () => {
     .flat(Infinity)
     .filter((c: unknown) => typeof c === 'string')
     .join(' | ');
-  expect(texts).toContain('cash flow');
-  expect(texts).toContain('Owed to you');
+  expect(texts).toContain('You spent');
+  expect(texts).toContain('Who owes me / I owe');
+  expect(texts).toContain('What do you want to do?');
   await ReactTestRenderer.act(async () => {
     tree!.unmount();
   });
@@ -52,7 +53,8 @@ test('renders onboarding when signed out', async () => {
   });
   const texts = JSON.stringify(tree!.toJSON());
   expect(texts).toContain('MoneyTrack');
-  expect(texts).toContain('Every rupee. Every person. Every reason.');
+  expect(texts).toContain('Know where every rupee goes.');
+  expect(texts).toContain('Step 1 of 6');
   await ReactTestRenderer.act(async () => {
     tree!.unmount();
   });

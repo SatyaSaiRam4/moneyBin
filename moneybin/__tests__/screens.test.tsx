@@ -78,7 +78,7 @@ test.each(['light', 'dark'] as const)(
       );
     });
     await flush();
-    expect(allText(tree!)).toContain('Recent activity');
+    expect(allText(tree!)).toContain('Recent payments');
 
     const persons = await resolve(apiRef!.listPersons('Sagar K'));
     const txns = await resolve(apiRef!.listTransactions({ limit: 5 }));
@@ -123,7 +123,8 @@ test.each(['light', 'dark'] as const)(
       navRef!.openAddPayment();
     });
     await flush();
-    expect(allText(tree!)).toContain('How much?');
+    expect(allText(tree!)).toContain('How much money?');
+    expect(allText(tree!)).toContain('Step 1 of 7');
 
     await ReactTestRenderer.act(async () => {
       tree!.unmount();

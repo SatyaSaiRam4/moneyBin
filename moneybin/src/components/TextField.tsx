@@ -107,7 +107,7 @@ const makeStyles = (c: Palette) =>
     field: {
       flexDirection: 'row',
       alignItems: 'center',
-      minHeight: 52,
+      minHeight: 56,
       borderRadius: radii.md,
       borderWidth: 1,
       borderColor: c.border,
@@ -125,6 +125,6 @@ const makeStyles = (c: Palette) =>
       paddingVertical: spacing.sm,
     },
     inputMulti: { minHeight: 96 },
-    error: { ...type.caption, color: c.moneyOut, marginTop: spacing.xs },
-    hint: { ...type.caption, color: c.textMuted, marginTop: spacing.xs },
+    error: { ...type.small, color: c.moneyOut, marginTop: spacing.xs },
+    hint: { ...type.small, color: c.textMuted, marginTop: spacing.xs },
   });

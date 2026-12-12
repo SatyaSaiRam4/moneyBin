@@ -398,17 +398,18 @@ describe('screens (demo mode)', () => {
     const tree = await mount();
     expect(apiRef).not.toBeNull();
     const home = allText(tree);
-    expect(home).toContain('Smart Cart');
-    expect(home).toContain('1 cart in progress');
+    expect(home).toContain('Shopping cart');
+    expect(home).toContain('Shopping now ·');
 
     await ReactTestRenderer.act(async () => {
       navRef!.push('SmartCart');
     });
     await flush();
     const dash = allText(tree);
-    expect(dash).toContain('In progress');
+    expect(dash).toContain('Shopping now');
+    expect(dash).toContain('Start a new shopping trip');
     expect(dash).toContain('Ratnadeep Supermarket');
-    expect(dash).toContain('Shopping history');
+    expect(dash).toContain('Past shopping trips');
     expect(dash).toContain('DMart');
     expect(dash).toContain('More Supermarket');
 
@@ -454,10 +455,13 @@ describe('screens (demo mode)', () => {
       tree.root.findAllByProps({ testID: 'cart-finish' })[0].props.onPress();
     });
     await flush();
-    expect(allText(tree)).toContain('Finish shopping');
+    expect(allText(tree)).toContain('Did you pay already?');
+    expect(allText(tree)).toContain('Step 1 of 2');
     await ReactTestRenderer.act(async () => {
-      tree.root.findAll(n => n.props.label === 'Record payment' && typeof n.props.onPress === 'function')[0]?.props.onPress();
+      tree.root.findAllByProps({ testID: 'cart-finish-record' })[0].props.onPress();
     });
+    await flush();
+    expect(allText(tree)).toContain('How much did you pay?');
     await flush();
     const amount = tree.root.findAllByProps({ testID: 'cart-finish-amount' })[0];
     await ReactTestRenderer.act(async () => {
@@ -507,7 +511,7 @@ describe('screens (demo mode)', () => {
       navRef!.push('CartPrices');
     });
     await flush();
-    expect(allText(tree)).toContain('Price history');
+    expect(allText(tree)).toContain('Prices I paid before');
     await ReactTestRenderer.act(async () => {
       tree.unmount();
     });

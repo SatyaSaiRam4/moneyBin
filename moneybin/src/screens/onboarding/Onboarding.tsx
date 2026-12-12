@@ -11,7 +11,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Button, Card, Icon, InfoNote } from '../../components';
+import { BigActionButton, Card, Icon, InfoNote } from '../../components';
 import { LANGUAGES } from '../../i18n';
 import { notificationCapture } from '../../native/notificationCapture';
 import { usePrefs } from '../../state/PrefsContext';
@@ -90,25 +90,32 @@ export function Onboarding({
             onPress={back}
             accessibilityRole="button"
             accessibilityLabel={t('common.back')}
-            style={styles.backBtn}
+            style={({ pressed }) => [styles.backBtn, pressed && styles.pressed]}
+            testID="onb-back"
           >
             <Icon name="chevronLeft" size={18} />
+            <Text style={styles.backText}>{t('common.back')}</Text>
           </Pressable>
         ) : (
-          <View style={styles.backBtn} />
+          <View style={styles.backSpace} />
         )}
-        <View
-          style={styles.progress}
+        <Text
+          style={styles.stepText}
           accessibilityLabel={t('onb.step', {
             n: idx + 1,
             total: ORDER.length,
           })}
         >
-          {ORDER.map((s, i) => (
-            <View key={s} style={[styles.pDot, i <= idx && styles.pDotOn]} />
-          ))}
-        </View>
-        <View style={styles.backBtn} />
+          {t('onb.step', { n: idx + 1, total: ORDER.length })}
+        </Text>
+      </View>
+      <View style={styles.progress} importantForAccessibility="no-hide-descendants">
+        {ORDER.map((s, i) => (
+          <View
+            key={s}
+            style={[styles.pSeg, i <= idx && styles.pSegOn, i > 0 && styles.pGap]}
+          />
+        ))}
       </View>
       <Animated.View
         style={[
@@ -168,9 +175,24 @@ function Welcome({ onNext }: { onNext: () => void }) {
       <View style={[styles.rule, { backgroundColor: colors.gold }]} />
       <Text style={styles.tagline}>{t('brand.tagline')}</Text>
       <Text style={styles.sub}>{t('welcome.sub')}</Text>
+      <View style={styles.points}>
+        {[
+          ['✍️', t('welcome.point1')],
+          ['🤝', t('welcome.point2')],
+          ['🔒', t('welcome.point3')],
+        ].map(([g, s]) => (
+          <View key={s} style={styles.point} accessible accessibilityLabel={s}>
+            <Text style={styles.pointGlyph} allowFontScaling={false}>
+              {g}
+            </Text>
+            <Text style={styles.pointText}>{s}</Text>
+          </View>
+        ))}
+      </View>
       <View style={styles.flex} />
-      <Button
+      <BigActionButton
         label={t('welcome.cta')}
+        glyph="👉"
         onPress={onNext}
         testID="welcome-begin"
         style={styles.mtXL}
@@ -205,7 +227,7 @@ function Language({ onNext }: { onNext: () => void }) {
               <Text style={[type.heading, { color: colors.text }]}>
                 {l.native}
               </Text>
-              <Text style={[type.small, { color: colors.textMuted }]}>
+              <Text style={[type.body, { color: colors.textMuted }]}>
                 {l.label}
               </Text>
             </View>
@@ -215,8 +237,9 @@ function Language({ onNext }: { onNext: () => void }) {
           </Card>
         );
       })}
-      <Button
-        label={t('common.continue')}
+      <BigActionButton
+        label={t('simple.next')}
+        glyph="👉"
         onPress={onNext}
         style={styles.mtXL}
         testID="language-continue"
@@ -242,7 +265,7 @@ function Privacy({ onNext }: { onNext: () => void }) {
         {t('privacy.title')}
       </Text>
       <Card style={styles.mbL}>
-        <Text style={[type.label, { color: colors.moneyIn }]}>
+        <Text style={[type.bodyStrong, { color: colors.moneyIn }]}>
           ✓ {t('privacy.capture')}
         </Text>
         {yes.map(s => (
@@ -255,7 +278,7 @@ function Privacy({ onNext }: { onNext: () => void }) {
         ))}
       </Card>
       <Card variant="gold">
-        <Text style={[type.label, { color: colors.moneyOut }]}>
+        <Text style={[type.bodyStrong, { color: colors.moneyOut }]}>
           ✕ {t('privacy.neverCapture')}
         </Text>
         {never.map(s => (
@@ -268,8 +291,9 @@ function Privacy({ onNext }: { onNext: () => void }) {
         ))}
       </Card>
       <Text style={[styles.p, styles.mtL]}>{t('privacy.yours')}</Text>
-      <Button
+      <BigActionButton
         label={t('privacy.understand')}
+        glyph="👍"
         onPress={onNext}
         style={styles.mtL}
         testID="privacy-continue"
@@ -336,17 +360,21 @@ function Notification({ onNext }: { onNext: () => void }) {
         <InfoNote tone="gold" text={`✓ ${t('notif.on')}`} />
       ) : null}
       {supported && !granted ? (
-        <Button
+        <BigActionButton
           label={t('notif.allow')}
+          hint={t('notif.allowHint')}
+          glyph="🔔"
           onPress={() =>
             notificationCapture.openPermissionSettings().catch(() => undefined)
           }
           style={styles.mtL}
+          testID="notif-allow"
         />
       ) : null}
-      <Button
-        label={granted ? t('common.continue') : t('notif.skip')}
-        variant={granted ? 'primary' : 'ghost'}
+      <BigActionButton
+        label={granted ? t('simple.next') : t('notif.skip')}
+        glyph={granted ? '👉' : '✍️'}
+        variant={granted ? 'primary' : 'secondary'}
         onPress={onNext}
         style={styles.mtSm}
         testID="notif-continue"
@@ -360,19 +388,27 @@ function Start({ onPick }: { onPick: (a: StartAction | null) => void }) {
   const { t } = usePrefs();
   const { session, startDemo } = useSession();
   const { colors } = useTheme();
-  const options: { key: StartAction; title: string; body: string }[] = [
+  const options: {
+    key: StartAction;
+    glyph: string;
+    title: string;
+    body: string;
+  }[] = [
     {
       key: 'manual',
+      glyph: '✍️',
       title: t('start.manual'),
       body: t('start.manualSub'),
     },
     {
       key: 'import',
+      glyph: '📄',
       title: t('start.import'),
       body: t('start.importSub'),
     },
     {
       key: 'sample',
+      glyph: '👀',
       title:
         session?.mode === 'demo' ? t('start.sampleDemo') : t('start.sample'),
       body:
@@ -386,6 +422,7 @@ function Start({ onPick }: { onPick: (a: StartAction | null) => void }) {
       <Text style={styles.h1} accessibilityRole="header">
         {t('start.title')}
       </Text>
+      <Text style={styles.p}>{t('start.sub')}</Text>
       {options.map(o => (
         <Card
           key={o.key}
@@ -399,23 +436,26 @@ function Start({ onPick }: { onPick: (a: StartAction | null) => void }) {
             }
             onPick(o.key);
           }}
-          accessibilityLabel={o.title}
+          accessibilityLabel={`${o.title}. ${o.body}`}
         >
           <View style={styles.startRow}>
+            <Text style={styles.startGlyph} allowFontScaling={false}>
+              {o.glyph}
+            </Text>
             <View style={styles.flex}>
               <Text style={[type.heading, { color: colors.text }]}>
                 {o.title}
               </Text>
               <Text
                 style={[
-                  type.small,
+                  type.body,
                   { color: colors.textMuted, marginTop: spacing.xs },
                 ]}
               >
                 {o.body}
               </Text>
             </View>
-            <Icon name="chevronRight" size={14} color={colors.gold} />
+            <Icon name="chevronRight" size={16} color={colors.gold} />
           </View>
         </Card>
       ))}
@@ -431,29 +471,47 @@ const makeStyles = (c: Palette) =>
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      paddingHorizontal: spacing.lg,
+      paddingHorizontal: spacing.xl,
+      minHeight: MIN_TOUCH,
     },
     backBtn: {
-      width: MIN_TOUCH,
-      height: MIN_TOUCH,
+      flexDirection: 'row',
+      minHeight: MIN_TOUCH - 8,
+      paddingLeft: spacing.md,
+      paddingRight: spacing.lg,
+      borderRadius: radii.pill,
+      borderWidth: 1,
+      borderColor: c.borderStrong,
       alignItems: 'center',
       justifyContent: 'center',
     },
-    progress: { flexDirection: 'row' },
-    pDot: {
-      width: 6,
-      height: 6,
-      borderRadius: 3,
-      backgroundColor: c.surface3,
-      marginHorizontal: 3,
+    backText: { ...type.bodyStrong, color: c.text, marginLeft: spacing.xs },
+    backSpace: { minHeight: MIN_TOUCH - 8 },
+    pressed: { opacity: 0.7 },
+    stepText: { ...type.label, color: c.gold },
+    progress: {
+      flexDirection: 'row',
+      paddingHorizontal: spacing.xl,
+      marginTop: spacing.sm,
     },
-    pDotOn: { backgroundColor: c.gold },
+    pSeg: { flex: 1, height: 6, borderRadius: 3, backgroundColor: c.surface3 },
+    pSegOn: { backgroundColor: c.gold },
+    pGap: { marginLeft: 4 },
+    points: { alignSelf: 'stretch', marginTop: spacing.xxl },
+    point: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingVertical: spacing.sm,
+    },
+    pointGlyph: { fontSize: 28, lineHeight: 34, marginRight: spacing.md },
+    pointText: { ...type.lead, color: c.text, flex: 1 },
+    startGlyph: { fontSize: 32, lineHeight: 40, marginRight: spacing.lg },
     content: {
       flexGrow: 1,
       paddingHorizontal: spacing.xxl,
       paddingTop: spacing.lg,
     },
-    welcome: { flex: 1, alignItems: 'center', paddingTop: spacing.huge },
+    welcome: { flex: 1, alignItems: 'center', paddingTop: spacing.xxl },
     monogram: {
       width: 96,
       height: 96,
@@ -481,32 +539,32 @@ const makeStyles = (c: Palette) =>
       fontStyle: 'italic',
     },
     sub: {
-      ...type.body,
+      ...type.lead,
       color: c.textMuted,
       textAlign: 'center',
       marginTop: spacing.lg,
       maxWidth: 320,
     },
     h1: { ...type.title, color: c.text, marginBottom: spacing.sm },
-    p: { ...type.body, color: c.textMuted, marginBottom: spacing.xl },
+    p: { ...type.lead, color: c.textMuted, marginBottom: spacing.xl },
     langCard: {
       flexDirection: 'row',
       alignItems: 'center',
       marginBottom: spacing.md,
     },
     radio: {
-      width: 22,
-      height: 22,
-      borderRadius: 11,
-      borderWidth: 1.5,
+      width: 30,
+      height: 30,
+      borderRadius: 15,
+      borderWidth: 2,
       borderColor: c.borderStrong,
       alignItems: 'center',
       justifyContent: 'center',
     },
     radioDot: {
-      width: 10,
-      height: 10,
-      borderRadius: 5,
+      width: 14,
+      height: 14,
+      borderRadius: 7,
       backgroundColor: c.gold,
     },
     bullet: { marginTop: spacing.sm },

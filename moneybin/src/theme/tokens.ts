@@ -20,53 +20,66 @@ export const radii = {
   pill: 999,
 };
 
-export const MIN_TOUCH = 44;
+/**
+ * Smallest touch target (dp). Simple-UI rule: every tappable thing is at least 56 dp tall/wide so
+ * older hands hit it first time. Use BIG_TOUCH for the one main action on a screen.
+ */
+export const MIN_TOUCH = 56;
+export const BIG_TOUCH = 64;
 
 const serif = Platform.select({ ios: 'Georgia', default: 'PlayfairDisplay' });
 
-/** Typography scale. Display & amounts use serif; body uses the system sans. */
+/**
+ * Typography scale (Simple UI). Body text is 17 sp; nothing a user must read is below 15 sp.
+ * Display & amounts use serif; body uses the system sans. Never fix a height around text —
+ * use minHeight so text can grow with the phone's font size setting.
+ */
 export const type = {
   display: {
     fontFamily: serif,
     fontSize: 34,
-    lineHeight: 40,
+    lineHeight: 42,
     letterSpacing: 0.2,
   } as TextStyle,
   title: {
     fontFamily: serif,
-    fontSize: 26,
-    lineHeight: 32,
+    fontSize: 28,
+    lineHeight: 36,
     letterSpacing: 0.2,
   } as TextStyle,
-  heading: { fontFamily: serif, fontSize: 20, lineHeight: 26 } as TextStyle,
+  heading: { fontFamily: serif, fontSize: 22, lineHeight: 29 } as TextStyle,
   amountHero: {
     fontFamily: serif,
-    fontSize: 40,
-    lineHeight: 48,
+    fontSize: 42,
+    lineHeight: 52,
     fontVariant: ['tabular-nums'],
   } as TextStyle,
   amountLarge: {
     fontFamily: serif,
-    fontSize: 28,
-    lineHeight: 34,
+    fontSize: 30,
+    lineHeight: 38,
     fontVariant: ['tabular-nums'],
   } as TextStyle,
   amount: {
-    fontSize: 16,
-    lineHeight: 22,
+    fontSize: 18,
+    lineHeight: 24,
     fontWeight: '600',
     fontVariant: ['tabular-nums'],
   } as TextStyle,
-  body: { fontSize: 15, lineHeight: 21 } as TextStyle,
-  bodyStrong: { fontSize: 15, lineHeight: 21, fontWeight: '600' } as TextStyle,
-  small: { fontSize: 13, lineHeight: 18 } as TextStyle,
-  caption: { fontSize: 12, lineHeight: 16 } as TextStyle,
+  /** A plain one-line sentence that explains a screen or a number. */
+  lead: { fontSize: 18, lineHeight: 26 } as TextStyle,
+  body: { fontSize: 17, lineHeight: 25 } as TextStyle,
+  bodyStrong: { fontSize: 17, lineHeight: 25, fontWeight: '600' } as TextStyle,
+  /** Label inside a big action button / tile. */
+  button: { fontSize: 19, lineHeight: 26, fontWeight: '700' } as TextStyle,
+  small: { fontSize: 16, lineHeight: 22 } as TextStyle,
+  caption: { fontSize: 15, lineHeight: 21 } as TextStyle,
+  /** Section / field label. Sentence case (no ALL CAPS — harder to read). */
   label: {
-    fontSize: 11,
-    lineHeight: 14,
-    letterSpacing: 1.6,
+    fontSize: 15,
+    lineHeight: 20,
+    letterSpacing: 0.2,
     fontWeight: '600',
-    textTransform: 'uppercase',
   } as TextStyle,
   serif,
 };

@@ -337,7 +337,14 @@ describe('accuracy screens render in demo mode', () => {
       );
     });
     await flush();
-    expect(allText(tree!)).toContain('Record health');
+    // charts, dues and record checks sit behind "See more" on Home
+    await ReactTestRenderer.act(async () => {
+      tree!.root
+        .findAllByProps({ testID: 'home-see-more' })
+        .find(n => typeof n.props.onPress === 'function')!
+        .props.onPress();
+    });
+    expect(allText(tree!)).toMatch(/Records \d+\/100 complete/);
 
     let accountId = '';
     let personId = '';

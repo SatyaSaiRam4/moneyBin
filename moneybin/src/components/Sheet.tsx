@@ -110,9 +110,11 @@ export function Sheet({
                 onPress={onClose}
                 accessibilityRole="button"
                 accessibilityLabel={t('common.close')}
-                style={styles.close}
+                style={({ pressed }) => [styles.close, pressed && styles.pressed]}
+                testID="sheet-close"
               >
-                <Icon name="close" size={16} color={colors.textMuted} />
+                <Icon name="close" size={14} color={colors.text} />
+                <Text style={styles.closeText}>{t('common.close')}</Text>
               </Pressable>
             </View>
           ) : null}
@@ -175,14 +177,20 @@ const makeStyles = (c: Palette) =>
       paddingBottom: spacing.md,
     },
     title: { ...type.heading, color: c.text },
-    subtitle: { ...type.small, color: c.textMuted, marginTop: 2 },
+    subtitle: { ...type.body, color: c.textMuted, marginTop: 2 },
     close: {
-      width: MIN_TOUCH,
-      height: MIN_TOUCH,
+      flexDirection: 'row',
+      minHeight: MIN_TOUCH - 8,
+      paddingHorizontal: spacing.md,
+      marginLeft: spacing.sm,
+      borderRadius: radii.pill,
+      borderWidth: 1,
+      borderColor: c.borderStrong,
       alignItems: 'center',
       justifyContent: 'center',
-      marginRight: -spacing.md,
     },
+    closeText: { ...type.small, fontWeight: '600', color: c.text, marginLeft: spacing.xs },
+    pressed: { opacity: 0.7 },
     content: { paddingHorizontal: spacing.xxl, paddingBottom: spacing.lg },
     footer: { paddingHorizontal: spacing.xxl, paddingTop: spacing.sm },
   });

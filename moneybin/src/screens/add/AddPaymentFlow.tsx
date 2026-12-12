@@ -15,14 +15,19 @@ import type { Account, Direction, TxnKind, TxnStatus } from '../../api/types';
 import {
   AmountText,
   Avatar,
+  BigActionButton,
   Button,
   Card,
   Chip,
+  HowItWorks,
   Icon,
   InfoNote,
-  KeyValue,
   ListRow,
+  MoreOptions,
   SegmentedControl,
+  StepButtons,
+  StepHeader,
+  SuccessPanel,
   TextField,
 } from '../../components';
 import type { AddPaymentPrefill } from '../../navigation/routes';
@@ -77,23 +82,35 @@ type DraftAttachment =
       transcript: string | null;
     };
 
+/** One question per step (Simple UI rule 6). Direction / person are skipped when prefilled. */
 type Step =
   | 'amount'
   | 'direction'
-  | 'account'
   | 'person'
   | 'purpose'
-  | 'status'
+  | 'when'
+  | 'account'
   | 'confirm';
 const ALL_STEPS: Step[] = [
   'amount',
   'direction',
-  'account',
   'person',
   'purpose',
-  'status',
+  'when',
+  'account',
   'confirm',
 ];
+
+const PURPOSE_GLYPH: Record<string, string> = {
+  Food: '🍽️',
+  Petrol: '⛽',
+  Rent: '🏠',
+  Loan: '🤝',
+  Repayment: '↩️',
+  Gift: '🎁',
+  Shopping: '🛍️',
+  Other: '✏️',
+};
 
 export const PURPOSES = [
   'Food',
@@ -163,6 +180,8 @@ export function AddPaymentFlow({
   prefill: AddPaymentPrefill | null;
   onClose: () => void;
 }) {
+  // bumping the key starts a fresh, empty flow ("Add another payment")
+  const [run, setRun] = useState(0);
   return (
     <Modal
       visible={!!prefill}
@@ -171,7 +190,14 @@ export function AddPaymentFlow({
       statusBarTranslucent
     >
       <SafeAreaProvider>
-        {prefill ? <Flow prefill={prefill} onClose={onClose} /> : null}
+        {prefill ? (
+          <Flow
+            key={run}
+            prefill={prefill}
+            onClose={onClose}
+            onAgain={() => setRun(r => r + 1)}
+          />
+        ) : null}
       </SafeAreaProvider>
     </Modal>
   );
@@ -180,9 +206,11 @@ export function AddPaymentFlow({
 function Flow({
   prefill,
   onClose,
+  onAgain,
 }: {
   prefill: AddPaymentPrefill;
   onClose: () => void;
+  onAgain: () => void;
 }) {
   const styles = useStyles(makeStyles);
   const { colors } = useTheme();
@@ -225,6 +253,7 @@ function Flow({
   const [dayOffset, setDayOffset] = useState(0);
   const [personSheet, setPersonSheet] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState<{ offline: boolean } | null>(null);
   const api = useApi();
   const { show } = useToast();
   const [drafts, setDrafts] = useState<DraftAttachment[]>([]);
@@ -323,16 +352,12 @@ function Flow({
           category_id: categoryId,
           app_source: account?.type === 'cash' ? 'cash' : null,
         }),
-      {
-        success: t(direction === 'out' ? 'add.savedOut' : 'add.savedIn', {
-          amount: formatPaise(paise),
-        }),
-      },
     );
     setSaving(false);
     if (r) {
       savedRef.current = true;
-      onClose();
+      // plain confirmation screen instead of closing straight away
+      setSaved({ offline: !!r.pending_sync });
       if (drafts.length) {
         uploadDrafts(r.id);
       }
@@ -380,16 +405,81 @@ function Flow({
     }
   };
 
+  const goTo = (s: Step) => {
+    const i = steps.indexOf(s);
+    if (i >= 0) {
+      setStepIdx(i);
+    }
+  };
+  const personName = person?.display_name ?? null;
+  const purposeLabel = (p: Purpose) =>
+    p === 'Loan' || p === 'Repayment'
+      ? t(`add.purpose.${p}.${direction}`)
+      : t(`add.purpose.${p}`);
+
   const titles: Record<Step, string> = {
     amount: t('add.title.amount'),
     direction: t('add.title.direction'),
-    account: t('add.title.account'),
+    account: t(
+      direction === 'out' ? 'add.title.accountOut' : 'add.title.accountIn',
+    ),
     person: t(
       direction === 'out' ? 'add.title.personOut' : 'add.title.personIn',
     ),
     purpose: t('add.title.purpose'),
-    status: t('add.title.status'),
+    when: t('add.title.when'),
     confirm: t('add.title.confirm'),
+  };
+  const hints: Record<Step, string> = {
+    amount: t('add.hint.amount'),
+    direction: t('add.hint.direction'),
+    account: t('add.hint.account'),
+    person: t('add.hint.person'),
+    purpose: t('add.hint.purpose'),
+    when: t('add.hint.when'),
+    confirm: t('add.hint.confirm'),
+  };
+
+  /** "You paid ₹250 to Ramesh" — the whole payment in one sentence. */
+  const sentence = (() => {
+    const amount = formatPaise(paise);
+    if (direction === 'out') {
+      return personName
+        ? t('add.sentence.outTo', { amount, name: personName })
+        : t('add.sentence.out', { amount });
+    }
+    return personName
+      ? t('add.sentence.inFrom', { amount, name: personName })
+      : t('add.sentence.in', { amount });
+  })();
+
+  // Next button for each step
+  const next_: Record<
+    Step,
+    { label?: string; glyph?: string; disabled?: boolean; testID?: string }
+  > = {
+    amount: { disabled: paise <= 0, testID: 'amount-continue' },
+    direction: {},
+    person: { disabled: !person },
+    purpose: {},
+    when: {},
+    account: {},
+    confirm: {
+      label: t('add.save'),
+      glyph: '✓',
+      testID: 'save-payment',
+    },
+  };
+
+  const guide = {
+    key: 'add',
+    autoOpen: true,
+    title: t('add.guide.title'),
+    steps: [
+      { glyph: '🔢', text: t('add.guide.1') },
+      { glyph: '👤', text: t('add.guide.2') },
+      { glyph: '✅', text: t('add.guide.3') },
+    ],
   };
 
   return (
@@ -403,500 +493,562 @@ function Flow({
       ]}
     >
       <View style={styles.top}>
-        <Pressable
-          onPress={back}
-          accessibilityRole="button"
-          accessibilityLabel={
-            stepIdx === 0 ? t('common.close') : t('common.back')
-          }
-          style={styles.iconBtn}
-        >
-          <Icon
-            name={stepIdx === 0 ? 'close' : 'chevronLeft'}
-            size={18}
-            color={colors.text}
-          />
-        </Pressable>
-        <View
-          style={styles.dots}
-          accessibilityLabel={t('onb.step', {
-            n: stepIdx + 1,
-            total: steps.length,
-          })}
-        >
-          {steps.map((s, i) => (
-            <View
-              key={s}
-              style={[
-                styles.dot,
-                i <= stepIdx && { backgroundColor: colors.gold },
-                i === stepIdx && styles.dotActive,
-              ]}
-            />
-          ))}
+        <View style={styles.flex}>
+          {saved ? null : <HowItWorks guide={guide} />}
         </View>
         <Pressable
           onPress={onClose}
           accessibilityRole="button"
-          accessibilityLabel={t('common.cancel')}
-          style={styles.iconBtn}
+          accessibilityLabel={saved ? t('common.close') : t('add.cancelA11y')}
+          style={({ pressed }) => [styles.closeBtn, pressed && styles.pressed]}
+          testID="add-close"
         >
-          <Text style={[type.small, { color: colors.textMuted }]}>
-            {t('common.cancel')}
+          <Icon name="close" size={14} color={colors.text} />
+          <Text style={styles.closeText}>
+            {saved ? t('common.close') : t('common.cancel')}
           </Text>
         </Pressable>
       </View>
-      <Text style={styles.title} accessibilityRole="header">
-        {titles[step]}
-      </Text>
 
-      {step === 'amount' ? (
-        <View style={styles.flex}>
-          <View style={styles.amountBox}>
-            <Text
-              style={styles.amountBig}
-              accessibilityLabel={t('add.amountA11y', {
-                amount: formatPaise(paise),
-              })}
-              adjustsFontSizeToFit
-              numberOfLines={1}
-            >
-              ₹
-              {digits
-                ? formatPaise(paise, {
-                    symbol: false,
-                    decimals: digits.includes('.') ? 'always' : 'never',
-                  })
-                : '0'}
-            </Text>
-            {prefill.person_name ? (
-              <Text style={[type.small, { color: colors.textMuted }]}>
-                {t(prefill.direction === 'in' ? 'add.fromName' : 'add.toName', {
-                  name: prefill.person_name,
-                })}
-              </Text>
+      {saved ? (
+        <ScrollView contentContainerStyle={styles.grow}>
+          <SuccessPanel
+            title={t('add.saved.title')}
+            sentence={`${sentence}${
+              dayOffset === 0 ? '' : ` · ${formatDayKey(dayKey, true)}`
+            }`}
+          >
+            {saved.offline ? (
+              <InfoNote tone="warning" text={t('add.saved.offline')} />
             ) : null}
-          </View>
-          <View style={styles.keypad}>
-            {['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '⌫'].map(
-              k => (
-                <Pressable
-                  key={k}
-                  onPress={() => press(k)}
-                  accessibilityRole="button"
-                  accessibilityLabel={
-                    k === '⌫'
-                      ? t('common.delete')
-                      : k === '.'
-                      ? t('add.decimal')
-                      : k
-                  }
-                  style={({ pressed }) => [
-                    styles.key,
-                    pressed && styles.keyPressed,
-                  ]}
-                >
-                  <Text style={styles.keyText}>{k}</Text>
-                </Pressable>
-              ),
-            )}
-          </View>
-          <Button
-            label={t('common.continue')}
-            onPress={next}
-            disabled={paise <= 0}
-            testID="amount-continue"
-          />
-        </View>
-      ) : null}
+            {drafts.length ? (
+              <InfoNote text={t('media.uploadAfterSave')} />
+            ) : null}
+            <BigActionButton
+              label={t('common.done')}
+              glyph="👍"
+              onPress={onClose}
+              testID="add-done"
+            />
+            <BigActionButton
+              label={t('add.saved.another')}
+              glyph="＋"
+              variant="secondary"
+              onPress={onAgain}
+              style={styles.mtS}
+              testID="add-another"
+            />
+          </SuccessPanel>
+        </ScrollView>
+      ) : (
+        <>
+          <ScrollView
+            style={styles.flex}
+            contentContainerStyle={styles.grow}
+            keyboardShouldPersistTaps="handled"
+          >
+            <StepHeader
+              step={stepIdx + 1}
+              total={steps.length}
+              title={titles[step]}
+              subtitle={hints[step]}
+            />
 
-      {step === 'direction' ? (
-        <View style={styles.flex}>
-          {(['out', 'in'] as Direction[]).map(d => (
-            <Card
-              key={d}
-              variant={direction === d ? 'gold' : 'default'}
-              style={styles.dirCard}
-              onPress={() => {
-                setDirection(d);
-                next();
-              }}
-              accessibilityLabel={
-                d === 'out' ? t('add.sentA11y') : t('add.receivedA11y')
-              }
-            >
-              <View
-                style={[
-                  styles.dirIcon,
-                  {
-                    backgroundColor:
-                      d === 'out' ? colors.moneyOutBg : colors.moneyInBg,
-                  },
-                ]}
-              >
-                <Icon
-                  name={d === 'out' ? 'arrowUp' : 'arrowDown'}
-                  size={22}
-                  color={d === 'out' ? colors.moneyOut : colors.moneyIn}
+            {step === 'amount' ? (
+              <View style={styles.flex}>
+                <View style={styles.amountBox}>
+                  <Text
+                    style={styles.amountBig}
+                    accessibilityLabel={t('add.amountA11y', {
+                      amount: formatPaise(paise),
+                    })}
+                    accessibilityLiveRegion="polite"
+                    adjustsFontSizeToFit
+                    numberOfLines={1}
+                  >
+                    ₹
+                    {digits
+                      ? formatPaise(paise, {
+                          symbol: false,
+                          decimals: digits.includes('.') ? 'always' : 'never',
+                        })
+                      : '0'}
+                  </Text>
+                  {prefill.person_name ? (
+                    <Text style={[type.body, { color: colors.textMuted }]}>
+                      {t(
+                        prefill.direction === 'in'
+                          ? 'add.fromName'
+                          : 'add.toName',
+                        { name: prefill.person_name },
+                      )}
+                    </Text>
+                  ) : null}
+                </View>
+                <View style={styles.keypad}>
+                  {[
+                    '1',
+                    '2',
+                    '3',
+                    '4',
+                    '5',
+                    '6',
+                    '7',
+                    '8',
+                    '9',
+                    '.',
+                    '0',
+                    '⌫',
+                  ].map(k => (
+                    <Pressable
+                      key={k}
+                      onPress={() => press(k)}
+                      accessibilityRole="button"
+                      accessibilityLabel={
+                        k === '⌫'
+                          ? t('add.erase')
+                          : k === '.'
+                          ? t('add.decimal')
+                          : k
+                      }
+                      style={({ pressed }) => [
+                        styles.key,
+                        pressed && styles.keyPressed,
+                      ]}
+                    >
+                      <View style={styles.keyFace}>
+                        <Text style={styles.keyText}>{k}</Text>
+                      </View>
+                    </Pressable>
+                  ))}
+                </View>
+              </View>
+            ) : null}
+
+            {step === 'direction' ? (
+              <View>
+                {(['out', 'in'] as Direction[]).map(d => (
+                  <Card
+                    key={d}
+                    variant={direction === d ? 'gold' : 'default'}
+                    style={styles.dirCard}
+                    onPress={() => {
+                      setDirection(d);
+                      next();
+                    }}
+                    accessibilityLabel={
+                      d === 'out' ? t('add.sentA11y') : t('add.receivedA11y')
+                    }
+                  >
+                    <View
+                      style={[
+                        styles.dirIcon,
+                        {
+                          backgroundColor:
+                            d === 'out' ? colors.moneyOutBg : colors.moneyInBg,
+                        },
+                      ]}
+                    >
+                      <Icon
+                        name={d === 'out' ? 'arrowUp' : 'arrowDown'}
+                        size={24}
+                        color={d === 'out' ? colors.moneyOut : colors.moneyIn}
+                      />
+                    </View>
+                    <View style={styles.flex}>
+                      <Text style={[type.heading, { color: colors.text }]}>
+                        {d === 'out' ? t('add.sent') : t('add.received')}
+                      </Text>
+                      <Text style={[type.body, { color: colors.textMuted }]}>
+                        {d === 'out' ? t('add.sentSub') : t('add.receivedSub')}
+                      </Text>
+                    </View>
+                    {direction === d ? (
+                      <Icon name="check" size={18} color={colors.gold} />
+                    ) : null}
+                  </Card>
+                ))}
+              </View>
+            ) : null}
+
+            {step === 'person' ? (
+              <View>
+                {person ? (
+                  <Card variant="gold" style={styles.personCard}>
+                    <Avatar name={person.display_name} size={52} />
+                    <View style={[styles.flex, styles.ml]}>
+                      <Text style={[type.heading, { color: colors.text }]}>
+                        {person.display_name}
+                      </Text>
+                      <Text style={[type.body, { color: colors.textMuted }]}>
+                        {person.id
+                          ? t('add.existingPerson')
+                          : t('add.newPerson')}
+                      </Text>
+                    </View>
+                  </Card>
+                ) : null}
+                <BigActionButton
+                  label={person ? t('add.chooseElse') : t('add.searchPerson')}
+                  icon="search"
+                  variant={person ? 'secondary' : 'primary'}
+                  onPress={() => setPersonSheet(true)}
+                  testID="add-person-search"
+                />
+                <BigActionButton
+                  label={t('add.noPerson')}
+                  glyph="🏪"
+                  variant="secondary"
+                  onPress={() => {
+                    setPerson(null);
+                    next();
+                  }}
+                  style={styles.mtS}
+                  testID="add-person-none"
+                />
+                <PersonPickerSheet
+                  visible={personSheet}
+                  onClose={() => setPersonSheet(false)}
+                  onPick={p => {
+                    setPerson(p);
+                    setPersonSheet(false);
+                  }}
                 />
               </View>
-              <View style={styles.flex}>
-                <Text style={[type.heading, { color: colors.text }]}>
-                  {d === 'out' ? t('add.sent') : t('add.received')}
-                </Text>
-                <Text style={[type.small, { color: colors.textMuted }]}>
-                  {d === 'out' ? t('add.sentSub') : t('add.receivedSub')}
-                </Text>
-              </View>
-            </Card>
-          ))}
-        </View>
-      ) : null}
+            ) : null}
 
-      {step === 'account' ? (
-        <ScrollView style={styles.flex}>
-          {(accounts.data ?? []).map(a => (
-            <ListRow
-              key={a.id}
-              title={a.label}
-              subtitle={[t(`add.acct.${a.type}`), a.masked_number]
-                .filter(Boolean)
-                .join(' · ')}
-              right={
-                account?.id === a.id ? (
-                  <Icon name="check" size={16} color={colors.gold} />
-                ) : undefined
-              }
-              onPress={() => {
-                setAccount(a);
-                next();
-              }}
-            />
-          ))}
-          {accounts.error ? (
-            <InfoNote tone="warning" text={t('add.accountsError')} />
-          ) : null}
-          <Button
-            label={t('add.skipNotSure')}
-            variant="ghost"
-            onPress={() => {
-              setAccount(null);
-              next();
-            }}
-            style={styles.mt}
-          />
-        </ScrollView>
-      ) : null}
-
-      {step === 'person' ? (
-        <View style={styles.flex}>
-          {person ? (
-            <Card variant="gold" style={styles.personCard}>
-              <Avatar name={person.display_name} size={52} />
-              <View style={[styles.flex, styles.ml]}>
-                <Text style={[type.heading, { color: colors.text }]}>
-                  {person.display_name}
-                </Text>
-                <Text style={[type.small, { color: colors.textMuted }]}>
-                  {person.id ? t('add.existingPerson') : t('add.newPerson')}
-                </Text>
-              </View>
-            </Card>
-          ) : null}
-          <Button
-            label={person ? t('add.chooseElse') : t('add.searchPerson')}
-            variant="outline"
-            icon="search"
-            onPress={() => setPersonSheet(true)}
-          />
-          <Button
-            label={t('add.noPerson')}
-            variant="ghost"
-            onPress={() => {
-              setPerson(null);
-              next();
-            }}
-            style={styles.mt}
-          />
-          <View style={styles.flex} />
-          <Button
-            label={t('common.continue')}
-            onPress={next}
-            disabled={!person}
-          />
-          <PersonPickerSheet
-            visible={personSheet}
-            onClose={() => setPersonSheet(false)}
-            onPick={p => {
-              setPerson(p);
-              setPersonSheet(false);
-            }}
-          />
-        </View>
-      ) : null}
-
-      {step === 'purpose' ? (
-        <ScrollView style={styles.flex} keyboardShouldPersistTaps="handled">
-          <View style={styles.chipWrap}>
-            {PURPOSES.map(p => (
-              <Chip
-                key={p}
-                label={t(`add.purpose.${p}`)}
-                selected={purpose === p}
-                onPress={() => setPurpose(purpose === p ? null : p)}
-              />
-            ))}
-          </View>
-          {purpose ? (
-            <InfoNote
-              tone={
-                purpose === 'Loan' || purpose === 'Repayment' ? 'gold' : 'muted'
-              }
-              text={
-                purpose === 'Loan'
-                  ? direction === 'out'
-                    ? t(
-                        person
-                          ? 'add.loanGivenNote'
-                          : 'add.loanGivenNoteNoName',
-                        {
-                          kind: t('add.kind.loan_given'),
-                          name: person?.display_name ?? '',
-                        },
-                      )
-                    : t(
-                        person
-                          ? 'add.loanTakenNote'
-                          : 'add.loanTakenNoteNoName',
-                        {
-                          kind: t('add.kind.loan_taken'),
-                          name: person?.display_name ?? '',
-                        },
-                      )
-                  : purpose === 'Repayment'
-                  ? t('add.repaymentNote')
-                  : purpose === 'Gift'
-                  ? t('add.giftNote')
-                  : t('add.recordedAs', {
-                      kind: `${t(`add.kind.${mapping.kind}`)}${
-                        mapping.category ? ` · ${mapping.category}` : ''
-                      }`,
-                    })
-              }
-            />
-          ) : null}
-          <TextField
-            label={t('add.noteLabel')}
-            value={note}
-            onChangeText={setNote}
-            placeholder={t('add.notePh')}
-            multiline
-          />
-          <View style={styles.mediaRow}>
-            <Button
-              label={t('media.receipt.add')}
-              variant="outline"
-              size="sm"
-              icon="plus"
-              disabled={reading}
-              loading={reading}
-              onPress={() => setMediaSheet('receipt')}
-              style={styles.flex}
-              testID="add-flow-receipt"
-            />
-            <View style={styles.mediaGap} />
-            <Button
-              label={t('media.voice.add')}
-              variant="outline"
-              size="sm"
-              onPress={() => setMediaSheet('voice')}
-              style={styles.flex}
-              testID="add-flow-voice"
-            />
-          </View>
-          {drafts.length ? (
-            <View style={styles.draftWrap}>
-              {drafts.map(d =>
-                d.kind === 'receipt' ? (
-                  <View key={d.key} style={styles.draftItem}>
-                    <ReceiptThumb
-                      localUri={d.uri}
-                      label={t('media.receipt.pendingA11y')}
-                    />
-                    <Button
-                      label={t('media.remove')}
-                      variant="ghost"
-                      size="sm"
-                      onPress={() => removeDraft(d.key)}
-                    />
-                  </View>
-                ) : (
-                  <View key={d.key} style={styles.draftItem}>
+            {step === 'purpose' ? (
+              <View>
+                <View style={styles.chipWrap}>
+                  {PURPOSES.map(p => (
                     <Chip
-                      label={`▶ ${formatDuration(d.durationMs)}`}
-                      accessibilityLabel={t('media.voice.draftA11y', {
-                        time: formatDuration(d.durationMs),
-                      })}
+                      key={p}
+                      label={`${PURPOSE_GLYPH[p]}  ${purposeLabel(p)}`}
+                      accessibilityLabel={purposeLabel(p)}
+                      selected={purpose === p}
+                      onPress={() => setPurpose(purpose === p ? null : p)}
                     />
-                    <Button
-                      label={t('media.remove')}
-                      variant="ghost"
-                      size="sm"
-                      onPress={() => removeDraft(d.key)}
+                  ))}
+                </View>
+                {purpose ? (
+                  <InfoNote
+                    tone={
+                      purpose === 'Loan' || purpose === 'Repayment'
+                        ? 'gold'
+                        : 'muted'
+                    }
+                    text={
+                      purpose === 'Loan'
+                        ? direction === 'out'
+                          ? t(
+                              person
+                                ? 'add.loanGivenNote'
+                                : 'add.loanGivenNoteNoName',
+                              {
+                                kind: t('add.kind.loan_given'),
+                                name: person?.display_name ?? '',
+                              },
+                            )
+                          : t(
+                              person
+                                ? 'add.loanTakenNote'
+                                : 'add.loanTakenNoteNoName',
+                              {
+                                kind: t('add.kind.loan_taken'),
+                                name: person?.display_name ?? '',
+                              },
+                            )
+                        : purpose === 'Repayment'
+                        ? t('add.repaymentNote')
+                        : purpose === 'Gift'
+                        ? t('add.giftNote')
+                        : t('add.recordedAs', {
+                            kind: `${t(`add.kind.${mapping.kind}`)}${
+                              mapping.category ? ` · ${mapping.category}` : ''
+                            }`,
+                          })
+                    }
+                  />
+                ) : null}
+                <TextField
+                  label={t('add.noteLabel')}
+                  value={note}
+                  onChangeText={setNote}
+                  placeholder={t('add.notePh')}
+                  multiline
+                  testID="add-note"
+                />
+                <MoreOptions
+                  label={t('add.more.media')}
+                  initiallyOpen={drafts.length > 0}
+                  testID="add-more-media"
+                >
+                  <BigActionButton
+                    label={t('media.receipt.add')}
+                    glyph="📷"
+                    variant="secondary"
+                    disabled={reading}
+                    loading={reading}
+                    onPress={() => setMediaSheet('receipt')}
+                    testID="add-flow-receipt"
+                  />
+                  <BigActionButton
+                    label={t('media.voice.add')}
+                    glyph="🎤"
+                    variant="secondary"
+                    onPress={() => setMediaSheet('voice')}
+                    style={styles.mtS}
+                    testID="add-flow-voice"
+                  />
+                  {drafts.length ? (
+                    <View style={styles.draftWrap}>
+                      {drafts.map(d =>
+                        d.kind === 'receipt' ? (
+                          <View key={d.key} style={styles.draftItem}>
+                            <ReceiptThumb
+                              localUri={d.uri}
+                              label={t('media.receipt.pendingA11y')}
+                            />
+                            <Button
+                              label={t('media.remove')}
+                              variant="ghost"
+                              size="sm"
+                              onPress={() => removeDraft(d.key)}
+                            />
+                          </View>
+                        ) : (
+                          <View key={d.key} style={styles.draftItem}>
+                            <Chip
+                              label={`▶ ${formatDuration(d.durationMs)}`}
+                              accessibilityLabel={t('media.voice.draftA11y', {
+                                time: formatDuration(d.durationMs),
+                              })}
+                            />
+                            <Button
+                              label={t('media.remove')}
+                              variant="ghost"
+                              size="sm"
+                              onPress={() => removeDraft(d.key)}
+                            />
+                          </View>
+                        ),
+                      )}
+                      <Text style={[type.caption, { color: colors.textMuted }]}>
+                        {t('media.uploadAfterSave')}
+                      </Text>
+                    </View>
+                  ) : null}
+                </MoreOptions>
+                <AddReceiptSheet
+                  visible={mediaSheet === 'receipt'}
+                  onClose={() => setMediaSheet(null)}
+                  onPicked={async img => {
+                    setReading(true);
+                    const ocr = await readReceipt(img.uri, {
+                      demo: api.mode === 'demo',
+                      lang: prefs.language,
+                    });
+                    setReading(false);
+                    setDrafts(ds => [
+                      ...ds,
+                      {
+                        key: `r${Date.now()}`,
+                        kind: 'receipt',
+                        uri: img.uri,
+                        size: img.size,
+                        ocr,
+                      },
+                    ]);
+                    if (ocr?.total_paise && ocr.total_paise !== paise) {
+                      show({
+                        message: t('media.ocr.addFlowDiffers', {
+                          amount: prefs.privacyMode
+                            ? '₹ ••••'
+                            : formatPaise(ocr.total_paise),
+                        }),
+                        tone: 'error',
+                      });
+                    }
+                  }}
+                />
+                <VoiceRecorderSheet
+                  visible={mediaSheet === 'voice'}
+                  onClose={() => setMediaSheet(null)}
+                  noteEmpty={!note.trim()}
+                  onSave={d => {
+                    setMediaSheet(null);
+                    setDrafts(ds => [
+                      ...ds,
+                      {
+                        key: `v${Date.now()}`,
+                        kind: 'voice',
+                        uri: d.uri,
+                        size: d.size,
+                        durationMs: d.durationMs,
+                        transcript: d.transcript,
+                      },
+                    ]);
+                    if (d.useAsNote && d.transcript) {
+                      setNote(d.transcript);
+                    }
+                  }}
+                />
+              </View>
+            ) : null}
+
+            {step === 'when' ? (
+              <View>
+                <View style={styles.chipWrap}>
+                  {[0, 1, 2, 3].map(o => (
+                    <Chip
+                      key={o}
+                      label={
+                        o === 0
+                          ? t('add.today')
+                          : o === 1
+                          ? t('add.yesterday')
+                          : formatDayKey(addDaysToKey(today, -o))
+                      }
+                      selected={dayOffset === o}
+                      onPress={() => setDayOffset(o)}
                     />
-                  </View>
-                ),
-              )}
-              <Text style={[type.caption, { color: colors.textFaint }]}>
-                {t('media.uploadAfterSave')}
-              </Text>
-            </View>
-          ) : null}
-          <Button label={t('common.continue')} onPress={next} />
-          <AddReceiptSheet
-            visible={mediaSheet === 'receipt'}
-            onClose={() => setMediaSheet(null)}
-            onPicked={async img => {
-              setReading(true);
-              const ocr = await readReceipt(img.uri, {
-                demo: api.mode === 'demo',
-                lang: prefs.language,
-              });
-              setReading(false);
-              setDrafts(ds => [
-                ...ds,
-                {
-                  key: `r${Date.now()}`,
-                  kind: 'receipt',
-                  uri: img.uri,
-                  size: img.size,
-                  ocr,
-                },
-              ]);
-              if (ocr?.total_paise && ocr.total_paise !== paise) {
-                show({
-                  message: t('media.ocr.addFlowDiffers', {
-                    amount: prefs.privacyMode
-                      ? '₹ ••••'
-                      : formatPaise(ocr.total_paise),
-                  }),
-                  tone: 'error',
-                });
-              }
-            }}
-          />
-          <VoiceRecorderSheet
-            visible={mediaSheet === 'voice'}
-            onClose={() => setMediaSheet(null)}
-            noteEmpty={!note.trim()}
-            onSave={d => {
-              setMediaSheet(null);
-              setDrafts(ds => [
-                ...ds,
-                {
-                  key: `v${Date.now()}`,
-                  kind: 'voice',
-                  uri: d.uri,
-                  size: d.size,
-                  durationMs: d.durationMs,
-                  transcript: d.transcript,
-                },
-              ]);
-              if (d.useAsNote && d.transcript) {
-                setNote(d.transcript);
-              }
-            }}
-          />
-        </ScrollView>
-      ) : null}
+                  ))}
+                </View>
+                <MoreOptions
+                  label={t('add.more.pending')}
+                  initiallyOpen={status === 'pending'}
+                  testID="add-more-pending"
+                >
+                  <SegmentedControl
+                    options={[
+                      { value: 'success', label: `✓ ${t('add.completed')}` },
+                      { value: 'pending', label: `◷ ${t('add.pending')}` },
+                    ]}
+                    value={status === 'pending' ? 'pending' : 'success'}
+                    onChange={v => setStatus(v as TxnStatus)}
+                    accessibilityLabel={t('add.statusA11y')}
+                  />
+                  <Text
+                    style={[type.body, styles.help, { color: colors.textMuted }]}
+                  >
+                    {t('add.pendingNote')}
+                  </Text>
+                </MoreOptions>
+              </View>
+            ) : null}
 
-      {step === 'status' ? (
-        <View style={styles.flex}>
-          <SegmentedControl
-            options={[
-              { value: 'success', label: `✓ ${t('add.completed')}` },
-              { value: 'pending', label: `◷ ${t('add.pending')}` },
-            ]}
-            value={status === 'pending' ? 'pending' : 'success'}
-            onChange={v => setStatus(v as TxnStatus)}
-            accessibilityLabel={t('add.statusA11y')}
-          />
-          <Text style={[type.small, styles.help, { color: colors.textMuted }]}>
-            {t('add.pendingNote')}
-          </Text>
-          <Text style={[type.label, styles.mtL, { color: colors.textMuted }]}>
-            {t('add.when')}
-          </Text>
-          <View style={styles.chipWrap}>
-            {[0, 1, 2, 3].map(o => (
-              <Chip
-                key={o}
-                label={
-                  o === 0
-                    ? t('add.today')
-                    : o === 1
-                    ? t('add.yesterday')
-                    : formatDayKey(addDaysToKey(today, -o))
-                }
-                selected={dayOffset === o}
-                onPress={() => setDayOffset(o)}
-              />
-            ))}
-          </View>
-          <View style={styles.flex} />
-          <Button label={t('add.review')} onPress={next} />
-        </View>
-      ) : null}
+            {step === 'account' ? (
+              <View>
+                {(accounts.data ?? []).map(a => (
+                  <ListRow
+                    key={a.id}
+                    title={a.label}
+                    subtitle={[t(`add.acct.${a.type}`), a.masked_number]
+                      .filter(Boolean)
+                      .join(' · ')}
+                    right={
+                      account?.id === a.id ? (
+                        <Icon name="check" size={18} color={colors.gold} />
+                      ) : undefined
+                    }
+                    accessibilityLabel={`${a.label}${
+                      account?.id === a.id ? `, ${t('onb.selected')}` : ''
+                    }`}
+                    onPress={() => {
+                      setAccount(a);
+                      next();
+                    }}
+                  />
+                ))}
+                {accounts.error ? (
+                  <InfoNote tone="warning" text={t('add.accountsError')} />
+                ) : null}
+                <BigActionButton
+                  label={t('add.skipNotSure')}
+                  glyph="🤷"
+                  variant="secondary"
+                  onPress={() => {
+                    setAccount(null);
+                    next();
+                  }}
+                  style={styles.mtL}
+                  testID="add-account-skip"
+                />
+              </View>
+            ) : null}
 
-      {step === 'confirm' ? (
-        <ScrollView style={styles.flex}>
-          <Card variant="gold" style={styles.confirmHero}>
-            <AmountText
-              paise={paise}
-              direction={direction}
-              size="hero"
-              alwaysVisible
-            />
-            <Text style={[type.small, { color: colors.textMuted }]}>
-              {person
-                ? t(direction === 'out' ? 'add.sentTo' : 'add.receivedFrom', {
-                    name: person.display_name,
-                  })
-                : direction === 'out'
-                ? t('add.sent')
-                : t('add.received')}
-            </Text>
-          </Card>
-          <KeyValue
-            label={t('add.kv.kind')}
-            value={t(`add.kind.${mapping.kind}`)}
+            {step === 'confirm' ? (
+              <View>
+                <Card variant="gold" style={styles.confirmHero}>
+                  <AmountText
+                    paise={paise}
+                    direction={direction}
+                    size="hero"
+                    alwaysVisible
+                  />
+                  <Text style={[type.lead, styles.center, { color: colors.text }]}>
+                    {sentence}
+                  </Text>
+                </Card>
+                <Text style={[type.body, styles.tapToChange, { color: colors.textMuted }]}>
+                  {t('add.tapToChange')}
+                </Text>
+                <Card padded={false} style={styles.listCard}>
+                  <ListRow
+                    title={
+                      purpose
+                        ? `${PURPOSE_GLYPH[purpose]}  ${purposeLabel(purpose)}`
+                        : t(`add.kind.${mapping.kind}`)
+                    }
+                    subtitle={`${t('add.kv.purpose')} · ${t(
+                      `add.kind.${mapping.kind}`,
+                    )}${mapping.category ? ` · ${mapping.category}` : ''}`}
+                    chevron
+                    onPress={() => goTo('purpose')}
+                  />
+                  <ListRow
+                    title={note.trim() || t('add.notSet')}
+                    subtitle={t('add.kv.note')}
+                    chevron
+                    onPress={() => goTo('purpose')}
+                  />
+                  <ListRow
+                    title={formatDayKey(dayKey, true)}
+                    subtitle={`${t('add.kv.date')} · ${
+                      status === 'success'
+                        ? t('add.completed')
+                        : t('add.pending')
+                    }`}
+                    chevron
+                    onPress={() => goTo('when')}
+                  />
+                  <ListRow
+                    title={account?.label ?? t('add.notSet')}
+                    subtitle={t(
+                      direction === 'out'
+                        ? 'add.kv.accountOut'
+                        : 'add.kv.accountIn',
+                    )}
+                    chevron
+                    onPress={() => goTo('account')}
+                    divider={false}
+                  />
+                </Card>
+              </View>
+            ) : null}
+          </ScrollView>
+
+          <StepButtons
+            onBack={stepIdx > 0 ? back : undefined}
+            onNext={step === 'confirm' ? save : next}
+            nextLabel={next_[step].label}
+            nextGlyph={next_[step].glyph}
+            nextDisabled={next_[step].disabled}
+            nextLoading={step === 'confirm' && saving}
+            nextTestID={next_[step].testID}
           />
-          <KeyValue
-            label={t('add.kv.category')}
-            value={mapping.category ?? '—'}
-          />
-          <KeyValue label={t('add.kv.note')} value={note.trim() || '—'} />
-          <KeyValue
-            label={t('add.kv.account')}
-            value={account?.label ?? t('add.notSet')}
-          />
-          <KeyValue
-            label={t('add.kv.status')}
-            value={status === 'success' ? t('add.completed') : t('add.pending')}
-          />
-          <KeyValue
-            label={t('add.kv.date')}
-            value={formatDayKey(dayKey, true)}
-          />
-          <Button
-            label={t('add.save')}
-            onPress={save}
-            loading={saving}
-            style={styles.mtL}
-            testID="save-payment"
-          />
-        </ScrollView>
-      ) : null}
+        </>
+      )}
     </View>
   );
 }
@@ -905,9 +1057,9 @@ const makeStyles = (c: Palette) =>
   StyleSheet.create({
     root: { flex: 1, backgroundColor: c.bg, paddingHorizontal: spacing.xl },
     flex: { flex: 1 },
-    mediaRow: { flexDirection: 'row', marginBottom: spacing.md },
-    mediaGap: { width: spacing.sm },
-    draftWrap: { marginBottom: spacing.md },
+    grow: { flexGrow: 1 },
+    center: { textAlign: 'center', marginTop: spacing.sm },
+    draftWrap: { marginTop: spacing.md },
     draftItem: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -917,29 +1069,35 @@ const makeStyles = (c: Palette) =>
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
+      marginBottom: spacing.md,
+      minHeight: MIN_TOUCH,
     },
-    iconBtn: {
-      minWidth: MIN_TOUCH,
-      height: MIN_TOUCH,
+    closeBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      minHeight: MIN_TOUCH - 8,
+      paddingHorizontal: spacing.lg,
+      borderRadius: radii.pill,
+      borderWidth: 1,
+      borderColor: c.borderStrong,
+      marginTop: spacing.sm,
+    },
+    closeText: {
+      ...type.bodyStrong,
+      color: c.text,
+      marginLeft: spacing.xs,
+    },
+    pressed: { opacity: 0.7 },
+    amountBox: {
       alignItems: 'center',
       justifyContent: 'center',
+      paddingVertical: spacing.lg,
+      borderRadius: radii.lg,
+      borderWidth: 1,
+      borderColor: c.hairlineGold,
+      backgroundColor: c.surface,
+      marginBottom: spacing.lg,
     },
-    dots: { flexDirection: 'row', alignItems: 'center' },
-    dot: {
-      width: 6,
-      height: 6,
-      borderRadius: 3,
-      backgroundColor: c.surface3,
-      marginHorizontal: 3,
-    },
-    dotActive: { width: 18 },
-    title: {
-      ...type.title,
-      color: c.text,
-      marginTop: spacing.lg,
-      marginBottom: spacing.xl,
-    },
-    amountBox: { flex: 1, alignItems: 'center', justifyContent: 'center' },
     amountBig: {
       fontFamily: type.serif,
       fontSize: 56,
@@ -949,17 +1107,24 @@ const makeStyles = (c: Palette) =>
     keypad: {
       flexDirection: 'row',
       flexWrap: 'wrap',
-      marginBottom: spacing.lg,
     },
     key: {
       width: '33.33%',
-      height: 64,
+      minHeight: 68,
+      padding: 3,
+    },
+    keyFace: {
+      flex: 1,
+      minHeight: 62,
       alignItems: 'center',
       justifyContent: 'center',
       borderRadius: radii.md,
+      backgroundColor: c.surface,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: c.borderStrong,
     },
-    keyPressed: { backgroundColor: c.surface2 },
-    keyText: { fontFamily: type.serif, fontSize: 28, color: c.text },
+    keyPressed: { opacity: 0.6 },
+    keyText: { fontFamily: type.serif, fontSize: 30, color: c.text },
     dirCard: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -967,9 +1132,9 @@ const makeStyles = (c: Palette) =>
       paddingVertical: spacing.xxl,
     },
     dirIcon: {
-      width: 52,
-      height: 52,
-      borderRadius: 26,
+      width: 56,
+      height: 56,
+      borderRadius: 28,
       alignItems: 'center',
       justifyContent: 'center',
       marginRight: spacing.lg,
@@ -980,7 +1145,7 @@ const makeStyles = (c: Palette) =>
       marginBottom: spacing.lg,
     },
     ml: { marginLeft: spacing.lg },
-    mt: { marginTop: spacing.sm },
+    mtS: { marginTop: spacing.sm },
     mtL: { marginTop: spacing.xl },
     chipWrap: {
       flexDirection: 'row',
@@ -989,4 +1154,6 @@ const makeStyles = (c: Palette) =>
     },
     help: { marginTop: spacing.sm },
     confirmHero: { alignItems: 'center', marginBottom: spacing.md },
+    tapToChange: { marginBottom: spacing.sm },
+    listCard: { paddingHorizontal: spacing.lg },
   });

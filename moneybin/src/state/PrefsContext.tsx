@@ -37,6 +37,8 @@ export interface Prefs {
     savings: number;
     buffer: number;
   } | null;
+  /** Simple UI: "How does this work?" guides the user has already seen (auto-shown once). */
+  seenGuides: string[];
 }
 
 export const DEFAULT_PREFS: Prefs = {
@@ -55,6 +57,7 @@ export const DEFAULT_PREFS: Prefs = {
   notifyReviewDigest: false,
   quietHours: { enabled: true, start: '22:00', end: '07:00' },
   safeToSpend: null,
+  seenGuides: [],
 };
 
 const KEY = 'mt.prefs.v1';

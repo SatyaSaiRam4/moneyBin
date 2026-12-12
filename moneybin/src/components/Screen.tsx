@@ -15,16 +15,20 @@ import { useSession } from '../state/SessionContext';
 import { MIN_TOUCH, spacing, type, useStyles, useTheme } from '../theme';
 import type { Palette } from '../theme';
 import { Icon } from './Icon';
+import { HowItWorks, type GuideSpec } from './HowItWorks';
 
-export const TAB_BAR_SPACE = 112;
+export const TAB_BAR_SPACE = 124;
 /** Extra bottom space so a floating action button never covers the last content. */
-export const FAB_SPACE = 58 + 24;
+export const FAB_SPACE = 64 + 24;
 
 interface Props {
   title?: string;
   /** Small uppercase line above the title. */
   eyebrow?: string;
+  /** One plain sentence that says what this screen is for ("Here you see every payment"). */
   subtitle?: string;
+  /** "How does this work?" button + 3-step guide under the title (optionally shown on first visit). */
+  guide?: GuideSpec;
   /** Show back button (pops the current stack) — or pass a handler. */
   back?: boolean | (() => void);
   right?: React.ReactNode;
@@ -45,6 +49,7 @@ export function Screen({
   title,
   eyebrow,
   subtitle,
+  guide,
   back,
   right,
   children,
@@ -68,7 +73,7 @@ export function Screen({
     insets.bottom;
 
   const header =
-    title || onBack || right ? (
+    title || onBack || right || guide ? (
       <View style={styles.header}>
         <View style={styles.headerRow}>
           {onBack ? (
@@ -76,10 +81,12 @@ export function Screen({
               onPress={onBack}
               accessibilityRole="button"
               accessibilityLabel={t('common.back')}
-              style={styles.back}
+              style={({ pressed }) => [styles.back, pressed && styles.pressed]}
               hitSlop={6}
+              testID="screen-back"
             >
               <Icon name="chevronLeft" size={18} color={colors.text} />
+              <Text style={styles.backText}>{t('common.back')}</Text>
             </Pressable>
           ) : null}
           <View style={styles.flex} />
@@ -90,12 +97,13 @@ export function Screen({
           <Text
             style={styles.title}
             accessibilityRole="header"
-            numberOfLines={2}
+            numberOfLines={3}
           >
             {title}
           </Text>
         ) : null}
         {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
+        {guide ? <HowItWorks guide={guide} /> : null}
       </View>
     ) : null;
 
@@ -160,7 +168,7 @@ export function OfflineBanner() {
       accessibilityRole="alert"
       accessibilityLiveRegion="polite"
     >
-      <Text style={[type.caption, { color: colors.warning }]}>
+      <Text style={[type.small, { color: colors.warning }]}>
         {t('ui.offlineBanner')}
       </Text>
     </View>
@@ -191,15 +199,19 @@ const makeStyles = (c: Palette) =>
       minHeight: MIN_TOUCH,
     },
     back: {
-      width: MIN_TOUCH,
-      height: MIN_TOUCH,
+      flexDirection: 'row',
+      minHeight: MIN_TOUCH,
+      paddingLeft: spacing.md,
+      paddingRight: spacing.lg,
       borderRadius: MIN_TOUCH / 2,
-      borderWidth: StyleSheet.hairlineWidth,
+      borderWidth: 1,
       borderColor: c.borderStrong,
       alignItems: 'center',
       justifyContent: 'center',
     },
+    backText: { ...type.bodyStrong, color: c.text, marginLeft: spacing.xs },
+    pressed: { opacity: 0.7 },
     eyebrow: { ...type.label, color: c.gold, marginTop: spacing.sm },
     title: { ...type.title, color: c.text, marginTop: spacing.xs },
-    subtitle: { ...type.small, color: c.textMuted, marginTop: spacing.xs },
+    subtitle: { ...type.lead, color: c.textMuted, marginTop: spacing.xs },
   });

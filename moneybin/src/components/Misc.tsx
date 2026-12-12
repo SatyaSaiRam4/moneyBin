@@ -84,11 +84,15 @@ export function Fab({
       accessibilityLabel={label ?? t('ui.addPayment')}
       style={({ pressed }) => [
         styles.fab,
-        { bottom: 88 + Math.max(insets.bottom, spacing.md) },
+        { bottom: 96 + Math.max(insets.bottom, spacing.md) },
         pressed && styles.pressed,
       ]}
+      testID="fab"
     >
-      <Icon name="plus" size={22} color={colors.onGold} />
+      <Icon name="plus" size={20} color={colors.onGold} />
+      <Text style={styles.fabText} numberOfLines={1}>
+        {label ?? t('ui.addPayment')}
+      </Text>
     </Pressable>
   );
 }
@@ -151,11 +155,11 @@ export function InfoNote({
     >
       <Icon
         name="alert"
-        size={14}
+        size={16}
         color={fg}
-        style={{ marginTop: 2, marginRight: spacing.sm }}
+        style={{ marginTop: 3, marginRight: spacing.sm }}
       />
-      <Text style={[type.caption, { color: fg, flex: 1 }]}>{text}</Text>
+      <Text style={[type.small, { color: fg, flex: 1 }]}>{text}</Text>
     </View>
   );
 }
@@ -188,9 +192,10 @@ const makeStyles = (c: Palette) =>
     fab: {
       position: 'absolute',
       right: spacing.xl,
-      width: 58,
-      height: 58,
-      borderRadius: 29,
+      flexDirection: 'row',
+      minHeight: 64,
+      paddingHorizontal: spacing.xl,
+      borderRadius: 32,
       backgroundColor: c.gold,
       alignItems: 'center',
       justifyContent: 'center',
@@ -201,4 +206,5 @@ const makeStyles = (c: Palette) =>
       elevation: 8,
     },
     pressed: { transform: [{ scale: 0.96 }] },
+    fabText: { ...type.button, color: c.onGold, marginLeft: spacing.sm },
   });
