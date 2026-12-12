@@ -1,7 +1,8 @@
-import type { StringKey } from './en';
+import type { BaseKey, StringKey } from './en';
+import { p2te } from './p2';
 
 /** Telugu (తెలుగు). Must cover every key. */
-export const te: Record<StringKey, string> = {
+const base: Record<BaseKey, string> = {
   'common.continue': 'కొనసాగించండి',
   'common.back': 'వెనుకకు',
   'common.cancel': 'రద్దు చేయండి',
@@ -1356,3 +1357,5 @@ export const te: Record<StringKey, string> = {
   'cart.bill.hint': 'షాప్ బిల్‌ను మీ కార్ట్‌తో పోల్చండి',
   'cart.bill.notNow': 'ఇప్పుడు వద్దు',
 };
+
+export const te: Record<StringKey, string> = { ...base, ...p2te };

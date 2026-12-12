@@ -1,7 +1,8 @@
-import type { StringKey } from './en';
+import type { BaseKey, StringKey } from './en';
+import { p2hi } from './p2';
 
 /** Hindi (हिन्दी). Must cover every key. */
-export const hi: Record<StringKey, string> = {
+const base: Record<BaseKey, string> = {
   'common.continue': 'आगे बढ़ें',
   'common.back': 'पीछे',
   'common.cancel': 'रद्द करें',
@@ -1348,3 +1349,5 @@ export const hi: Record<StringKey, string> = {
   'cart.bill.hint': 'दुकान के बिल को कार्ट से मिलाएँ',
   'cart.bill.notNow': 'अभी नहीं',
 };
+
+export const hi: Record<StringKey, string> = { ...base, ...p2hi };

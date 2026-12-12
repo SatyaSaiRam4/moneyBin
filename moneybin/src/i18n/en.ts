@@ -1,5 +1,7 @@
 /** English strings — the source of truth for keys. Placeholders: {name}. Generated layout; edit freely. */
-export const en = {
+import { p2en } from './p2';
+
+const base = {
   'common.continue': 'Continue',
   'common.back': 'Back',
   'common.cancel': 'Cancel',
@@ -1350,4 +1352,6 @@ export const en = {
   'cart.bill.notNow': 'Not now',
 };
 
+export type BaseKey = keyof typeof base;
+export const en = { ...base, ...p2en };
 export type StringKey = keyof typeof en;
