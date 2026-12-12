@@ -3,12 +3,12 @@ import { StyleSheet, Text, View } from 'react-native';
 import type { Category, Direction, Person, TxnKind } from '../../api/types';
 import {
   Avatar,
-  Button,
-  EmptyState,
+  BigActionButton,
   ErrorState,
   Icon,
   ListRow,
   LoadingSkeleton,
+  PlainEmptyState,
   Sheet,
   TextField,
 } from '../../components';
@@ -55,9 +55,11 @@ export function PersonPickerSheet({
       tall
     >
       <TextField
+        label={tr('pick.person.searchLabel')}
         value={q}
         onChangeText={setQ}
         placeholder={tr('pick.person.search')}
+        testID="pick-person-search"
         left={
           <Icon
             name="search"
@@ -84,9 +86,12 @@ export function PersonPickerSheet({
       ) : null}
       {allowCreate && q.trim() && !exact ? (
         <ListRow
-          title={tr('pick.person.create', { name: q.trim() })}
+          title={`＋ ${tr('pick.person.create', { name: q.trim() })}`}
           subtitle={tr('pick.person.createSub')}
           left={<Avatar name={q} size={40} />}
+          accessibilityLabel={`${tr('pick.person.create', {
+            name: q.trim(),
+          })}. ${tr('pick.person.createSub')}`}
           onPress={() => {
             onPick({ id: null, display_name: q.trim() });
             setQ('');
@@ -98,11 +103,10 @@ export function PersonPickerSheet({
       ) : persons.error ? (
         <ErrorState error={persons.error} onRetry={persons.reload} compact />
       ) : list.length === 0 && !q ? (
-        <EmptyState
-          icon="people"
+        <PlainEmptyState
+          glyph="👤"
           title={tr('pick.person.none')}
           body={tr('pick.person.noneBody')}
-          compact
         />
       ) : (
         list.map(p => (
@@ -111,6 +115,9 @@ export function PersonPickerSheet({
             title={p.display_name}
             subtitle={p.aliases.map(a => a.value).join(' · ') || p.note}
             left={<Avatar name={p.display_name} size={40} />}
+            accessibilityLabel={tr('pick.person.rowA11y', {
+              name: p.display_name,
+            })}
             onPress={() => {
               onPick({ id: p.id, display_name: p.display_name });
               setQ('');
@@ -140,10 +147,15 @@ export function CategoryPickerSheet({
       visible={visible}
       onClose={onClose}
       title={tr('pick.category.title')}
+      subtitle={tr('pick.category.sub')}
       tall
     >
       {allowNone ? (
-        <ListRow title={tr('pick.category.none')} onPress={() => onPick(null)} />
+        <ListRow
+          title={`— ${tr('pick.category.none')}`}
+          onPress={() => onPick(null)}
+          accessibilityLabel={tr('pick.category.none')}
+        />
       ) : null}
       {cats.loading ? (
         <LoadingSkeleton hero={false} rows={6} />
@@ -163,6 +175,7 @@ export function CategoryPickerSheet({
               />
             }
             onPress={() => onPick(c)}
+            accessibilityLabel={tr('pick.category.rowA11y', { name: c.name })}
           />
         ))
       )}
@@ -199,6 +212,7 @@ export function KindPickerSheet({
       visible={visible}
       onClose={onClose}
       title={tr('pick.kind.title')}
+      subtitle={tr('pick.kind.sub')}
       tall
     >
       {KINDS_BY_DIRECTION[direction].map(k => (
@@ -221,7 +235,7 @@ export function KindPickerSheet({
   );
 }
 
-/** Two-step confirm used for destructive actions. */
+/** Plain two-step confirm used for destructive actions: big "yes" + big "✕ Cancel". */
 export function ConfirmSheet({
   visible,
   onClose,
@@ -253,17 +267,20 @@ export function ConfirmSheet({
       >
         {body}
       </Text>
-      <Button
+      <BigActionButton
         label={confirmLabel}
         variant={danger ? 'danger' : 'primary'}
         onPress={onConfirm}
         loading={loading}
+        testID="confirm-yes"
       />
-      <Button
-        label={tr('common.cancel')}
-        variant="ghost"
+      <BigActionButton
+        glyph="✕"
+        label={tr('pick.confirm.cancel')}
+        variant="secondary"
         onPress={onClose}
         style={styles.cancel}
+        testID="confirm-cancel"
       />
     </Sheet>
   );
