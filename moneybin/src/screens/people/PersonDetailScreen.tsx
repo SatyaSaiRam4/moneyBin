@@ -458,12 +458,16 @@ function Body({
             actionLabel={t('common.add')}
             onAction={() => setSheet('alias')}
           />
-          <Text style={[type.caption, styles.mbSm, { color: colors.textMuted }]}>
+          <Text
+            style={[type.caption, styles.mbSm, { color: colors.textMuted }]}
+          >
             {t('person.aliasesHint')}
           </Text>
           <Card padded={false} style={styles.listCard}>
             {p.aliases.length === 0 ? (
-              <Text style={[type.body, styles.pad, { color: colors.textMuted }]}>
+              <Text
+                style={[type.body, styles.pad, { color: colors.textMuted }]}
+              >
                 {t('person.aliasNone')}
               </Text>
             ) : (
@@ -514,7 +518,9 @@ function Body({
             testID="person-export"
             style={styles.mtSm}
           />
-          <Text style={[type.caption, styles.mtSm, { color: colors.textMuted }]}>
+          <Text
+            style={[type.caption, styles.mtSm, { color: colors.textMuted }]}
+          >
             {t('person.exportNote')}
           </Text>
           <ShareLedgerButton personId={p.id} name={name} />
@@ -790,7 +796,9 @@ function AliasSheet({
       onClose={onClose}
       title={t('person.aliasSheet.title')}
     >
-      <Text style={[type.body, styles.mbSm]}>{t('person.aliasSheet.typeQ')}</Text>
+      <Text style={[type.body, styles.mbSm]}>
+        {t('person.aliasSheet.typeQ')}
+      </Text>
       <SegmentedControl
         options={[
           { value: 'upi_id', label: t('person.alias.upi_id') },

@@ -11,8 +11,7 @@ import {
   BreakdownList,
   Button,
   Card,
-  EmptyState,
-  Icon,
+  PlainEmptyState,
   InfoNote,
   KeyValue,
   ListRow,
@@ -24,7 +23,8 @@ import {
   TextField,
 } from '../../components';
 import { useNav } from '../../navigation/NavContext';
-import { usePrefs } from '../../state/PrefsContext';
+import type { StringKey } from '../../i18n';
+import { usePrefs, useT } from '../../state/PrefsContext';
 import { useQuery } from '../../state/useQuery';
 import {
   MIN_TOUCH,
@@ -44,12 +44,14 @@ import {
   shiftMonth,
 } from '../../utils/date';
 import { formatPaise, parseRupeesToPaise } from '../../utils/money';
-import { AssumptionsCard, useMaskedText } from './widgets';
+import { AssumptionsCard, useMaskedText, useMoneyText } from './widgets';
 
 // =====================================================================
 // D07 Forecast
 // =====================================================================
 export function ForecastScreen() {
+  const t = useT();
+  const money = useMoneyText();
   const nav = useNav();
   const styles = useStyles(makeStyles);
   const { colors } = useTheme();
@@ -73,16 +75,24 @@ export function ForecastScreen() {
   return (
     <Screen
       back
-      title="Cash-flow forecast"
-      eyebrow="Estimate · how long your money lasts"
+      title={t('ins.fc.title')}
+      subtitle={t('ins.fc.sub')}
+      guide={{
+        key: 'forecast',
+        steps: [
+          { glyph: '📅', text: t('ins.fc.guide.1') },
+          { glyph: '💵', text: t('ins.fc.guide.2') },
+          { glyph: '👀', text: t('ins.fc.guide.3') },
+        ],
+      }}
       refreshing={q.refreshing}
       onRefresh={q.refetch}
     >
       <SegmentedControl
-        accessibilityLabel="Forecast period"
+        accessibilityLabel={t('ins.fc.periodA11y')}
         options={[
-          { value: 'month', label: 'This month' },
-          { value: 'salary_cycle', label: 'Salary cycle' },
+          { value: 'month', label: t('ins.fc.month') },
+          { value: 'salary_cycle', label: t('ins.fc.cycle') },
         ]}
         value={effective}
         onChange={v => {
@@ -94,28 +104,26 @@ export function ForecastScreen() {
         }}
       />
       {!canCycle && settings.data ? (
-        <Text style={[type.caption, styles.mtSm, { color: colors.textFaint }]}>
-          Set your salary day in Planning settings to forecast to your next
-          salary.
+        <Text style={[type.caption, styles.mtSm, { color: colors.textMuted }]}>
+          {t('ins.fc.noSalaryDay')}
         </Text>
       ) : null}
 
-      <View style={[styles.inputRow, styles.mtL]}>
+      <View style={styles.mtL}>
         <TextField
-          label="Money available now (optional)"
+          label={t('ins.fc.availLabel')}
           value={availableText}
           onChangeText={setAvailableText}
           keyboardType="decimal-pad"
           prefix="₹"
-          placeholder="Uses your account balances"
-          style={styles.flex}
-          hint="Leave empty to use your accounts"
+          placeholder={t('ins.fc.availPlaceholder')}
+          hint={t('ins.fc.availHint')}
+          testID="forecast-available"
         />
         <Button
-          label={available === undefined ? 'Apply' : 'Update'}
-          size="sm"
+          label={t(available === undefined ? 'ins.fc.apply' : 'ins.fc.update')}
           variant="outline"
-          style={styles.applyBtn}
+          testID="forecast-apply"
           disabled={availableText.trim() !== '' && parsed === null}
           onPress={() =>
             setAvailable(
@@ -129,30 +137,27 @@ export function ForecastScreen() {
         {f => (
           <>
             {f.needs_balance ? (
-              <InfoNote
-                tone="warning"
-                text="We don't know your balance yet. Enter the money available now, or add accounts with balances, for a useful forecast."
-              />
+              <InfoNote tone="warning" text={t('ins.fc.needsBalance')} />
             ) : null}
             <Card
               variant="gold"
               style={styles.mtSm}
-              accessibilityLabel={
+              accessibilityLabel={`${t('ins.estimate')}. ${
                 f.lasts_period
-                  ? 'Estimate: your money lasts this period'
-                  : `Estimate: money may run out around ${formatDayKey(
-                      f.runout_date!,
-                    )}`
-              }
+                  ? t('ins.fc.lasts')
+                  : t('ins.fc.runsOut', { date: formatDayKey(f.runout_date!) })
+              }`}
             >
               <View style={styles.rowBetween}>
-                <Text style={[type.label, { color: colors.gold }]}>
-                  {f.period_type === 'salary_cycle'
-                    ? 'Until next salary'
-                    : 'Until month end'}{' '}
-                  · {formatDayKey(addDaysToKey(f.period.to, -1))}
+                <Text style={[type.body, styles.flex, { color: colors.gold }]}>
+                  {t(
+                    f.period_type === 'salary_cycle'
+                      ? 'ins.fc.untilSalary'
+                      : 'ins.fc.untilMonth',
+                    { date: formatDayKey(addDaysToKey(f.period.to, -1)) },
+                  )}
                 </Text>
-                <Badge label="Estimate" tone="gold" />
+                <Badge label={t('ins.estimate')} tone="gold" />
               </View>
               <Text
                 style={[
@@ -162,12 +167,21 @@ export function ForecastScreen() {
                 ]}
               >
                 {f.lasts_period
-                  ? 'Lasts the cycle'
-                  : `Runs out around ${formatDayKey(f.runout_date!)}`}
+                  ? t('ins.fc.lasts')
+                  : t('ins.fc.runsOut', { date: formatDayKey(f.runout_date!) })}
+              </Text>
+              <Text style={[type.lead, styles.mtSm, { color: colors.text }]}>
+                {f.ending_balance_paise >= 0
+                  ? t('ins.fc.sentenceOk', {
+                      amount: money(f.ending_balance_paise),
+                    })
+                  : t('ins.fc.sentenceShort', {
+                      amount: money(-f.ending_balance_paise),
+                    })}
               </Text>
               <View style={[styles.rowBetween, styles.mtL]}>
                 <View>
-                  <Text style={styles.label}>Projected end balance</Text>
+                  <Text style={styles.label}>{t('ins.fc.endBal')}</Text>
                   <AmountText
                     paise={f.ending_balance_paise}
                     size="large"
@@ -178,7 +192,7 @@ export function ForecastScreen() {
                   />
                 </View>
                 <View style={styles.alignEnd}>
-                  <Text style={styles.label}>Lowest point</Text>
+                  <Text style={styles.label}>{t('ins.fc.lowest')}</Text>
                   <AmountText
                     paise={f.lowest_balance_paise}
                     size="md"
@@ -193,24 +207,24 @@ export function ForecastScreen() {
               </View>
             </Card>
 
-            <SectionHeader title="Projected balance" />
+            <SectionHeader title={t('ins.fc.chartTitle')} />
             <Card>
               <BalanceBars days={f.days} runout={f.runout_date} />
             </Card>
 
-            <SectionHeader title="Inputs" />
+            <SectionHeader title={t('ins.fc.inputs')} />
             <Card padded={false} style={styles.listCard}>
-              <KeyValue label="Starting balance">
+              <KeyValue label={t('ins.fc.start')}>
                 <AmountText paise={f.starting_balance_paise} size="md" />
               </KeyValue>
-              <KeyValue label="Average everyday spend (last 60 days)">
+              <KeyValue label={t('ins.fc.avg')}>
                 <AmountText
                   paise={f.avg_daily_spend_paise}
                   size="md"
                   decimals="never"
                 />
               </KeyValue>
-              <KeyValue label="Bills, EMIs & dues before the end">
+              <KeyValue label={t('ins.fc.bills')}>
                 <AmountText
                   paise={f.scheduled_out_paise}
                   size="md"
@@ -223,8 +237,8 @@ export function ForecastScreen() {
             {f.scheduled.length ? (
               <>
                 <SectionHeader
-                  title="Scheduled"
-                  actionLabel="All dues"
+                  title={t('ins.fc.scheduled')}
+                  actionLabel={t('ins.fc.allDues')}
                   onAction={() => nav.push('UpcomingDues')}
                 />
                 <Card padded={false} style={styles.listCard}>
@@ -262,21 +276,25 @@ function BalanceBars({
   days: ForecastDay[];
   runout: string | null;
 }) {
+  const t = useT();
   const styles = useStyles(makeStyles);
   const { colors } = useTheme();
   const { prefs } = usePrefs();
   if (!days.length) {
-    return <Text style={{ color: colors.textMuted }}>No days left.</Text>;
+    return (
+      <Text style={{ color: colors.textMuted }}>{t('ins.fc.noDays')}</Text>
+    );
   }
   const max = Math.max(1, ...days.map(d => Math.abs(d.balance_paise)));
   const H = 110;
   return (
     <View
       accessible
-      accessibilityLabel={`Projected balance from ${formatDayKey(
-        days[0].date,
-      )} to ${formatDayKey(days[days.length - 1].date)}${
-        runout ? `, below zero from ${formatDayKey(runout)}` : ''
+      accessibilityLabel={`${t('ins.fc.chartA11y', {
+        from: formatDayKey(days[0].date),
+        to: formatDayKey(days[days.length - 1].date),
+      })}${
+        runout ? t('ins.fc.chartBelow', { date: formatDayKey(runout) }) : ''
       }`}
     >
       <View style={[styles.bars, { height: H }]}>
@@ -320,14 +338,16 @@ function BalanceBars({
           {formatDayKey(days[0].date)}
         </Text>
         <Text style={[type.caption, { color: colors.textFaint }]}>
-          {prefs.privacyMode ? 'Amounts hidden' : `Peak ${formatPaise(max)}`}
+          {prefs.privacyMode
+            ? t('ins.amountsHidden')
+            : t('ins.fc.peak', { amount: formatPaise(max) })}
         </Text>
         <Text style={[type.caption, { color: colors.textFaint }]}>
           {formatDayKey(days[days.length - 1].date)}
         </Text>
       </View>
       <Text style={[type.caption, styles.mtSm, { color: colors.textMuted }]}>
-        Amber bars are days with a bill or EMI due; red is below zero.
+        {t('ins.fc.legend')}
       </Text>
     </View>
   );
@@ -337,6 +357,9 @@ function BalanceBars({
 // D14 Compare periods
 // =====================================================================
 export function CompareScreen() {
+  const t = useT();
+  const nav = useNav();
+  const money = useMoneyText();
   const styles = useStyles(makeStyles);
   const { colors } = useTheme();
   const mask = useMaskedText();
@@ -354,31 +377,44 @@ export function CompareScreen() {
   return (
     <Screen
       back
-      title="Compare periods"
-      eyebrow="What changed, in plain words"
+      title={t('ins.cmp.title')}
+      subtitle={t('ins.cmp.sub')}
+      guide={{
+        key: 'compare',
+        steps: [
+          { glyph: '📅', text: t('ins.cmp.guide.1') },
+          { glyph: '👀', text: t('ins.cmp.guide.2') },
+          { glyph: '📊', text: t('ins.cmp.guide.3') },
+        ],
+      }}
       refreshing={q.refreshing}
       onRefresh={q.refetch}
     >
       <SegmentedControl
-        accessibilityLabel="Period type"
+        accessibilityLabel={t('ins.cmp.periodA11y')}
         options={[
-          { value: 'month', label: 'Month' },
-          { value: 'salary_cycle', label: 'Salary cycle' },
+          { value: 'month', label: t('ins.cmp.month') },
+          { value: 'salary_cycle', label: t('ins.cmp.cycle') },
         ]}
         value={mode}
         onChange={v => setMode(v)}
       />
       {mode === 'salary_cycle' && settings.data && !settings.data.salary_day ? (
-        <InfoNote
-          tone="warning"
-          text="Set your salary day in Planning settings to compare salary cycles."
-        />
+        <>
+          <InfoNote tone="warning" text={t('ins.cmp.noSalaryDay')} />
+          <Button
+            label={`⚙️ ${t('ins.cmp.setDay')}`}
+            variant="outline"
+            onPress={() => nav.push('PlanningSettings')}
+          />
+        </>
       ) : null}
       {mode === 'month' ? (
         <View style={[styles.monthNav, styles.mtSm]}>
           <NavArrow
             dir="left"
-            label="Previous month"
+            text={t('ins.cmp.prev')}
+            label={t('ins.cmp.prevA11y')}
             onPress={() => setMonth(m => shiftMonth(m, -1))}
           />
           <Text style={[type.heading, { color: colors.text }]}>
@@ -386,7 +422,8 @@ export function CompareScreen() {
           </Text>
           <NavArrow
             dir="right"
-            label="Next month"
+            text={t('ins.cmp.next')}
+            label={t('ins.cmp.nextA11y')}
             disabled={month >= thisMonth}
             onPress={() => setMonth(m => shiftMonth(m, 1))}
           />
@@ -396,9 +433,11 @@ export function CompareScreen() {
         {c => (
           <>
             <Card variant="gold" style={styles.mtSm}>
-              <Text style={[type.label, { color: colors.gold }]}>
-                Spent · {formatDayKey(c.current.from)} –{' '}
-                {formatDayKey(addDaysToKey(c.current.to, -1))}
+              <Text style={[type.body, { color: colors.gold }]}>
+                {t('ins.cmp.spent', {
+                  from: formatDayKey(c.current.from),
+                  to: formatDayKey(addDaysToKey(c.current.to, -1)),
+                })}
               </Text>
               <AmountText
                 paise={c.current.expense_paise}
@@ -408,8 +447,8 @@ export function CompareScreen() {
                 color={colors.text}
               />
               <View style={[styles.row, styles.mtSm]}>
-                <Text style={[type.small, { color: colors.textMuted }]}>
-                  Previous{' '}
+                <Text style={[type.body, { color: colors.textMuted }]}>
+                  {t('ins.cmp.before')}{' '}
                 </Text>
                 <AmountText
                   paise={c.previous.expense_paise}
@@ -420,15 +459,13 @@ export function CompareScreen() {
                 {c.expense_change_percent !== null ? (
                   <View style={styles.mlSm}>
                     <Badge
-                      label={`${
-                        c.expense_change_paise >= 0 ? '↑ +' : '↓ −'
-                      }${Math.abs(Math.round(c.expense_change_percent))}%`}
+                      label={t(
+                        c.expense_change_paise >= 0
+                          ? 'ins.cmp.up'
+                          : 'ins.cmp.down',
+                        { pct: Math.abs(Math.round(c.expense_change_percent)) },
+                      )}
                       tone={c.expense_change_paise > 0 ? 'out' : 'in'}
-                      accessibilityLabel={`${
-                        c.expense_change_paise > 0 ? 'Up' : 'Down'
-                      } ${Math.abs(
-                        Math.round(c.expense_change_percent),
-                      )} percent`}
                     />
                   </View>
                 ) : null}
@@ -441,12 +478,29 @@ export function CompareScreen() {
                     { color: colors.textFaint },
                   ]}
                 >
-                  This period is still running.
+                  {t('ins.cmp.running')}
                 </Text>
               ) : null}
             </Card>
+            <Text style={[type.lead, styles.mtSm, { color: colors.text }]}>
+              {Math.abs(c.expense_change_paise) < 100
+                ? t('ins.cmp.same')
+                : c.expense_change_percent === null
+                ? t('ins.cmp.moreNoPct', {
+                    amount: money(c.expense_change_paise),
+                  })
+                : t(
+                    c.expense_change_paise > 0
+                      ? 'ins.cmp.more'
+                      : 'ins.cmp.less',
+                    {
+                      amount: money(Math.abs(c.expense_change_paise)),
+                      pct: Math.abs(Math.round(c.expense_change_percent)),
+                    },
+                  )}
+            </Text>
 
-            <SectionHeader title="In plain words" />
+            <SectionHeader title={t('ins.cmp.words')} />
             <Card>
               {c.sentences.map((s, i) => (
                 <Text
@@ -462,12 +516,12 @@ export function CompareScreen() {
               ))}
             </Card>
 
-            <SectionHeader title="By category" />
+            <SectionHeader title={t('ins.cmp.byType')} />
             {c.rows.length === 0 ? (
-              <EmptyState
-                compact
-                title="Nothing to compare"
-                body="No spending recorded in either period."
+              <PlainEmptyState
+                glyph="📭"
+                title={t('ins.cmp.none')}
+                body={t('ins.cmp.noneBody')}
               />
             ) : (
               <Card>
@@ -484,14 +538,32 @@ export function CompareScreen() {
 }
 
 function CompareRowView({ r, first }: { r: CompareRow; first: boolean }) {
+  const t = useT();
+  const money = useMoneyText();
   const styles = useStyles(makeStyles);
   const { colors } = useTheme();
   const max = Math.max(r.current_paise, r.previous_paise, 1);
   const up = r.change_paise > 0;
   return (
-    <View style={!first && styles.mtL}>
+    <View
+      style={!first && styles.mtL}
+      accessible
+      accessibilityLabel={t('ins.cmp.rowA11y', {
+        name: r.name,
+        now: money(r.current_paise),
+        was: money(r.previous_paise),
+        change:
+          r.change_percent === null
+            ? t('ins.cmp.new')
+            : t(up ? 'ins.cmp.up' : 'ins.cmp.down', {
+                pct: Math.abs(Math.round(r.change_percent)),
+              }),
+      })}
+    >
       <View style={styles.rowBetween}>
-        <Text style={[type.small, { color: colors.text }]}>{r.name}</Text>
+        <Text style={[type.body, styles.flex, { color: colors.text }]}>
+          {r.name}
+        </Text>
         <Text
           style={[
             type.caption,
@@ -499,15 +571,17 @@ function CompareRowView({ r, first }: { r: CompareRow; first: boolean }) {
           ]}
         >
           {r.change_percent === null
-            ? 'new'
-            : `${up ? '↑ +' : '↓ −'}${Math.abs(Math.round(r.change_percent))}%`}
+            ? t('ins.cmp.new')
+            : t(up ? 'ins.cmp.up' : 'ins.cmp.down', {
+                pct: Math.abs(Math.round(r.change_percent)),
+              })}
         </Text>
       </View>
       <View style={styles.mtXs}>
         <ProgressBar
           progress={r.current_paise / max}
           color={colors.gold}
-          accessibilityLabel={`${r.name} this period`}
+          accessibilityLabel={t('ins.cmp.nowBar', { name: r.name })}
         />
       </View>
       <View style={styles.mtXs}>
@@ -515,13 +589,15 @@ function CompareRowView({ r, first }: { r: CompareRow; first: boolean }) {
           progress={r.previous_paise / max}
           color={colors.textFaint}
           height={4}
-          accessibilityLabel={`${r.name} previous period`}
+          accessibilityLabel={t('ins.cmp.wasBar', { name: r.name })}
         />
       </View>
       <View style={[styles.rowBetween, styles.mtXs]}>
         <AmountText paise={r.current_paise} size="sm" decimals="never" />
         <View style={styles.row}>
-          <Text style={[type.caption, { color: colors.textFaint }]}>was </Text>
+          <Text style={[type.caption, { color: colors.textMuted }]}>
+            {t('ins.cmp.was')}
+          </Text>
           <AmountText
             paise={r.previous_paise}
             size="sm"
@@ -532,7 +608,7 @@ function CompareRowView({ r, first }: { r: CompareRow; first: boolean }) {
       </View>
       {r.top_merchant ? (
         <Text style={[type.caption, { color: colors.textMuted }]}>
-          Mainly {r.top_merchant}
+          {t('ins.cmp.mainly', { name: r.top_merchant })}
         </Text>
       ) : null}
     </View>
@@ -540,12 +616,13 @@ function CompareRowView({ r, first }: { r: CompareRow; first: boolean }) {
 }
 
 function NavArrow({
-  dir,
+  text,
   label,
   onPress,
   disabled,
 }: {
   dir: 'left' | 'right';
+  text: string;
   label: string;
   onPress: () => void;
   disabled?: boolean;
@@ -561,11 +638,7 @@ function NavArrow({
       accessibilityState={{ disabled: !!disabled }}
       style={[styles.arrow, disabled && styles.disabled]}
     >
-      <Icon
-        name={dir === 'left' ? 'chevronLeft' : 'chevronRight'}
-        size={18}
-        color={colors.gold}
-      />
+      <Text style={[type.button, { color: colors.gold }]}>{text}</Text>
     </Pressable>
   );
 }
@@ -573,36 +646,9 @@ function NavArrow({
 // =====================================================================
 // D18 Annual summary
 // =====================================================================
-const MONTH_SHORT = [
-  'J',
-  'F',
-  'M',
-  'A',
-  'M',
-  'J',
-  'J',
-  'A',
-  'S',
-  'O',
-  'N',
-  'D',
-];
-const MONTH_LONG = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-];
-
 export function AnnualSummaryScreen() {
+  const t = useT();
+  const money = useMoneyText();
   const nav = useNav();
   const styles = useStyles(makeStyles);
   const { colors } = useTheme();
@@ -613,21 +659,31 @@ export function AnnualSummaryScreen() {
   return (
     <Screen
       back
-      title={`${year} in review`}
-      eyebrow="Your year, honestly counted"
+      title={t('ins.yr.title', { year })}
+      subtitle={t('ins.yr.sub')}
+      guide={{
+        key: 'year',
+        steps: [
+          { glyph: '📅', text: t('ins.yr.guide.1') },
+          { glyph: '🐷', text: t('ins.yr.guide.2') },
+          { glyph: '📊', text: t('ins.yr.guide.3') },
+        ],
+      }}
       refreshing={q.refreshing}
       onRefresh={q.refetch}
     >
       <View style={styles.monthNav}>
         <NavArrow
           dir="left"
-          label="Previous year"
+          text={t('ins.yr.prev')}
+          label={t('ins.yr.prevA11y')}
           onPress={() => setYear(y => y - 1)}
         />
         <Text style={[type.heading, { color: colors.text }]}>{year}</Text>
         <NavArrow
           dir="right"
-          label="Next year"
+          text={t('ins.yr.next')}
+          label={t('ins.yr.nextA11y')}
           disabled={year >= thisYear}
           onPress={() => setYear(y => y + 1)}
         />
@@ -635,34 +691,45 @@ export function AnnualSummaryScreen() {
       <QueryView query={q}>
         {a =>
           a.transaction_count === 0 ? (
-            <EmptyState
-              icon="plan"
-              title={`Nothing recorded in ${year}`}
-              body="Import a bank statement to see your year in review."
-              actionLabel="Import CSV"
+            <PlainEmptyState
+              glyph="📄"
+              title={t('ins.yr.empty', { year })}
+              body={t('ins.yr.emptyBody')}
+              actionLabel={t('ins.yr.import')}
               onAction={() => nav.push('Import')}
             />
           ) : (
             <>
               <Card variant="gold" style={styles.mtSm}>
-                <Text style={[type.label, { color: colors.gold }]}>
-                  Savings rate
+                <Text style={[type.body, { color: colors.gold }]}>
+                  {t('ins.yr.rate')}
                 </Text>
                 <Text
                   style={[type.display, { color: colors.text }]}
                   accessibilityLabel={
                     a.savings_rate === null
-                      ? 'Savings rate not available'
-                      : `Savings rate ${Math.round(a.savings_rate)} percent`
+                      ? t('ins.yr.rateNone')
+                      : t('ins.yr.rateSentence', {
+                          pct: Math.round(a.savings_rate),
+                        })
                   }
                 >
                   {a.savings_rate === null
                     ? '—'
                     : `${Math.round(a.savings_rate)}%`}
                 </Text>
+                <Text style={[type.lead, { color: colors.text }]}>
+                  {a.savings_rate === null
+                    ? t('ins.yr.rateNone')
+                    : a.savings_rate < 0
+                    ? t('ins.yr.rateNeg')
+                    : t('ins.yr.rateSentence', {
+                        pct: Math.round(a.savings_rate),
+                      })}
+                </Text>
                 <View style={[styles.rowBetween, styles.mtL]}>
                   <View>
-                    <Text style={styles.label}>Came in</Text>
+                    <Text style={styles.label}>{t('ins.yr.in')}</Text>
                     <AmountText
                       paise={a.income_paise}
                       direction="in"
@@ -670,7 +737,7 @@ export function AnnualSummaryScreen() {
                     />
                   </View>
                   <View>
-                    <Text style={styles.label}>Spent</Text>
+                    <Text style={styles.label}>{t('ins.yr.out')}</Text>
                     <AmountText
                       paise={a.expense_paise}
                       direction="out"
@@ -678,7 +745,7 @@ export function AnnualSummaryScreen() {
                     />
                   </View>
                   <View style={styles.alignEnd}>
-                    <Text style={styles.label}>Kept</Text>
+                    <Text style={styles.label}>{t('ins.yr.kept')}</Text>
                     <AmountText
                       paise={a.savings_paise}
                       decimals="never"
@@ -690,7 +757,7 @@ export function AnnualSummaryScreen() {
                 </View>
               </Card>
 
-              <SectionHeader title="Highlights" />
+              <SectionHeader title={t('ins.yr.highlights')} />
               <Card>
                 {a.highlights.map((h, i) => (
                   <View key={i} style={[styles.quoteRow, i > 0 && styles.mtL]}>
@@ -707,12 +774,15 @@ export function AnnualSummaryScreen() {
                 ))}
               </Card>
 
-              <SectionHeader title="Month by month" />
+              <SectionHeader title={t('ins.yr.months')} />
               <Card>
+                <Text style={[type.caption, { color: colors.textMuted }]}>
+                  {t('ins.yr.chartNote')}
+                </Text>
                 <BarChart
                   data={a.months.map((m, i) => ({
                     key: m.month,
-                    label: MONTH_SHORT[i],
+                    label: t(`ui.month.${i + 1}` as StringKey).slice(0, 3),
                     value: m.expense_paise,
                   }))}
                   highlightKey={a.biggest_month?.month}
@@ -721,8 +791,13 @@ export function AnnualSummaryScreen() {
                 {a.biggest_month ? (
                   <View style={[styles.rowBetween, styles.mtL]}>
                     <Text style={[type.small, { color: colors.textMuted }]}>
-                      Biggest month ·{' '}
-                      {MONTH_LONG[Number(a.biggest_month.month.slice(5)) - 1]}
+                      {t('ins.yr.biggest', {
+                        month: t(
+                          `ui.month.${Number(
+                            a.biggest_month.month.slice(5),
+                          )}` as StringKey,
+                        ),
+                      })}
                     </Text>
                     <AmountText
                       paise={a.biggest_month.expense_paise}
@@ -734,8 +809,13 @@ export function AnnualSummaryScreen() {
                 {a.lowest_month ? (
                   <View style={[styles.rowBetween, styles.mtSm]}>
                     <Text style={[type.small, { color: colors.textMuted }]}>
-                      Lightest month ·{' '}
-                      {MONTH_LONG[Number(a.lowest_month.month.slice(5)) - 1]}
+                      {t('ins.yr.lightest', {
+                        month: t(
+                          `ui.month.${Number(
+                            a.lowest_month.month.slice(5),
+                          )}` as StringKey,
+                        ),
+                      })}
                     </Text>
                     <AmountText
                       paise={a.lowest_month.expense_paise}
@@ -748,14 +828,21 @@ export function AnnualSummaryScreen() {
 
               {a.top_categories.length ? (
                 <>
-                  <SectionHeader title="Top categories" />
+                  <SectionHeader title={t('ins.yr.topCats')} />
                   <Card>
                     <BreakdownList
                       rows={a.top_categories.map(c => ({
                         key: c.name,
                         label: c.name,
                         value: c.total_paise,
-                        sub: `${c.count} payment${c.count === 1 ? '' : 's'}`,
+                        sub: t(
+                          c.count === 1
+                            ? 'ins.yr.count.one'
+                            : 'ins.yr.count.other',
+                          {
+                            n: c.count,
+                          },
+                        ),
                       }))}
                     />
                   </Card>
@@ -764,14 +851,21 @@ export function AnnualSummaryScreen() {
 
               {a.top_merchants.length ? (
                 <>
-                  <SectionHeader title="Where you spent most" />
+                  <SectionHeader title={t('ins.yr.topShops')} />
                   <Card>
                     <BreakdownList
                       rows={a.top_merchants.map(c => ({
                         key: c.name,
                         label: c.name,
                         value: c.total_paise,
-                        sub: `${c.count} payment${c.count === 1 ? '' : 's'}`,
+                        sub: t(
+                          c.count === 1
+                            ? 'ins.yr.count.one'
+                            : 'ins.yr.count.other',
+                          {
+                            n: c.count,
+                          },
+                        ),
                       }))}
                     />
                   </Card>
@@ -780,15 +874,22 @@ export function AnnualSummaryScreen() {
 
               {a.top_people.length ? (
                 <>
-                  <SectionHeader title="People" />
+                  <SectionHeader title={t('ins.yr.people')} />
                   <Card padded={false} style={styles.listCard}>
                     {a.top_people.map((p, i) => (
                       <ListRow
                         key={p.person_id}
                         title={p.name}
-                        subtitle={`${p.count} payment${
-                          p.count === 1 ? '' : 's'
-                        }`}
+                        subtitle={t('ins.yr.personSub', {
+                          count: t(
+                            p.count === 1
+                              ? 'ins.yr.count.one'
+                              : 'ins.yr.count.other',
+                            { n: p.count },
+                          ),
+                          paid: money(p.sent_paise),
+                          got: money(p.received_paise),
+                        })}
                         right={
                           <View style={styles.alignEnd}>
                             <AmountText
@@ -819,14 +920,17 @@ export function AnnualSummaryScreen() {
 
               {a.biggest_expense ? (
                 <>
-                  <SectionHeader title="Biggest single spend" />
+                  <SectionHeader title={t('ins.yr.biggestSpend')} />
                   <Card
                     onPress={() =>
                       nav.pushInTab('transactions', 'TransactionDetail', {
                         id: a.biggest_expense!.transaction_id,
                       })
                     }
-                    accessibilityLabel="Open biggest single spend"
+                    accessibilityLabel={t('ins.yr.biggestA11y', {
+                      name: a.biggest_expense.label,
+                      amount: money(a.biggest_expense.amount_paise),
+                    })}
                   >
                     <View style={styles.rowBetween}>
                       <View style={styles.flex}>
@@ -852,10 +956,9 @@ export function AnnualSummaryScreen() {
                 </>
               ) : null}
               <Text
-                style={[type.caption, styles.mtL, { color: colors.textFaint }]}
+                style={[type.caption, styles.mtL, { color: colors.textMuted }]}
               >
-                Confirmed payments only. Self transfers, loans, investments and
-                card payments are not counted as spending.
+                {t('ins.yr.foot')}
               </Text>
             </>
           )
@@ -881,8 +984,6 @@ const makeStyles = (c: Palette) =>
     mlSm: { marginLeft: spacing.sm },
     label: { ...type.label, color: c.textMuted, marginBottom: 2 },
     listCard: { paddingHorizontal: spacing.lg },
-    inputRow: { flexDirection: 'row', alignItems: 'flex-start' },
-    applyBtn: { marginLeft: spacing.sm, marginTop: 22 },
     bars: { flexDirection: 'row', alignItems: 'stretch' },
     barCol: { flex: 1, marginHorizontal: 0.5 },
     barHalf: { flex: 1, justifyContent: 'flex-end' },
@@ -895,8 +996,9 @@ const makeStyles = (c: Palette) =>
       justifyContent: 'space-between',
     },
     arrow: {
-      width: MIN_TOUCH,
-      height: MIN_TOUCH,
+      minWidth: MIN_TOUCH,
+      minHeight: MIN_TOUCH,
+      paddingHorizontal: spacing.md,
       borderRadius: radii.pill,
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: c.hairlineGold,

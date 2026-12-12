@@ -118,10 +118,38 @@ export function SafeToSpendScreen() {
     value: string;
     set: (v: string) => void;
   }[] = [
-    { key: 'available', q: 'plan.s.q.available', hint: 'plan.s.q.availableHint', kv: 'plan.s.kv.available', value: available, set: setAvailable },
-    { key: 'essentials', q: 'plan.s.q.essentials', hint: 'plan.s.q.essentialsHint', kv: 'plan.s.kv.essentials', value: essentials, set: setEssentials },
-    { key: 'savings', q: 'plan.s.q.savings', hint: 'plan.s.q.savingsHint', kv: 'plan.s.kv.savings', value: savings, set: setSavings },
-    { key: 'buffer', q: 'plan.s.q.buffer', hint: 'plan.s.q.bufferHint', kv: 'plan.s.kv.buffer', value: buffer, set: setBuffer },
+    {
+      key: 'available',
+      q: 'plan.s.q.available',
+      hint: 'plan.s.q.availableHint',
+      kv: 'plan.s.kv.available',
+      value: available,
+      set: setAvailable,
+    },
+    {
+      key: 'essentials',
+      q: 'plan.s.q.essentials',
+      hint: 'plan.s.q.essentialsHint',
+      kv: 'plan.s.kv.essentials',
+      value: essentials,
+      set: setEssentials,
+    },
+    {
+      key: 'savings',
+      q: 'plan.s.q.savings',
+      hint: 'plan.s.q.savingsHint',
+      kv: 'plan.s.kv.savings',
+      value: savings,
+      set: setSavings,
+    },
+    {
+      key: 'buffer',
+      q: 'plan.s.q.buffer',
+      hint: 'plan.s.q.bufferHint',
+      kv: 'plan.s.kv.buffer',
+      value: buffer,
+      set: setBuffer,
+    },
   ];
   const f = fields[step];
 
@@ -156,7 +184,9 @@ export function SafeToSpendScreen() {
               size="hero"
               arrow={false}
               decimals="never"
-              color={result.safe_daily_paise > 0 ? colors.text : colors.moneyOut}
+              color={
+                result.safe_daily_paise > 0 ? colors.text : colors.moneyOut
+              }
             />
             <Text style={[type.body, { color: colors.textMuted }]}>
               {result.remaining_days === 1
@@ -164,7 +194,9 @@ export function SafeToSpendScreen() {
                 : t('plan.s.days', { n: result.remaining_days })}
             </Text>
             {result.safe_daily_paise === 0 ? (
-              <Text style={[type.body, styles.mtSm, { color: colors.moneyOut }]}>
+              <Text
+                style={[type.body, styles.mtSm, { color: colors.moneyOut }]}
+              >
                 ⚠ {t('plan.s.zero')}
               </Text>
             ) : null}
@@ -182,11 +214,26 @@ export function SafeToSpendScreen() {
           />
           <SectionHeader title={t('plan.s.how')} />
           <Card>
-            <KeyValue label={t('plan.s.r.available')} value={money(result.available_paise)} />
-            <KeyValue label={t('plan.s.r.essentials')} value={money(result.essentials_paise)} />
-            <KeyValue label={t('plan.s.r.bills')} value={money(result.obligations_paise)} />
-            <KeyValue label={t('plan.s.r.savings')} value={money(result.savings_paise)} />
-            <KeyValue label={t('plan.s.r.buffer')} value={money(result.buffer_paise)} />
+            <KeyValue
+              label={t('plan.s.r.available')}
+              value={money(result.available_paise)}
+            />
+            <KeyValue
+              label={t('plan.s.r.essentials')}
+              value={money(result.essentials_paise)}
+            />
+            <KeyValue
+              label={t('plan.s.r.bills')}
+              value={money(result.obligations_paise)}
+            />
+            <KeyValue
+              label={t('plan.s.r.savings')}
+              value={money(result.savings_paise)}
+            />
+            <KeyValue
+              label={t('plan.s.r.buffer')}
+              value={money(result.buffer_paise)}
+            />
             <KeyValue
               label={t('plan.s.r.days', { n: result.remaining_days })}
               value={money(result.safe_daily_paise)}
@@ -196,7 +243,9 @@ export function SafeToSpendScreen() {
           {result.assumptions.map(x => (
             <View key={x} style={styles.bullet}>
               <Text style={[type.body, { color: colors.gold }]}>• </Text>
-              <Text style={[type.body, styles.flex, { color: colors.textMuted }]}>
+              <Text
+                style={[type.body, styles.flex, { color: colors.textMuted }]}
+              >
                 {x}
               </Text>
             </View>
@@ -247,7 +296,9 @@ export function SafeToSpendScreen() {
               />
             ))}
           </Card>
-          {error ? <ErrorState error={error} onRetry={calculate} compact /> : null}
+          {error ? (
+            <ErrorState error={error} onRetry={calculate} compact />
+          ) : null}
           <StepButtons
             onBack={() => setStep(S_TOTAL - 2)}
             onNext={calculate}
@@ -336,15 +387,23 @@ export function RecurringScreen() {
                             muted={!r.active}
                           />
                           {r.active && soon ? (
-                            <Badge label={`⏰ ${t('plan.r.soon')}`} tone="warning" />
+                            <Badge
+                              label={`⏰ ${t('plan.r.soon')}`}
+                              tone="warning"
+                            />
                           ) : null}
                         </View>
                       }
                       onPress={() => setEditing(r)}
                       onLongPress={() =>
                         mutate(
-                          api => api.updateRecurring(r.id, { active: !r.active }),
-                          { success: t(r.active ? 'plan.r.pausedT' : 'plan.r.resumedT') },
+                          api =>
+                            api.updateRecurring(r.id, { active: !r.active }),
+                          {
+                            success: t(
+                              r.active ? 'plan.r.pausedT' : 'plan.r.resumedT',
+                            ),
+                          },
                         )
                       }
                       divider={i < items.length - 1}
@@ -352,7 +411,9 @@ export function RecurringScreen() {
                   );
                 })}
               </Card>
-              <Text style={[type.caption, styles.mtSm, { color: colors.textMuted }]}>
+              <Text
+                style={[type.caption, styles.mtSm, { color: colors.textMuted }]}
+              >
                 {t('plan.r.hintText')}
               </Text>
             </>
@@ -407,7 +468,8 @@ function RecurringSheet({
   const steps = emi ? [0, 1, 2, 3, 4, 5, 6] : [0, 1, 2, 3, 4, 6];
   const total = steps.length;
   const idx = steps.indexOf(step);
-  const go = (d: number) => setStep(steps[Math.min(total - 1, Math.max(0, idx + d))]);
+  const go = (d: number) =>
+    setStep(steps[Math.min(total - 1, Math.max(0, idx + d))]);
   useEffect(() => {
     if (item) {
       setRtype(existing?.type ?? 'bill');
@@ -435,7 +497,13 @@ function RecurringSheet({
       : null;
   const principalPaise = principal ? parseRupeesToPaise(principal) : null;
   const valid =
-    !!name.trim() && !!a && a > 0 && !!due && !dueErr && !startErr && !tenureErr;
+    !!name.trim() &&
+    !!a &&
+    a > 0 &&
+    !!due &&
+    !dueErr &&
+    !startErr &&
+    !tenureErr;
   const canNext = [
     !!name.trim(),
     true,
@@ -472,8 +540,7 @@ function RecurringSheet({
     }
   };
 
-  const back =
-    idx > 0 && !(existing && step === 6) ? () => go(-1) : undefined;
+  const back = idx > 0 && !(existing && step === 6) ? () => go(-1) : undefined;
   const footer = done ? undefined : step === 6 ? (
     <StepButtons
       onBack={back}
@@ -550,7 +617,11 @@ function RecurringSheet({
               style={styles.mbSm}
             />
           ))}
-          <Button label={`‹ ${t('simple.goBack')}`} variant="ghost" onPress={() => setStep(0)} />
+          <Button
+            label={`‹ ${t('simple.goBack')}`}
+            variant="ghost"
+            onPress={() => setStep(0)}
+          />
         </>
       ) : step === 2 ? (
         <>
@@ -572,7 +643,11 @@ function RecurringSheet({
         </>
       ) : step === 3 ? (
         <>
-          <StepHeader step={idx + 1} total={total} title={t('plan.r.q.cadence')} />
+          <StepHeader
+            step={idx + 1}
+            total={total}
+            title={t('plan.r.q.cadence')}
+          />
           {CADENCES.map(c => (
             <BigActionButton
               key={c}
@@ -587,7 +662,11 @@ function RecurringSheet({
               style={styles.mbSm}
             />
           ))}
-          <Button label={`‹ ${t('simple.goBack')}`} variant="ghost" onPress={() => setStep(2)} />
+          <Button
+            label={`‹ ${t('simple.goBack')}`}
+            variant="ghost"
+            onPress={() => setStep(2)}
+          />
         </>
       ) : step === 4 ? (
         <>
@@ -661,13 +740,31 @@ function RecurringSheet({
             subtitle={t('plan.tapToChange')}
           />
           <Card padded={false} style={styles.listCard}>
-            <CheckLine label={t('plan.r.kv.name')} value={name.trim() || t('plan.notSet')} onPress={() => setStep(0)} />
-            <CheckLine label={t('plan.r.kv.type')} value={t(`plan.r.type.${rtype}` as StringKey)} onPress={() => setStep(1)} />
-            <CheckLine label={t('plan.r.kv.amount')} value={a ? money(a) : t('plan.notSet')} onPress={() => setStep(2)} />
-            <CheckLine label={t('plan.r.kv.cadence')} value={t(`plan.r.cad.${cadence}` as StringKey)} onPress={() => setStep(3)} />
+            <CheckLine
+              label={t('plan.r.kv.name')}
+              value={name.trim() || t('plan.notSet')}
+              onPress={() => setStep(0)}
+            />
+            <CheckLine
+              label={t('plan.r.kv.type')}
+              value={t(`plan.r.type.${rtype}` as StringKey)}
+              onPress={() => setStep(1)}
+            />
+            <CheckLine
+              label={t('plan.r.kv.amount')}
+              value={a ? money(a) : t('plan.notSet')}
+              onPress={() => setStep(2)}
+            />
+            <CheckLine
+              label={t('plan.r.kv.cadence')}
+              value={t(`plan.r.cad.${cadence}` as StringKey)}
+              onPress={() => setStep(3)}
+            />
             <CheckLine
               label={t('plan.r.kv.due')}
-              value={due && !dueErr ? formatDayKey(due, true) : t('plan.notSet')}
+              value={
+                due && !dueErr ? formatDayKey(due, true) : t('plan.notSet')
+              }
               onPress={() => setStep(4)}
               last={!emi}
             />
@@ -800,7 +897,8 @@ export function RefundsScreen() {
                         label={t('plan.rf.received')}
                         onPress={() =>
                           mutate(
-                            api => api.updateRefund(r.id, { state: 'received' }),
+                            api =>
+                              api.updateRefund(r.id, { state: 'received' }),
                             { success: t('plan.rf.toastReceived') },
                           )
                         }
@@ -816,7 +914,8 @@ export function RefundsScreen() {
                           style={styles.flex}
                           onPress={() =>
                             mutate(
-                              api => api.updateRefund(r.id, { state: 'partial' }),
+                              api =>
+                                api.updateRefund(r.id, { state: 'partial' }),
                               { success: t('plan.rf.toastPartial') },
                             )
                           }
@@ -1067,7 +1166,11 @@ export function ReportsScreen() {
             {trendData.length ? (
               <>
                 <SectionHeader
-                  title={t(period === 'year' ? 'plan.rp.trendMonth' : 'plan.rp.trendDay')}
+                  title={t(
+                    period === 'year'
+                      ? 'plan.rp.trendMonth'
+                      : 'plan.rp.trendDay',
+                  )}
                 />
                 <Card>
                   <BarChart
@@ -1117,9 +1220,9 @@ export function ReportsScreen() {
               label: r.label,
               value: r.total_paise,
               sub:
-                      r.count === 1
-                        ? t('plan.rp.count1')
-                        : t('plan.rp.countN', { n: r.count }),
+                r.count === 1
+                  ? t('plan.rp.count1')
+                  : t('plan.rp.countN', { n: r.count }),
             }))}
             limit={10}
           />

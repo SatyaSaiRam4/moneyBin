@@ -16,7 +16,8 @@ import {
   Button,
   Card,
   Chip,
-  EmptyState,
+  BigActionButton,
+  PlainEmptyState,
   ListRow,
   QueryView,
   Screen,
@@ -28,32 +29,41 @@ import { useMutate, useQuery } from '../../state/useQuery';
 import { radii, spacing, type, useStyles, useTheme } from '../../theme';
 import type { Palette } from '../../theme';
 import { formatDayKey, relativeTime } from '../../utils/date';
+import type { StringKey } from '../../i18n';
+import { useT } from '../../state/PrefsContext';
+import { ConfirmSheet } from '../shared/Pickers';
 import {
   AssumptionsCard,
-  DUE_TYPE_LABEL,
+  dueTypeLabel,
   dueWhen,
   useMaskedText,
+  useMoneyText,
 } from './widgets';
 
-const TYPE_LABEL: Record<RecurringType, string> = {
-  subscription: 'Subscription',
-  bill: 'Bill',
-  emi: 'EMI',
-  card_bill: 'Card bill',
-};
+const TYPES: RecurringType[] = ['subscription', 'bill', 'emi', 'card_bill'];
 
 // =====================================================================
 // D09 Money leaks
 // =====================================================================
 export function MoneyLeaksScreen() {
+  const t = useT();
+  const money = useMoneyText();
   const styles = useStyles(makeStyles);
   const { colors } = useTheme();
   const q = useQuery(api => api.getLeaks(), []);
   return (
     <Screen
       back
-      title="Money leaks"
-      eyebrow="Small spends that add up"
+      title={t('ins.lk.title')}
+      subtitle={t('ins.lk.sub')}
+      guide={{
+        key: 'leaks',
+        steps: [
+          { glyph: '☕', text: t('ins.lk.guide.1') },
+          { glyph: '✂️', text: t('ins.lk.guide.2') },
+          { glyph: '🐷', text: t('ins.lk.guide.3') },
+        ],
+      }}
       refreshing={q.refreshing}
       onRefresh={q.refetch}
     >
@@ -61,10 +71,10 @@ export function MoneyLeaksScreen() {
         {r => (
           <>
             <Card variant="gold">
-              <Text style={[type.label, { color: colors.gold }]}>
+              <Text style={[type.body, { color: colors.gold }]}>
                 {r.avoidable_yearly_paise > 0
-                  ? 'You could save a year'
-                  : 'If these habits continue, a year'}
+                  ? t('ins.lk.saveYear')
+                  : t('ins.lk.ifContinue')}
               </Text>
               <AmountText
                 paise={
@@ -77,35 +87,27 @@ export function MoneyLeaksScreen() {
                 decimals="never"
                 color={colors.text}
               />
-              <View style={[styles.row, styles.mtSm]}>
-                <AmountText
-                  paise={
-                    r.avoidable_yearly_paise > 0
-                      ? r.avoidable_monthly_paise
-                      : r.potential_monthly_paise
-                  }
-                  size="sm"
-                  muted
-                  decimals="never"
-                />
-                <Text style={[type.small, { color: colors.textMuted }]}>
-                  {' '}
-                  a month ·{' '}
-                  {r.avoidable_yearly_paise > 0
-                    ? 'from items you marked avoidable'
-                    : 'from items you have not marked fine'}
-                </Text>
-              </View>
+              <Text
+                style={[type.body, styles.mtSm, { color: colors.textMuted }]}
+              >
+                {r.avoidable_yearly_paise > 0
+                  ? t('ins.lk.perMonthAvoid', {
+                      amount: money(r.avoidable_monthly_paise),
+                    })
+                  : t('ins.lk.perMonthAll', {
+                      amount: money(r.potential_monthly_paise),
+                    })}
+              </Text>
             </Card>
             {r.items.length === 0 ? (
-              <EmptyState
-                icon="check"
-                title="No leaks spotted"
-                body={`No merchant shows up 4+ times a month for small amounts in the last ${r.window_days} days.`}
+              <PlainEmptyState
+                glyph="✅"
+                title={t('ins.lk.none')}
+                body={t('ins.lk.noneBody', { n: r.window_days })}
               />
             ) : (
               <>
-                <SectionHeader title="Worth a look" />
+                <SectionHeader title={t('ins.lk.worth')} />
                 {r.items.map(l => (
                   <LeakCard key={l.key} l={l} />
                 ))}
@@ -120,6 +122,8 @@ export function MoneyLeaksScreen() {
 }
 
 function LeakCard({ l }: { l: Leak }) {
+  const t = useT();
+  const money = useMoneyText();
   const styles = useStyles(makeStyles);
   const { colors } = useTheme();
   const mask = useMaskedText();
@@ -128,13 +132,20 @@ function LeakCard({ l }: { l: Leak }) {
     mutate(api => api.markLeak(l.key, v), {
       success:
         v === 'avoidable'
-          ? 'Marked avoidable'
+          ? t('ins.lk.markedAvoid')
           : v === 'fine'
-          ? 'Marked fine'
-          : 'Cleared',
+          ? t('ins.lk.markedFine')
+          : t('ins.lk.cleared'),
     });
   return (
-    <Card style={[styles.mbSm, l.verdict === 'fine' && styles.dim]}>
+    <Card
+      style={[styles.mbSm, l.verdict === 'fine' && styles.dim]}
+      accessibilityLabel={t('ins.lk.cardA11y', {
+        name: l.merchant,
+        month: money(l.monthly_cost_paise),
+        year: money(l.yearly_cost_paise),
+      })}
+    >
       <View style={styles.rowBetween}>
         <View style={styles.flex}>
           <Text style={[type.bodyStrong, { color: colors.text }]}>
@@ -147,21 +158,21 @@ function LeakCard({ l }: { l: Leak }) {
         <Badge
           label={
             l.reason === 'subscription'
-              ? 'Subscription'
+              ? t('ins.lk.badgeSub')
               : l.reason === 'frequent_small'
-              ? `${l.per_month_count}× / month`
-              : 'Avoidable'
+              ? t('ins.lk.badgeFreq', { n: l.per_month_count })
+              : t('ins.lk.badgeAvoid')
           }
           tone={l.reason === 'subscription' ? 'gold' : 'warning'}
         />
       </View>
       <View style={[styles.rowBetween, styles.mtMd]}>
         <View>
-          <Text style={styles.label}>Monthly</Text>
+          <Text style={styles.label}>{t('ins.lk.monthly')}</Text>
           <AmountText paise={l.monthly_cost_paise} size="md" decimals="never" />
         </View>
         <View style={styles.alignEnd}>
-          <Text style={styles.label}>Yearly</Text>
+          <Text style={styles.label}>{t('ins.lk.yearly')}</Text>
           <AmountText
             paise={l.yearly_cost_paise}
             size="md"
@@ -171,23 +182,23 @@ function LeakCard({ l }: { l: Leak }) {
         </View>
       </View>
       {l.last_at ? (
-        <Text style={[type.caption, styles.mtSm, { color: colors.textFaint }]}>
-          Last paid {relativeTime(l.last_at)}
+        <Text style={[type.caption, styles.mtSm, { color: colors.textMuted }]}>
+          {t('ins.lk.last', { when: relativeTime(l.last_at) })}
         </Text>
       ) : null}
       <View style={[styles.row, styles.mtMd]}>
         <Chip
-          label="Avoidable"
+          label={t('ins.lk.avoid')}
           selected={l.verdict === 'avoidable'}
           onPress={() => set(l.verdict === 'avoidable' ? null : 'avoidable')}
-          accessibilityLabel={`Mark ${l.merchant} as avoidable`}
+          accessibilityLabel={t('ins.lk.avoidA11y', { name: l.merchant })}
         />
         <View style={styles.gapSm} />
         <Chip
-          label="It's fine"
+          label={t('ins.lk.fine')}
           selected={l.verdict === 'fine'}
           onPress={() => set(l.verdict === 'fine' ? null : 'fine')}
-          accessibilityLabel={`Mark ${l.merchant} as fine`}
+          accessibilityLabel={t('ins.lk.fineA11y', { name: l.merchant })}
         />
       </View>
     </Card>
@@ -198,6 +209,7 @@ function LeakCard({ l }: { l: Leak }) {
 // D10 Detected subscriptions & recurring bills
 // =====================================================================
 export function SubscriptionsScreen() {
+  const t = useT();
   const nav = useNav();
   const styles = useStyles(makeStyles);
   const { colors } = useTheme();
@@ -205,31 +217,44 @@ export function SubscriptionsScreen() {
   return (
     <Screen
       back
-      title="Detected bills"
-      eyebrow="Subscriptions & repeating payments"
+      title={t('ins.sb.title')}
+      subtitle={t('ins.sb.sub')}
+      guide={{
+        key: 'subscriptions',
+        steps: [
+          { glyph: '🔁', text: t('ins.sb.guide.1') },
+          { glyph: '🏷', text: t('ins.sb.guide.2') },
+          { glyph: '✅', text: t('ins.sb.guide.3') },
+        ],
+      }}
       refreshing={q.refreshing}
       onRefresh={q.refetch}
-      right={
-        <Button
-          label="My bills"
-          size="sm"
-          variant="outline"
-          onPress={() => nav.push('Recurring')}
-        />
-      }
     >
-      <Text style={[type.small, styles.mbL, { color: colors.textMuted }]}>
-        Same payee, a similar amount (±10%), paid weekly, monthly or yearly at
-        least 3 times. Nothing is added until you confirm.
+      <Button
+        label={t('ins.sb.myBills')}
+        variant="outline"
+        onPress={() => nav.push('Recurring')}
+        accessibilityHint={t('ins.sb.myBillsA11y')}
+        testID="subs-my-bills"
+      />
+      <Text
+        style={[
+          type.body,
+          styles.mbL,
+          styles.mtSm,
+          { color: colors.textMuted },
+        ]}
+      >
+        {t('ins.sb.explain')}
       </Text>
       <QueryView query={q}>
         {items =>
           items.length === 0 ? (
-            <EmptyState
-              icon="check"
-              title="Nothing new detected"
-              body="When a payment repeats regularly, it will show up here for you to confirm."
-              actionLabel="See my bills"
+            <PlainEmptyState
+              glyph="✅"
+              title={t('ins.sb.none')}
+              body={t('ins.sb.noneBody')}
+              actionLabel={t('ins.sb.seeBills')}
               onAction={() => nav.push('Recurring')}
             />
           ) : (
@@ -246,12 +271,14 @@ export function SubscriptionsScreen() {
 }
 
 function SuggestionCard({ s }: { s: RecurringSuggestion }) {
+  const t = useT();
   const styles = useStyles(makeStyles);
   const { colors } = useTheme();
   const mask = useMaskedText();
   const mutate = useMutate();
   const [type_, setType] = useState<RecurringType>(s.type);
   const [showTip, setShowTip] = useState(false);
+  const [dismissing, setDismissing] = useState(false);
   return (
     <Card style={styles.mbSm}>
       <View style={styles.rowBetween}>
@@ -266,28 +293,27 @@ function SuggestionCard({ s }: { s: RecurringSuggestion }) {
         <View style={styles.alignEnd}>
           <AmountText paise={s.amount_paise} size="md" />
           <Text style={[type.caption, { color: colors.textMuted }]}>
-            {s.cadence}
+            {t(`plan.r.cad.${s.cadence}` as StringKey)}
           </Text>
         </View>
       </View>
       <View style={[styles.rowBetween, styles.mtMd]}>
-        <Text style={[type.small, { color: colors.text }]}>
-          Next due {formatDayKey(s.next_due, true)}
+        <Text style={[type.body, styles.flex, { color: colors.text }]}>
+          {t('ins.sb.next', { date: formatDayKey(s.next_due, true) })}
         </Text>
         <Badge
-          label={`${Math.round(s.confidence * 100)}% match`}
+          label={t('ins.sb.match', { pct: Math.round(s.confidence * 100) })}
           tone="neutral"
         />
       </View>
-      <Text style={[styles.label, styles.mtMd]}>Looks like</Text>
+      <Text style={[styles.label, styles.mtMd]}>{t('ins.sb.looksLike')}</Text>
       <View style={styles.wrapRow}>
-        {(Object.keys(TYPE_LABEL) as RecurringType[]).map(t => (
-          <View key={t} style={styles.chipGap}>
+        {TYPES.map(k => (
+          <View key={k} style={styles.chipGap}>
             <Chip
-              compact
-              label={TYPE_LABEL[t]}
-              selected={type_ === t}
-              onPress={() => setType(t)}
+              label={t(`plan.r.type.${k}` as StringKey)}
+              selected={type_ === k}
+              onPress={() => setType(k)}
             />
           </View>
         ))}
@@ -296,44 +322,47 @@ function SuggestionCard({ s }: { s: RecurringSuggestion }) {
         onPress={() => setShowTip(v => !v)}
         accessibilityRole="button"
         accessibilityState={{ expanded: showTip }}
-        accessibilityLabel="How to cancel"
         style={styles.tipToggle}
       >
-        <Text style={[type.caption, { color: colors.gold }]}>
-          {showTip ? 'Hide how to cancel' : 'How to cancel'}
+        <Text style={[type.body, { color: colors.gold }]}>
+          {showTip ? t('ins.sb.hideCancel') : t('ins.sb.howCancel')}
         </Text>
       </Pressable>
       {showTip ? (
-        <Text style={[type.caption, { color: colors.textMuted }]}>
+        <Text style={[type.body, { color: colors.textMuted }]}>
           {s.cancellation_tip}
         </Text>
       ) : null}
-      <View style={[styles.row, styles.mtMd]}>
-        <Button
-          label="Add to bills"
-          size="sm"
-          style={styles.flex}
-          onPress={() =>
-            mutate(
-              api =>
-                api.confirmRecurringSuggestion({ key: s.key, type: type_ }),
-              { success: `${s.name} added to your bills` },
-            )
-          }
-        />
-        <View style={styles.gapSm} />
-        <Button
-          label="Not recurring"
-          size="sm"
-          variant="ghost"
-          style={styles.flex}
-          onPress={() =>
-            mutate(api => api.dismissRecurringSuggestion(s.key), {
-              success: 'Hidden',
-            })
-          }
-        />
-      </View>
+      <BigActionButton
+        label={t('ins.sb.add')}
+        style={styles.mtMd}
+        testID={`subs-add-${s.key}`}
+        onPress={() =>
+          mutate(
+            api => api.confirmRecurringSuggestion({ key: s.key, type: type_ }),
+            { success: t('ins.sb.added', { name: s.name }) },
+          )
+        }
+      />
+      <Button
+        label={t('ins.sb.dismiss')}
+        variant="ghost"
+        onPress={() => setDismissing(true)}
+        testID={`subs-dismiss-${s.key}`}
+      />
+      <ConfirmSheet
+        visible={dismissing}
+        onClose={() => setDismissing(false)}
+        title={t('ins.sb.dismissQ', { name: s.name })}
+        body={t('ins.sb.dismissBody')}
+        confirmLabel={t('ins.sb.dismissYes')}
+        onConfirm={() => {
+          setDismissing(false);
+          mutate(api => api.dismissRecurringSuggestion(s.key), {
+            success: t('ins.sb.hidden'),
+          });
+        }}
+      />
     </Card>
   );
 }
@@ -342,6 +371,8 @@ function SuggestionCard({ s }: { s: RecurringSuggestion }) {
 // D12 Upcoming dues
 // =====================================================================
 export function UpcomingDuesScreen() {
+  const t = useT();
+  const money = useMoneyText();
   const nav = useNav();
   const styles = useStyles(makeStyles);
   const { colors } = useTheme();
@@ -350,25 +381,32 @@ export function UpcomingDuesScreen() {
   return (
     <Screen
       back
-      title="Upcoming dues"
-      eyebrow="EMIs, card bills, bills & subscriptions"
+      title={t('ins.ud.title')}
+      subtitle={t('ins.ud.sub')}
+      guide={{
+        key: 'dues',
+        steps: [
+          { glyph: '📅', text: t('ins.ud.guide.1') },
+          { glyph: '⚠️', text: t('ins.ud.guide.2') },
+          { glyph: '✏️', text: t('ins.ud.guide.3') },
+        ],
+      }}
       refreshing={q.refreshing}
       onRefresh={q.refetch}
-      right={
-        <Button
-          label="Manage"
-          size="sm"
-          variant="outline"
-          onPress={() => nav.push('Recurring')}
-        />
-      }
     >
+      <Button
+        label={t('ins.ud.manage')}
+        variant="outline"
+        onPress={() => nav.push('Recurring')}
+        style={styles.mbL}
+        testID="dues-manage"
+      />
       <SegmentedControl
-        accessibilityLabel="How far ahead"
+        accessibilityLabel={t('ins.ud.daysA11y')}
         options={[
-          { value: '30', label: '30 days' },
-          { value: '60', label: '60 days' },
-          { value: '90', label: '90 days' },
+          { value: '30', label: t('ins.ud.days', { n: 30 }) },
+          { value: '60', label: t('ins.ud.days', { n: 60 }) },
+          { value: '90', label: t('ins.ud.days', { n: 90 }) },
         ]}
         value={days}
         onChange={setDays}
@@ -376,9 +414,16 @@ export function UpcomingDuesScreen() {
       <QueryView query={q}>
         {d => (
           <>
-            <Card variant="gold" style={styles.mtL}>
-              <Text style={[type.label, { color: colors.gold }]}>
-                Due in the next {d.days} days
+            <Card
+              variant="gold"
+              style={styles.mtL}
+              accessibilityLabel={t('ins.ud.totalA11y', {
+                amount: money(d.total_paise),
+                n: d.days,
+              })}
+            >
+              <Text style={[type.body, { color: colors.gold }]}>
+                {t('ins.ud.total', { n: d.days })}
               </Text>
               <AmountText
                 paise={d.total_paise}
@@ -387,16 +432,25 @@ export function UpcomingDuesScreen() {
                 decimals="never"
                 color={colors.text}
               />
-              <Text style={[type.caption, { color: colors.textMuted }]}>
-                {d.items.length} payment{d.items.length === 1 ? '' : 's'}
-                {d.overdue_count ? ` · ${d.overdue_count} overdue` : ''}
+              <Text style={[type.body, { color: colors.textMuted }]}>
+                {t(
+                  d.items.length === 1
+                    ? 'ins.ud.count.one'
+                    : 'ins.ud.count.other',
+                  { n: d.items.length },
+                )}
+                {d.overdue_count
+                  ? t('ins.ud.late', { n: d.overdue_count })
+                  : ''}
               </Text>
             </Card>
             {d.items.length === 0 ? (
-              <EmptyState
-                title="Nothing due"
-                body="Add EMIs, credit-card bills and subscriptions to plan for them."
-                actionLabel="Add a bill"
+              <PlainEmptyState
+                glyph="✅"
+                title={t('ins.ud.none')}
+                body={t('ins.ud.noneBody')}
+                actionLabel={t('ins.ud.add')}
+                actionGlyph="＋"
                 onAction={() => nav.push('Recurring')}
               />
             ) : (
@@ -411,11 +465,9 @@ export function UpcomingDuesScreen() {
               </Card>
             )}
             <Text
-              style={[type.caption, styles.mtL, { color: colors.textFaint }]}
+              style={[type.caption, styles.mtL, { color: colors.textMuted }]}
             >
-              EMI amounts left are estimates (remaining instalments × EMI, so
-              they include interest). Loans you owe people come from your
-              confirmed obligations.
+              {t('ins.ud.foot')}
             </Text>
           </>
         )}
@@ -425,30 +477,43 @@ export function UpcomingDuesScreen() {
 }
 
 function DueRow({ x, last }: { x: Due; last: boolean }) {
+  const t = useT();
+  const money = useMoneyText();
   const styles = useStyles(makeStyles);
   const { colors } = useTheme();
   const nav = useNav();
   const extra =
     x.type === 'emi' && x.remaining_installments !== null
-      ? ` · ${x.remaining_installments} EMI${
-          x.remaining_installments === 1 ? '' : 's'
-        } left`
+      ? t(
+          x.remaining_installments === 1
+            ? 'ins.ud.emisLeft.one'
+            : 'ins.ud.emisLeft.other',
+          { n: x.remaining_installments },
+        )
       : '';
+  const kind = dueTypeLabel(t, x.type);
+  const when = dueWhen(x, t);
   return (
     <ListRow
       title={x.name}
-      subtitle={`${DUE_TYPE_LABEL[x.type]} · ${dueWhen(x)}${extra}`}
+      subtitle={`${kind} · ${when}${extra}`}
+      accessibilityLabel={t('ins.dues.rowA11y', {
+        name: x.name,
+        type: kind,
+        when,
+        amount: money(x.amount_paise),
+      })}
       right={
         <View style={styles.alignEnd}>
           <AmountText paise={x.amount_paise} size="sm" decimals="never" />
           {x.overdue ? (
-            <Badge label="Overdue" tone="out" />
+            <Badge label={t('ins.badge.overdue')} tone="out" />
           ) : x.days_left <= 3 ? (
-            <Badge label="Soon" tone="warning" />
+            <Badge label={t('ins.badge.soon')} tone="warning" />
           ) : x.outstanding_estimate_paise && x.type === 'emi' ? (
             <View style={styles.row}>
-              <Text style={[type.caption, { color: colors.textFaint }]}>
-                left ≈{' '}
+              <Text style={[type.caption, { color: colors.textMuted }]}>
+                {t('ins.ud.leftAbout')}
               </Text>
               <AmountText
                 paise={x.outstanding_estimate_paise}

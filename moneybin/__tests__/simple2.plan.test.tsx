@@ -13,7 +13,9 @@ jest.useFakeTimers();
 test('Plan opens its guide on the first visit, with plain tiles and rare tools behind More options', async () => {
   const h = await renderApp();
   await h.go('plan', 'Plan');
-  expect(h.text()).toContain('Set a spending limit so we can warn you before you spend too much.');
+  expect(h.text()).toContain(
+    'Set a spending limit so we can warn you before you spend too much.',
+  );
   expect(h.has('plan-safe')).toBe(true);
   expect(h.text()).toContain('Where did my money go?');
   expect(h.has('plan-tile-worth')).toBe(false);
@@ -41,7 +43,9 @@ test('New spending limit: what for → name → amount → month → warn → ch
   await h.press('budget-save');
   expect(h.text()).toContain('Limit saved');
   const list = await h.settle(h.api.listBudgets());
-  expect(list.some(b => b.name === 'Everything' && b.limit_paise === 2000000)).toBe(true);
+  expect(
+    list.some(b => b.name === 'Everything' && b.limit_paise === 2000000),
+  ).toBe(true);
   await h.unmount();
 }, 30000);
 

@@ -29,7 +29,12 @@ import {
 import { useT } from '../../state/PrefsContext';
 import { useMutate, useQuery } from '../../state/useQuery';
 import { spacing, type, useTheme } from '../../theme';
-import { addDaysToKey, formatDayKey, isDayKey, istDayKey } from '../../utils/date';
+import {
+  addDaysToKey,
+  formatDayKey,
+  isDayKey,
+  istDayKey,
+} from '../../utils/date';
 import { paiseToInput, parseRupeesToPaise } from '../../utils/money';
 import { useMoneyText } from '../insights/widgets';
 import { CategoryPickerSheet, ConfirmSheet } from '../shared/Pickers';
@@ -137,7 +142,11 @@ export function BudgetsScreen() {
                       {b.name}
                     </Text>
                     <Text style={[type.body, { color: colors.textMuted }]}>
-                      {t(b.period === 'monthly' ? 'plan.b.thisMonth' : 'plan.b.thisWeek')}
+                      {t(
+                        b.period === 'monthly'
+                          ? 'plan.b.thisMonth'
+                          : 'plan.b.thisWeek',
+                      )}
                       {' · '}
                       {b.category_name ?? t('plan.b.all')}
                     </Text>
@@ -149,7 +158,9 @@ export function BudgetsScreen() {
                       <Text style={[type.caption, { color: colors.goldLight }]}>
                         {t('plan.b.carried', {
                           amount: money(b.carried_over_paise),
-                          limit: money(b.effective_limit_paise ?? b.limit_paise),
+                          limit: money(
+                            b.effective_limit_paise ?? b.limit_paise,
+                          ),
                         })}
                       </Text>
                     ) : null}
@@ -189,7 +200,13 @@ export function BudgetsScreen() {
                       {ratio > 1 || alert ? '⚠ ' : ''}
                       {state}
                     </Text>
-                    <Text style={[type.caption, styles.mtSm, { color: colors.gold }]}>
+                    <Text
+                      style={[
+                        type.caption,
+                        styles.mtSm,
+                        { color: colors.gold },
+                      ]}
+                    >
                       {t('plan.change')} ›
                     </Text>
                   </Card>
@@ -296,9 +313,10 @@ function BudgetSheet({
     true,
     !errAlert,
   ][step];
-  const back = step > 0 && !(existing && step === B_TOTAL - 1)
-    ? () => setStep(step - 1)
-    : undefined;
+  const back =
+    step > 0 && !(existing && step === B_TOTAL - 1)
+      ? () => setStep(step - 1)
+      : undefined;
 
   const footer = done ? undefined : step < B_TOTAL - 1 ? (
     <StepButtons
@@ -504,7 +522,9 @@ function BudgetSheet({
             />
             <CheckLine
               label={t('plan.b.kv.period')}
-              value={t(period === 'monthly' ? 'plan.b.monthly' : 'plan.b.weekly')}
+              value={t(
+                period === 'monthly' ? 'plan.b.monthly' : 'plan.b.weekly',
+              )}
               onPress={() => setStep(3)}
             />
             <CheckLine
@@ -528,7 +548,9 @@ function BudgetSheet({
               testID="budget-delete"
             />
           ) : null}
-          <Text style={[type.caption, styles.mtSm, { color: colors.textMuted }]}>
+          <Text
+            style={[type.caption, styles.mtSm, { color: colors.textMuted }]}
+          >
             {t('plan.b.note')}
           </Text>
         </>
@@ -645,14 +667,18 @@ export function GoalsScreen() {
                           })}
                         </Text>
                         {g.target_date ? (
-                          <Text style={[type.caption, { color: colors.textMuted }]}>
+                          <Text
+                            style={[type.caption, { color: colors.textMuted }]}
+                          >
                             {t('plan.g.by', {
                               date: formatDayKey(g.target_date, true),
                             })}
                           </Text>
                         ) : null}
                         {g.goal_type === 'sinking_fund' ? (
-                          <Text style={[type.caption, { color: colors.goldLight }]}>
+                          <Text
+                            style={[type.caption, { color: colors.goldLight }]}
+                          >
                             {g.monthly_contribution_paise
                               ? t('plan.g.fixedPlan', {
                                   amount: money(g.monthly_contribution_paise),
@@ -660,12 +686,16 @@ export function GoalsScreen() {
                               : t('plan.g.fixed')}
                           </Text>
                         ) : g.goal_type === 'emergency' ? (
-                          <Text style={[type.caption, { color: colors.goldLight }]}>
+                          <Text
+                            style={[type.caption, { color: colors.goldLight }]}
+                          >
                             {t('plan.g.emergency')}
                           </Text>
                         ) : null}
                         {g.saved_paise < g.target_paise ? (
-                          <Text style={[type.caption, { color: colors.textMuted }]}>
+                          <Text
+                            style={[type.caption, { color: colors.textMuted }]}
+                          >
                             {t('plan.g.toGo', {
                               amount: money(g.target_paise - g.saved_paise),
                             })}
@@ -783,10 +813,17 @@ function GoalCreateSheet({
   const steps = fixed ? [0, 1, 2, 3, 4, 5] : [0, 1, 2, 3, 5];
   const total = steps.length;
   const idx = steps.indexOf(step);
-  const go = (d: number) => setStep(steps[Math.min(total - 1, Math.max(0, idx + d))]);
+  const go = (d: number) =>
+    setStep(steps[Math.min(total - 1, Math.max(0, idx + d))]);
   const valid = !!name.trim() && !!t && t > 0 && !dateErr;
   const canNext =
-    step === 1 ? !!name.trim() : step === 2 ? !!t && t > 0 : step === 3 ? !dateErr : true;
+    step === 1
+      ? !!name.trim()
+      : step === 2
+      ? !!t && t > 0
+      : step === 3
+      ? !dateErr
+      : true;
 
   const create = async () => {
     setSaving(true);
@@ -1009,7 +1046,11 @@ function GoalCreateSheet({
               <CheckLine
                 label={tr('plan.g.kv.monthly')}
                 value={
-                  m ? money(m) : suggested ? money(suggested) : tr('plan.notSet')
+                  m
+                    ? money(m)
+                    : suggested
+                    ? money(suggested)
+                    : tr('plan.notSet')
                 }
                 onPress={() => setStep(4)}
                 last

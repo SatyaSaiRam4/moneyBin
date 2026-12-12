@@ -111,7 +111,9 @@ export function PlanScreen() {
                   })}
                 >
                   <View style={styles.rowBetween}>
-                    <Text style={[type.body, styles.flex, { color: colors.text }]}>
+                    <Text
+                      style={[type.body, styles.flex, { color: colors.text }]}
+                    >
                       {b.name}
                     </Text>
                     <Text
@@ -275,7 +277,9 @@ export function PlanScreen() {
           glyph="🔁"
           title={t('plan.tile.subs')}
           subtitle={
-            nSugg ? t('plan.tile.subsNew', { n: nSugg }) : t('plan.tile.subsSub')
+            nSugg
+              ? t('plan.tile.subsNew', { n: nSugg })
+              : t('plan.tile.subsSub')
           }
           highlight={nSugg > 0}
           onPress={() => nav.push('Subscriptions')}

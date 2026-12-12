@@ -60,12 +60,18 @@ export function NetBadge({ pos }: { pos?: NetPosition }) {
   const net = pos.receivable - pos.payable;
   if (net > 0) {
     return (
-      <Badge tone="in" label={`↓ ${t('people.badge.owesYou', { amount: money(net) })}`} />
+      <Badge
+        tone="in"
+        label={`↓ ${t('people.badge.owesYou', { amount: money(net) })}`}
+      />
     );
   }
   if (net < 0) {
     return (
-      <Badge tone="out" label={`↑ ${t('people.badge.youOwe', { amount: money(-net) })}`} />
+      <Badge
+        tone="out"
+        label={`↑ ${t('people.badge.youOwe', { amount: money(-net) })}`}
+      />
     );
   }
   return <Badge tone="neutral" label={t('people.badge.clear')} />;

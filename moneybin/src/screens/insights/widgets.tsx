@@ -2,7 +2,13 @@
  * Small insight widgets reused on Home, Plan, transaction detail and the review inbox.
  */
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  type TextProps,
+} from 'react-native';
 import type { Due, Transaction } from '../../api/types';
 import {
   AmountText,
@@ -14,10 +20,18 @@ import {
   ListRow,
   Skeleton,
 } from '../../components';
+import type { StringKey, Vars } from '../../i18n';
 import { useNav } from '../../navigation/NavContext';
-import { usePrefs } from '../../state/PrefsContext';
+import { usePrefs, useT } from '../../state/PrefsContext';
 import { useMutate, useQuery } from '../../state/useQuery';
-import { radii, spacing, type, useStyles, useTheme } from '../../theme';
+import {
+  MIN_TOUCH,
+  radii,
+  spacing,
+  type,
+  useStyles,
+  useTheme,
+} from '../../theme';
 import type { Palette } from '../../theme';
 import { formatDayKey } from '../../utils/date';
 import { formatPaise, MASK } from '../../utils/money';
@@ -36,6 +50,33 @@ export function useMoneyText() {
     prefs.privacyMode ? MASK : formatPaise(p, { decimals: 'never' });
 }
 
+/**
+ * Whole-rupee amount as plain text (masked in privacy mode, also in the spoken label).
+ * Use inside sentences: "You spent <MoneyText paise={x} /> more".
+ */
+export function MoneyText({
+  paise,
+  ...rest
+}: { paise: number } & Omit<TextProps, 'children'>) {
+  const money = useMoneyText();
+  return <Text {...rest}>{money(paise)}</Text>;
+}
+
+type TFn = (key: StringKey, vars?: Vars) => string;
+
+const DUE_KEY: Record<Due['type'], StringKey> = {
+  bill: 'ins.due.bill',
+  emi: 'ins.due.emi',
+  card_bill: 'ins.due.card_bill',
+  subscription: 'ins.due.subscription',
+  payable: 'ins.due.payable',
+};
+
+/** Plain-words name of a due type ("EMI (loan instalment)"), in the user's language. */
+export function dueTypeLabel(t: TFn, kind: Due['type']): string {
+  return t(DUE_KEY[kind]);
+}
+
 export const DUE_TYPE_LABEL: Record<Due['type'], string> = {
   bill: 'Bill',
   emi: 'EMI',
@@ -44,7 +85,23 @@ export const DUE_TYPE_LABEL: Record<Due['type'], string> = {
   payable: 'You owe',
 };
 
-export function dueWhen(d: Due): string {
+/** "Due tomorrow", "Late · was due 3 Dec". Pass `t` for the user's language. */
+export function dueWhen(d: Due, t?: TFn): string {
+  if (t) {
+    if (d.overdue) {
+      return t('ins.due.overdue', { date: formatDayKey(d.due_date) });
+    }
+    if (d.days_left === 0) {
+      return t('ins.due.today');
+    }
+    if (d.days_left === 1) {
+      return t('ins.due.tomorrow');
+    }
+    return t('ins.due.inDays', {
+      date: formatDayKey(d.due_date),
+      n: d.days_left,
+    });
+  }
   if (d.overdue) {
     return `Overdue · was due ${formatDayKey(d.due_date)}`;
   }
@@ -60,26 +117,27 @@ export function dueWhen(d: Due): string {
 /** "Estimate" pill + assumptions list. Every projection screen shows this. */
 export function AssumptionsCard({
   items,
-  title = 'How this is worked out',
+  title,
 }: {
   items: string[];
   title?: string;
 }) {
   const styles = useStyles(makeStyles);
   const { colors } = useTheme();
+  const t = useT();
   const mask = useMaskedText();
   return (
     <Card variant="flat" style={styles.mtL}>
       <View style={styles.rowBetween}>
-        <Text style={[type.label, { color: colors.textMuted }]}>{title}</Text>
-        <Badge label="Estimate" tone="gold" />
+        <Text style={[type.label, styles.flex, { color: colors.textMuted }]}>
+          {title ?? t('ins.howWorked')}
+        </Text>
+        <Badge label={t('ins.estimate')} tone="gold" />
       </View>
       {items.map((a, i) => (
         <View key={i} style={styles.bulletRow} accessible>
           <View style={[styles.bullet, { backgroundColor: colors.gold }]} />
-          <Text
-            style={[type.caption, styles.flex, { color: colors.textMuted }]}
-          >
+          <Text style={[type.body, styles.flex, { color: colors.textMuted }]}>
             {mask(a)}
           </Text>
         </View>
@@ -93,6 +151,7 @@ export function BudgetAlertBanner({ max = 2 }: { max?: number }) {
   const nav = useNav();
   const styles = useStyles(makeStyles);
   const { colors } = useTheme();
+  const t = useT();
   const mask = useMaskedText();
   const q = useQuery(api => api.getBudgetAlerts(), []);
   const items = (q.data ?? []).slice(0, max);
@@ -103,12 +162,16 @@ export function BudgetAlertBanner({ max = 2 }: { max?: number }) {
     <View style={styles.mtSm}>
       {items.map(a => {
         const over = a.level === 'exceeded';
+        const head = over ? t('ins.alert.over') : t('ins.alert.near');
         return (
           <Pressable
             key={a.budget_id}
             onPress={() => nav.pushInTab('plan', 'Budgets')}
             accessibilityRole="button"
-            accessibilityLabel={`Budget alert. ${mask(a.message)}`}
+            accessibilityLabel={`${head}. ${t('ins.alert.a11y', {
+              message: mask(a.message),
+            })}`}
+            accessibilityHint={t('ins.alert.hint')}
             style={({ pressed }) => [
               styles.banner,
               {
@@ -118,25 +181,20 @@ export function BudgetAlertBanner({ max = 2 }: { max?: number }) {
               pressed && styles.pressed,
             ]}
           >
-            <Icon
-              name="alert"
-              size={16}
-              color={over ? colors.moneyOut : colors.warning}
-            />
             <View style={styles.bannerText}>
               <Text
                 style={[
-                  type.label,
+                  type.bodyStrong,
                   { color: over ? colors.moneyOut : colors.warning },
                 ]}
               >
-                {over ? 'Over budget' : 'Near limit'}
+                {head}
               </Text>
-              <Text style={[type.small, { color: colors.text }]}>
+              <Text style={[type.body, { color: colors.text }]}>
                 {mask(a.message)}
               </Text>
             </View>
-            <Icon name="chevronRight" size={14} color={colors.textMuted} />
+            <Icon name="chevronRight" size={16} color={colors.textMuted} />
           </Pressable>
         );
       })}
@@ -144,11 +202,25 @@ export function BudgetAlertBanner({ max = 2 }: { max?: number }) {
   );
 }
 
+/** "⚠ Late" / "⏰ Soon" with words, never colour alone. */
+export function DueBadge({ x }: { x: Due }) {
+  const t = useT();
+  if (x.overdue) {
+    return <Badge label={t('ins.badge.overdue')} tone="out" />;
+  }
+  if (x.days_left <= 3) {
+    return <Badge label={t('ins.badge.soon')} tone="warning" />;
+  }
+  return null;
+}
+
 /** D12: next dues (bills, EMIs, card bills, subscriptions, payables). */
 export function UpcomingDuesCard({ limit = 4 }: { limit?: number }) {
   const nav = useNav();
   const styles = useStyles(makeStyles);
   const { colors } = useTheme();
+  const t = useT();
+  const money = useMoneyText();
   const q = useQuery(api => api.getUpcomingDues(30), []);
   if (q.loading) {
     return (
@@ -170,8 +242,8 @@ export function UpcomingDuesCard({ limit = 4 }: { limit?: number }) {
     return (
       <Card padded={false} style={styles.listCard}>
         <ListRow
-          title="Nothing due in the next 30 days"
-          subtitle="Add EMIs, card bills and subscriptions to see them here"
+          title={t('ins.dues.none')}
+          subtitle={t('ins.dues.noneSub')}
           onPress={() => nav.pushInTab('plan', 'Recurring')}
           chevron
           divider={false}
@@ -181,33 +253,41 @@ export function UpcomingDuesCard({ limit = 4 }: { limit?: number }) {
   }
   return (
     <Card padded={false} style={styles.listCard}>
-      {d.items.slice(0, limit).map((x, i, arr) => (
-        <ListRow
-          key={`${x.id}-${x.due_date}`}
-          title={x.name}
-          subtitle={`${DUE_TYPE_LABEL[x.type]} · ${dueWhen(x)}`}
-          right={
-            <View style={styles.right}>
-              <AmountText paise={x.amount_paise} size="sm" decimals="never" />
-              {x.overdue ? (
-                <Badge label="Overdue" tone="out" />
-              ) : x.days_left <= 3 ? (
-                <Badge label="Soon" tone="warning" />
-              ) : null}
-            </View>
-          }
-          onPress={() => nav.pushInTab('plan', 'UpcomingDues')}
-          divider={i < arr.length - 1}
-        />
-      ))}
+      {d.items.slice(0, limit).map((x, i, arr) => {
+        const when = dueWhen(x, t);
+        const kind = dueTypeLabel(t, x.type);
+        return (
+          <ListRow
+            key={`${x.id}-${x.due_date}`}
+            title={x.name}
+            subtitle={`${kind} · ${when}`}
+            accessibilityLabel={t('ins.dues.rowA11y', {
+              name: x.name,
+              type: kind,
+              when,
+              amount: money(x.amount_paise),
+            })}
+            right={
+              <View style={styles.right}>
+                <AmountText paise={x.amount_paise} size="sm" decimals="never" />
+                <DueBadge x={x} />
+              </View>
+            }
+            onPress={() => nav.pushInTab('plan', 'UpcomingDues')}
+            divider={i < arr.length - 1}
+          />
+        );
+      })}
       <Pressable
         onPress={() => nav.pushInTab('plan', 'UpcomingDues')}
         accessibilityRole="button"
-        accessibilityLabel="See all upcoming dues"
+        accessibilityLabel={t('ins.dues.seeAll', {
+          amount: money(d.total_paise),
+        })}
         style={styles.footerRow}
       >
-        <Text style={[type.caption, { color: colors.textMuted }]}>
-          Next 30 days
+        <Text style={[type.body, styles.flex, { color: colors.textMuted }]}>
+          {t('ins.dues.next30')}
         </Text>
         <AmountText paise={d.total_paise} size="sm" decimals="never" />
       </Pressable>
@@ -216,17 +296,18 @@ export function UpcomingDuesCard({ limit = 4 }: { limit?: number }) {
 }
 
 /** C05: "Suggested: Food (3 past)" with one-tap accept, on the transaction detail screen. */
-export function CategorySuggestionChip({ t }: { t: Transaction }) {
+export function CategorySuggestionChip({ t: txn }: { t: Transaction }) {
   const styles = useStyles(makeStyles);
   const { colors } = useTheme();
+  const t = useT();
   const mutate = useMutate();
   const [busy, setBusy] = useState(false);
   const q = useQuery(
-    api => api.getCategorySuggestion(t.id),
-    [t.id, t.counterparty_raw, t.person_id],
+    api => api.getCategorySuggestion(txn.id),
+    [txn.id, txn.counterparty_raw, txn.person_id],
   );
   const s = q.data;
-  if (t.category_id || !s || !s.category_id) {
+  if (txn.category_id || !s || !s.category_id) {
     return null;
   }
   const pct = Math.round(s.confidence * 100);
@@ -236,30 +317,37 @@ export function CategorySuggestionChip({ t }: { t: Transaction }) {
       accessible={false}
     >
       <View style={styles.flex}>
-        <Text style={[type.label, { color: colors.gold }]}>Suggested</Text>
+        <Text style={[type.label, { color: colors.gold }]}>
+          {t('ins.sug.title')}
+        </Text>
         <Text style={[type.bodyStrong, { color: colors.text }]}>
-          {s.category_name} ({s.confirmations} past)
+          {t('ins.sug.line', {
+            name: s.category_name ?? '',
+            n: s.confirmations,
+          })}
         </Text>
         <Text style={[type.caption, { color: colors.textMuted }]}>
-          {s.basis} · {pct}% sure
+          {t('ins.sug.sure', { basis: s.basis ?? '', pct })}
         </Text>
       </View>
       <Button
-        label="Accept"
+        label={t('ins.sug.accept')}
         size="sm"
         loading={busy}
-        accessibilityHint={`Sets the category to ${s.category_name}`}
+        accessibilityHint={t('ins.sug.acceptHint', {
+          name: s.category_name ?? '',
+        })}
         onPress={async () => {
           setBusy(true);
           await mutate(
             api =>
-              api.updateTransaction(t.id, {
+              api.updateTransaction(txn.id, {
                 category_id: s.category_id,
-                ...(t.kind === 'unclassified'
-                  ? { kind: t.direction === 'out' ? 'expense' : 'income' }
+                ...(txn.kind === 'unclassified'
+                  ? { kind: txn.direction === 'out' ? 'expense' : 'income' }
                   : {}),
               }),
-            { success: `Category set to ${s.category_name}` },
+            { success: t('ins.sug.done', { name: s.category_name ?? '' }) },
           );
           setBusy(false);
         }}
@@ -272,6 +360,7 @@ export function CategorySuggestionChip({ t }: { t: Transaction }) {
 export function CategorySuggestionsCard({ ids }: { ids?: string[] }) {
   const styles = useStyles(makeStyles);
   const { colors } = useTheme();
+  const t = useT();
   const mutate = useMutate();
   const q = useQuery(api => api.listCategorySuggestions(), []);
   const only = ids ? new Set(ids) : null;
@@ -296,66 +385,81 @@ export function CategorySuggestionsCard({ ids }: { ids?: string[] }) {
         }
       },
       {
-        success: `${list.length} categor${
-          list.length === 1 ? 'y' : 'ies'
-        } accepted`,
+        success: t(
+          list.length === 1 ? 'ins.sugs.done.one' : 'ins.sugs.done.other',
+          { n: list.length },
+        ),
       },
     );
   return (
     <Card variant="gold" style={styles.mbL}>
       <View style={styles.rowBetween}>
         <View style={styles.flex}>
-          <Text style={[type.label, { color: colors.gold }]}>
-            Learned from your choices
+          <Text style={[type.bodyStrong, { color: colors.gold }]}>
+            {t('ins.sugs.title')}
           </Text>
-          <Text style={[type.small, { color: colors.textMuted }]}>
-            {items.length} payment{items.length === 1 ? '' : 's'} match
-            categories you picked before
+          <Text style={[type.body, { color: colors.textMuted }]}>
+            {t(items.length === 1 ? 'ins.sugs.sub.one' : 'ins.sugs.sub.other', {
+              n: items.length,
+            })}
           </Text>
         </View>
         {items.length > 1 ? (
           <Button
-            label="Accept all"
+            label={t('ins.sugs.acceptAll')}
             size="sm"
             variant="outline"
             onPress={() => accept(items)}
           />
         ) : null}
       </View>
-      {items.slice(0, 5).map(x => (
-        <View key={x.transaction.id} style={styles.sugRow}>
-          <View style={styles.flex}>
-            <Text
-              style={[type.small, { color: colors.text }]}
-              numberOfLines={1}
+      {items.slice(0, 5).map(x => {
+        const name =
+          x.transaction.person_name ??
+          x.transaction.counterparty_raw ??
+          t('ins.payment');
+        return (
+          <View key={x.transaction.id} style={styles.sugRow}>
+            <View style={styles.flex}>
+              <Text
+                style={[type.body, { color: colors.text }]}
+                numberOfLines={2}
+              >
+                {name}
+              </Text>
+              <Text style={[type.caption, { color: colors.textMuted }]}>
+                {t('ins.sugs.rowLine', {
+                  name: x.suggestion.category_name ?? '',
+                  n: x.suggestion.confirmations,
+                  pct: Math.round(x.suggestion.confidence * 100),
+                })}
+              </Text>
+              <AmountText
+                paise={x.transaction.amount_paise}
+                direction={x.transaction.direction}
+                size="sm"
+              />
+            </View>
+            <Pressable
+              onPress={() => accept([x])}
+              accessibilityRole="button"
+              accessibilityLabel={t('ins.sugs.rowA11y', {
+                cat: x.suggestion.category_name ?? '',
+                name,
+              })}
+              style={({ pressed }) => [
+                styles.acceptBtn,
+                { borderColor: colors.gold },
+                pressed && styles.pressed,
+              ]}
             >
-              {x.transaction.person_name ??
-                x.transaction.counterparty_raw ??
-                'Payment'}
-            </Text>
-            <Text style={[type.caption, { color: colors.textMuted }]}>
-              Suggested: {x.suggestion.category_name} (
-              {x.suggestion.confirmations} past ·{' '}
-              {Math.round(x.suggestion.confidence * 100)}%)
-            </Text>
+              <Text style={[type.bodyStrong, { color: colors.gold }]}>
+                {t('ins.sugs.rowAccept')}
+              </Text>
+            </Pressable>
           </View>
-          <AmountText
-            paise={x.transaction.amount_paise}
-            direction={x.transaction.direction}
-            size="sm"
-          />
-          <Pressable
-            onPress={() => accept([x])}
-            accessibilityRole="button"
-            accessibilityLabel={`Accept ${x.suggestion.category_name} for ${
-              x.transaction.counterparty_raw ?? 'this payment'
-            }`}
-            style={[styles.acceptBtn, { borderColor: colors.gold }]}
-          >
-            <Icon name="check" size={14} color={colors.gold} />
-          </Pressable>
-        </View>
-      ))}
+        );
+      })}
     </Card>
   );
 }
@@ -402,7 +506,7 @@ const makeStyles = (c: Palette) =>
       paddingVertical: spacing.md,
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: c.border,
-      minHeight: 44,
+      minHeight: MIN_TOUCH,
     },
     suggest: {
       flexDirection: 'row',
@@ -421,9 +525,10 @@ const makeStyles = (c: Palette) =>
       gap: spacing.sm,
     },
     acceptBtn: {
-      width: 44,
-      height: 44,
-      borderRadius: 22,
+      minHeight: MIN_TOUCH,
+      minWidth: MIN_TOUCH,
+      paddingHorizontal: spacing.md,
+      borderRadius: radii.pill,
       borderWidth: 1,
       alignItems: 'center',
       justifyContent: 'center',

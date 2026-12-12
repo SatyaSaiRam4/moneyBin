@@ -116,19 +116,19 @@ test.each([
     const text = allText(tree!);
     expect(text).not.toContain("Couldn't load this");
     for (const s of [
-      'Cash-flow forecast',
-      'Compare periods',
-      'in review',
-      'Money leaks',
-      'Detected bills',
+      'Will my money last?',
+      'Compare with before',
+      'Your year',
+      'Small spends that add up',
+      'Repeating payments we found',
       'Spotify India',
-      'Upcoming dues',
-      'Emergency fund',
-      'Net worth',
-      'Planning settings',
-      'Learned categories',
+      'Bills coming up',
+      'Emergency money',
+      'What I own and owe',
+      'Salary day and learning',
+      'Types of spending we learned',
       'Learned from your choices',
-      'How this is worked out',
+      'How we worked this out',
     ]) {
       expect(text).toContain(s);
     }
