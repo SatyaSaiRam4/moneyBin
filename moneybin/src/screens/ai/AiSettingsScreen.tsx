@@ -2,15 +2,17 @@ import React, { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import {
   Badge,
-  Button,
+  BigActionButton,
   Card,
   ListRow,
+  MoreOptions,
   QueryView,
   Screen,
   SectionHeader,
   SwitchRow,
 } from '../../components';
 import { useNav } from '../../navigation/NavContext';
+import { useT } from '../../state/PrefsContext';
 import { useSession } from '../../state/SessionContext';
 import { useToast } from '../../state/ToastContext';
 import { errorMessage, useMutate, useQuery } from '../../state/useQuery';
@@ -25,9 +27,10 @@ import {
   Bullets,
 } from './aiShared';
 
-/** Settings → AI assistant: consent, what is shared, history clearing. */
+/** Settings › Ask questions (AI): on / off, what is sent, delete saved questions. */
 export function AiSettingsScreen() {
   const nav = useNav();
+  const t = useT();
   const { api } = useSession();
   const { colors } = useTheme();
   const { show } = useToast();
@@ -47,8 +50,10 @@ export function AiSettingsScreen() {
       history.reload();
       show({
         message: r.deleted
-          ? `Deleted ${r.deleted} message${r.deleted === 1 ? '' : 's'}`
-          : 'History was already empty',
+          ? t(r.deleted === 1 ? 'aiset.deleted.one' : 'aiset.deleted.other', {
+              n: r.deleted,
+            })
+          : t('aiset.empty'),
       });
       setConfirm(false);
     } catch (e) {
@@ -58,11 +63,20 @@ export function AiSettingsScreen() {
     }
   };
 
+  const n = history.data?.length ?? 0;
   return (
     <Screen
       back
-      title="AI assistant"
-      eyebrow="Ask MoneyTrack · Google Gemini"
+      title={t('aiset.title')}
+      subtitle={t('aiset.sub')}
+      guide={{
+        key: 'aiSettings',
+        steps: [
+          { glyph: '🔘', text: t('aiset.guide.1') },
+          { glyph: '🔒', text: t('aiset.guide.2') },
+          { glyph: '🗑', text: t('aiset.guide.3') },
+        ],
+      }}
       refreshing={consents.refreshing}
       onRefresh={consents.refetch}
     >
@@ -77,20 +91,23 @@ export function AiSettingsScreen() {
                   <Text
                     style={[type.heading, styles.flex, { color: colors.text }]}
                   >
-                    {on ? 'Assistant allowed' : 'Assistant off'}
+                    {on ? t('aiset.on') : t('aiset.off')}
                   </Text>
                   <Badge
-                    label={on ? '✓ On' : 'Off'}
+                    label={on ? t('aiset.badgeOn') : t('aiset.badgeOff')}
                     tone={on ? 'in' : 'warning'}
                   />
                 </View>
                 <SwitchRow
-                  title="Allow AI assistant"
-                  subtitle={`Sends minimal, masked data to Google Gemini only when you ask a question.${
-                    c?.created_at
-                      ? `\nLast changed ${formatDateTime(c.created_at)}`
-                      : ''
-                  }`}
+                  title={t('aiset.switch')}
+                  subtitle={
+                    t('aiset.switchSub') +
+                    (c?.created_at
+                      ? `\n${t('aiset.changed', {
+                          date: formatDateTime(c.created_at),
+                        })}`
+                      : '')
+                  }
                   value={on}
                   onValueChange={v =>
                     mutate(
@@ -101,75 +118,67 @@ export function AiSettingsScreen() {
                           version: AI_CONSENT_VERSION,
                         }),
                       {
-                        success: v
-                          ? 'AI assistant allowed'
-                          : 'AI assistant turned off',
+                        success: v ? t('aiset.toastOn') : t('aiset.toastOff'),
                       },
                     )
                   }
                 />
-                <Button
-                  label="Open assistant"
-                  icon="chevronRight"
-                  variant="outline"
-                  size="sm"
-                  onPress={() => nav.push('Ask')}
-                  style={styles.mtS}
-                />
               </Card>
+              <BigActionButton
+                glyph="💬"
+                label={t('aiset.open')}
+                hint={t('aiset.openHint')}
+                onPress={() => nav.push('Ask')}
+                style={styles.mtL}
+                testID="ai-open"
+              />
             </>
           );
         }}
       </QueryView>
 
-      <SectionHeader title="Sent to Google Gemini" />
+      <SectionHeader title={t('ask.sentTitle')} />
       <Card>
         <Bullets items={AI_SENT} marker="↑" />
       </Card>
-      <SectionHeader title="Never sent" />
+      <SectionHeader title={t('ask.neverTitle')} />
       <Card>
         <Bullets items={AI_NEVER_SENT} marker="✕" tone="muted" />
       </Card>
-      <SectionHeader title="How it behaves" />
-      <Card>
-        <Bullets items={AI_FACTS} marker="✓" tone="muted" />
-      </Card>
+      <MoreOptions label={t('ask.factsTitle')} testID="aiset-facts">
+        <Card>
+          <Bullets items={AI_FACTS} marker="✓" tone="muted" />
+        </Card>
+      </MoreOptions>
 
-      <SectionHeader title="Conversation history" />
-      <Card padded={false}>
+      <SectionHeader title={t('aiset.history')} />
+      <Card padded={false} style={styles.listCard}>
         <ListRow
-          title="Clear AI history"
+          title={t('aiset.clear')}
           subtitle={
             history.data
-              ? history.data.length
-                ? `${history.data.length} message${
-                    history.data.length === 1 ? '' : 's'
-                  } saved`
-                : 'Nothing saved'
+              ? n
+                ? t(n === 1 ? 'aiset.saved.one' : 'aiset.saved.other', { n })
+                : t('aiset.nothing')
               : history.error
-              ? 'Unavailable offline'
-              : 'Loading…'
+              ? t('aiset.offline')
+              : t('aiset.loading')
           }
           danger
-          onPress={
-            history.data && history.data.length
-              ? () => setConfirm(true)
-              : undefined
-          }
+          onPress={n ? () => setConfirm(true) : undefined}
           divider={false}
         />
       </Card>
-      <Text style={[type.caption, styles.mtL, { color: colors.textFaint }]}>
-        Up to 50 questions a day. Insights on the assistant screen are
-        calculated by MoneyTrack and never sent to Google.
+      <Text style={[type.caption, styles.mtL, { color: colors.textMuted }]}>
+        {t('aiset.limit')}
       </Text>
 
       <ConfirmSheet
         visible={confirm}
         onClose={() => setConfirm(false)}
-        title="Clear AI history?"
-        body="Deletes every saved question and answer from MoneyTrack's servers. Your transactions are not affected."
-        confirmLabel="Clear history"
+        title={t('aiset.clearQ')}
+        body={t('aiset.clearBody')}
+        confirmLabel={t('aiset.clearYes')}
         onConfirm={clear}
         danger
         loading={clearing}
@@ -185,6 +194,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: spacing.sm,
   },
-  mtS: { marginTop: spacing.md, alignSelf: 'flex-start' },
+  listCard: { paddingHorizontal: spacing.lg },
   mtL: { marginTop: spacing.lg },
 });

@@ -13,20 +13,22 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { AiCitation, AiInsight, AiMessage, UUID } from '../../api/types';
 import {
-  Button,
+  BigActionButton,
   Card,
-  EmptyState,
   ErrorState,
   Icon,
   InfoNote,
+  MoreOptions,
+  PlainEmptyState,
   QueryView,
   Screen,
   SectionHeader,
   Skeleton,
   TAB_BAR_SPACE,
 } from '../../components';
+import type { GuideSpec } from '../../components';
 import { useNav } from '../../navigation/NavContext';
-import { usePrefs } from '../../state/PrefsContext';
+import { usePrefs, useT } from '../../state/PrefsContext';
 import { useSession } from '../../state/SessionContext';
 import { useMutate, useQuery } from '../../state/useQuery';
 import {
@@ -79,9 +81,24 @@ export function AskScreen({ params }: { params?: { question?: string } }) {
   );
 }
 
+/** The Ask guide: opens by itself the first time the question screen is shown. */
+function useAskGuide(autoOpen: boolean): GuideSpec {
+  const t = useT();
+  return {
+    key: 'ask',
+    autoOpen,
+    steps: [
+      { glyph: '⌨️', text: t('ask.guide.1') },
+      { glyph: '👆', text: t('ask.guide.2') },
+      { glyph: '🔎', text: t('ask.guide.3') },
+    ],
+  };
+}
+
 function AskSkeleton() {
+  const t = useT();
   return (
-    <Screen back title="Ask MoneyTrack" eyebrow="Assistant">
+    <Screen back title={t('ask.title')} subtitle={t('ask.sub')}>
       <Skeleton height={120} />
     </Screen>
   );
@@ -90,10 +107,12 @@ function AskSkeleton() {
 // ---------------- consent gate ----------------
 export function ConsentGate({ onAllowed }: { onAllowed?: () => void }) {
   const nav = useNav();
+  const t = useT();
   const mutate = useMutate();
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);
   const { api } = useSession();
+  const guide = useAskGuide(false);
   const [busy, setBusy] = useState(false);
   const allow = async () => {
     setBusy(true);
@@ -104,7 +123,7 @@ export function ConsentGate({ onAllowed }: { onAllowed?: () => void }) {
           granted: true,
           version: AI_CONSENT_VERSION,
         }),
-      { success: 'AI assistant allowed' },
+      { success: t('ask.allowed') },
     );
     setBusy(false);
     if (r) {
@@ -112,56 +131,62 @@ export function ConsentGate({ onAllowed }: { onAllowed?: () => void }) {
     }
   };
   return (
-    <Screen back title="Ask MoneyTrack" eyebrow="Before you start">
+    <Screen
+      back
+      title={t('ask.title')}
+      subtitle={api?.mode === 'demo' ? t('ask.subDemo') : t('ask.sub')}
+      guide={guide}
+    >
       <Card variant="gold">
         <View style={styles.medal}>
-          <Text style={[type.heading, { color: colors.gold }]}>✦</Text>
+          <Text style={[type.heading, { color: colors.gold }]}>💬</Text>
         </View>
         <Text style={styles.gateTitle} accessibilityRole="header">
-          Answers from your own records
+          {t('ask.gate.head')}
         </Text>
-        <Text style={[type.body, { color: colors.textMuted }]}>
-          Ask things like “How much did I spend on food this month?” The
-          assistant uses Google Gemini to understand your question and word the
-          answer.
-          {api?.mode === 'demo'
-            ? ' In demo mode nothing leaves your phone — answers come from sample data.'
-            : ''}
+        <Text style={[type.body, { color: colors.text }]}>
+          {t('ask.gate.body')}
         </Text>
+        {api?.mode === 'demo' ? (
+          <Text style={[type.body, styles.mtS, { color: colors.textMuted }]}>
+            {t('ask.gate.demo')}
+          </Text>
+        ) : null}
       </Card>
 
-      <SectionHeader title="Sent to Google Gemini" />
+      <SectionHeader title={t('ask.sentTitle')} />
       <Card>
         <Bullets items={AI_SENT} marker="↑" />
       </Card>
 
-      <SectionHeader title="Never sent" />
+      <SectionHeader title={t('ask.neverTitle')} />
       <Card>
         <Bullets items={AI_NEVER_SENT} marker="✕" tone="muted" />
       </Card>
 
-      <SectionHeader title="How it behaves" />
-      <Card>
-        <Bullets items={AI_FACTS} marker="✓" tone="muted" />
-      </Card>
+      <MoreOptions label={t('ask.factsTitle')} testID="ask-facts">
+        <Card>
+          <Bullets items={AI_FACTS} marker="✓" tone="muted" />
+        </Card>
+      </MoreOptions>
 
-      <Button
-        label="Allow AI assistant"
+      <BigActionButton
+        glyph="✓"
+        label={t('ask.allow')}
+        hint={t('ask.allowHint')}
         onPress={allow}
         loading={busy}
         style={styles.mtL}
-        accessibilityHint="Records your consent. You can withdraw it in Settings, AI assistant."
+        testID="ai-allow"
       />
-      <Button
-        label="Not now"
-        variant="ghost"
+      <BigActionButton
+        label={t('ask.notNow')}
+        variant="secondary"
         onPress={nav.pop}
         style={styles.mtS}
+        testID="ai-not-now"
       />
-      <Text style={styles.fine}>
-        You can withdraw this any time in Settings → AI assistant. Withdrawing
-        stops new questions; insights stay on-device calculations.
-      </Text>
+      <Text style={styles.fine}>{t('ask.fine')}</Text>
     </Screen>
   );
 }
@@ -169,6 +194,8 @@ export function ConsentGate({ onAllowed }: { onAllowed?: () => void }) {
 // ---------------- chat ----------------
 function Chat({ initialQuestion }: { initialQuestion?: string }) {
   const nav = useNav();
+  const t = useT();
+  const guide = useAskGuide(true);
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);
   const insets = useSafeAreaInsets();
@@ -238,7 +265,7 @@ function Chat({ initialQuestion }: { initialQuestion?: string }) {
           {
             id: `e-${Date.now()}`,
             role: 'assistant',
-            content: aiErrorText(e),
+            content: aiErrorText(e, t),
             citations: [],
             failed: true,
           },
@@ -250,7 +277,7 @@ function Chat({ initialQuestion }: { initialQuestion?: string }) {
         setSending(false);
       }
     },
-    [api, conversationId, sending, suggestions],
+    [api, conversationId, sending, suggestions, t],
   );
 
   useEffect(() => {
@@ -261,11 +288,11 @@ function Chat({ initialQuestion }: { initialQuestion?: string }) {
   }, [initialQuestion, historyLoaded, ask]);
 
   useEffect(() => {
-    const t = setTimeout(
+    const h = setTimeout(
       () => scrollRef.current?.scrollToEnd({ animated: true }),
       50,
     );
-    return () => clearTimeout(t);
+    return () => clearTimeout(h);
   }, [items.length, sending]);
 
   const openCitation = (c: AiCitation) => {
@@ -306,12 +333,9 @@ function Chat({ initialQuestion }: { initialQuestion?: string }) {
   return (
     <Screen
       back
-      title="Ask MoneyTrack"
-      eyebrow={
-        api?.mode === 'demo'
-          ? 'Assistant · demo answers'
-          : 'Assistant · Google Gemini'
-      }
+      title={t('ask.title')}
+      subtitle={api?.mode === 'demo' ? t('ask.subDemo') : t('ask.sub')}
+      guide={guide}
       scroll={false}
       tabBarSpace={false}
       right={
@@ -322,11 +346,14 @@ function Chat({ initialQuestion }: { initialQuestion?: string }) {
               setConversationId(undefined);
             }}
             accessibilityRole="button"
-            accessibilityLabel="Start a new conversation"
+            accessibilityLabel={t('ask.newA11y')}
             style={styles.newChat}
             hitSlop={6}
+            testID="ask-new"
           >
-            <Text style={[type.caption, { color: colors.gold }]}>New chat</Text>
+            <Text style={[type.bodyStrong, { color: colors.goldLight }]}>
+              {t('ask.new')}
+            </Text>
           </Pressable>
         ) : null
       }
@@ -342,15 +369,12 @@ function Chat({ initialQuestion }: { initialQuestion?: string }) {
           keyboardShouldPersistTaps="handled"
         >
           {unavailable ? (
-            <InfoNote
-              tone="warning"
-              text="The assistant isn't switched on for this server yet. Insights below still work."
-            />
+            <InfoNote tone="warning" text={t('ask.offServer')} />
           ) : null}
 
           {empty ? (
             <>
-              <SectionHeader title="Insights" />
+              <SectionHeader title={t('ask.noticed')} />
               <QueryView query={insights} skeleton={<Skeleton height={84} />}>
                 {list =>
                   list.length ? (
@@ -365,10 +389,10 @@ function Chat({ initialQuestion }: { initialQuestion?: string }) {
                       ))}
                     </View>
                   ) : (
-                    <EmptyState
-                      compact
-                      title="No insights yet"
-                      body="Add or capture a few payments and they'll appear here."
+                    <PlainEmptyState
+                      glyph="🔎"
+                      title={t('ask.noticedNone')}
+                      body={t('ask.noticedNoneBody')}
                     />
                   )
                 }
@@ -399,13 +423,13 @@ function Chat({ initialQuestion }: { initialQuestion?: string }) {
             <View
               style={styles.thinking}
               accessibilityLiveRegion="polite"
-              accessibilityLabel="Checking your records"
+              accessibilityLabel={t('ask.thinkingA11y')}
             >
               <ActivityIndicator color={colors.gold} size="small" />
               <Text
-                style={[type.small, styles.mlS, { color: colors.textMuted }]}
+                style={[type.body, styles.mlS, { color: colors.textMuted }]}
               >
-                Checking your records…
+                {t('ask.thinking')}
               </Text>
             </View>
           ) : null}
@@ -414,7 +438,7 @@ function Chat({ initialQuestion }: { initialQuestion?: string }) {
 
           {!sending && (empty || items.length < 2) ? (
             <>
-              <SectionHeader title="Try asking" />
+              <SectionHeader title={t('ask.try')} />
               {suggestions.error && !suggestions.data ? (
                 <ErrorState
                   compact
@@ -428,14 +452,14 @@ function Chat({ initialQuestion }: { initialQuestion?: string }) {
                       key={s}
                       onPress={() => ask(s)}
                       accessibilityRole="button"
-                      accessibilityLabel={`Ask: ${s}`}
+                      accessibilityLabel={t('ask.tryA11y', { q: s })}
                       style={({ pressed }) => [
                         styles.suggestion,
                         pressed && styles.pressed,
                       ]}
                     >
-                      <Text style={[type.small, { color: colors.goldLight }]}>
-                        {s}
+                      <Text style={[type.body, { color: colors.text }]}>
+                        💬 {s}
                       </Text>
                     </Pressable>
                   ))}
@@ -455,19 +479,19 @@ function Chat({ initialQuestion }: { initialQuestion?: string }) {
             <Text
               style={[type.caption, styles.offline, { color: colors.warning }]}
             >
-              Offline — questions need a connection.
+              {t('ask.offline')}
             </Text>
           ) : null}
           <View style={styles.inputRow}>
             <TextInput
               value={text}
               onChangeText={setText}
-              placeholder="Ask about your money…"
+              placeholder={t('ask.placeholder')}
               placeholderTextColor={colors.textFaint}
               style={styles.input}
               maxLength={500}
               multiline
-              accessibilityLabel="Your question"
+              accessibilityLabel={t('ask.inputA11y')}
               onSubmitEditing={() => ask(text)}
               submitBehavior="blurAndSubmit"
               returnKeyType="send"
@@ -478,7 +502,7 @@ function Chat({ initialQuestion }: { initialQuestion?: string }) {
               onPress={() => ask(text)}
               disabled={!text.trim() || sending || !online}
               accessibilityRole="button"
-              accessibilityLabel="Send question"
+              accessibilityLabel={t('ask.sendA11y')}
               accessibilityState={{
                 disabled: !text.trim() || sending || !online,
               }}
@@ -486,8 +510,10 @@ function Chat({ initialQuestion }: { initialQuestion?: string }) {
                 styles.send,
                 (!text.trim() || sending || !online) && styles.sendOff,
               ]}
+              testID="ai-send"
             >
               <Icon name="arrowUp" size={18} color={colors.onGold} />
+              <Text style={styles.sendText}>{t('ask.send')}</Text>
             </Pressable>
           </View>
         </View>
@@ -506,11 +532,12 @@ function AnswerCard({
   onCitation: (c: AiCitation) => void;
 }) {
   const { colors } = useTheme();
+  const t = useT();
   const styles = useStyles(makeStyles);
   return (
     <Card variant={item.failed ? 'flat' : 'gold'} style={styles.answer}>
       <Text style={styles.answerHeading} accessibilityRole="header">
-        {item.failed ? 'Couldn’t answer' : 'From your records'}
+        {item.failed ? `⚠ ${t('ask.failed')}` : t('ask.answer')}
       </Text>
       <Text
         style={[
@@ -523,8 +550,8 @@ function AnswerCard({
       </Text>
       {item.citations.length ? (
         <View style={styles.citeWrap}>
-          <Text style={[type.label, { color: colors.textFaint }]}>
-            Evidence
+          <Text style={[type.label, { color: colors.textMuted }]}>
+            {t('ask.evidence')}
           </Text>
           <View style={styles.chips}>
             {item.citations.map((c, i) => {
@@ -540,9 +567,14 @@ function AnswerCard({
                   key={`${c.type}-${c.id ?? c.label}-${i}`}
                   onPress={() => onCitation(c)}
                   accessibilityRole="link"
-                  accessibilityLabel={`Open ${c.type}: ${
-                    hidden ? c.label : label
-                  }`}
+                  accessibilityLabel={t(
+                    c.type === 'person'
+                      ? 'ask.cite.person'
+                      : c.type === 'transaction'
+                      ? 'ask.cite.transaction'
+                      : 'ask.cite.other',
+                    { label: hidden ? c.label : label },
+                  )}
                   style={({ pressed }) => [
                     styles.cite,
                     pressed && styles.pressed,
@@ -556,8 +588,12 @@ function AnswerCard({
                       : '▤ '}
                   </Text>
                   <Text
-                    style={[type.caption, { color: colors.text }]}
-                    numberOfLines={1}
+                    style={[
+                      type.caption,
+                      styles.flexShrink,
+                      { color: colors.text },
+                    ]}
+                    numberOfLines={2}
                   >
                     {label}
                   </Text>
@@ -569,7 +605,7 @@ function AnswerCard({
       ) : null}
       {item.disclaimer ? (
         <Text
-          style={[type.caption, styles.disclaimer, { color: colors.textFaint }]}
+          style={[type.caption, styles.disclaimer, { color: colors.textMuted }]}
         >
           {item.disclaimer}
         </Text>
@@ -617,6 +653,7 @@ function InsightCard({
 const makeStyles = (c: Palette) =>
   StyleSheet.create({
     flex: { flex: 1 },
+    flexShrink: { flexShrink: 1 },
     scroll: { paddingHorizontal: spacing.xl, paddingBottom: spacing.lg },
     mtL: { marginTop: spacing.xl },
     mtS: { marginTop: spacing.sm },
@@ -634,7 +671,7 @@ const makeStyles = (c: Palette) =>
     gateTitle: { ...type.heading, color: c.text, marginBottom: spacing.sm },
     fine: {
       ...type.caption,
-      color: c.textFaint,
+      color: c.textMuted,
       textAlign: 'center',
       marginTop: spacing.md,
     },
@@ -658,8 +695,8 @@ const makeStyles = (c: Palette) =>
     answer: { marginTop: spacing.md },
     answerHeading: {
       fontFamily: type.serif,
-      fontSize: 17,
-      lineHeight: 22,
+      fontSize: 18,
+      lineHeight: 24,
       color: c.gold,
       marginBottom: spacing.sm,
     },
@@ -673,7 +710,7 @@ const makeStyles = (c: Palette) =>
     cite: {
       flexDirection: 'row',
       alignItems: 'center',
-      minHeight: 36,
+      minHeight: 44,
       maxWidth: '100%',
       paddingHorizontal: spacing.md,
       borderRadius: radii.pill,
@@ -739,13 +776,17 @@ const makeStyles = (c: Palette) =>
       backgroundColor: c.surface,
     },
     send: {
-      width: MIN_TOUCH + 4,
-      height: MIN_TOUCH + 4,
-      borderRadius: (MIN_TOUCH + 4) / 2,
+      minWidth: MIN_TOUCH + 24,
+      minHeight: MIN_TOUCH + 4,
+      borderRadius: radii.lg,
       marginLeft: spacing.sm,
+      paddingHorizontal: spacing.md,
       backgroundColor: c.gold,
+      flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
+      gap: spacing.xs,
     },
+    sendText: { ...type.button, color: c.onGold },
     sendOff: { opacity: 0.4 },
   });
