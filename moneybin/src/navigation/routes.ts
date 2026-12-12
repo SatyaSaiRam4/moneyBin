@@ -33,6 +33,16 @@ export interface RouteParams {
   Help: { type?: 'missing_payment' | 'bug' | 'feedback' | 'other' } | undefined;
   About: undefined;
   Account: undefined;
+  // insights & planning
+  Forecast: undefined;
+  ComparePeriods: undefined;
+  AnnualSummary: undefined;
+  MoneyLeaks: undefined;
+  Subscriptions: undefined;
+  UpcomingDues: undefined;
+  EmergencyFund: undefined;
+  NetWorth: undefined;
+  PlanningSettings: undefined;
 }
 
 export type ReviewTab =

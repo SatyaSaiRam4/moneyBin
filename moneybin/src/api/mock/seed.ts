@@ -617,6 +617,54 @@ export function createSeedDb(nowFn: () => Date = () => new Date()): MockDb {
     account: 'HDFC Savings',
   });
 
+  // -------- Habits & subscriptions with longer history (insights demo: leaks, auto-detection) --------
+  for (let n = 2; n <= 58; n += 4) {
+    add({
+      at: daysAgo(n, 16, 30),
+      amount: 110 + ((n * 7) % 40),
+      direction: 'out',
+      kind: 'purchase',
+      app: 'paytm',
+      counterparty: 'CHAI POINT',
+      category: 'Food & Dining',
+    });
+  }
+  // an uncategorised payment to a payee the user has categorised before (C05 suggestion demo)
+  add({
+    at: daysAgo(1, 13, 10),
+    amount: 389,
+    direction: 'out',
+    kind: 'unclassified',
+    app: 'gpay',
+    counterparty: 'SWIGGY',
+    needs_review: true,
+  });
+  for (let back = 1; back <= 5; back++) {
+    const d = new Date(
+      Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth() - back, 14),
+    );
+    add({
+      at: istToUtcISO(d.getUTCFullYear(), d.getUTCMonth() + 1, 14, 6, 0),
+      amount: 119,
+      direction: 'out',
+      kind: 'expense',
+      app: 'bank',
+      counterparty: 'SPOTIFY INDIA',
+      category: 'Entertainment',
+      source: 'sms',
+      account: 'ICICI Amazon Pay Card',
+    });
+    add({
+      at: istToUtcISO(d.getUTCFullYear(), d.getUTCMonth() + 1, 3, 7, 30),
+      amount: 1499,
+      direction: 'out',
+      kind: 'expense',
+      app: 'gpay',
+      counterparty: 'CULTFIT',
+      category: 'Health',
+    });
+  }
+
   const ago = (days: number) =>
     new Date(now.getTime() - days * 86400000).toISOString();
   const db: MockDb = {

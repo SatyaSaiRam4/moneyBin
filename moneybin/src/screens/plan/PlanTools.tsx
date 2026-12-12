@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type {
   Cadence,
   Recurring,
+  RecurringType,
   RefundState,
   SafeToSpend,
 } from '../../api/types';
@@ -318,9 +319,19 @@ function RecurringSheet({
   const [cadence, setCadence] = useState<Cadence>('monthly');
   const [due, setDue] = useState('');
   const [active, setActive] = useState(true);
+  const [rtype, setRtype] = useState<RecurringType>('bill');
+  const [principal, setPrincipal] = useState('');
+  const [tenure, setTenure] = useState('');
+  const [start, setStart] = useState('');
   const [confirmDel, setConfirmDel] = useState(false);
   useEffect(() => {
     if (item) {
+      setRtype(existing?.type ?? 'bill');
+      setPrincipal(
+        existing?.principal_paise ? paiseToInput(existing.principal_paise) : '',
+      );
+      setTenure(existing?.tenure_months ? String(existing.tenure_months) : '');
+      setStart(existing?.start_date ?? '');
       setName(existing?.name ?? '');
       setAmount(existing ? paiseToInput(existing.amount_paise) : '');
       setCadence(existing?.cadence ?? 'monthly');
@@ -330,6 +341,13 @@ function RecurringSheet({
   }, [item, existing]);
   const a = parseRupeesToPaise(amount);
   const dueErr = due && !isDayKey(due) ? 'Use YYYY-MM-DD' : null;
+  const startErr = start && !isDayKey(start) ? 'Use YYYY-MM-DD' : null;
+  const tenureN = tenure ? parseInt(tenure, 10) : null;
+  const tenureErr =
+    tenure && (!tenureN || tenureN < 1 || tenureN > 600)
+      ? '1–600 months'
+      : null;
+  const principalPaise = principal ? parseRupeesToPaise(principal) : null;
   return (
     <Sheet
       visible={!!item}
@@ -342,6 +360,18 @@ function RecurringSheet({
         onChangeText={setName}
         placeholder="e.g. Netflix"
       />
+      <SegmentedControl
+        accessibilityLabel="Type of payment"
+        options={[
+          { value: 'bill', label: 'Bill' },
+          { value: 'emi', label: 'EMI' },
+          { value: 'card_bill', label: 'Card' },
+          { value: 'subscription', label: 'Sub' },
+        ]}
+        value={rtype}
+        onChange={setRtype}
+      />
+      <View style={styles.mtL} />
       <TextField
         label="Amount"
         value={amount}
@@ -367,11 +397,46 @@ function RecurringSheet({
         style={styles.mtL}
         keyboardType="numbers-and-punctuation"
       />
+      {rtype === 'emi' ? (
+        <>
+          <TextField
+            label="Loan amount (optional)"
+            value={principal}
+            onChangeText={setPrincipal}
+            keyboardType="decimal-pad"
+            prefix="₹"
+          />
+          <TextField
+            label="Tenure in months (optional)"
+            value={tenure}
+            onChangeText={setTenure}
+            keyboardType="number-pad"
+            error={tenureErr}
+          />
+          <TextField
+            label="First EMI date (optional)"
+            value={start}
+            onChangeText={setStart}
+            placeholder="YYYY-MM-DD"
+            error={startErr}
+            keyboardType="numbers-and-punctuation"
+            hint="With tenure, we can show EMIs left and stop reminders after the last one"
+          />
+        </>
+      ) : null}
       <SwitchRow title="Active" value={active} onValueChange={setActive} />
       <Button
         label={existing ? 'Save' : 'Add bill'}
         style={styles.mtL}
-        disabled={!name.trim() || !a || a <= 0 || !due || !!dueErr}
+        disabled={
+          !name.trim() ||
+          !a ||
+          a <= 0 ||
+          !due ||
+          !!dueErr ||
+          !!startErr ||
+          !!tenureErr
+        }
         onPress={async () => {
           const body = {
             name: name.trim(),
@@ -379,6 +444,10 @@ function RecurringSheet({
             cadence,
             next_due: due,
             active,
+            type: rtype,
+            principal_paise: rtype === 'emi' ? principalPaise || null : null,
+            tenure_months: rtype === 'emi' ? tenureN : null,
+            start_date: rtype === 'emi' && start ? start : null,
           };
           const r = await mutate(
             api =>

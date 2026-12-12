@@ -14,6 +14,21 @@ import {
   ReportsScreen,
   SafeToSpendScreen,
 } from '../screens/plan/PlanTools';
+import {
+  AnnualSummaryScreen,
+  CompareScreen,
+  ForecastScreen,
+} from '../screens/insights/ForecastCompare';
+import {
+  MoneyLeaksScreen,
+  SubscriptionsScreen,
+  UpcomingDuesScreen,
+} from '../screens/insights/MoneyHabits';
+import {
+  EmergencyFundScreen,
+  NetWorthScreen,
+  PlanningSettingsScreen,
+} from '../screens/insights/WealthPlanning';
 import { ReviewScreen } from '../screens/review/ReviewScreen';
 import { AccountScreen } from '../screens/settings/AccountScreen';
 import { SettingsScreen } from '../screens/settings/SettingsScreen';
@@ -62,6 +77,15 @@ const SCREENS: ScreenMap = {
   Consents: ConsentsScreen,
   Help: HelpScreen,
   About: AboutScreen,
+  Forecast: ForecastScreen,
+  ComparePeriods: CompareScreen,
+  AnnualSummary: AnnualSummaryScreen,
+  MoneyLeaks: MoneyLeaksScreen,
+  Subscriptions: SubscriptionsScreen,
+  UpcomingDues: UpcomingDuesScreen,
+  EmergencyFund: EmergencyFundScreen,
+  NetWorth: NetWorthScreen,
+  PlanningSettings: PlanningSettingsScreen,
 };
 
 const TAB_ORDER: TabKey[] = [

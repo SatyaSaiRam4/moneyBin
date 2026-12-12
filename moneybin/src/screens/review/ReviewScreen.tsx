@@ -18,6 +18,7 @@ import {
   TxnRow,
 } from '../../components';
 import { useNav } from '../../navigation/NavContext';
+import { CategorySuggestionsCard } from '../insights/widgets';
 import type { ReviewTab, ScreenProps } from '../../navigation/routes';
 import { useData } from '../../state/DataContext';
 import { useMutate, useQuery } from '../../state/useQuery';
@@ -125,6 +126,7 @@ function MissingPurpose({ list }: { list: Transaction[] }) {
   const all = selected.size === items.length;
   return (
     <>
+      <CategorySuggestionsCard ids={items.map(t => t.id)} />
       <View style={styles.bulkBar}>
         <Button
           label={all ? 'Clear selection' : 'Select all'}

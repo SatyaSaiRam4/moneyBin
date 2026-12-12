@@ -2,6 +2,8 @@
  * Types mirroring Backend/API_CONTRACT.md exactly (snake_case, money in paise).
  */
 
+import type { GoalType, RecurringType } from './planningTypes';
+
 export type UUID = string;
 export type ISODateTime = string;
 
@@ -93,6 +95,9 @@ export interface Account {
   masked_number: string | null;
   currency: string;
   opening_balance_paise: number;
+  /** User-entered balance (credit card: amount owed). D17 */
+  current_balance_paise?: number | null;
+  balance_as_of?: string | null;
   created_at: ISODateTime;
 }
 
@@ -230,6 +235,10 @@ export interface Budget {
   limit_paise: number;
   spent_paise: number;
   alert_percent: number;
+  /** D16 rollover: unused amount of the previous period carries over. */
+  rollover?: boolean;
+  carried_over_paise?: number;
+  effective_limit_paise?: number;
   created_at: ISODateTime;
 }
 
@@ -239,6 +248,8 @@ export interface Goal {
   target_paise: number;
   saved_paise: number;
   target_date: string | null;
+  goal_type?: GoalType;
+  monthly_contribution_paise?: number | null;
   created_at: ISODateTime;
 }
 
@@ -263,6 +274,11 @@ export interface Recurring {
   next_due: string;
   category_id: UUID | null;
   active: boolean;
+  type?: RecurringType;
+  principal_paise?: number | null;
+  tenure_months?: number | null;
+  start_date?: string | null;
+  counterparty_key?: string | null;
 }
 
 export type RefundState = 'expected' | 'received' | 'partial' | 'lost';
@@ -447,12 +463,15 @@ export interface BudgetCreate {
   category_id?: UUID | null;
   limit_paise: number;
   alert_percent?: number;
+  rollover?: boolean;
 }
 
 export interface GoalCreate {
   name: string;
   target_paise: number;
   target_date?: string | null;
+  goal_type?: GoalType;
+  monthly_contribution_paise?: number | null;
 }
 
 export interface RecurringCreate {
@@ -462,6 +481,10 @@ export interface RecurringCreate {
   next_due: string;
   category_id?: UUID | null;
   active?: boolean;
+  type?: RecurringType;
+  principal_paise?: number | null;
+  tenure_months?: number | null;
+  start_date?: string | null;
 }
 
 export interface RefundCreate {
@@ -484,3 +507,5 @@ export interface SafeToSpendParams {
   savings_paise: number;
   buffer_paise: number;
 }
+
+export * from './planningTypes';

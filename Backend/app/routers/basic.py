@@ -164,7 +164,7 @@ def patch_goal(gid: uuid.UUID, body: schemas.GoalPatch, user: CurrentUser = Depe
                db: Session = Depends(get_db)):
     g = get_owned(db, Goal, gid, user.user_id, "goal")
     for k, v in body.model_dump(exclude_unset=True).items():
-        if v is None and k != "target_date":
+        if v is None and k not in ("target_date", "monthly_contribution_paise"):
             raise validation_error(f"{k} cannot be null")
         setattr(g, k, v)
     db.commit()
@@ -215,7 +215,7 @@ def patch_recurring(rid: uuid.UUID, body: schemas.RecurringPatch, user: CurrentU
     data = body.model_dump(exclude_unset=True)
     check_owned(db, Category, data.get("category_id"), user.user_id, "category")
     for k, v in data.items():
-        if v is None and k != "category_id":
+        if v is None and k not in ("category_id", "principal_paise", "tenure_months", "start_date"):
             raise validation_error(f"{k} cannot be null")
         setattr(r, k, v)
     db.commit()

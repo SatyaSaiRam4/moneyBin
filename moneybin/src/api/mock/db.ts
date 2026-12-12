@@ -13,6 +13,7 @@ import type {
   Transaction,
   UUID,
 } from '../types';
+import type { MockPlanningState } from './planning';
 
 /** A settlement / allocation of a transaction amount against an obligation. */
 export interface Allocation {
@@ -47,4 +48,6 @@ export interface MockDb {
   lastSyncAt: string | null;
   /** event_key -> transaction id, for idempotent /events/batch */
   eventKeys: Record<string, UUID>;
+  /** Insights & planning demo state (lazily created by mock/planning.ts). */
+  planning?: MockPlanningState;
 }

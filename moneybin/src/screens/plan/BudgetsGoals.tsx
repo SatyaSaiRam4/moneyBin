@@ -1,6 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import type { Budget, BudgetPeriod, Category, Goal } from '../../api/types';
+import type {
+  Budget,
+  BudgetPeriod,
+  Category,
+  Goal,
+  GoalType,
+} from '../../api/types';
 import {
   AmountText,
   Button,
@@ -12,6 +18,7 @@ import {
   Screen,
   SegmentedControl,
   Sheet,
+  SwitchRow,
   TextField,
 } from '../../components';
 import { useMutate, useQuery } from '../../state/useQuery';
@@ -22,6 +29,7 @@ import {
   paiseToInput,
   parseRupeesToPaise,
 } from '../../utils/money';
+import { useMoneyText } from '../insights/widgets';
 import { CategoryPickerSheet, ConfirmSheet } from '../shared/Pickers';
 
 // ---------------- Budgets ----------------
@@ -29,6 +37,7 @@ import { CategoryPickerSheet, ConfirmSheet } from '../shared/Pickers';
 export function BudgetsScreen() {
   const budgets = useQuery(api => api.listBudgets(), []);
   const { colors } = useTheme();
+  const money = useMoneyText();
   const [editing, setEditing] = useState<Budget | 'new' | null>(null);
   return (
     <Screen
@@ -81,8 +90,17 @@ export function BudgetsScreen() {
                         >
                           {b.period === 'monthly' ? 'This month' : 'This week'}{' '}
                           · {b.category_name ?? 'All spending'} · alert at{' '}
-                          {b.alert_percent}%
+                          {b.alert_percent}%{b.rollover ? ' · rolls over' : ''}
                         </Text>
+                        {b.carried_over_paise ? (
+                          <Text
+                            style={[type.caption, { color: colors.goldLight }]}
+                          >
+                            +{money(b.carried_over_paise)} unused from last{' '}
+                            {b.period === 'monthly' ? 'month' : 'week'} · limit{' '}
+                            {money(b.effective_limit_paise ?? b.limit_paise)}
+                          </Text>
+                        ) : null}
                       </View>
                     </View>
                     <View style={[styles.rowBetween, styles.mt]}>
@@ -161,6 +179,7 @@ function BudgetSheet({
   );
   const [limit, setLimit] = useState('');
   const [alert, setAlert] = useState('80');
+  const [rollover, setRollover] = useState(false);
   const [picking, setPicking] = useState(false);
   const [confirmDel, setConfirmDel] = useState(false);
   useEffect(() => {
@@ -174,6 +193,7 @@ function BudgetSheet({
       );
       setLimit(existing ? paiseToInput(existing.limit_paise) : '');
       setAlert(String(existing?.alert_percent ?? 80));
+      setRollover(!!existing?.rollover);
     }
   }, [budget, existing]);
   const limitPaise = parseRupeesToPaise(limit);
@@ -232,6 +252,13 @@ function BudgetSheet({
         keyboardType="number-pad"
         error={errAlert}
       />
+      <SwitchRow
+        title="Roll over unused amount"
+        subtitle="Money you didn't spend last period is added to this one"
+        value={rollover}
+        onValueChange={setRollover}
+      />
+      <View style={styles.mtL} />
       <Button
         label={existing ? 'Save' : 'Create budget'}
         disabled={!valid}
@@ -242,6 +269,7 @@ function BudgetSheet({
             category_id: category?.id ?? null,
             limit_paise: limitPaise!,
             alert_percent: alertN || 80,
+            rollover,
           };
           const r = await mutate(
             api =>
@@ -299,6 +327,7 @@ function BudgetSheet({
 export function GoalsScreen() {
   const goals = useQuery(api => api.listGoals(), []);
   const { colors } = useTheme();
+  const money = useMoneyText();
   const [creating, setCreating] = useState(false);
   const [contributing, setContributing] = useState<Goal | null>(null);
   const mutate = useMutate();
@@ -369,6 +398,24 @@ export function GoalsScreen() {
                             ? ` · by ${formatDayKey(g.target_date, true)}`
                             : ''}
                         </Text>
+                        {g.goal_type === 'sinking_fund' ? (
+                          <Text
+                            style={[type.caption, { color: colors.goldLight }]}
+                          >
+                            Sinking fund
+                            {g.monthly_contribution_paise
+                              ? ` · ${money(
+                                  g.monthly_contribution_paise,
+                                )}/month plan`
+                              : ''}
+                          </Text>
+                        ) : g.goal_type === 'emergency' ? (
+                          <Text
+                            style={[type.caption, { color: colors.goldLight }]}
+                          >
+                            Emergency fund
+                          </Text>
+                        ) : null}
                         {g.saved_paise < g.target_paise ? (
                           <Text
                             style={[type.caption, { color: colors.textFaint }]}
@@ -444,13 +491,48 @@ function GoalCreateSheet({
   onClose: () => void;
 }) {
   const mutate = useMutate();
+  const { colors } = useTheme();
   const [name, setName] = useState('');
   const [target, setTarget] = useState('');
   const [date, setDate] = useState('');
+  const [goalType, setGoalType] = useState<GoalType>('savings');
+  const [monthly, setMonthly] = useState('');
   const t = parseRupeesToPaise(target);
+  const m = parseRupeesToPaise(monthly);
   const dateErr = date && !isDayKey(date) ? 'Use YYYY-MM-DD' : null;
+  const monthsLeft =
+    date && !dateErr
+      ? Math.max(
+          1,
+          (Number(date.slice(0, 4)) - new Date().getFullYear()) * 12 +
+            Number(date.slice(5, 7)) -
+            (new Date().getMonth() + 1),
+        )
+      : null;
+  const suggested = t && monthsLeft ? Math.ceil(t / monthsLeft) : null;
   return (
     <Sheet visible={visible} onClose={onClose} title="New goal">
+      <SegmentedControl
+        accessibilityLabel="Goal type"
+        options={[
+          { value: 'savings', label: 'Savings goal' },
+          { value: 'sinking_fund', label: 'Sinking fund' },
+        ]}
+        value={goalType === 'emergency' ? 'savings' : goalType}
+        onChange={setGoalType}
+      />
+      <Text
+        style={[
+          type.caption,
+          styles.mtSm,
+          styles.mb,
+          { color: colors.textMuted },
+        ]}
+      >
+        {goalType === 'sinking_fund'
+          ? 'For a known future cost (insurance, Diwali, school fees): save a fixed amount every month.'
+          : 'Save towards something at your own pace.'}
+      </Text>
       <TextField
         label="Name"
         value={name}
@@ -472,6 +554,22 @@ function GoalCreateSheet({
         error={dateErr}
         keyboardType="numbers-and-punctuation"
       />
+      {goalType === 'sinking_fund' ? (
+        <TextField
+          label="Monthly contribution"
+          value={monthly}
+          onChangeText={setMonthly}
+          keyboardType="decimal-pad"
+          prefix="₹"
+          hint={
+            suggested
+              ? `About ${formatPaise(suggested, {
+                  decimals: 'never',
+                })}/month reaches the target by the date`
+              : 'Add a target date for a suggestion'
+          }
+        />
+      ) : null}
       <Button
         label="Create goal"
         disabled={!name.trim() || !t || t <= 0 || !!dateErr}
@@ -482,6 +580,9 @@ function GoalCreateSheet({
                 name: name.trim(),
                 target_paise: t!,
                 target_date: date || null,
+                goal_type: goalType,
+                monthly_contribution_paise:
+                  goalType === 'sinking_fund' ? m ?? suggested ?? null : null,
               }),
             { success: 'Goal created' },
           );
@@ -489,6 +590,8 @@ function GoalCreateSheet({
             setName('');
             setTarget('');
             setDate('');
+            setMonthly('');
+            setGoalType('savings');
             onClose();
           }
         }}
