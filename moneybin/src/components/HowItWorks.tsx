@@ -158,7 +158,7 @@ const makeStyles = (c: Palette) =>
       flexDirection: 'row',
       alignItems: 'center',
       alignSelf: 'flex-start',
-      minHeight: MIN_TOUCH - 8,
+      minHeight: MIN_TOUCH,
       paddingVertical: spacing.xs,
       paddingRight: spacing.lg,
       paddingLeft: spacing.xs,
