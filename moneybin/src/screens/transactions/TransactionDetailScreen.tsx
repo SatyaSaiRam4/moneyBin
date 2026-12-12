@@ -47,6 +47,7 @@ import {
   PersonPickerSheet,
 } from '../shared/Pickers';
 import { OptionSheet } from './TransactionsScreen';
+import { AttachmentsSection } from '../attachments/AttachmentsSection';
 
 type SheetName =
   | null
@@ -234,6 +235,8 @@ function Detail({ t }: { t: Transaction }) {
         />
       ) : null}
 
+      <AttachmentsSection t={t} />
+
       <SectionHeader
         title="Splits"
         actionLabel={t.splits.length ? 'Edit' : 'Split'}
@@ -384,7 +387,9 @@ function SplitsView({ t }: { t: Transaction }) {
         <ListRow
           key={s.id}
           title={
-            cats.data?.find(c => c.id === s.category_id)?.name ?? 'Category'
+            cats.data?.find(c => c.id === s.category_id)?.name ??
+            s.note ??
+            'Category'
           }
           subtitle={s.note}
           right={<AmountText paise={s.amount_paise} size="sm" />}

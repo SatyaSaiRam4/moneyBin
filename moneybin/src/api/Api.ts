@@ -48,6 +48,7 @@ import type {
 import type { GroupsApi } from './groups/GroupsApi';
 import type { PlanningApi } from './planningApi';
 import type { AccuracyApi } from './accuracyTypes';
+import type { AttachmentsApi } from './attachmentTypes';
 
 /** A file chosen with the system picker (see src/native/documentPicker.ts). */
 export interface ImportFileInput {
@@ -198,5 +199,9 @@ export interface Api extends PlanningApi {
 }
 
 /** Accuracy, data-integrity & privacy methods (src/api/accuracyTypes.ts) are part of Api. */
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type, @typescript-eslint/no-empty-interface
+ 
 export interface Api extends AccuracyApi {}
+
+/** Receipts & voice notes (src/api/attachmentTypes.ts) are part of Api. */
+ 
+export interface Api extends AttachmentsApi {}

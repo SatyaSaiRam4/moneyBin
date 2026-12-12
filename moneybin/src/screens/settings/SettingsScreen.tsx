@@ -249,6 +249,12 @@ export function SettingsScreen() {
           chevron
         />
         <ListRow
+          title={t('vault.title')}
+          subtitle={t('vault.settingsSub')}
+          chevron
+          onPress={() => nav.push('Vault')}
+        />
+        <ListRow
           title="Your data"
           subtitle="Export everything, restore, deletion status"
           chevron

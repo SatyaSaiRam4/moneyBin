@@ -69,7 +69,7 @@ Legend: ✅ Done · 🟡 Partly done · ⬜ Not started · 🔑 Needs a key/deci
 | A13 | Offline capture, retry, idempotent sync | P0 | ✅ | Offline manual entries queued with idempotency key; "Pending sync" badge |
 | A14 | Multiple accounts, wallets, cash, credit cards | P1 | ✅ | |
 | A15 | Historical import + opening balances | P0 | ✅ | Opening balance + balance history chart per account |
-| A16 | Receipt attachment, OCR, item splits | P2 | ⬜ | |
+| A16 | Receipt attachment, OCR, item splits | P2 | ✅ 🟡 | Camera/photo picker, on-device ML Kit OCR + parser (total/date/merchant/items/GSTIN with confidence), apply merchant/date, split by items. Not yet tested on a real phone |
 | A17 | Detect self-transfers, wallet top-ups, card bill payments | P0 | ✅ | Self-transfer / wallet top-up / card bill suggestions; user confirms |
 | A18 | Transaction health dashboard | P1 | ✅ | Record health score + issue lists |
 
@@ -98,7 +98,7 @@ Legend: ✅ Done · 🟡 Partly done · ⬜ Not started · 🔑 Needs a key/deci
 | C03 | Quick purpose chips | P0 | ✅ | |
 | C04 | Missing-purpose inbox + bulk edit | P0 | ✅ | |
 | C05 | Learn from category corrections, show confidence | P1 | ✅ | Learns counterparty→category; suggestions with confidence |
-| C06 | Voice notes / speech-to-text | P2 | ⬜ | |
+| C06 | Voice notes / speech-to-text | P2 | ✅ 🟡 | ≤60 s voice notes with waveform + playback; separate "Dictate note" (Android SpeechRecognizer, offline preferred). Not yet tested on a real phone |
 | C07 | Search by person, amount, date, note, category, source, ref, status | P0 | ✅ | |
 | C08 | Natural-language questions | P2 | ✅ | Ask MoneyTrack (Gemini) — needs real-key test |
 | C09 | Custom categories, tags, projects, trips | P1 | 🟡 | Categories + tags; groups cover trips; no separate "projects" |
@@ -154,7 +154,7 @@ Legend: ✅ Done · 🟡 Partly done · ⬜ Not started · 🔑 Needs a key/deci
 | F11 | Low-bandwidth, offline state, clear errors | P0 | ✅ | Offline banner, retries, error states |
 | F12 | AI assistant (evidence-based) | P2 | ✅ | Gemini tool-calling, consent, citations, never guesses purposes — needs real-key test |
 | F13 | Personalization, onboarding examples | P1 | 🟡 | Demo data; no personalization settings |
-| F14 | Encrypted receipt/document vault | P2 | ⬜ | |
+| F14 | Encrypted receipt/document vault | P2 | ✅ | AES-256-GCM at rest, 5-min signed links, 200 MB quota, auto-delete 3/6/12/24 months. Set `ATTACHMENTS_KEY` (base64 32 bytes) in Render 🔑 |
 
 ---
 

@@ -138,6 +138,10 @@ dependencies {
     implementation("androidx.biometric:biometric:1.1.0")
     implementation("androidx.work:work-runtime-ktx:2.10.0")
     implementation("androidx.core:core-ktx:1.13.1")
+    // Receipts & voice notes: EXIF rotation, on-device OCR (Latin bundled, Devanagari via Play services)
+    implementation("androidx.exifinterface:exifinterface:1.4.1")
+    implementation("com.google.mlkit:text-recognition:16.0.1")
+    implementation("com.google.android.gms:play-services-mlkit-text-recognition-devanagari:16.0.1")
     testImplementation("junit:junit:4.13.2")
 
     if (hermesEnabled.toBoolean()) {

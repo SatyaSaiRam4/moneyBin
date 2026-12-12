@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Modal,
   Pressable,
@@ -47,6 +47,35 @@ import {
 import { formatPaise } from '../../utils/money';
 import { useAccounts, useCategories } from '../shared/hooks';
 import { PersonPickerSheet, type PersonChoice } from '../shared/Pickers';
+import type { ParsedReceipt } from '../../api/attachmentTypes';
+import { mediaCapture, formatDuration } from '../../native/mediaCapture';
+import { submitAttachment } from '../../services/pendingAttachments';
+import { readReceipt } from '../../services/receiptMedia';
+import { useApi } from '../../state/SessionContext';
+import { useToast } from '../../state/ToastContext';
+import {
+  AddReceiptSheet,
+  ReceiptThumb,
+} from '../attachments/AttachmentWidgets';
+import { VoiceRecorderSheet } from '../attachments/VoiceRecorderSheet';
+
+/** A receipt / voice note picked while adding a payment; uploaded after the payment is saved. */
+type DraftAttachment =
+  | {
+      key: string;
+      kind: 'receipt';
+      uri: string;
+      size: number;
+      ocr: ParsedReceipt | null;
+    }
+  | {
+      key: string;
+      kind: 'voice';
+      uri: string;
+      size: number;
+      durationMs: number;
+      transcript: string | null;
+    };
 
 type Step =
   | 'amount'
@@ -157,7 +186,7 @@ function Flow({
 }) {
   const styles = useStyles(makeStyles);
   const { colors } = useTheme();
-  const { t } = usePrefs();
+  const { t, prefs } = usePrefs();
   const insets = useSafeAreaInsets();
   const mutate = useMutate();
   const accounts = useAccounts();
@@ -196,6 +225,33 @@ function Flow({
   const [dayOffset, setDayOffset] = useState(0);
   const [personSheet, setPersonSheet] = useState(false);
   const [saving, setSaving] = useState(false);
+  const api = useApi();
+  const { show } = useToast();
+  const [drafts, setDrafts] = useState<DraftAttachment[]>([]);
+  const [mediaSheet, setMediaSheet] = useState<null | 'receipt' | 'voice'>(
+    null,
+  );
+  const [reading, setReading] = useState(false);
+  const draftsRef = useRef(drafts);
+  draftsRef.current = drafts;
+  const savedRef = useRef(false);
+  // files picked but never saved with a payment are removed from the cache
+  useEffect(
+    () => () => {
+      if (!savedRef.current) {
+        draftsRef.current.forEach(d => mediaCapture.deleteTemp(d.uri));
+      }
+    },
+    [],
+  );
+  const removeDraft = (key: string) =>
+    setDrafts(ds => {
+      const d = ds.find(x => x.key === key);
+      if (d) {
+        mediaCapture.deleteTemp(d.uri);
+      }
+      return ds.filter(x => x.key !== key);
+    });
 
   const paise = useMemo(() => {
     if (!digits) {
@@ -253,8 +309,8 @@ function Flow({
   const save = async () => {
     setSaving(true);
     const r = await mutate(
-      api =>
-        api.createTransaction({
+      a =>
+        a.createTransaction({
           amount_paise: paise,
           direction,
           kind: mapping.kind,
@@ -275,7 +331,52 @@ function Flow({
     );
     setSaving(false);
     if (r) {
+      savedRef.current = true;
       onClose();
+      if (drafts.length) {
+        uploadDrafts(r.id);
+      }
+    }
+  };
+
+  /** Upload queued files once the payment exists (offline → kept as "Pending upload"). */
+  const uploadDrafts = async (txId: string) => {
+    let pending = 0;
+    let failed: string | null = null;
+    for (const d of drafts) {
+      const o = await submitAttachment(
+        api,
+        d.kind === 'receipt'
+          ? {
+              kind: 'receipt',
+              uri: d.uri,
+              mime_type: d.uri.startsWith('data:image/png')
+                ? 'image/png'
+                : 'image/jpeg',
+              size_bytes: d.size,
+              ocr_json: d.ocr,
+              transaction_ref: txId,
+            }
+          : {
+              kind: 'voice',
+              uri: d.uri,
+              mime_type: 'audio/mp4',
+              size_bytes: d.size,
+              duration_ms: d.durationMs,
+              transcript: d.transcript,
+              transaction_ref: txId,
+            },
+      );
+      if (o.state === 'pending') {
+        pending += 1;
+      } else if (o.state === 'failed') {
+        failed = o.message;
+      }
+    }
+    if (failed) {
+      show({ message: failed, tone: 'error' });
+    } else if (pending) {
+      show({ message: t('media.pendingToast') });
     }
   };
 
@@ -591,7 +692,121 @@ function Flow({
             placeholder={t('add.notePh')}
             multiline
           />
+          <View style={styles.mediaRow}>
+            <Button
+              label={t('media.receipt.add')}
+              variant="outline"
+              size="sm"
+              icon="plus"
+              disabled={reading}
+              loading={reading}
+              onPress={() => setMediaSheet('receipt')}
+              style={styles.flex}
+              testID="add-flow-receipt"
+            />
+            <View style={styles.mediaGap} />
+            <Button
+              label={t('media.voice.add')}
+              variant="outline"
+              size="sm"
+              onPress={() => setMediaSheet('voice')}
+              style={styles.flex}
+              testID="add-flow-voice"
+            />
+          </View>
+          {drafts.length ? (
+            <View style={styles.draftWrap}>
+              {drafts.map(d =>
+                d.kind === 'receipt' ? (
+                  <View key={d.key} style={styles.draftItem}>
+                    <ReceiptThumb
+                      localUri={d.uri}
+                      label={t('media.receipt.pendingA11y')}
+                    />
+                    <Button
+                      label={t('media.remove')}
+                      variant="ghost"
+                      size="sm"
+                      onPress={() => removeDraft(d.key)}
+                    />
+                  </View>
+                ) : (
+                  <View key={d.key} style={styles.draftItem}>
+                    <Chip
+                      label={`▶ ${formatDuration(d.durationMs)}`}
+                      accessibilityLabel={t('media.voice.draftA11y', {
+                        time: formatDuration(d.durationMs),
+                      })}
+                    />
+                    <Button
+                      label={t('media.remove')}
+                      variant="ghost"
+                      size="sm"
+                      onPress={() => removeDraft(d.key)}
+                    />
+                  </View>
+                ),
+              )}
+              <Text style={[type.caption, { color: colors.textFaint }]}>
+                {t('media.uploadAfterSave')}
+              </Text>
+            </View>
+          ) : null}
           <Button label={t('common.continue')} onPress={next} />
+          <AddReceiptSheet
+            visible={mediaSheet === 'receipt'}
+            onClose={() => setMediaSheet(null)}
+            onPicked={async img => {
+              setReading(true);
+              const ocr = await readReceipt(img.uri, {
+                demo: api.mode === 'demo',
+                lang: prefs.language,
+              });
+              setReading(false);
+              setDrafts(ds => [
+                ...ds,
+                {
+                  key: `r${Date.now()}`,
+                  kind: 'receipt',
+                  uri: img.uri,
+                  size: img.size,
+                  ocr,
+                },
+              ]);
+              if (ocr?.total_paise && ocr.total_paise !== paise) {
+                show({
+                  message: t('media.ocr.addFlowDiffers', {
+                    amount: prefs.privacyMode
+                      ? '₹ ••••'
+                      : formatPaise(ocr.total_paise),
+                  }),
+                  tone: 'error',
+                });
+              }
+            }}
+          />
+          <VoiceRecorderSheet
+            visible={mediaSheet === 'voice'}
+            onClose={() => setMediaSheet(null)}
+            noteEmpty={!note.trim()}
+            onSave={d => {
+              setMediaSheet(null);
+              setDrafts(ds => [
+                ...ds,
+                {
+                  key: `v${Date.now()}`,
+                  kind: 'voice',
+                  uri: d.uri,
+                  size: d.size,
+                  durationMs: d.durationMs,
+                  transcript: d.transcript,
+                },
+              ]);
+              if (d.useAsNote && d.transcript) {
+                setNote(d.transcript);
+              }
+            }}
+          />
         </ScrollView>
       ) : null}
 
@@ -690,6 +905,14 @@ const makeStyles = (c: Palette) =>
   StyleSheet.create({
     root: { flex: 1, backgroundColor: c.bg, paddingHorizontal: spacing.xl },
     flex: { flex: 1 },
+    mediaRow: { flexDirection: 'row', marginBottom: spacing.md },
+    mediaGap: { width: spacing.sm },
+    draftWrap: { marginBottom: spacing.md },
+    draftItem: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      marginBottom: spacing.xs,
+    },
     top: {
       flexDirection: 'row',
       alignItems: 'center',

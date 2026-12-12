@@ -15,13 +15,15 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    LargeBinary,
+    SmallInteger,
     String,
     Text,
     UniqueConstraint,
     text,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, deferred, mapped_column, relationship
 
 from connections import Base
 
@@ -874,4 +876,37 @@ class ShareLink(Base):
     response: Mapped[Optional[str]] = mapped_column(String(20))
     response_note: Mapped[Optional[str]] = mapped_column(Text)
     responded_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = _created()
+
+
+# ---------------- receipts & voice notes (A16 / C06 / F14) ----------------
+ATTACHMENT_KINDS = ("receipt", "voice")
+
+
+class Attachment(Base):
+    """An encrypted receipt photo or voice note. ``ciphertext`` is AES-256-GCM (see services/attachments);
+    it is deferred so metadata queries never load the blob."""
+
+    __tablename__ = "attachments"
+    __table_args__ = (
+        _in("kind", ATTACHMENT_KINDS, "ck_attachments_kind"),
+        CheckConstraint("size_bytes > 0", name="ck_attachments_size_positive"),
+        Index("ix_attachments_owner_created", "owner_id", "created_at"),
+    )
+    id: Mapped[uuid.UUID] = _pk()
+    owner_id: Mapped[uuid.UUID] = _owner()
+    transaction_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        ForeignKey("transactions.id", ondelete="SET NULL"), index=True)
+    kind: Mapped[str] = mapped_column(String(10), nullable=False)
+    mime_type: Mapped[str] = mapped_column(String(40), nullable=False)
+    size_bytes: Mapped[int] = mapped_column(Integer, nullable=False)  # plaintext size (counts toward quota)
+    sha256: Mapped[str] = mapped_column(String(64), nullable=False)  # of the plaintext
+    key_version: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+    nonce: Mapped[bytes] = deferred(mapped_column(LargeBinary, nullable=False))
+    ciphertext: Mapped[bytes] = deferred(mapped_column(LargeBinary, nullable=False))
+    ocr_json: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB)
+    transcript: Mapped[Optional[str]] = mapped_column(Text)
+    duration_ms: Mapped[Optional[int]] = mapped_column(Integer)
+    retention_months: Mapped[Optional[int]] = mapped_column(SmallInteger)
+    retention_until: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), index=True)
     created_at: Mapped[datetime] = _created()

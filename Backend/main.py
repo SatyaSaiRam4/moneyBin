@@ -23,7 +23,7 @@ logging.basicConfig(level=logging.INFO)
 
 @asynccontextmanager
 async def lifespan(_app):
-    run_startup_purge()  # delete accounts whose 7-day deletion grace period has passed (idempotent)
+    run_startup_purge()  # deletion grace period passed + expired receipts/voice notes (idempotent)
     yield
 
 
@@ -74,6 +74,14 @@ from app.routers import ai as ai_router  # noqa: E402
 v1_ai = APIRouter(prefix="/v1")
 v1_ai.include_router(ai_router.router)
 app.include_router(v1_ai)
+
+# Receipts & voice notes (A16 / C06 / F14)
+from app.routers import attachments as attachments_router  # noqa: E402
+
+v1_media = APIRouter(prefix="/v1")
+v1_media.include_router(attachments_router.router)
+v1_media.include_router(attachments_router.tx_router)
+app.include_router(v1_media)
 
 
 app.include_router(groups.public_router)  # /j/{token}: HTTPS fallback page for invite links

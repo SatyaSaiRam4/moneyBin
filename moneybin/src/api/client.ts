@@ -88,6 +88,11 @@ const KNOWN_CODES: ErrorCode[] = [
   'rate_limited',
   'email_send_failed',
   'pdf_password_required',
+  'payload_too_large',
+  'gone',
+  'quota_exceeded',
+  'file_too_large',
+  'unsupported_media_type',
 ];
 
 function codeFromStatus(status: number): ClientErrorCode {

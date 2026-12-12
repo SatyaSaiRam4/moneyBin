@@ -5,6 +5,10 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Fingerprint / face unlock for the app lock. -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <!-- Voice notes and "Dictate note" (asked at runtime, only when the user records).
+         CAMERA is intentionally NOT declared: receipt photos use the system camera app via
+         ACTION_IMAGE_CAPTURE, which would otherwise require the permission. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
     <!-- Package visibility (Android 11+) for the system pickers we launch. -->
     <queries>
@@ -15,6 +19,21 @@
       <intent>
         <action android:name="android.intent.action.OPEN_DOCUMENT" />
         <data android:mimeType="*/*" />
+      </intent>
+      <!-- Receipt photos: camera app, photo picker, gallery fallback. -->
+      <intent>
+        <action android:name="android.media.action.IMAGE_CAPTURE" />
+      </intent>
+      <intent>
+        <action android:name="android.provider.action.PICK_IMAGES" />
+      </intent>
+      <intent>
+        <action android:name="android.intent.action.GET_CONTENT" />
+        <data android:mimeType="image/*" />
+      </intent>
+      <!-- Speech recognizer service (SpeechRecognizer visibility on Android 11+). -->
+      <intent>
+        <action android:name="android.speech.RecognitionService" />
       </intent>
     </queries>
 
@@ -68,5 +87,15 @@
       <receiver
         android:name=".notify.NotifyActionReceiver"
         android:exported="false" />
+      <!-- Camera app writes receipt photos into cache/media through this provider. -->
+      <provider
+        android:name="androidx.core.content.FileProvider"
+        android:authorities="${applicationId}.fileprovider"
+        android:exported="false"
+        android:grantUriPermissions="true">
+        <meta-data
+          android:name="android.support.FILE_PROVIDER_PATHS"
+          android:resource="@xml/file_paths" />
+      </provider>
     </application>
 </manifest>

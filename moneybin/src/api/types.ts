@@ -66,7 +66,11 @@ export type ErrorCode =
   // accuracy & privacy
   | 'payload_too_large'
   | 'gone'
-  | 'pdf_password_required';
+  | 'pdf_password_required'
+  // receipts & voice notes
+  | 'quota_exceeded'
+  | 'file_too_large'
+  | 'unsupported_media_type';
 
 export interface Page<T> {
   items: T[];

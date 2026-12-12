@@ -4,6 +4,7 @@ import { useData } from '../state/DataContext';
 import { useSession } from '../state/SessionContext';
 import { useToast } from '../state/ToastContext';
 import { flushOffline, queueOf } from './offlineQueue';
+import { pendingAttachments } from './pendingAttachments';
 
 const RETRY_MS = 30000;
 
@@ -63,6 +64,18 @@ export function useOfflineSync(): number {
           tone: 'error',
         });
       }
+      // receipts / voice notes queued with offline (or just-synced) payments
+      await pendingAttachments.use(queueOf(api)?.currentScope ?? null);
+      if (!alive || !pendingAttachments.count) {
+        return;
+      }
+      const u = await pendingAttachments.flush(api).catch(() => null);
+      if (alive && u && (u.uploaded || u.failed.length)) {
+        invalidate();
+        if (u.failed.length) {
+          show({ message: u.failed[0].message, tone: 'error' });
+        }
+      }
     };
     if (online) {
       run();
@@ -73,7 +86,7 @@ export function useOfflineSync(): number {
       }
     });
     const timer = setInterval(() => {
-      if (pendingRef.current > 0) {
+      if (pendingRef.current > 0 || pendingAttachments.count > 0) {
         run();
       }
     }, RETRY_MS);

@@ -27,6 +27,8 @@ log = logging.getLogger("moneytrack.privacy")
 EXPORT_FORMAT = "moneytrack-export"
 EXPORT_VERSION = 1
 SECRET_COLUMNS = {"token_hash", "password_hash", "code_hash", "failed_login_count", "locked_until"}
+# encrypted receipt / voice-note bytes are not put in the JSON export (metadata, OCR fields and transcripts are)
+BINARY_COLUMNS = {"nonce", "ciphertext"}
 # tables re-created by restore, in dependency order (forward references are patched in a second pass)
 RESTORE_TABLES = [
     "accounts", "categories", "persons", "person_aliases", "imports", "import_rows", "transactions",
@@ -55,7 +57,7 @@ def _owned_tables() -> list[Table]:
 def export_all(db: Session, owner: uuid.UUID) -> dict:
     tables: dict[str, list[dict]] = {}
     for t in _owned_tables():
-        cols = [c for c in t.c if c.name not in SECRET_COLUMNS]
+        cols = [c for c in t.c if c.name not in SECRET_COLUMNS and c.name not in BINARY_COLUMNS]
         rows = db.execute(select(*cols).where(t.c.owner_id == owner)).mappings().all()
         tables[t.name] = [{k: _json(v) for k, v in r.items()} for r in rows]
     user = db.execute(select(User).where(User.id == owner)).scalar_one_or_none()
@@ -232,5 +234,11 @@ def run_startup_purge() -> None:
             n = purge_due(db)
             if n:
                 log.info("startup purge removed %d account(s)", n)
+            from .attachments import purge_expired
+
+            files = purge_expired(db)
+            db.commit()
+            if files:
+                log.info("startup purge removed %d expired attachment(s)", files)
     except Exception as exc:  # pragma: no cover - db unavailable at boot
         log.warning("startup purge skipped: %s", exc)

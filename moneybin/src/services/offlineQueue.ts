@@ -57,6 +57,8 @@ export class OfflineQueue {
   private loading: Promise<void> | null = null;
   private listeners = new Set<(n: number) => void>();
   private flushing: Promise<FlushResult> | null = null;
+  /** local id -> server id of creates replayed in this session (pending attachments re-link with it). */
+  private resolved = new Map<string, UUID>();
 
   constructor(
     private storage: QueueStorage = secureStore,
@@ -86,6 +88,16 @@ export class OfflineQueue {
       this.emit();
     })();
     return this.loading;
+  }
+
+  /** Signed-in user the queue belongs to (null = nobody). */
+  get currentScope(): string | null {
+    return this.scope;
+  }
+
+  /** Server id of a replayed offline create, if it synced in this session. */
+  resolvedId(localId: string): UUID | null {
+    return this.resolved.get(localId) ?? null;
   }
 
   get pending(): number {
@@ -227,10 +239,13 @@ export class OfflineQueue {
           const op = this.ops[0];
           try {
             if (op.op === 'create') {
-              await api.createTransaction({
+              const created = await api.createTransaction({
                 ...op.body,
                 client_id: op.client_id,
               });
+              if (created?.id) {
+                this.resolved.set(localIdFor(op.client_id), created.id);
+              }
             } else if (op.op === 'update') {
               await api.updateTransaction(op.id, op.patch);
             } else {

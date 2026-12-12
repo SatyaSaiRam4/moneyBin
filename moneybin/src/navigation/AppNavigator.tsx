@@ -56,6 +56,7 @@ import {
   StatementReconScreen,
 } from '../screens/accuracy';
 import { NativeBridges } from '../services/NativeBridges';
+import { VaultScreen } from '../screens/attachments';
 import { useData } from '../state/DataContext';
 import { useSession } from '../state/SessionContext';
 import { useToast } from '../state/ToastContext';
@@ -107,6 +108,7 @@ const SCREENS: ScreenMap = {
   AccountDetail: AccountDetailScreen,
   DataPrivacy: DataPrivacyScreen,
   Security: SecurityScreen,
+  Vault: VaultScreen,
 };
 
 const TAB_ORDER: TabKey[] = [

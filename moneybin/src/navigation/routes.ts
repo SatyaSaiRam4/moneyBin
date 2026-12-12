@@ -53,6 +53,8 @@ export interface RouteParams {
   AccountDetail: { id: string };
   DataPrivacy: undefined;
   Security: undefined;
+  // receipts & voice notes (A16 / C06 / F14)
+  Vault: undefined;
 }
 
 export type ReviewTab =

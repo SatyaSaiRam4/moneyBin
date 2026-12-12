@@ -408,3 +408,39 @@ keys: `duplicates`, `reconciliation_gaps` (last 5 confirmed imports), `unknown_p
 - Body size: 6 MB (25 MB for `/v1/account/restore`) → 413 `payload_too_large`.
 - Headers on every response: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Strict-Transport-Security`, `Permissions-Policy`, `Cross-Origin-Opener-Policy`; `/v1/*` also `Cache-Control: no-store`; share pages send a strict `Content-Security-Policy`.
 - New error codes: `rate_limited` (now general), `payload_too_large`, `gone`.
+
+---
+
+# Receipts & voice notes (v1 additions) — A16, C06, F14
+
+Files are encrypted at rest (AES-256-GCM, random 96-bit nonce per file, AAD = `owner_id:attachment_id`). Key: `ATTACHMENTS_KEY` (base64, 32 bytes; `key_version` 2) or, if unset, HKDF-SHA256 from `JWT_SECRET` (`key_version` 1, warning logged). OCR and speech-to-text run **on the phone**; the server stores only the file plus the parsed fields/transcript the user kept. Migration `736136cd0b18` (table `attachments`, RLS on).
+
+## Shape
+`Attachment = {id, transaction_id|null, kind:"receipt"|"voice", mime_type, size_bytes, sha256, ocr_json|null, transcript|null, duration_ms|null, retention_months|null, retention_until|null, created_at}` (bytes are never in JSON).
+
+`ocr_json` (set by the app, receipts only, ≤ 32 KB): `{total_paise|null, date:"YYYY-MM-DD"|null, merchant|null, gstin|null, items:[{name, amount_paise}], confidence:{total, date, merchant, items: 0..1}}` — the server reads `total_paise`, `date`, `merchant`.
+
+## Limits & validation
+- receipt: `image/jpeg|png|webp`, ≤ 2 MB. voice: `audio/mp4|m4a|aac`, ≤ 1 MB, ≤ 60 s (duration read from the MP4 `mvhd` box when present, else `duration_ms` is required).
+- Magic bytes must match the declared type → 415 `unsupported_media_type`. Too big → 413 `file_too_large` (`details.max_bytes`).
+- Per-user quota 200 MB (plaintext bytes) → 413 `quota_exceeded` `{used_bytes, quota_bytes, incoming_bytes}`.
+
+## Endpoints
+- `POST /v1/attachments` multipart: `file`, `kind`, `transaction_id?`, `transcript?` (voice), `duration_ms?`, `ocr_json?` (JSON string, receipt) → 201 Attachment. New files inherit the vault retention setting.
+- `GET /v1/attachments?transaction_id=&kind=&limit=&offset=` → `[Attachment]` newest first (metadata only).
+- `GET /v1/attachments/{id}` → Attachment. Another user's id → 404 (everywhere).
+- `POST /v1/attachments/{id}/link` → `{url:"/v1/attachments/file/{token}", expires_in:300, mime_type}`.
+- `GET /v1/attachments/file/{token}` — **no bearer** (signed token, 5 min) → decrypted bytes with the stored content type, `Cache-Control: no-store`, `Content-Disposition: inline`. Invalid/expired → 410 `gone`; deleted file → 404.
+- `PATCH /v1/attachments/{id}` `{transaction_id?, transcript?, ocr_json?, retention_months?: 3|6|12|24|null}` → Attachment.
+- `DELETE /v1/attachments/{id}` → 204. `DELETE /v1/attachments?confirm=DELETE&kind=?` → `{deleted}` (delete all).
+- `GET /v1/attachments/usage` → `{used_bytes, quota_bytes, count, by_kind:{receipt:{count,bytes}, voice:{count,bytes}}, retention_months|null, limits:{receipt_max_bytes, voice_max_bytes, voice_max_ms}}`.
+- `PUT /v1/attachments/retention` `{retention_months: 3|6|12|24|null}` → `{retention_months, updated, deleted}` — vault-wide auto-delete: applied to every existing file (anything already past it is deleted) and to new uploads.
+- Expired files (`retention_until` passed) are deleted at backend startup and lazily when the owner lists files.
+- Deleting a transaction keeps its attachments (unlinked, `transaction_id` → null). Account purge deletes them. The JSON export includes attachment metadata/OCR/transcripts, not the file bytes; restore does not re-create attachments.
+
+## Apply a receipt (A16)
+`POST /v1/transactions/{id}/apply-receipt {attachment_id, use_amount?, use_date?, use_merchant?, amount_paise?, date?, merchant?, items?:[{name, amount_paise, category_id?}]}` → TransactionOut.
+- Values default to the receipt's `ocr_json`; the optional fields carry user-corrected values. A requested value that is missing → 422 (nothing is invented).
+- `use_amount` sets the amount; `use_date` sets the IST calendar day (time of day kept); `use_merchant` fills `counterparty_raw` and `note` only where empty.
+- `items` replace the splits (one per item, `note` = item name). They must add up exactly to the (new) amount, else **400** `bad_request` with `details {amount_paise, items_total_paise, difference_paise}`. Changing the amount while splits exist without `items` → 422.
+- The receipt gets linked to the transaction; a receipt linked to another transaction → 409. Audited as `apply_receipt`.

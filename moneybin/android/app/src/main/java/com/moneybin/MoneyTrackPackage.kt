@@ -6,6 +6,9 @@ import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.module.model.ReactModuleInfo
 import com.facebook.react.module.model.ReactModuleInfoProvider
 import com.moneybin.lock.AppLockModule
+import com.moneybin.media.MediaCaptureModule
+import com.moneybin.media.ReceiptOcrModule
+import com.moneybin.media.SpeechToTextModule
 import com.moneybin.notify.LocalNotifyModule
 import com.moneybin.pickers.ContactPickerModule
 import com.moneybin.pickers.DocumentPickerModule
@@ -22,6 +25,9 @@ class MoneyTrackPackage : BaseReactPackage() {
         DocumentPickerModule.NAME -> DocumentPickerModule(reactContext)
         ContactPickerModule.NAME -> ContactPickerModule(reactContext)
         LocalNotifyModule.NAME -> LocalNotifyModule(reactContext)
+        MediaCaptureModule.NAME -> MediaCaptureModule(reactContext)
+        SpeechToTextModule.NAME -> SpeechToTextModule(reactContext)
+        ReceiptOcrModule.NAME -> ReceiptOcrModule(reactContext)
         else -> null
       }
 
@@ -34,6 +40,9 @@ class MoneyTrackPackage : BaseReactPackage() {
             DocumentPickerModule.NAME to DocumentPickerModule::class.java.name,
             ContactPickerModule.NAME to ContactPickerModule::class.java.name,
             LocalNotifyModule.NAME to LocalNotifyModule::class.java.name,
+            MediaCaptureModule.NAME to MediaCaptureModule::class.java.name,
+            SpeechToTextModule.NAME to SpeechToTextModule::class.java.name,
+            ReceiptOcrModule.NAME to ReceiptOcrModule::class.java.name,
         )
         .associate { (name, cls) ->
           name to
