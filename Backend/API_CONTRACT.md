@@ -444,3 +444,53 @@ Files are encrypted at rest (AES-256-GCM, random 96-bit nonce per file, AAD = `o
 - `use_amount` sets the amount; `use_date` sets the IST calendar day (time of day kept); `use_merchant` fills `counterparty_raw` and `note` only where empty.
 - `items` replace the splits (one per item, `note` = item name). They must add up exactly to the (new) amount, else **400** `bad_request` with `details {amount_paise, items_total_paise, difference_paise}`. Changing the amount while splits exist without `items` → 422.
 - The receipt gets linked to the transaction; a receipt linked to another transaction → 409. Audited as `apply_receipt`.
+
+---
+
+# Smart Cart — scan, track & save (v1 additions)
+
+A shopping cart is an **estimate**, never an expense. Spending changes only when the shopper links an existing payment or records the amount actually paid. Migration `35c291ee41ce` (tables `carts`, `cart_items`, `products`, `user_products`, `price_history`; RLS on all five). Every endpoint is bearer-authenticated and owner-scoped: another user's cart / item id → **404** (nothing is revealed or changed).
+
+## Money rules (shared with the app: `app/services/cart_math.py` ≡ `moneybin/src/utils/cartMath.ts`, both driven by `tests/fixtures/cart_vectors.json`)
+- All money is integer paise (minor units of the cart currency); quantities are integer `qty_milli` (`pc`: 1000 = 1 piece, whole pieces only; `kg` / `l`: 1000 = 1 kg / 1 L, so 750 = 750 g). Prices are per piece, per kg or per L.
+- Per line: `gross = round_half_up(unit_price × qty_milli / 1000)`; discount = `discount_paise` **or** `discount_bps` (not both; ≤ gross); `net = gross − discount`. Tax-inclusive (default; MRP in India includes GST) → `line_total = net`, included tax = `round_half_up(net × gst / (10000 + gst))` (shown, never added). Tax-exclusive → `gst_bps` required, `tax = round_half_up(net × gst / 10000)`, `line_total = net + tax`. Rounding happens per line; the cart total is the exact sum of line totals.
+- Limits: qty 1..1,000,000 milli; prices ≤ ₹10,00,000 (1e8 paise); `gst_bps` 0..2800; `discount_bps` 0..10000; MRP ≥ 0. A line without a price is allowed (`priced:false`), counted in `unpriced_count`, and **excluded** from the total — a price is never invented.
+- Budget (optional): `budget_state` = `none | ok | warning (≥ warn_percent) | reached (= 100 %) | over`; `remaining_budget_paise`, `budget_used_bps`. `warn_percent` 50..100 (app offers 80/90/100).
+
+## Shapes
+`CartItem = {id, cart_id, position, barcode|null, barcode_format|null, name, brand|null, unit:"pc"|"kg"|"l", qty_milli, unit_price_paise|null, mrp_paise|null, discount_paise|null, discount_bps|null, tax_inclusive, gst_bps|null, price_source:"manual"|"last_price"|"mrp_scan"|"shelf_scan"|"receipt"|null, priced, line_total_paise, tax_paise, discount_applied_paise, deleted, deleted_at|null, client_updated_at, created_at, updated_at}`
+
+`Cart = {id, store_name|null, currency, budget_paise|null, warn_percent, status:"active"|"completed"|"cancelled", note|null, started_at, completed_at|null, cancelled_at|null, estimated_total_paise, item_count, transaction_id|null, payment:{transaction_id, amount_paise, occurred_at, status, label}|null, bill_total_paise|null, bill_attachment_id|null, bill_difference_paise|null, client_updated_at, version, created_at, updated_at, totals:{line_count, piece_count, weighted_count, unpriced_count, subtotal_paise, discount_paise, tax_paise, included_tax_paise, total_paise, savings_vs_mrp_paise, budget_paise, budget_state, remaining_budget_paise, budget_used_bps}, items?:[CartItem]}` (`items` on GET-one and PUT responses, not in lists; deleted items only with `?include_deleted=true`).
+
+`barcode_format`: `ean_13 | ean_8 | upc_a | upc_e | code_128 | qr | other`.
+
+## Offline sync (idempotent)
+Ids are UUIDs generated on the phone. Writes carry `client_updated_at`; the newer write wins (an equal or older one is a no-op, so a replay changes nothing and `version` does not move). Deletes are soft (`deleted:true`), so an undo is a later write with `deleted:false`.
+
+## Endpoints (all under /v1)
+- `PUT /carts/{id}` `{store_name?, currency?="INR" (ISO-4217), budget_paise?, warn_percent?=80, note?, started_at?, status?: "active"|"cancelled", client_updated_at, items?: [CartItemIn + id] (≤ 1000)}` → 201 (created) / 200 Cart. Header and each item are applied last-writer-wins. A completed cart → 409 for a newer header write or any item change. Item ids must be unique in the batch; an item id that belongs to another cart → 409.
+- `GET /carts?status=&limit=50&offset=` → `{items:[Cart without items], total, limit, offset}`, newest first. `GET /carts/{id}?include_deleted=` → Cart.
+- `DELETE /carts/{id}` → 204 — removes the cart, its items and its price-history rows; a linked payment stays.
+- `PUT /carts/{id}/items/{item_id}` CartItemIn → `{item, cart, applied}`; `DELETE /carts/{id}/items/{item_id}` → soft delete `{item, cart, applied}`. Only while active (else 409). Validation errors → 422 `validation_error` (`details.item_id`).
+- `POST /carts/{id}/cancel`, `POST /carts/{id}/resume` → Cart. Completed carts can't be cancelled or resumed (409). Status flow: `active → completed | cancelled`, `cancelled → active`.
+- `GET /carts/{id}/payment-candidates?amount_paise=` → `{target_paise, items:[{transaction_id, amount_paise, occurred_at, label, source, status, difference_paise, minutes_from_end, linked_cart_id}]}` — successful **out** payments within ±15 % (min ±₹50) of the estimate (or `amount_paise`), from 2 h before the cart started to 12 h after it ended, not merged, **not linked to another cart**; closest first.
+- `POST /carts/{id}/complete` `{mode:"link", transaction_id}` | `{mode:"record", amount_paise, occurred_at?, account_id?, category_id?, note?, app_source?, client_id? (8..100), force?}` | `{mode:"none"}` → Cart.
+  - `link`: the payment must be the user's, out, success/pending, not merged, and not linked to another cart (409; enforced by the unique index `uq_carts_transaction`). No transaction is created or changed.
+  - `record`: creates **one** purchase transaction (category Groceries unless given, counterparty = store, note "Smart Cart · store · n items"). Before creating it, the server looks for a likely duplicate (same direction, ±2 % or ±₹1, ±12 h — including payments captured from notifications, imported, receipt-entered or linked to another cart); if any → **409 `possible_duplicate`** `details.candidates` (same shape as payment-candidates, with `linked_cart_id`). Link one instead, or resend with `force:true`. `client_id` makes the call idempotent: a replay returns the same cart and payment.
+  - `none`: complete without a payment (still not an expense; link later).
+  - Completing an already-completed cart with the same body is a no-op; a different body → 409. A cancelled cart → 409; an empty cart → 422.
+  - Completing writes one price-history row per priced item and updates the user's remembered products.
+- `POST /carts/{id}/link {transaction_id}` / `DELETE /carts/{id}/link` → Cart (completed carts only).
+- `POST /carts/{id}/reconcile {bill_total_paise, attachment_id?, items?:[{name, amount_paise}] (≤ 300)}` → `{cart, estimate_paise, bill_total_paise, difference_paise, matched:[{cart_item_id, name, bill_name, estimate_paise, bill_paise, difference_paise}], only_in_cart:[…], only_on_bill:[…]}`. The bill photo is a normal receipt attachment (encrypted vault); if the cart is linked to a payment it is attached to that payment (a receipt on a different payment → 409). Item matching is by name tokens (Jaccard ≥ 0.34) — a guide, not an accounting rule.
+- `GET /carts/history/products?q=&limit=` → `{items:[{key, barcode, name, unit, last_price_paise, last_store, last_at, min_price_paise, max_price_paise, times, change_paise}]}` (item-wise purchase history). `GET /carts/history/price?key=` → `{key, points:[{unit_price_paise, unit, qty_milli, store_name, observed_at, cart_id, name}]}`. Keys: `b:<gtin>` or `n:<lower-cased name>`.
+
+## Products (barcode lookup)
+- `GET /products/{code}?format=` → `{barcode (normalised GTIN), scanned, lookup:"ok"|"unavailable"|"disabled", found, name, brand, quantity, image_url, source:"openfoodfacts"|null, your_last:{name, brand, unit, price_paise, mrp_paise, store, at}|null}`. **Never a price** from the catalogue; `your_last` is the user's own last confirmed price (editable in the app).
+  - Only EAN-13 / EAN-8 / UPC-A / UPC-E with a correct check digit (UPC-E is expanded, UPC-A becomes EAN-13) → else 422 `invalid_barcode`. Codes longer than 64 chars → 422.
+  - The server calls Open Food Facts (`{OFF_BASE_URL}/api/v2/product/{gtin}.json`, `User-Agent: MoneyTrack/1.0`, 4 s timeout, ≤ 512 KB) — only the barcode is sent, never user data. Only name, brand, quantity and an `https` image URL on an openfoodfacts host are kept, cleaned and length-limited. Results (including "not found") are cached in `products` (found 30 days, not found 3 days); failures are not cached and fall back to a stale hit if one exists, else `lookup:"unavailable"` (the app switches to manual entry).
+  - Per-user rate limit `PRODUCT_LOOKUP_PER_MIN` (default 30/min) → 429 `rate_limited`. `PRODUCT_LOOKUP_ENABLED=false` → `lookup:"disabled"` (no outbound calls).
+- `GET /products/mine?limit=` → `{items:[{key, barcode, name, brand, unit, last_price_paise, last_mrp_paise, last_store, last_seen_at}]}` — the phone's offline product cache.
+
+## Safety
+- QR codes are classified on the phone: UPI payment QRs show the payee and can fill the store name but are **never paid or opened**; URLs show the host only and are **never opened**; other text is shown as text.
+- Privacy: full export (F06) includes carts, items, remembered products and price history; account purge deletes them; restore re-creates them (the bill attachment link is not restored). The shared `products` cache holds only public catalogue data (no owner) and is pruned after 90 days at startup.

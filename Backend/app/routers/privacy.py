@@ -63,7 +63,9 @@ def export_document(body: schemas.ExportIn, user: CurrentUser, db: Session):
                 "includes": ["Everything you own in MoneyTrack: accounts, categories, people, payments, loans, "
                              "budgets, goals, recurring items, refunds, imports and history",
                              "Receipt & voice-note details (OCR fields, transcripts); the files themselves are "
-                             "not included"]}
+                             "not included",
+                             "Smart Cart shopping sessions, their items, your remembered products and price "
+                             "history"]}
     if body.format == "pdf":
         if body.type != "person" or body.person_id is None:
             raise validation_error("PDF reports are per person: type \"person\" with person_id")

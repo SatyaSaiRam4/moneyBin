@@ -88,3 +88,11 @@ app.include_router(groups.public_router)  # /j/{token}: HTTPS fallback page for 
 
 
 app.include_router(privacy.public)  # /s/{token} settlement pages (no login)
+
+# Smart Cart: scan, track & save (carts are estimates, never expenses)
+from app.routers import carts as carts_router  # noqa: E402
+
+v1_cart = APIRouter(prefix="/v1")
+v1_cart.include_router(carts_router.router)
+v1_cart.include_router(carts_router.products_router)
+app.include_router(v1_cart)

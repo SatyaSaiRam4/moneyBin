@@ -5,10 +5,13 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Fingerprint / face unlock for the app lock. -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
-    <!-- Voice notes and "Dictate note" (asked at runtime, only when the user records).
-         CAMERA is intentionally NOT declared: receipt photos use the system camera app via
-         ACTION_IMAGE_CAPTURE, which would otherwise require the permission. -->
+    <!-- Voice notes and "Dictate note" (asked at runtime, only when the user records). -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Smart Cart barcode / MRP scanner (CameraX, asked at runtime with a rationale). Because it is
+         declared, receipt photos via the system camera app (ACTION_IMAGE_CAPTURE) also need it at
+         runtime: MediaCaptureModule requests it before launching the camera app. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" />
 
     <!-- Package visibility (Android 11+) for the system pickers we launch. -->
     <queries>
@@ -46,10 +49,10 @@
       android:theme="@style/AppTheme"
       android:usesCleartextTraffic="${usesCleartextTraffic}"
       android:supportsRtl="true">
-      <!-- Ask Play services to fetch the on-device OCR models ahead of first use -->
+      <!-- Ask Play services to fetch the on-device OCR + barcode models ahead of first use -->
       <meta-data
         android:name="com.google.mlkit.vision.DEPENDENCIES"
-        android:value="ocr,ocr_devanagari" />
+        android:value="ocr,ocr_devanagari,barcode" />
       <activity
         android:name=".MainActivity"
         android:label="@string/app_name"
@@ -76,6 +79,12 @@
             <data android:scheme="https" android:host="moneybin.onrender.com" android:pathPrefix="/j/" />
         </intent-filter>
       </activity>
+      <!-- Smart Cart full-screen scanner (not exported; launched only by SmartScanModule). -->
+      <activity
+        android:name=".scan.ScannerActivity"
+        android:exported="false"
+        android:screenOrientation="portrait"
+        android:theme="@style/ScannerTheme" />
       <!-- Payment notification capture. Access is granted manually by the user in
            Settings > Notification access; never requested at install. -->
       <service

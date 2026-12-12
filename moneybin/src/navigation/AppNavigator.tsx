@@ -57,6 +57,8 @@ import {
 } from '../screens/accuracy';
 import { NativeBridges } from '../services/NativeBridges';
 import { VaultScreen } from '../screens/attachments';
+import { CartScreen, PriceHistoryScreen, SmartCartScreen } from '../screens/cart';
+import { useCartSync } from '../services/useCartSync';
 import { useData } from '../state/DataContext';
 import { useSession } from '../state/SessionContext';
 import { useToast } from '../state/ToastContext';
@@ -109,6 +111,9 @@ const SCREENS: ScreenMap = {
   DataPrivacy: DataPrivacyScreen,
   Security: SecurityScreen,
   Vault: VaultScreen,
+  SmartCart: SmartCartScreen,
+  CartSession: CartScreen,
+  CartPrices: PriceHistoryScreen,
 };
 
 const TAB_ORDER: TabKey[] = [
@@ -142,6 +147,7 @@ function Main({ initialAction }: { initialAction?: StartAction | null }) {
   const { show } = useToast();
   const { colors } = useTheme();
   useOfflineSync(); // replay offline transaction writes (A13)
+  useCartSync(); // Smart Cart: restore unfinished carts, push offline edits
 
   // One-shot action chosen at the end of onboarding.
   const actionDone = useRef(false);

@@ -1,0 +1,921 @@
+import React, { memo, useCallback, useMemo, useRef, useState } from 'react';
+import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import type { Cart, ProductLookup } from '../../api/cartTypes';
+import {
+  Badge,
+  Button,
+  EmptyState,
+  ErrorState,
+  Icon,
+  InfoNote,
+  LoadingSkeleton,
+  Screen,
+  Sheet,
+} from '../../components';
+import type { StringKey } from '../../i18n';
+import { useNav } from '../../navigation/NavContext';
+import type { ScreenProps } from '../../navigation/routes';
+import { smartScan, ScanError, type ScanLabels } from '../../native/smartScan';
+import {
+  cartStore,
+  cartTotals,
+  type LocalCart,
+  type LocalItem,
+  type NewItem,
+} from '../../services/cartStore';
+import { useLocalCart } from '../../services/useCartSync';
+import { usePrefs } from '../../state/PrefsContext';
+import { useSession } from '../../state/SessionContext';
+import { useToast } from '../../state/ToastContext';
+import { errorMessage, useMutate, useQuery } from '../../state/useQuery';
+import { MIN_TOUCH, radii, spacing, type, useStyles, useTheme } from '../../theme';
+import type { Palette } from '../../theme';
+import { classifyScan, ScanGate, type BarcodeFormat, type ScanKind } from '../../utils/barcode';
+import { formatQty, safeLineTotal, stepQty } from '../../utils/cartMath';
+import type { MrpReading } from '../../utils/mrpParse';
+import { ConfirmSheet } from '../shared/Pickers';
+import { BudgetBar, CartAmount, budgetColor, useMoney } from './CartWidgets';
+import { BillSheet, FinishSheet } from './FinishSheet';
+import { ItemSheet, type ItemDraft } from './ItemSheet';
+
+export const ROW_HEIGHT = 78;
+
+// ---------------- item row (memoised, fixed height) ----------------
+interface RowProps {
+  item: LocalItem;
+  currency: string;
+  readOnly: boolean;
+  onEdit: (id: string) => void;
+  onStep: (id: string, dir: 1 | -1) => void;
+}
+
+const ItemRow = memo(function ItemRowImpl({ item, currency, readOnly, onEdit, onStep }: RowProps) {
+  const styles = useStyles(makeStyles);
+  const { colors } = useTheme();
+  const { t } = usePrefs();
+  const money = useMoney();
+  const total = safeLineTotal(item);
+  const qty = formatQty(item.qty_milli, item.unit);
+  const priced = item.unit_price_paise !== null;
+  const per = t(`cart.per.${item.unit}` as StringKey);
+  const sub = priced
+    ? `${item.unit === 'pc' ? `${qty} × ` : `${qty} · `}${money(item.unit_price_paise!, currency)}${
+        item.unit === 'pc' ? '' : per
+      }`
+    : qty;
+  const tag =
+    !priced
+      ? t('cart.needsPrice')
+      : item.price_source && item.price_source !== 'manual'
+      ? t(`cart.src.${item.price_source}` as StringKey)
+      : null;
+  return (
+    <Pressable
+      style={styles.row}
+      onPress={() => onEdit(item.id)}
+      accessibilityRole="button"
+      accessibilityLabel={t('cart.itemA11y', {
+        name: item.name,
+        qty,
+        amount: priced ? money(total, currency) : t('cart.needsPrice'),
+      })}
+      testID={`cart-row-${item.id}`}
+    >
+      <View style={styles.rowMain}>
+        <Text style={styles.name} numberOfLines={1}>
+          {item.name}
+        </Text>
+        <View style={styles.subRow}>
+          <Text style={styles.sub} numberOfLines={1}>
+            {sub}
+          </Text>
+          {tag ? (
+            <Text
+              style={[styles.tag, { color: priced ? colors.goldLight : colors.warning }]}
+              numberOfLines={1}
+            >
+              {tag}
+            </Text>
+          ) : null}
+        </View>
+      </View>
+      {!readOnly ? (
+        <View style={styles.stepper}>
+          <Pressable
+            onPress={() => onStep(item.id, -1)}
+            style={styles.stepBtn}
+            accessibilityRole="button"
+            accessibilityLabel={t('cart.qty.dec', { name: item.name })}
+            hitSlop={4}
+          >
+            <Text style={styles.stepTxt}>−</Text>
+          </Pressable>
+          <Pressable
+            onPress={() => onStep(item.id, 1)}
+            style={styles.stepBtn}
+            accessibilityRole="button"
+            accessibilityLabel={t('cart.qty.inc', { name: item.name })}
+            hitSlop={4}
+            testID={`cart-inc-${item.id}`}
+          >
+            <Text style={styles.stepTxt}>+</Text>
+          </Pressable>
+        </View>
+      ) : null}
+      <View style={styles.amount}>
+        {priced ? (
+          <CartAmount paise={total} currency={currency} />
+        ) : (
+          <Text style={[type.caption, { color: colors.warning }]}>—</Text>
+        )}
+      </View>
+    </Pressable>
+  );
+});
+
+// ---------------- screen ----------------
+export function CartScreen({ params }: ScreenProps<'CartSession'>) {
+  const local = useLocalCart(params.id);
+  const { api } = useSession();
+  if (local && local.status === 'active') {
+    return <ActiveCart cart={local} />;
+  }
+  if (!api) {
+    return null;
+  }
+  return <FinishedCart id={params.id} local={local} />;
+}
+
+type QrInfo = Exclude<ScanKind, { kind: 'product' } | { kind: 'invalid' }>;
+
+function ActiveCart({ cart }: { cart: LocalCart }) {
+  const styles = useStyles(makeStyles);
+  const { colors } = useTheme();
+  const { t } = usePrefs();
+  const { show } = useToast();
+  const nav = useNav();
+  const { api } = useSession();
+  const insets = useSafeAreaInsets();
+  const money = useMoney();
+  const gate = useRef(new ScanGate(3000));
+  const currency = cart.currency;
+  const items = useMemo(() => cart.items.filter(i => !i.deleted), [cart.items]);
+  const totals = useMemo(() => cartTotals(cart), [cart]);
+
+  const [editing, setEditing] = useState<LocalItem | null>(null);
+  const [draft, setDraft] = useState<ItemDraft | null>(null);
+  const [lookup, setLookup] = useState<ProductLookup | null>(null);
+  const [lookingUp, setLookingUp] = useState(false);
+  const [reading, setReading] = useState<MrpReading | null>(null);
+  const [again, setAgain] = useState<{ item: LocalItem; draft: ItemDraft } | null>(null);
+  const [qr, setQr] = useState<QrInfo | null>(null);
+  const [confirmCancel, setConfirmCancel] = useState(false);
+  const [finishing, setFinishing] = useState(false);
+  const [billCart, setBillCart] = useState<Cart | null>(null);
+  const sheetOpen = !!editing || !!draft;
+  const canScan = smartScan.isSupported();
+
+  const labels: ScanLabels = useMemo(
+    () => ({
+      title: t('cart.scan.title'),
+      barcode: t('cart.scan.barcode'),
+      mrp: t('cart.scan.mrp'),
+      hintBarcode: t('cart.scan.hintBarcode'),
+      hintMrp: t('cart.scan.hintMrp'),
+      capture: t('cart.scan.capture'),
+      torch: t('cart.scan.torch'),
+      close: t('cart.scan.close'),
+      permissionDenied: t('cart.scan.permDenied'),
+    }),
+    [t],
+  );
+
+  const closeSheet = () => {
+    setEditing(null);
+    setDraft(null);
+    setLookup(null);
+    setReading(null);
+    setLookingUp(false);
+  };
+
+  // ----- product identification (local memory first, then the backend proxy) -----
+  const openFromBarcode = useCallback(
+    (code: string, format: BarcodeFormat) => {
+      const mine = cartStore.product(code);
+      setReading(null);
+      setEditing(null);
+      setDraft({
+        name: mine?.name,
+        brand: mine?.brand,
+        barcode: code,
+        barcode_format: format,
+        unit: mine?.unit ?? 'pc',
+        qty_milli: 1000,
+        unit_price_paise: mine?.last_price_paise ?? null,
+        mrp_paise: mine?.last_mrp_paise ?? null,
+        price_source: mine?.last_price_paise != null ? 'last_price' : null,
+      });
+      setLookup(
+        mine
+          ? {
+              barcode: code,
+              scanned: code,
+              lookup: 'disabled',
+              found: false,
+              name: null,
+              brand: null,
+              quantity: null,
+              image_url: null,
+              source: null,
+              your_last: {
+                name: mine.name,
+                brand: mine.brand,
+                unit: mine.unit,
+                price_paise: mine.last_price_paise,
+                mrp_paise: mine.last_mrp_paise,
+                store: mine.last_store,
+                at: mine.last_seen_at,
+              },
+            }
+          : null,
+      );
+      if (!api || mine) {
+        return; // offline / already known: no network needed
+      }
+      setLookingUp(true);
+      api
+        .lookupProduct(code, format)
+        .then(r => setLookup(r))
+        .catch(() =>
+          setLookup({
+            barcode: code,
+            scanned: code,
+            lookup: 'unavailable',
+            found: false,
+            name: null,
+            brand: null,
+            quantity: null,
+            image_url: null,
+            source: null,
+            your_last: null,
+          }),
+        )
+        .finally(() => setLookingUp(false));
+    },
+    [api],
+  );
+
+  const handleCode = useCallback(
+    (value: string, format: BarcodeFormat) => {
+      const kind = classifyScan(value, format);
+      if (kind.kind === 'invalid') {
+        show({ message: t('cart.scan.badCode'), tone: 'error' });
+        return;
+      }
+      if (kind.kind !== 'product') {
+        setQr(kind);
+        return;
+      }
+      if (gate.current.check(kind.gtin) === 'ignore') {
+        show({ message: t('cart.scan.duplicate') });
+        return;
+      }
+      const existing = cartStore.findByBarcode(cart.id, kind.gtin);
+      if (existing) {
+        setAgain({ item: existing, draft: { barcode: kind.gtin, barcode_format: format } });
+        return;
+      }
+      openFromBarcode(kind.gtin, format);
+    },
+    [cart.id, openFromBarcode, show, t],
+  );
+
+  const applyReading = (r: MrpReading) => {
+    if (!r.mrp_paise && !r.price_paise) {
+      show({ message: t('cart.scan.noPrice') });
+    } else {
+      const p = r.price_paise ?? r.mrp_paise!;
+      show({ message: t('cart.scan.priceRead', { amount: money(p, currency) }) });
+    }
+    setReading(r);
+    if (!editing && !draft) {
+      setDraft({ name: '', unit: r.net_qty?.unit === 'pc' ? 'pc' : 'pc' });
+    }
+  };
+
+  const runScan = useCallback(
+    async (mode: 'barcode' | 'mrp') => {
+      if (!canScan) {
+        show({ message: t('cart.scan.unavailable') });
+        if (!sheetOpen) {
+          setDraft({});
+        }
+        return;
+      }
+      try {
+        const granted = await smartScan.ensureCameraPermission({
+          title: t('cart.scan.permTitle'),
+          message: t('cart.scan.permBody'),
+          ok: t('common.continue'),
+          cancel: t('common.cancel'),
+        });
+        if (!granted) {
+          show({
+            message: t('cart.scan.permDenied'),
+            actionLabel: t('cart.scan.fromPhoto'),
+            onAction: async () => {
+              const r = await smartScan.fromPhoto(mode).catch(() => null);
+              if (r?.kind === 'barcode') {
+                if (r.codes.length) {
+                  handleCode(r.codes[0].value, r.codes[0].format);
+                } else {
+                  show({ message: t('cart.scan.noCode') });
+                }
+              } else if (r?.kind === 'mrp') {
+                applyReading(r.reading);
+              }
+            },
+            durationMs: 6000,
+          });
+          return;
+        }
+        const res = await smartScan.scan(mode, labels, !sheetOpen);
+        if (!res) {
+          return;
+        }
+        if (res.kind === 'photo') {
+          applyReading(await smartScan.readPrice(res.uri));
+        } else {
+          handleCode(res.value, res.format);
+        }
+      } catch (e) {
+        const code = e instanceof ScanError ? e.code : 'FAILED';
+        if (code === 'NO_CAMERA' || code === 'UNSUPPORTED') {
+          show({ message: t('cart.scan.unavailable') });
+        } else if (code === 'PERMISSION_DENIED') {
+          show({ message: t('cart.scan.permDenied') });
+        } else {
+          show({ message: t('cart.scan.failed', { msg: errorMessage(e) }), tone: 'error' });
+        }
+      }
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [canScan, handleCode, labels, sheetOpen, show, t],
+  );
+
+  const save = (value: NewItem, opts: { next: boolean }) => {
+    if (editing) {
+      cartStore.updateItem(cart.id, editing.id, value);
+    } else {
+      cartStore.addItem(cart.id, value);
+      if (value.barcode) {
+        gate.current.check(value.barcode);
+      }
+    }
+    closeSheet();
+    if (opts.next) {
+      setTimeout(() => runScan('barcode'), 250);
+    }
+  };
+
+  const remove = (it: LocalItem) => {
+    const undo = cartStore.deleteItem(cart.id, it.id);
+    closeSheet();
+    show({
+      message: t('cart.deleted', { name: it.name }),
+      actionLabel: t('cart.undo'),
+      onAction: undo,
+      durationMs: 6000,
+    });
+  };
+
+  const onEdit = useCallback(
+    (id: string) => {
+      const it = cartStore.get(cart.id)?.items.find(i => i.id === id) ?? null;
+      setDraft(null);
+      setLookup(null);
+      setReading(null);
+      setEditing(it);
+    },
+    [cart.id],
+  );
+  const onStep = useCallback(
+    (id: string, dir: 1 | -1) => {
+      const it = cartStore.get(cart.id)?.items.find(i => i.id === id);
+      if (!it) {
+        return;
+      }
+      const step = it.unit === 'pc' ? 1000 : 50;
+      if (dir === -1 && it.qty_milli <= step) {
+        // stepping below one removes the line (with Undo)
+        const undo = cartStore.deleteItem(cart.id, id);
+        show({
+          message: t('cart.deleted', { name: it.name }),
+          actionLabel: t('cart.undo'),
+          onAction: undo,
+          durationMs: 6000,
+        });
+        return;
+      }
+      cartStore.updateItem(cart.id, id, { qty_milli: stepQty(it.qty_milli, it.unit, dir) });
+    },
+    [cart.id, show, t],
+  );
+
+  const renderItem = useCallback(
+    ({ item }: { item: LocalItem }) => (
+      <ItemRow item={item} currency={currency} readOnly={false} onEdit={onEdit} onStep={onStep} />
+    ),
+    [currency, onEdit, onStep],
+  );
+
+  const state = totals.budget_state;
+  const remaining = totals.remaining_budget_paise;
+
+  return (
+    <Screen
+      back
+      title={cart.store_name ?? t('cart.noStore')}
+      eyebrow={t('cart.status.active')}
+      scroll={false}
+      tabBarSpace={false}
+      right={
+        <Pressable
+          onPress={() => setConfirmCancel(true)}
+          accessibilityRole="button"
+          accessibilityLabel={t('cart.menu.cancel')}
+          style={styles.iconBtn}
+          hitSlop={6}
+        >
+          <Icon name="close" size={16} color={colors.textMuted} />
+        </Pressable>
+      }
+    >
+      {cart.lastError ? (
+        <View style={styles.pad}>
+          <InfoNote tone="warning" text={t('cart.syncError', { msg: cart.lastError })} />
+        </View>
+      ) : null}
+      <FlatList
+        data={items}
+        keyExtractor={keyOf}
+        renderItem={renderItem}
+        getItemLayout={layoutOf}
+        initialNumToRender={14}
+        maxToRenderPerBatch={20}
+        windowSize={9}
+        removeClippedSubviews
+        contentContainerStyle={styles.listContent}
+        ListEmptyComponent={
+          <EmptyState icon="inbox" title={t('cart.emptyTitle')} body={t('cart.emptyBody')} />
+        }
+        testID="cart-list"
+      />
+      <View
+        style={[styles.bar, { paddingBottom: Math.max(insets.bottom, spacing.md) }]}
+        testID="cart-bar"
+      >
+        {totals.unpriced_count ? (
+          <Text style={[type.caption, styles.unpriced, { color: colors.warning }]}>
+            {totals.unpriced_count === 1
+              ? t('cart.unpriced.one')
+              : t('cart.unpriced.other', { n: totals.unpriced_count })}
+          </Text>
+        ) : null}
+        <View style={styles.barRow}>
+          <View>
+            <Text style={styles.barLabel}>{t('cart.bar.items')}</Text>
+            <Text style={styles.barValue} testID="cart-bar-qty">
+              {totals.piece_count + totals.weighted_count}
+            </Text>
+          </View>
+          <View style={styles.barCenter}>
+            <Text style={styles.barLabel}>{t('cart.bar.total')}</Text>
+            <View testID="cart-bar-total">
+              <CartAmount paise={totals.total_paise} currency={currency} style={type.amount} />
+            </View>
+          </View>
+          <View style={styles.barRight}>
+            <Text style={styles.barLabel}>
+              {remaining === null
+                ? t('cart.bar.noBudget')
+                : remaining < 0
+                ? t('cart.bar.over')
+                : t('cart.bar.left')}
+            </Text>
+            {remaining !== null ? (
+              <View testID="cart-bar-left">
+                <CartAmount
+                  paise={Math.abs(remaining)}
+                  currency={currency}
+                  style={{ color: budgetColor(colors, state) }}
+                />
+              </View>
+            ) : null}
+          </View>
+        </View>
+        <BudgetBar totals={totals} warnPercent={cart.warn_percent} currency={currency} compact />
+        <View style={styles.actions}>
+          <Button
+            label={t('cart.addManual')}
+            variant="outline"
+            size="sm"
+            onPress={() => {
+              setEditing(null);
+              setLookup(null);
+              setReading(null);
+              setDraft({});
+            }}
+            style={styles.flex}
+            testID="cart-add-manual"
+          />
+          <Button
+            label={t('cart.scan')}
+            size="sm"
+            icon="search"
+            onPress={() => runScan('barcode')}
+            style={styles.flex}
+            testID="cart-scan"
+          />
+          <Button
+            label={t('cart.finish')}
+            variant="ghost"
+            size="sm"
+            onPress={() => {
+              if (!items.length) {
+                show({ message: t('cart.finish.empty') });
+                return;
+              }
+              setFinishing(true);
+            }}
+            style={styles.flex}
+            testID="cart-finish"
+          />
+        </View>
+      </View>
+
+      <ItemSheet
+        visible={sheetOpen}
+        onClose={closeSheet}
+        currency={currency}
+        item={editing}
+        draft={draft}
+        lookup={lookup}
+        lookingUp={lookingUp}
+        reading={reading}
+        canScan={canScan}
+        onScanPrice={() => runScan('mrp')}
+        onSave={save}
+        onRemove={editing ? () => remove(editing) : undefined}
+      />
+
+      <Sheet
+        visible={!!again}
+        onClose={() => setAgain(null)}
+        title={again ? t('cart.scan.again.title', { name: again.item.name }) : ''}
+        subtitle={t('cart.scan.again.body')}
+      >
+        {again && again.item.unit === 'pc' ? (
+          <Button
+            label={t('cart.scan.again.plusOne', {
+              n: Math.floor(again.item.qty_milli / 1000) + 1,
+            })}
+            onPress={() => {
+              cartStore.updateItem(cart.id, again.item.id, {
+                qty_milli: again.item.qty_milli + 1000,
+              });
+              setAgain(null);
+            }}
+            testID="cart-again-plus"
+          />
+        ) : null}
+        <Button
+          label={t('cart.scan.again.separate')}
+          variant="outline"
+          onPress={() => {
+            const a = again!;
+            setAgain(null);
+            openFromBarcode(a.draft.barcode!, a.draft.barcode_format ?? 'ean_13');
+          }}
+          style={styles.mtSm}
+          testID="cart-again-separate"
+        />
+      </Sheet>
+
+      <QrSheet
+        info={qr}
+        onClose={() => setQr(null)}
+        onUseStore={name => {
+          cartStore.updateCart(cart.id, { store_name: name });
+          setQr(null);
+        }}
+        onAddWithCode={code => {
+          setQr(null);
+          setDraft({ barcode: code, barcode_format: 'code_128' });
+        }}
+      />
+
+      <ConfirmSheet
+        visible={confirmCancel}
+        onClose={() => setConfirmCancel(false)}
+        title={t('cart.cancelTitle')}
+        body={t('cart.cancelBody')}
+        confirmLabel={t('cart.menu.cancel')}
+        danger
+        onConfirm={() => {
+          setConfirmCancel(false);
+          cartStore.setStatus(cart.id, 'cancelled');
+          show({ message: t('cart.cancelled') });
+          if (api) {
+            cartStore.flush(api).catch(() => undefined);
+          }
+          nav.pop();
+        }}
+      />
+
+      <FinishSheet
+        visible={finishing}
+        cartId={cart.id}
+        onClose={() => setFinishing(false)}
+        onDone={c => {
+          setFinishing(false);
+          setBillCart(c);
+        }}
+      />
+      <BillSheet
+        visible={!!billCart}
+        cart={billCart}
+        onClose={() => {
+          setBillCart(null);
+          nav.pop();
+        }}
+      />
+    </Screen>
+  );
+}
+
+const keyOf = (i: LocalItem) => i.id;
+const layoutOf = (_: unknown, index: number) => ({
+  length: ROW_HEIGHT,
+  offset: ROW_HEIGHT * index,
+  index,
+});
+
+function QrSheet({
+  info,
+  onClose,
+  onUseStore,
+  onAddWithCode,
+}: {
+  info: QrInfo | null;
+  onClose: () => void;
+  onUseStore: (name: string) => void;
+  onAddWithCode: (code: string) => void;
+}) {
+  const { colors } = useTheme();
+  const { t } = usePrefs();
+  if (!info) {
+    return null;
+  }
+  const title =
+    info.kind === 'upi'
+      ? t('cart.qr.upiTitle')
+      : info.kind === 'url'
+      ? t('cart.qr.urlTitle')
+      : info.kind === 'code'
+      ? t('cart.qr.codeTitle')
+      : t('cart.qr.textTitle');
+  return (
+    <Sheet visible onClose={onClose} title={title}>
+      {info.kind === 'upi' ? (
+        <>
+          <InfoNote tone="warning" text={t('cart.qr.upiBody')} />
+          {info.payeeName ? (
+            <>
+              <Text style={[type.body, { color: colors.text }]}>
+                {t('cart.qr.payee', { name: info.payeeName })}
+              </Text>
+              <Button
+                label={t('cart.qr.useStore', { name: info.payeeName })}
+                variant="outline"
+                size="sm"
+                onPress={() => onUseStore(info.payeeName!)}
+                style={{ marginTop: spacing.md }}
+              />
+            </>
+          ) : null}
+        </>
+      ) : info.kind === 'url' ? (
+        <InfoNote tone="warning" text={t('cart.qr.urlBody', { host: info.host ?? '?' })} />
+      ) : (
+        <>
+          <Text style={[type.small, { color: colors.textMuted }]}>
+            {info.kind === 'code' ? t('cart.qr.codeBody') : t('cart.qr.textBody')}
+          </Text>
+          <Text
+            style={[type.body, { color: colors.text, marginVertical: spacing.md }]}
+            numberOfLines={4}
+            selectable
+          >
+            {info.raw.slice(0, 300)}
+          </Text>
+          {info.kind === 'code' ? (
+            <Button label={t('cart.qr.addAsItem')} size="sm" onPress={() => onAddWithCode(info.raw)} />
+          ) : null}
+        </>
+      )}
+      <Button label={t('common.close')} variant="ghost" onPress={onClose} style={{ marginTop: spacing.md }} />
+    </Sheet>
+  );
+}
+
+/** A finished / cancelled trip, read from the server (or a cancelled cart still on the phone). */
+function FinishedCart({ id, local }: { id: string; local?: LocalCart }) {
+  const styles = useStyles(makeStyles);
+  const { colors } = useTheme();
+  const { t } = usePrefs();
+  const nav = useNav();
+  const mutate = useMutate();
+  const { show } = useToast();
+  const money = useMoney();
+  const q = useQuery(a => a.getCart(id), [id]);
+  const [bill, setBill] = useState(false);
+  const [confirmRemove, setConfirmRemove] = useState(false);
+  const noop = useCallback(() => undefined, []);
+  const cart = q.data;
+
+  if (q.loading) {
+    return (
+      <Screen back title={t('cart.title')}>
+        <LoadingSkeleton rows={6} />
+      </Screen>
+    );
+  }
+  if (!cart) {
+    return (
+      <Screen back title={t('cart.title')}>
+        {local ? (
+          <InfoNote text={t('cart.readOnlyCancelled')} />
+        ) : (
+          <ErrorState error={q.error ?? new Error(t('cart.notFound'))} onRetry={q.reload} />
+        )}
+      </Screen>
+    );
+  }
+  const items = cart.items ?? [];
+  return (
+    <Screen
+      back
+      title={cart.store_name ?? t('cart.noStore')}
+      eyebrow={t(`cart.status.${cart.status}` as StringKey)}
+      scroll={false}
+      tabBarSpace={false}
+    >
+      <View style={styles.pad}>
+        <InfoNote
+          text={cart.status === 'cancelled' ? t('cart.readOnlyCancelled') : t('cart.readOnly')}
+        />
+        <View style={styles.barRow}>
+          <View>
+            <Text style={styles.barLabel}>{t('cart.estimate')}</Text>
+            <CartAmount paise={cart.estimated_total_paise} currency={cart.currency} />
+          </View>
+          <View style={styles.barRight}>
+            {cart.payment ? (
+              <Badge
+                tone="in"
+                label={t('cart.paid', { amount: money(cart.payment.amount_paise, cart.currency) })}
+              />
+            ) : (
+              <Text style={[type.caption, { color: colors.textMuted }]}>
+                {cart.status === 'completed' ? t('cart.notLinked') : ''}
+              </Text>
+            )}
+          </View>
+        </View>
+        <View style={[styles.actions, styles.mb]}>
+          {cart.status === 'completed' ? (
+            <Button
+              label={t('cart.bill.title')}
+              variant="outline"
+              size="sm"
+              onPress={() => setBill(true)}
+              style={styles.flex}
+            />
+          ) : (
+            <Button
+              label={t('cart.resume')}
+              size="sm"
+              onPress={async () => {
+                const c = await mutate(a => a.resumeCart(id));
+                if (c) {
+                  // the resume response has no items; fetch the full cart before adopting it
+                  const full = await mutate(a => a.getCart(id));
+                  cartStore.adopt(full ?? c);
+                  show({ message: t('cart.resumed') });
+                }
+              }}
+              style={styles.flex}
+            />
+          )}
+          <Button
+            label={t('cart.remove')}
+            variant="ghost"
+            size="sm"
+            onPress={() => setConfirmRemove(true)}
+            style={styles.flex}
+          />
+        </View>
+      </View>
+      <FlatList
+        data={items}
+        keyExtractor={keyOf}
+        getItemLayout={layoutOf}
+        renderItem={({ item }) => (
+          <ItemRow item={item} currency={cart.currency} readOnly onEdit={noop} onStep={noop} />
+        )}
+        contentContainerStyle={styles.listContent}
+      />
+      <BillSheet
+        visible={bill}
+        cart={cart}
+        onClose={() => {
+          setBill(false);
+          q.refetch();
+        }}
+      />
+      <ConfirmSheet
+        visible={confirmRemove}
+        onClose={() => setConfirmRemove(false)}
+        title={t('cart.removeTitle')}
+        body={t('cart.removeBody')}
+        confirmLabel={t('cart.remove')}
+        danger
+        onConfirm={async () => {
+          setConfirmRemove(false);
+          await mutate(a => a.deleteCart(id), { success: t('cart.removed') });
+          cartStore.forget(id);
+          nav.pop();
+        }}
+      />
+    </Screen>
+  );
+}
+
+const makeStyles = (c: Palette) =>
+  StyleSheet.create({
+    flex: { flex: 1 },
+    pad: { paddingHorizontal: spacing.xl },
+    mb: { marginBottom: spacing.md },
+    mtSm: { marginTop: spacing.sm },
+    listContent: { paddingHorizontal: spacing.xl, paddingBottom: spacing.xl },
+    iconBtn: {
+      width: MIN_TOUCH,
+      height: MIN_TOUCH,
+      borderRadius: MIN_TOUCH / 2,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: c.borderStrong,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    row: {
+      height: ROW_HEIGHT,
+      flexDirection: 'row',
+      alignItems: 'center',
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: c.border,
+    },
+    rowMain: { flex: 1, paddingRight: spacing.sm },
+    name: { ...type.bodyStrong, color: c.text },
+    subRow: { flexDirection: 'row', alignItems: 'center', marginTop: 2 },
+    sub: { ...type.caption, color: c.textMuted, flexShrink: 1 },
+    tag: { ...type.caption, fontWeight: '600', marginLeft: spacing.sm, flexShrink: 0 },
+    stepper: { flexDirection: 'row', gap: spacing.xs, marginRight: spacing.sm },
+    stepBtn: {
+      width: MIN_TOUCH,
+      height: MIN_TOUCH,
+      borderRadius: radii.sm,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: c.borderStrong,
+      backgroundColor: c.surface2,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    stepTxt: { ...type.bodyStrong, fontSize: 18, color: c.gold },
+    amount: { minWidth: 72, alignItems: 'flex-end' },
+    bar: {
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: c.hairlineGold,
+      backgroundColor: c.surface,
+      paddingHorizontal: spacing.xl,
+      paddingTop: spacing.md,
+    },
+    unpriced: { marginBottom: spacing.xs },
+    barRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
+    barCenter: { alignItems: 'center', flex: 1 },
+    barRight: { alignItems: 'flex-end' },
+    barLabel: { ...type.label, color: c.textMuted },
+    barValue: { ...type.amount, color: c.text },
+    actions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
+  });

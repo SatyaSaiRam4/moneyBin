@@ -32,6 +32,7 @@ import { createMockGroupsApi } from '../groups/mockGroups';
 import { withMockPlanning, type BaseMockApi } from './planning';
 import { withAccuracyMock } from './mockAccuracy';
 import { createMockAttachments } from './mockAttachments';
+import { createMockCarts } from './mockCarts';
 
 export interface MockOptions {
   latencyMs?: number;
@@ -939,6 +940,7 @@ export function createMockApi(opts: MockOptions = {}): Api & { db: MockDb } {
     postSupport: () => respond(() => undefined),
     ...createMockAi(db, respond),
     ...createMockAttachments(db, now, respond),
+    ...createMockCarts(db, now, respond),
     groups: createMockGroupsApi(db, now, latency),
   };
   return withAccuracyMock(withMockPlanning(api, latency), db, { now, latency });

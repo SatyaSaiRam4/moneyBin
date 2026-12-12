@@ -24,6 +24,10 @@ export function TabBar() {
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);
   const insets = useSafeAreaInsets();
+  const stack = nav.stacks[nav.tab];
+  if (stack[stack.length - 1]?.name === 'CartSession') {
+    return null; // the cart has its own sticky total bar
+  }
   return (
     <View
       style={[styles.wrap, { bottom: Math.max(insets.bottom, spacing.md) }]}

@@ -910,3 +910,159 @@ class Attachment(Base):
     retention_months: Mapped[Optional[int]] = mapped_column(SmallInteger)
     retention_until: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), index=True)
     created_at: Mapped[datetime] = _created()
+
+
+# ---------------- Smart Cart: scan, track & save ----------------
+# A cart is an ESTIMATE, never an expense: carts/items live in their own tables and are never read by any
+# spending total. Only the payment a completed cart is linked to (a normal transaction) counts.
+CART_STATUSES = ("active", "completed", "cancelled")
+CART_UNITS = ("pc", "kg", "l")
+CART_PRICE_SOURCES = ("manual", "mrp_scan", "shelf_scan", "last_price", "receipt")
+BARCODE_FORMATS = ("ean_13", "ean_8", "upc_a", "upc_e", "code_128", "qr", "unknown")
+
+
+class Cart(Base):
+    """A shopping session. ``id`` is generated on the phone (offline-first, idempotent PUT)."""
+
+    __tablename__ = "carts"
+    __table_args__ = (
+        _in("status", CART_STATUSES, "ck_carts_status"),
+        CheckConstraint("budget_paise IS NULL OR budget_paise > 0", name="ck_carts_budget_positive"),
+        CheckConstraint("warn_percent BETWEEN 50 AND 100", name="ck_carts_warn_percent"),
+        Index("ix_carts_owner_status_started", "owner_id", "status", "started_at"),
+        # a payment can settle at most one cart (no double counting across carts)
+        Index("uq_carts_transaction", "transaction_id", unique=True,
+              postgresql_where=text("transaction_id IS NOT NULL")),
+    )
+    id: Mapped[uuid.UUID] = _pk()
+    owner_id: Mapped[uuid.UUID] = _owner()
+    store_name: Mapped[Optional[str]] = mapped_column(String(200))
+    currency: Mapped[str] = mapped_column(String(3), nullable=False, default="INR", server_default="INR")
+    budget_paise: Mapped[Optional[int]] = mapped_column(BigInteger)
+    warn_percent: Mapped[int] = mapped_column(SmallInteger, nullable=False, default=80, server_default="80")
+    status: Mapped[str] = mapped_column(String(12), nullable=False, default="active", server_default="active")
+    note: Mapped[Optional[str]] = mapped_column(Text)
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
+    completed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    cancelled_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    # server-computed from the live items (see services/cart_math.py)
+    estimated_total_paise: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0, server_default="0")
+    item_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    transaction_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("transactions.id", ondelete="SET NULL"))
+    # bill reconciliation (receipt OCR on the phone; the photo lives in the attachments vault)
+    bill_total_paise: Mapped[Optional[int]] = mapped_column(BigInteger)
+    bill_attachment_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        ForeignKey("attachments.id", ondelete="SET NULL"))
+    # offline sync: last-writer-wins on the phone's clock; version bumps on every applied change
+    client_updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
+    version: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
+    created_at: Mapped[datetime] = _created()
+    updated_at: Mapped[datetime] = _updated()
+
+    items: Mapped[list["CartItem"]] = relationship(
+        back_populates="cart", cascade="all, delete-orphan", passive_deletes=True,
+        order_by=lambda: [CartItem.position, CartItem.created_at])
+
+
+class CartItem(Base):
+    __tablename__ = "cart_items"
+    __table_args__ = (
+        _in("unit", CART_UNITS, "ck_cart_items_unit"),
+        CheckConstraint("qty_milli > 0 AND qty_milli <= 1000000", name="ck_cart_items_qty"),
+        CheckConstraint("unit <> 'pc' OR qty_milli % 1000 = 0", name="ck_cart_items_whole_pieces"),
+        CheckConstraint("unit_price_paise IS NULL OR unit_price_paise >= 0", name="ck_cart_items_price"),
+        CheckConstraint("discount_paise IS NULL OR discount_bps IS NULL", name="ck_cart_items_one_discount"),
+        CheckConstraint("gst_bps BETWEEN 0 AND 2800", name="ck_cart_items_gst"),
+        CheckConstraint(
+            "price_source IS NULL OR price_source IN ('manual', 'mrp_scan', 'shelf_scan', 'last_price', 'receipt')",
+            name="ck_cart_items_price_source"),
+        Index("ix_cart_items_cart_position", "cart_id", "position"),
+    )
+    id: Mapped[uuid.UUID] = _pk()
+    owner_id: Mapped[uuid.UUID] = _owner()
+    cart_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("carts.id", ondelete="CASCADE"), nullable=False)
+    position: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    barcode: Mapped[Optional[str]] = mapped_column(String(64))
+    barcode_format: Mapped[Optional[str]] = mapped_column(String(12))
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    brand: Mapped[Optional[str]] = mapped_column(String(200))
+    unit: Mapped[str] = mapped_column(String(3), nullable=False, default="pc", server_default="pc")
+    qty_milli: Mapped[int] = mapped_column(Integer, nullable=False, default=1000, server_default="1000")
+    unit_price_paise: Mapped[Optional[int]] = mapped_column(BigInteger)  # NULL = price not known yet
+    mrp_paise: Mapped[Optional[int]] = mapped_column(BigInteger)
+    discount_paise: Mapped[Optional[int]] = mapped_column(BigInteger)
+    discount_bps: Mapped[Optional[int]] = mapped_column(Integer)
+    tax_inclusive: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=text("true"))
+    gst_bps: Mapped[int] = mapped_column(SmallInteger, nullable=False, default=0, server_default="0")
+    price_source: Mapped[Optional[str]] = mapped_column(String(12))
+    line_total_paise: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0, server_default="0")
+    deleted_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))  # soft delete (undo)
+    client_updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
+    created_at: Mapped[datetime] = _created()
+    updated_at: Mapped[datetime] = _updated()
+
+    cart: Mapped[Cart] = relationship(back_populates="items")
+
+
+class Product(Base):
+    """Shared cache of public product metadata from Open Food Facts (no user data, so no owner_id).
+
+    Holds name / brand / pack size / image only, never a price. ``found = false`` rows cache misses.
+    """
+
+    __tablename__ = "products"
+    barcode: Mapped[str] = mapped_column(String(14), primary_key=True)  # normalised GTIN-13 / EAN-8
+    found: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    name: Mapped[Optional[str]] = mapped_column(String(200))
+    brand: Mapped[Optional[str]] = mapped_column(String(200))
+    quantity_text: Mapped[Optional[str]] = mapped_column(String(60))
+    image_url: Mapped[Optional[str]] = mapped_column(String(500))
+    source: Mapped[str] = mapped_column(String(20), nullable=False, default="openfoodfacts")
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
+
+
+class UserProduct(Base):
+    """A product this user confirmed in a cart: their own name, unit and last price (pre-fills rescans)."""
+
+    __tablename__ = "user_products"
+    __table_args__ = (
+        UniqueConstraint("owner_id", "product_key", name="uq_user_products_owner_key"),
+        _in("unit", CART_UNITS, "ck_user_products_unit"),
+    )
+    id: Mapped[uuid.UUID] = _pk()
+    owner_id: Mapped[uuid.UUID] = _owner()
+    product_key: Mapped[str] = mapped_column(String(220), nullable=False)  # "b:<barcode>" or "n:<name>"
+    barcode: Mapped[Optional[str]] = mapped_column(String(64))
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    brand: Mapped[Optional[str]] = mapped_column(String(200))
+    unit: Mapped[str] = mapped_column(String(3), nullable=False, default="pc", server_default="pc")
+    last_price_paise: Mapped[Optional[int]] = mapped_column(BigInteger)
+    last_mrp_paise: Mapped[Optional[int]] = mapped_column(BigInteger)
+    last_store: Mapped[Optional[str]] = mapped_column(String(200))
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
+    created_at: Mapped[datetime] = _created()
+    updated_at: Mapped[datetime] = _updated()
+
+
+class PriceHistory(Base):
+    """One row per priced item of a completed cart: what this user paid, where and when."""
+
+    __tablename__ = "price_history"
+    __table_args__ = (
+        Index("ix_price_history_owner_key_observed", "owner_id", "product_key", "observed_at"),
+        _in("unit", CART_UNITS, "ck_price_history_unit"),
+        CheckConstraint("unit_price_paise >= 0", name="ck_price_history_price"),
+    )
+    id: Mapped[uuid.UUID] = _pk()
+    owner_id: Mapped[uuid.UUID] = _owner()
+    product_key: Mapped[str] = mapped_column(String(220), nullable=False)
+    barcode: Mapped[Optional[str]] = mapped_column(String(64))
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    store_name: Mapped[Optional[str]] = mapped_column(String(200))
+    unit: Mapped[str] = mapped_column(String(3), nullable=False)
+    unit_price_paise: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    qty_milli: Mapped[int] = mapped_column(Integer, nullable=False)
+    cart_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("carts.id", ondelete="SET NULL"), index=True)
+    observed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    created_at: Mapped[datetime] = _created()

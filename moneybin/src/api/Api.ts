@@ -49,6 +49,7 @@ import type { GroupsApi } from './groups/GroupsApi';
 import type { PlanningApi } from './planningApi';
 import type { AccuracyApi } from './accuracyTypes';
 import type { AttachmentsApi } from './attachmentTypes';
+import type { CartsApi } from './cartTypes';
 
 /** A file chosen with the system picker (see src/native/documentPicker.ts). */
 export interface ImportFileInput {
@@ -205,3 +206,7 @@ export interface Api extends AccuracyApi {}
 /** Receipts & voice notes (src/api/attachmentTypes.ts) are part of Api. */
  
 export interface Api extends AttachmentsApi {}
+
+/** Smart Cart (src/api/cartTypes.ts) is part of Api. */
+ 
+export interface Api extends CartsApi {}

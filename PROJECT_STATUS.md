@@ -158,6 +158,32 @@ Legend: ✅ Done · 🟡 Partly done · ⬜ Not started · 🔑 Needs a key/deci
 | F13 | Personalization, onboarding examples | P1 | 🟡 | Demo data; no personalization settings |
 | F14 | Encrypted receipt/document vault | P2 | ✅ | AES-256-GCM at rest, 5-min signed links, 200 MB quota, auto-delete 3/6/12/24 months. Set `ATTACHMENTS_KEY` (base64 32 bytes) in Render 🔑 |
 
+### G. Smart Cart — scan, track & save
+
+| ID | Feature | Status | Notes |
+|---|---|---|---|
+| G01 | Home entry + Smart Cart dashboard (carts in progress, start, history, item price history) | ✅ built · 🟡 not device-tested | Home card resumes the trip in progress |
+| G02 | Shopping sessions: optional store, currency (INR/USD/EUR/GBP/AED), budget, warn at 80/90/100 % | ✅ built · 🟡 not device-tested | |
+| G03 | Full-screen camera scanner (CameraX + ML Kit): EAN-13, EAN-8, UPC-A, UPC-E, Code 128, QR | ✅ built · 🟡 not device-tested | Check digits verified on phone and server; UPC-E expanded |
+| G04 | MRP / shelf-price photo → on-device OCR → price suggestions (never auto-applied) | ✅ built · 🟡 not device-tested | Uses the existing ML Kit text recogniser |
+| G05 | Product lookup via Open Food Facts (backend proxy, cached, rate-limited) + "your last price" | ✅ | Name/brand/size only — never a price. Lookup failure → manual entry |
+| G06 | Manual entry, edit price/qty, weighted items (g/kg/ml/L), discounts (₹ or %), GST incl./excl. | ✅ | Integer paise, per-line half-up rounding, inclusive GST never added twice |
+| G07 | Delete with Undo, duplicate-scan guard (3 s) + "add another / separate line" | ✅ | |
+| G08 | Sticky total bar (qty, estimated total, budget left) + budget bar with text cues at thresholds | ✅ | |
+| G09 | Offline: create / scan / edit / calculate; unfinished carts saved encrypted on the phone and synced idempotently | ✅ built · 🟡 not device-tested | Last-writer-wins on `client_updated_at`; restart recovery |
+| G10 | Finish: link a captured/manual payment, record the amount paid, or finish without a payment | ✅ | An unpaid cart is never an expense |
+| G11 | Duplicate-expense prevention (409 `possible_duplicate`, one cart per payment) | ✅ | Checks captured, imported, receipt and other carts' payments |
+| G12 | Bill photo → receipt OCR → compare estimate vs bill, item by item | ✅ built · 🟡 not device-tested | Bill photo stored in the encrypted vault |
+| G13 | Shopping history + item-wise purchase/price history | ✅ | |
+| G14 | QR safety: UPI QRs never paid, URLs never opened | ✅ | |
+| G15 | Dark/light, privacy mode, English/Telugu/Hindi, demo-mode sample carts | ✅ | 221 new strings in each language |
+
+**Implemented:** backend (migration `35c291ee41ce`, `/v1/carts*`, `/v1/products*`), app (dashboard, session, scanner bridge, item/finish/bill sheets, price history, offline store), Android (`ScannerActivity`, `SmartScanModule`; APK 59.07 MB, +1.12 MB).
+
+**Automated test results (12 Dec 2026):** Backend pytest 230 passed (73 new: 42 shared money vectors + 31 cart/API) · App Jest 220 passed (99 new: cart math vectors, barcodes/QR, MRP parsing, store/offline/restart/undo/sync, demo API rules, screens) · Android JUnit 41 passed (7 new scan-logic tests) · `tsc` clean · ESLint 0 errors · `alembic upgrade → downgrade -1 → upgrade` and `alembic check` clean.
+
+**Real-device testing pending:** live camera scanning (focus, low light, torch, damaged/curved barcodes), the first-use ML Kit barcode model download via Play services, MRP OCR on real packs, camera permission denial path, killing the app mid-trip and resuming, flaky-network sync, Open Food Facts coverage for Indian products, performance with hundreds of items, TalkBack.
+
 ---
 
 ## 4. Screens (blueprint §11)
@@ -174,6 +200,7 @@ Legend: ✅ Done · 🟡 Partly done · ⬜ Not started · 🔑 Needs a key/deci
 | Import CSV (paste → map → preview → confirm) | ✅ (no file picker) |
 | Settings (profile, capture, accounts, categories, language, theme, privacy, lock, notifications, export, consents, help, delete, sign out) | ✅ |
 | Groups, subscriptions centre, AI assistant, family | ✅ |
+| Smart Cart (dashboard, cart session with sticky total, scanner, item/finish/bill sheets, price history) | ✅ built · 🟡 not device-tested |
 | Loading / empty / error / offline states on every screen | ✅ |
 
 Design: Noir & Champagne (dark) + Ivory (light), Playfair Display serif bundled (Motorola font issue fixed), floating tab bar.
@@ -235,6 +262,7 @@ Known UI nits: check that the floating "+" button no longer overlaps the "You ow
 | End-to-end Android tests, accessibility checks, pilot users | ⬜ |
 
 Current automated tests: Backend 44 ✅ · App (Jest) 17 ✅ · Android parser (JUnit) 19 ✅.
+Latest run (12 Dec 2026, after Smart Cart): Backend 230 ✅ · App (Jest) 220 ✅ · Android (JUnit) 41 ✅.
 
 ---
 
@@ -291,6 +319,11 @@ Current automated tests: Backend 44 ✅ · App (Jest) 17 ✅ · Android parser (
 13. Receipts & voice notes not yet tested on a real phone. OCR models come from Google Play services: the first scan needs internet if Play services hasn't downloaded them yet.
 14. Voice dictation is a separate button (Android can't transcribe a saved recording).
 15. If the app is killed after an offline payment syncs but before its photo uploads, the photo lands in the vault unlinked.
+16. Smart Cart: the scanner returns one code per launch; "Save & scan next" relaunches it.
+17. Smart Cart: the ML Kit barcode model is downloaded by Play services on first use (needs internet once).
+18. Smart Cart: Open Food Facts has patchy coverage of Indian products — unknown barcodes fall back to manual entry (the name is remembered next time).
+19. Smart Cart: restoring a backup re-creates carts and price history but not the bill-photo link.
+20. The receipt camera now asks for the CAMERA permission first (required once the app declares CAMERA for the scanner).
 
 ---
 
@@ -328,3 +361,4 @@ Current automated tests: Backend 44 ✅ · App (Jest) 17 ✅ · Android parser (
 | 11 Dec 2026 | Login + Google SSO live (backend-owned auth, Brevo email codes); 66 backend + 48 app tests |
 | 12 Dec 2026 | Big batch: insights & planning, accuracy & privacy, groups/family, AI assistant (Gemini), app lock, pickers, local notifications, te/hi, branding, release key, CI. 142 backend + 95 app + 28 Android tests |
 | 12 Dec 2026 | Receipts with on-device OCR (A16), voice notes + dictation (C06), encrypted vault (F14); migration 736136cd0b18 tested on prod copy; APK kept at 58 MB (Play-services OCR). 157 backend + 121 app tests |
+| 12 Dec 2026 | Smart Cart — scan, track & save: barcode/QR scanner (CameraX + ML Kit), MRP OCR, Open Food Facts proxy, budgets, offline carts with idempotent sync, payment linking + duplicate-expense guard, bill reconciliation, price history; migration 35c291ee41ce; APK 59.07 MB (+1.12 MB). 230 backend + 220 app + 41 Android tests (real-device testing pending) |

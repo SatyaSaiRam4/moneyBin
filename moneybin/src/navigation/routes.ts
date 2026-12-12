@@ -55,6 +55,10 @@ export interface RouteParams {
   Security: undefined;
   // receipts & voice notes (A16 / C06 / F14)
   Vault: undefined;
+  // Smart Cart — scan, track & save
+  SmartCart: undefined;
+  CartSession: { id: string };
+  CartPrices: { key?: string } | undefined;
 }
 
 export type ReviewTab =

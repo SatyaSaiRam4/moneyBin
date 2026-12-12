@@ -38,8 +38,9 @@ import java.util.UUID
  * Receipt photos and voice notes.
  *
  * Photos: the system camera app (ACTION_IMAGE_CAPTURE into a FileProvider URI in cache/media) or the
- * Android Photo Picker (ACTION_PICK_IMAGES on 13+, ACTION_GET_CONTENT before). CAMERA is deliberately
- * NOT declared in the manifest: if it were, the capture intent would require it at runtime. Every image
+ * Android Photo Picker (ACTION_PICK_IMAGES on 13+, ACTION_GET_CONTENT before). CAMERA is declared in the
+ * manifest for the Smart Cart scanner, so the capture intent requires it at runtime: it is requested
+ * just before the camera app opens (PERMISSION_DENIED if refused; the photo picker still works). Every image
  * is re-encoded (EXIF rotation applied, longest side ≤ 1600 px, JPEG q80 stepping down to < 400 KB);
  * re-encoding through Bitmap.compress drops all EXIF including GPS location.
  *
@@ -119,6 +120,41 @@ class MediaCaptureModule(private val ctx: ReactApplicationContext) :
   // ---------------- photos ----------------
   @ReactMethod
   fun captureReceiptPhoto(promise: Promise) {
+    val activity = ctx.currentActivity
+    if (activity == null) {
+      promise.reject("NO_ACTIVITY", "No foreground activity")
+      return
+    }
+    if (pendingImage != null) {
+      promise.reject("BUSY", "The camera or picker is already open")
+      return
+    }
+    // CAMERA is declared (Smart Cart scanner), so ACTION_IMAGE_CAPTURE needs it granted at runtime.
+    withCameraPermission(promise) { main.post { launchCamera(promise) } }
+  }
+
+  private fun withCameraPermission(promise: Promise, granted: () -> Unit) {
+    if (ctx.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+      granted()
+      return
+    }
+    val activity = ctx.currentActivity as? PermissionAwareActivity
+    if (activity == null) {
+      promise.reject("NO_ACTIVITY", "No foreground activity")
+      return
+    }
+    activity.requestPermissions(
+        arrayOf(Manifest.permission.CAMERA),
+        REQ_CAMERA_PERM,
+        PermissionListener { code, _, results ->
+          if (code != REQ_CAMERA_PERM) return@PermissionListener false
+          if (results.isNotEmpty() && results[0] == PackageManager.PERMISSION_GRANTED) granted()
+          else promise.reject("PERMISSION_DENIED", "Camera permission was not granted")
+          true
+        })
+  }
+
+  private fun launchCamera(promise: Promise) {
     val activity = ctx.currentActivity
     if (activity == null) {
       promise.reject("NO_ACTIVITY", "No foreground activity")
@@ -485,6 +521,7 @@ class MediaCaptureModule(private val ctx: ReactApplicationContext) :
     private const val REQ_CAMERA = 0x4D55
     private const val REQ_PICK = 0x4D56
     private const val REQ_MIC = 0x4D57
+    private const val REQ_CAMERA_PERM = 0x4D59
     private const val DEFAULT_MAX_MS = 60_000
     private const val MIN_MS = 500L
     private const val TICK_MS = 100L

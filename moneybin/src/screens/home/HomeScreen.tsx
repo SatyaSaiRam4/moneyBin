@@ -37,6 +37,7 @@ import { BudgetAlertBanner, UpcomingDuesCard } from '../insights/widgets';
 import { useCaptureStatus } from '../shared/hooks';
 import { GRADE_LABEL } from '../accuracy/HealthScreen';
 import { usePendingSyncCount } from '../../services/useOfflineSync';
+import { HomeCartCard } from '../cart/HomeCartCard';
 
 export function HomeScreen() {
   const nav = useNav();
@@ -243,6 +244,9 @@ function HomeBody({ d, month }: { d: Dashboard; month: string }) {
           </Card>
         </View>
       </View>
+
+      {/* Smart Cart entry */}
+      <HomeCartCard />
 
       {/* Upcoming dues (D12) */}
       <SectionHeader

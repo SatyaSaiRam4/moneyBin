@@ -16,3 +16,6 @@
 -dontwarn com.google.mlkit.**
 # MoneyTrack native modules are looked up by name from JS.
 -keep class com.moneybin.media.** { *; }
+# Smart Cart scanner (CameraX + ML Kit barcode via Play services).
+-keep class com.moneybin.scan.** { *; }
+-keep class com.google.android.gms.internal.mlkit_vision_barcode.** { *; }

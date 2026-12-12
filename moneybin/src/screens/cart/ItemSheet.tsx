@@ -1,0 +1,492 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import type { ProductLookup } from '../../api/cartTypes';
+import {
+  Button,
+  Chip,
+  InfoNote,
+  SegmentedControl,
+  Sheet,
+  TextField,
+} from '../../components';
+import type { LocalItem, NewItem } from '../../services/cartStore';
+import { usePrefs } from '../../state/PrefsContext';
+import { MIN_TOUCH, radii, spacing, type, useTheme } from '../../theme';
+import type { StringKey } from '../../i18n';
+import type { BarcodeFormat } from '../../utils/barcode';
+import {
+  formatQty,
+  isValidItem,
+  line,
+  normalizeQty,
+  type CartUnit,
+  type InputUnit,
+} from '../../utils/cartMath';
+import type { MrpReading } from '../../utils/mrpParse';
+import { paiseToInput, parseRupeesToPaise } from '../../utils/money';
+import { CartAmount, useMoney } from './CartWidgets';
+
+const GST_CHOICES = [0, 500, 1200, 1800, 2800];
+
+export interface ItemDraft {
+  name?: string;
+  brand?: string | null;
+  barcode?: string | null;
+  barcode_format?: BarcodeFormat | null;
+  unit?: CartUnit;
+  qty_milli?: number;
+  unit_price_paise?: number | null;
+  mrp_paise?: number | null;
+  price_source?: LocalItem['price_source'];
+}
+
+interface Props {
+  visible: boolean;
+  onClose: () => void;
+  currency: string;
+  /** editing an existing line */
+  item?: LocalItem | null;
+  /** new line (from a scan or manual entry) */
+  draft?: ItemDraft | null;
+  lookup?: ProductLookup | null;
+  /** a price label just read with the MRP scanner */
+  reading?: MrpReading | null;
+  lookingUp?: boolean;
+  canScan: boolean;
+  onScanPrice?: () => void;
+  onSave: (item: NewItem, opts: { next: boolean }) => void;
+  onRemove?: () => void;
+}
+
+function initialUnit(unit: CartUnit, qty: number): { u: InputUnit; q: string } {
+  if (unit === 'pc') {
+    return { u: 'pc', q: String(Math.max(1, Math.floor(qty / 1000))) };
+  }
+  if (qty < 1000) {
+    return { u: unit === 'kg' ? 'g' : 'ml', q: String(qty) };
+  }
+  return { u: unit, q: formatQty(qty, unit).split(' ')[0] };
+}
+
+export function ItemSheet({
+  visible,
+  onClose,
+  currency,
+  item,
+  draft,
+  lookup,
+  reading,
+  lookingUp,
+  canScan,
+  onScanPrice,
+  onSave,
+  onRemove,
+}: Props) {
+  const { colors } = useTheme();
+  const { t } = usePrefs();
+  const money = useMoney();
+  const srcBarcode = (item ?? draft)?.barcode ?? null;
+  const srcFormat = (item ?? draft)?.barcode_format ?? null;
+  const [name, setName] = useState('');
+  const [brand, setBrand] = useState('');
+  const [unit, setUnit] = useState<InputUnit>('pc');
+  const [qty, setQty] = useState('1');
+  const [price, setPrice] = useState('');
+  const [mrp, setMrp] = useState('');
+  const [discMode, setDiscMode] = useState<'amt' | 'pct'>('amt');
+  const [disc, setDisc] = useState('');
+  const [taxIncl, setTaxIncl] = useState(true);
+  const [gst, setGst] = useState(1800);
+  const [source, setSource] = useState<LocalItem['price_source']>(null);
+  const [touched, setTouched] = useState(false);
+
+  // reset whenever the sheet opens for a new subject
+  useEffect(() => {
+    if (!visible) {
+      return;
+    }
+    const s = item ?? draft ?? {};
+    const iu = initialUnit(s.unit ?? 'pc', s.qty_milli ?? 1000);
+    setName(s.name ?? '');
+    setBrand(s.brand ?? '');
+    setUnit(iu.u);
+    setQty(iu.q);
+    setPrice(
+      s.unit_price_paise !== null && s.unit_price_paise !== undefined
+        ? paiseToInput(s.unit_price_paise)
+        : '',
+    );
+    setMrp(s.mrp_paise ? paiseToInput(s.mrp_paise) : '');
+    const it = item ?? null;
+    setDiscMode(it?.discount_bps !== null && it?.discount_bps !== undefined ? 'pct' : 'amt');
+    setDisc(
+      it?.discount_paise
+        ? paiseToInput(it.discount_paise)
+        : it?.discount_bps
+        ? String(it.discount_bps / 100)
+        : '',
+    );
+    setTaxIncl(it ? it.tax_inclusive : true);
+    setGst(it?.gst_bps ?? 1800);
+    setSource(s.price_source ?? null);
+    setTouched(false);
+  }, [visible, item, draft]);
+
+  // product details arriving after the sheet opened (lookup is async)
+  useEffect(() => {
+    if (!visible || item || !lookup) {
+      return;
+    }
+    if (lookup.your_last) {
+      setName(n => n || lookup.your_last!.name);
+      setBrand(b => b || lookup.your_last!.brand || '');
+    } else if (lookup.found && lookup.name) {
+      setName(n => n || [lookup.name, lookup.quantity].filter(Boolean).join(' '));
+      setBrand(b => b || lookup.brand || '');
+    }
+  }, [visible, item, lookup]);
+
+  // a price label read by the MRP scanner (only confident values are filled)
+  useEffect(() => {
+    if (!visible || !reading) {
+      return;
+    }
+    if (reading.mrp_paise) {
+      setMrp(paiseToInput(reading.mrp_paise));
+    }
+    const p = reading.price_paise ?? reading.mrp_paise;
+    if (p) {
+      setPrice(paiseToInput(p));
+      setSource(reading.price_paise ? 'shelf_scan' : 'mrp_scan');
+    }
+  }, [visible, reading]);
+
+  const built = useMemo(() => {
+    const q = normalizeQty(qty, unit);
+    const priceP = price.trim() ? parseRupeesToPaise(price) : null;
+    const mrpP = mrp.trim() ? parseRupeesToPaise(mrp) : null;
+    let dPaise: number | null = null;
+    let dBps: number | null = null;
+    let discErr = false;
+    if (disc.trim()) {
+      if (discMode === 'amt') {
+        dPaise = parseRupeesToPaise(disc);
+        discErr = dPaise === null || dPaise < 0;
+      } else {
+        const n = Number(disc.replace(',', '.'));
+        discErr = !Number.isFinite(n) || n < 0 || n > 100;
+        dBps = discErr ? null : Math.round(n * 100);
+      }
+    }
+    const errors = {
+      name: !name.trim() ? t('cart.item.errName') : null,
+      qty: !q ? t('cart.item.errQty') : null,
+      price:
+        price.trim() && (priceP === null || priceP < 0) ? t('cart.item.errPrice') : null,
+      mrp: mrp.trim() && (mrpP === null || mrpP <= 0) ? t('cart.item.errPrice') : null,
+      disc: discErr ? t('cart.item.errDiscount') : null,
+    };
+    const value: NewItem = {
+      name: name.trim(),
+      brand: brand.trim() || null,
+      barcode: srcBarcode,
+      barcode_format: srcFormat,
+      unit: q?.unit ?? 'pc',
+      qty_milli: q?.qty_milli ?? 1000,
+      unit_price_paise: priceP,
+      mrp_paise: mrpP,
+      discount_paise: dPaise,
+      discount_bps: dBps,
+      tax_inclusive: taxIncl,
+      gst_bps: taxIncl ? null : gst,
+      price_source: priceP === null ? null : source ?? 'manual',
+    };
+    const ok =
+      !Object.values(errors).some(Boolean) &&
+      isValidItem({ ...value, qty_milli: value.qty_milli! });
+    const preview = ok ? line({ ...value, qty_milli: value.qty_milli! }) : null;
+    return { value, errors, ok, preview };
+  }, [name, brand, unit, qty, price, mrp, disc, discMode, taxIncl, gst, source, srcBarcode, srcFormat, t]);
+
+  const save = (next: boolean) => {
+    setTouched(true);
+    if (!built.ok) {
+      return;
+    }
+    onSave(built.value, { next });
+  };
+
+  const priceLabel = t(
+    `cart.item.pricePer.${unit === 'pc' ? 'pc' : unit === 'g' || unit === 'kg' ? 'kg' : 'l'}` as StringKey,
+  );
+  const last = !item ? lookup?.your_last : null;
+  const unitOpts: { value: InputUnit; label: string }[] = (
+    ['pc', 'g', 'kg', 'ml', 'l'] as InputUnit[]
+  ).map(u => ({ value: u, label: t(`cart.unit.${u}` as StringKey) }));
+
+  return (
+    <Sheet
+      visible={visible}
+      onClose={onClose}
+      tall
+      title={item ? t('cart.item.edit') : t('cart.item.new')}
+      subtitle={srcBarcode ? t('cart.item.barcode', { code: srcBarcode }) : undefined}
+      footer={
+        <View>
+          <View style={styles.totalRow}>
+            <Text style={[type.label, { color: colors.textMuted }]}>
+              {t('cart.item.lineTotal')}
+            </Text>
+            {built.preview?.priced ? (
+              <CartAmount paise={built.preview.line_total_paise} currency={currency} />
+            ) : (
+              <Text style={[type.caption, { color: colors.warning }]}>
+                {t('cart.item.noTotal')}
+              </Text>
+            )}
+          </View>
+          <View style={styles.row}>
+            {item && onRemove ? (
+              <Button
+                label={t('cart.item.remove')}
+                variant="ghost"
+                onPress={onRemove}
+                style={styles.flex}
+                testID="cart-item-remove"
+              />
+            ) : null}
+            {!item && canScan ? (
+              <Button
+                label={t('cart.item.saveNext')}
+                variant="outline"
+                onPress={() => save(true)}
+                style={styles.flex}
+                testID="cart-item-save-next"
+              />
+            ) : null}
+            <Button
+              label={item ? t('cart.item.update') : t('cart.item.save')}
+              onPress={() => save(false)}
+              disabled={touched && !built.ok}
+              style={styles.flex}
+              testID="cart-item-save"
+            />
+          </View>
+        </View>
+      }
+    >
+      {lookingUp ? (
+        <InfoNote text={t('cart.scan.lookingUp')} />
+      ) : lookup && !item ? (
+        lookup.found && lookup.name ? (
+          <InfoNote
+            tone="gold"
+            text={`${t('cart.item.found', { name: lookup.name })}. ${t('cart.item.foundSource')}`}
+          />
+        ) : lookup.lookup !== 'ok' || !lookup.your_last ? (
+          <InfoNote text={t('cart.scan.lookupFailed')} />
+        ) : null
+      ) : null}
+
+      <TextField
+        label={t('cart.item.name')}
+        value={name}
+        onChangeText={setName}
+        placeholder={t('cart.item.namePh')}
+        error={touched ? built.errors.name : null}
+        maxLength={200}
+        testID="cart-item-name"
+      />
+      <TextField
+        label={t('cart.item.brand')}
+        value={brand}
+        onChangeText={setBrand}
+        maxLength={200}
+      />
+      <Text style={[type.label, styles.label, { color: colors.textMuted }]}>
+        {t('cart.item.unit')}
+      </Text>
+      <SegmentedControl options={unitOpts} value={unit} onChange={setUnit} />
+      <View style={styles.qtyRow}>
+        <TextField
+          label={`${t('cart.item.qty')} (${t(`cart.unit.${unit}` as StringKey)})`}
+          value={qty}
+          onChangeText={setQty}
+          keyboardType="decimal-pad"
+          error={touched ? built.errors.qty : null}
+          style={styles.flex}
+          testID="cart-item-qty"
+        />
+      </View>
+
+      {last && last.price_paise !== null ? (
+        <View
+          style={[styles.last, { backgroundColor: colors.goldMuted, borderColor: colors.hairlineGold }]}
+        >
+          <Text style={[type.small, styles.flex, { color: colors.goldLight }]}>
+            {last.store
+              ? t('cart.item.yourLastAt', { amount: money(last.price_paise, currency), store: last.store })
+              : t('cart.item.yourLast', { amount: money(last.price_paise, currency) })}
+          </Text>
+          <Chip
+            compact
+            label={t('cart.item.useLast')}
+            onPress={() => {
+              setPrice(paiseToInput(last.price_paise!));
+              setSource('last_price');
+              if (last.unit !== 'pc' && unit === 'pc') {
+                setUnit(last.unit);
+              }
+            }}
+          />
+        </View>
+      ) : null}
+
+      <TextField
+        label={priceLabel}
+        value={price}
+        onChangeText={v => {
+          setPrice(v);
+          setSource('manual');
+        }}
+        placeholder={t('cart.item.pricePh')}
+        keyboardType="decimal-pad"
+        prefix={currency === 'INR' ? '₹' : currency}
+        error={touched ? built.errors.price : null}
+        hint={t('cart.item.priceHint')}
+        testID="cart-item-price"
+      />
+      {reading && !reading.mrp_paise && !reading.price_paise ? (
+        <InfoNote tone="warning" text={t('cart.scan.noPrice')} />
+      ) : null}
+      {reading?.suggestions.length ? (
+        <View>
+          <Text style={[type.caption, { color: colors.textMuted }]}>{t('cart.item.suggest')}</Text>
+          <View style={styles.chips}>
+            {reading.suggestions.map(p => (
+              <Chip
+                key={p}
+                compact
+                label={money(p, currency)}
+                accessibilityLabel={t('cart.item.suggestA11y', { amount: money(p, currency) })}
+                onPress={() => {
+                  setPrice(paiseToInput(p));
+                  setSource('shelf_scan');
+                }}
+              />
+            ))}
+          </View>
+        </View>
+      ) : null}
+      {canScan && onScanPrice ? (
+        <Button
+          label={t('cart.item.scanMrp')}
+          variant="outline"
+          size="sm"
+          icon="search"
+          onPress={onScanPrice}
+          style={styles.scanBtn}
+        />
+      ) : null}
+      <TextField
+        label={t('cart.item.mrp')}
+        value={mrp}
+        onChangeText={setMrp}
+        keyboardType="decimal-pad"
+        prefix={currency === 'INR' ? '₹' : currency}
+        error={touched ? built.errors.mrp : null}
+      />
+      <Text style={[type.label, styles.label, { color: colors.textMuted }]}>
+        {t('cart.item.discount')}
+      </Text>
+      <SegmentedControl
+        options={[
+          { value: 'amt', label: t('cart.item.discountAmt') },
+          { value: 'pct', label: t('cart.item.discountPct') },
+        ]}
+        value={discMode}
+        onChange={v => setDiscMode(v as 'amt' | 'pct')}
+      />
+      <TextField
+        value={disc}
+        onChangeText={setDisc}
+        keyboardType="decimal-pad"
+        error={touched ? built.errors.disc : null}
+        style={styles.mtSm}
+      />
+      <Pressable
+        style={styles.switchRow}
+        onPress={() => setTaxIncl(v => !v)}
+        accessibilityRole="switch"
+        accessibilityState={{ checked: taxIncl }}
+        accessibilityLabel={t('cart.item.taxIncl')}
+      >
+        <View style={styles.flex}>
+          <Text style={[type.body, { color: colors.text }]}>{t('cart.item.taxIncl')}</Text>
+          <Text style={[type.caption, { color: colors.textMuted }]}>
+            {t('cart.item.taxInclSub')}
+          </Text>
+        </View>
+        <Switch
+          value={taxIncl}
+          onValueChange={setTaxIncl}
+          trackColor={{ false: colors.surface3, true: colors.goldMuted }}
+          thumbColor={taxIncl ? colors.gold : colors.textMuted}
+        />
+      </Pressable>
+      {!taxIncl ? (
+        <View>
+          <Text style={[type.label, styles.label, { color: colors.textMuted }]}>
+            {t('cart.item.gst')}
+          </Text>
+          <View style={styles.chips}>
+            {GST_CHOICES.map(g => (
+              <Chip key={g} label={`${g / 100}%`} selected={gst === g} onPress={() => setGst(g)} />
+            ))}
+          </View>
+        </View>
+      ) : null}
+      {built.preview && built.preview.tax_paise > 0 ? (
+        <Text style={[type.caption, { color: colors.textMuted }]}>
+          {t('cart.addedTax', { amount: money(built.preview.tax_paise, currency) })}
+        </Text>
+      ) : built.preview && built.preview.included_tax_paise > 0 ? (
+        <Text style={[type.caption, { color: colors.textMuted }]}>
+          {t('cart.inclTax', { amount: money(built.preview.included_tax_paise, currency) })}
+        </Text>
+      ) : null}
+    </Sheet>
+  );
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  row: { flexDirection: 'row', gap: spacing.sm },
+  totalRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: spacing.sm,
+  },
+  label: { marginBottom: spacing.sm },
+  qtyRow: { flexDirection: 'row', marginTop: spacing.md },
+  last: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: radii.md,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: spacing.md,
+    marginBottom: spacing.md,
+    gap: spacing.sm,
+  },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginVertical: spacing.sm },
+  scanBtn: { alignSelf: 'flex-start', marginBottom: spacing.lg },
+  switchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: MIN_TOUCH + 12,
+    marginVertical: spacing.sm,
+    gap: spacing.md,
+  },
+  mtSm: { marginTop: spacing.sm },
+});

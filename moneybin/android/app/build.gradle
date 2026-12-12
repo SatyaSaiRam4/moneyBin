@@ -142,6 +142,14 @@ dependencies {
     implementation("androidx.exifinterface:exifinterface:1.4.1")
     implementation("com.google.android.gms:play-services-mlkit-text-recognition:19.0.1")
     implementation("com.google.android.gms:play-services-mlkit-text-recognition-devanagari:16.0.1")
+    // Smart Cart scanner: CameraX preview/capture + ML Kit barcode via Play services (unbundled, model
+    // downloaded by Play services, so the APK only grows by the thin client + CameraX)
+    implementation("com.google.android.gms:play-services-mlkit-barcode-scanning:18.3.1")
+    // CameraX 1.4.2: 1.6.x pulls camera2-pipe + extra dex (~+2.9 MB APK vs ~+0.9 MB here)
+    def cameraxVersion = "1.4.2"
+    implementation("androidx.camera:camera-camera2:${cameraxVersion}")
+    implementation("androidx.camera:camera-lifecycle:${cameraxVersion}")
+    implementation("androidx.camera:camera-view:${cameraxVersion}")
     testImplementation("junit:junit:4.13.2")
 
     if (hermesEnabled.toBoolean()) {
