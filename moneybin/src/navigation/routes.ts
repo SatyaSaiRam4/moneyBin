@@ -35,6 +35,8 @@ export interface RouteParams {
   Account: undefined;
   Ask: { question?: string } | undefined;
   AiSettings: undefined;
+  // groups (E01-E07)
+  GroupDetail: { id: string };
 }
 
 export type ReviewTab =

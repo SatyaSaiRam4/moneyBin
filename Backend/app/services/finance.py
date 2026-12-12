@@ -40,12 +40,18 @@ def counts(tx: TxLike) -> bool:
     return tx.status == "success" and tx.merged_into_id is None
 
 
-def expense_contribution(tx: TxLike) -> int:
-    """Signed contribution of a transaction to "expense" (refunds reduce it)."""
+def expense_contribution(tx: TxLike, personal: bool = True) -> int:
+    """Signed contribution of a transaction to "expense" (refunds reduce it).
+
+    E03: a transaction linked to a group expense carries ``personal_share_paise`` (set by
+    analytics.counting_transactions); with ``personal=True`` only that share counts, so money
+    fronted for friends is not reported as the user's own spending.
+    """
     if not counts(tx):
         return 0
     if tx.direction == "out" and tx.kind in EXPENSE_KINDS:
-        return tx.amount_paise
+        share = getattr(tx, "personal_share_paise", None) if personal else None
+        return tx.amount_paise if share is None else share
     if tx.direction == "in" and tx.kind == "refund":
         return -tx.amount_paise
     return 0
