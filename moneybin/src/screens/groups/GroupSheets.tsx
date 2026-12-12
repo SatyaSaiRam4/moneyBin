@@ -4,17 +4,21 @@ import type {
   Group,
   GroupExpense,
   GroupMember,
+  SplitMethod,
   Transfer,
 } from '../../api/groups/types';
+import type { StringKey } from '../../i18n';
 import {
   AmountText,
   Avatar,
   Badge,
+  BigActionButton,
   Button,
   Chip,
   InfoNote,
   KeyValue,
   ListRow,
+  MoreOptions,
   Sheet,
   SwitchRow,
   TextField,
@@ -24,16 +28,21 @@ import { spacing, type, useTheme } from '../../theme';
 import { formatDateTime } from '../../utils/date';
 import { paiseToInput, parseRupeesToPaise } from '../../utils/money';
 import { ConfirmSheet } from '../shared/Pickers';
-import { ConfirmationBadge, shareInvite, useMoney } from './common';
+import {
+  ConfirmationBadge,
+  shareInvite,
+  useGroupWords,
+  useMoney,
+} from './common';
 
-const METHOD_LABEL = {
-  equal: 'Split equally',
-  exact: 'Exact amounts',
-  percent: 'By percentage',
-  shares: 'By shares',
-} as const;
+const METHOD_KEY: Record<SplitMethod, StringKey> = {
+  equal: 'grp.det.m.equal',
+  exact: 'grp.det.m.exact',
+  percent: 'grp.det.m.percent',
+  shares: 'grp.det.m.shares',
+};
 
-/** Expense detail: who paid / who owes, plus Confirm / Dispute and Edit / Delete. */
+/** One cost: who paid / each part, "Is that right?" (OK / something is wrong), change / delete. */
 export function ExpenseDetailSheet({
   group,
   expense,
@@ -48,6 +57,8 @@ export function ExpenseDetailSheet({
   const mutate = useMutate();
   const { colors } = useTheme();
   const money = useMoney();
+  const w = useGroupWords();
+  const t = w.t;
   const [disputing, setDisputing] = useState(false);
   const [reason, setReason] = useState('');
   const [deleting, setDeleting] = useState(false);
@@ -73,19 +84,24 @@ export function ExpenseDetailSheet({
         visible={!deleting}
         onClose={onClose}
         title={e.description}
-        subtitle={`${formatDateTime(e.occurred_at)} · added by ${
-          e.created_by_name
-        }`}
+        subtitle={t('grp.det.sub', {
+          date: formatDateTime(e.occurred_at),
+          name: e.created_by_name,
+        })}
         tall
       >
         <View style={styles.amountRow}>
           <AmountText paise={e.amount_paise} size="large" />
           <ConfirmationBadge status={e.status} />
         </View>
-        <Text style={[type.small, { color: colors.textMuted }]}>
-          {METHOD_LABEL[e.split_method]}
-          {e.category_name ? ` · ${e.category_name}` : ''}
-          {e.transaction_id ? ' · from your payment' : ''}
+        <Text style={[type.body, { color: colors.textMuted }]}>
+          {[
+            t(METHOD_KEY[e.split_method]),
+            e.category_name,
+            e.transaction_id ? t('grp.det.fromPay') : null,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
         </Text>
         {e.note ? (
           <Text style={[type.body, styles.mtSm, { color: colors.text }]}>
@@ -93,146 +109,180 @@ export function ExpenseDetailSheet({
           </Text>
         ) : null}
         <View style={styles.parts}>
-          {e.parts.map(p => (
-            <View key={p.member_id} style={styles.partRow}>
-              <Avatar name={p.member_name} size={30} />
-              <View style={styles.partText}>
-                <Text
-                  style={[type.body, { color: colors.text }]}
-                  numberOfLines={1}
-                >
-                  {p.member_id === group.my_member_id ? 'You' : p.member_name}
-                </Text>
-                <Text style={[type.caption, { color: colors.textMuted }]}>
-                  {[
-                    p.paid_paise > 0 ? `paid ${money(p.paid_paise)}` : null,
-                    p.owed_paise > 0 ? `share ${money(p.owed_paise)}` : null,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </Text>
-                {p.dispute_reason ? (
-                  <Text style={[type.caption, { color: colors.moneyOut }]}>
-                    “{p.dispute_reason}”
+          {e.parts.map(p => {
+            const name = w.who(
+              p.member_name,
+              p.member_id === group.my_member_id,
+            );
+            const line = [
+              p.paid_paise > 0
+                ? t('grp.det.paid', { amount: money(p.paid_paise) })
+                : null,
+              p.owed_paise > 0
+                ? t('grp.det.part', { amount: money(p.owed_paise) })
+                : null,
+            ]
+              .filter(Boolean)
+              .join(' · ');
+            return (
+              <View
+                key={p.member_id}
+                style={styles.partRow}
+                accessible
+                accessibilityLabel={[
+                  name,
+                  line,
+                  p.confirmation === 'pending'
+                    ? t('grp.det.p.pending')
+                    : p.confirmation === 'disputed'
+                    ? t('grp.det.p.disputed')
+                    : p.confirmation === 'confirmed'
+                    ? t('grp.det.p.confirmed')
+                    : null,
+                ]
+                  .filter(Boolean)
+                  .join('. ')}
+              >
+                <Avatar name={p.member_name} size={32} />
+                <View style={styles.partText}>
+                  <Text
+                    style={[type.body, { color: colors.text }]}
+                    numberOfLines={2}
+                  >
+                    {name}
                   </Text>
-                ) : null}
+                  <Text style={[type.caption, { color: colors.textMuted }]}>
+                    {line}
+                  </Text>
+                  {p.dispute_reason ? (
+                    <Text style={[type.caption, { color: colors.moneyOut }]}>
+                      “{p.dispute_reason}”
+                    </Text>
+                  ) : null}
+                </View>
+                {p.confirmation === 'pending' && (
+                  <Badge tone="warning" label={t('grp.det.p.pending')} />
+                )}
+                {p.confirmation === 'disputed' && (
+                  <Badge tone="out" label={t('grp.det.p.disputed')} />
+                )}
+                {p.confirmation === 'confirmed' && (
+                  <Badge tone="in" label={t('grp.det.p.confirmed')} />
+                )}
               </View>
-              {p.confirmation === 'pending' && (
-                <Badge tone="warning" label="Pending" />
-              )}
-              {p.confirmation === 'disputed' && (
-                <Badge tone="out" label="Disputed" />
-              )}
-              {p.confirmation === 'confirmed' && (
-                <Badge tone="in" label="✓ Confirmed" />
-              )}
-            </View>
-          ))}
+            );
+          })}
         </View>
 
         {needsMe && !disputing && (
           <>
-            <InfoNote
-              tone="gold"
-              text={`${e.created_by_name} says your share is ${money(
-                e.my_owed_paise,
-              )}. Confirm it, or dispute it so they can correct it.`}
+            <Text style={[type.lead, styles.mb, { color: colors.text }]}>
+              {t('grp.det.askMe', {
+                name: e.created_by_name,
+                amount: money(e.my_owed_paise),
+              })}
+            </Text>
+            <BigActionButton
+              glyph="✓"
+              label={t('grp.det.yes')}
+              loading={busy}
+              testID="expense-confirm"
+              onPress={() =>
+                act(() =>
+                  mutate(api => api.groups.confirmExpense(group.id, e.id), {
+                    success: t('grp.det.toastYes'),
+                  }).then(r => r && onClose()),
+                )
+              }
             />
-            <View style={styles.row}>
-              <Button
-                label="Confirm"
-                icon="check"
-                loading={busy}
-                style={styles.flex}
-                onPress={() =>
-                  act(() =>
-                    mutate(api => api.groups.confirmExpense(group.id, e.id), {
-                      success: 'Confirmed',
-                    }).then(r => r && onClose()),
-                  )
-                }
-              />
-              <View style={styles.gap} />
-              <Button
-                label="Dispute"
-                variant="outline"
-                style={styles.flex}
-                onPress={() => setDisputing(true)}
-              />
-            </View>
+            <BigActionButton
+              glyph="✕"
+              variant="secondary"
+              label={t('grp.det.no')}
+              style={styles.mtSm}
+              onPress={() => setDisputing(true)}
+              testID="expense-dispute"
+            />
           </>
         )}
         {disputing && (
           <>
             <TextField
-              label="What's wrong?"
+              label={t('grp.det.whatWrong')}
               value={reason}
               onChangeText={setReason}
-              placeholder="e.g. I wasn't at dinner"
+              placeholder={t('grp.det.whatWrongPh')}
               maxLength={500}
               multiline
+              testID="expense-dispute-reason"
             />
-            <Button
-              label="Send dispute"
+            <BigActionButton
+              glyph="📨"
+              label={t('grp.det.send', { name: e.created_by_name })}
               variant="danger"
               disabled={!reason.trim()}
               loading={busy}
+              testID="expense-dispute-send"
               onPress={() =>
                 act(() =>
                   mutate(
                     api =>
                       api.groups.disputeExpense(group.id, e.id, reason.trim()),
                     {
-                      success: `${e.created_by_name} will be asked to correct it`,
+                      success: t('grp.det.sentToast', {
+                        name: e.created_by_name,
+                      }),
                     },
                   ).then(r => r && onClose()),
                 )
               }
             />
             <Button
-              label="Cancel"
+              label={t('grp.cancel')}
               variant="ghost"
               onPress={() => setDisputing(false)}
+              style={styles.mtSm}
             />
           </>
         )}
         {e.can_edit && (
-          <View style={[styles.row, styles.mt]}>
+          <View style={styles.mt}>
             <Button
-              label="Edit"
+              label={t('grp.det.edit')}
               variant="outline"
-              style={styles.flex}
               onPress={() => onEdit(e)}
+              testID="expense-edit"
             />
-            <View style={styles.gap} />
             <Button
-              label="Delete"
+              label={t('grp.det.delete')}
               variant="ghost"
-              style={styles.flex}
+              style={styles.mtSm}
               onPress={() => setDeleting(true)}
+              testID="expense-delete"
             />
           </View>
         )}
-        <Text style={[type.caption, styles.mt, { color: colors.textFaint }]}>
-          Every change is recorded in the group's activity.
+        <Text style={[type.caption, styles.mt, { color: colors.textMuted }]}>
+          {t('grp.det.history')}
         </Text>
       </Sheet>
       <ConfirmSheet
         visible={deleting}
         onClose={() => setDeleting(false)}
-        title="Delete this expense?"
-        body={`“${e.description}” will be removed from everyone's balances. ${
-          e.transaction_id
-            ? 'Your payment will count in full in your reports again.'
-            : ''
-        }`}
-        confirmLabel="Delete expense"
+        title={t('grp.det.delQ')}
+        body={t(
+          e.transaction_id ? 'grp.det.delBodyLinked' : 'grp.det.delBody',
+          {
+            what: e.description,
+          },
+        )}
+        confirmLabel={t('grp.det.delYes')}
         danger
         loading={busy}
         onConfirm={() =>
           act(() =>
             mutate(api => api.groups.deleteExpense(group.id, e.id), {
-              success: 'Expense deleted',
+              success: t('grp.det.delToast'),
             }).then(() => {
               setDeleting(false);
               onClose();
@@ -244,7 +294,7 @@ export function ExpenseDetailSheet({
   );
 }
 
-/** Record a (partial) payment between two members. */
+/** "Someone paid back": write down a (part) payment between two people in the group. */
 export function SettleUpSheet({
   group,
   visible,
@@ -259,6 +309,8 @@ export function SettleUpSheet({
   const mutate = useMutate();
   const { colors } = useTheme();
   const money = useMoney();
+  const w = useGroupWords();
+  const t = w.t;
   const active = group.members;
   const [from, setFrom] = useState<string | null>(null);
   const [to, setTo] = useState<string | null>(null);
@@ -278,20 +330,47 @@ export function SettleUpSheet({
   const involvesMe = from === group.my_member_id || to === group.my_member_id;
   const err =
     from && to && from === to
-      ? 'Pick two different people'
+      ? t('grp.pay.same')
       : from && to && !involvesMe && !isAdmin
-      ? 'You can only record payments you made or received'
+      ? t('grp.pay.notYou')
       : null;
-  const label = (m: GroupMember) => (m.is_me ? 'You' : m.display_name);
+  const label = (m: GroupMember) => w.who(m.display_name, m.is_me);
   return (
     <Sheet
       visible={visible}
       onClose={onClose}
-      title="Settle up"
+      title={t('grp.pay.title')}
       subtitle={group.name}
+      tall
+      footer={
+        <BigActionButton
+          glyph="✓"
+          label={t('grp.pay.save')}
+          disabled={!from || !to || amount <= 0 || !!err}
+          loading={busy}
+          testID="settle-save"
+          onPress={async () => {
+            setBusy(true);
+            const r = await mutate(
+              api =>
+                api.groups.addSettlement(group.id, {
+                  from_member_id: from!,
+                  to_member_id: to!,
+                  amount_paise: amount,
+                  note: note.trim() || null,
+                }),
+              { success: t('grp.pay.toast') },
+            );
+            setBusy(false);
+            if (r) {
+              onClose();
+            }
+          }}
+        />
+      }
     >
-      <Text style={[type.label, styles.label, { color: colors.textMuted }]}>
-        Who paid
+      <Text style={[type.bodyStrong, styles.label, { color: colors.text }]}>
+        1. {t('grp.pay.who')}
       </Text>
       <View style={styles.chips}>
         {active.map(m => (
@@ -303,8 +382,8 @@ export function SettleUpSheet({
           />
         ))}
       </View>
-      <Text style={[type.label, styles.label, { color: colors.textMuted }]}>
-        Who received
+      <Text style={[type.bodyStrong, styles.label, { color: colors.text }]}>
+        2. {t('grp.pay.to')}
       </Text>
       <View style={styles.chips}>
         {active.map(m => (
@@ -316,8 +395,11 @@ export function SettleUpSheet({
           />
         ))}
       </View>
+      <Text style={[type.bodyStrong, styles.label, { color: colors.text }]}>
+        3. {t('grp.pay.amount')}
+      </Text>
       <TextField
-        label="Amount"
+        label={t('grp.exp.amount')}
         value={amountText}
         onChangeText={setAmountText}
         keyboardType="decimal-pad"
@@ -325,50 +407,25 @@ export function SettleUpSheet({
         placeholder="0"
         hint={
           suggestion
-            ? `Full balance is ${money(
-                suggestion.amount_paise,
-              )} — partial payments are fine.`
-            : 'Partial payments are fine.'
+            ? t('grp.pay.hintFull', { amount: money(suggestion.amount_paise) })
+            : t('grp.pay.hint')
         }
         error={err}
+        testID="settle-amount"
       />
       <TextField
-        label="Note (optional)"
+        label={t('grp.pay.note')}
         value={note}
         onChangeText={setNote}
-        placeholder="e.g. UPI, cash"
+        placeholder={t('grp.pay.notePh')}
         maxLength={500}
       />
-      <Button
-        label="Record payment"
-        disabled={!from || !to || amount <= 0 || !!err}
-        loading={busy}
-        onPress={async () => {
-          setBusy(true);
-          const r = await mutate(
-            api =>
-              api.groups.addSettlement(group.id, {
-                from_member_id: from!,
-                to_member_id: to!,
-                amount_paise: amount,
-                note: note.trim() || null,
-              }),
-            { success: 'Payment recorded' },
-          );
-          setBusy(false);
-          if (r) {
-            onClose();
-          }
-        }}
-      />
-      <Text style={[type.caption, styles.mtSm, { color: colors.textFaint }]}>
-        This records a payment in the group only. It doesn't move money.
-      </Text>
+      <InfoNote text={t('grp.pay.noMove')} />
     </Sheet>
   );
 }
 
-/** Invite: an open link, or a link that binds to a specific placeholder member. */
+/** Invite: an open link, or a link for someone already in the group by name. */
 export function InviteSheet({
   group,
   visible,
@@ -382,6 +439,7 @@ export function InviteSheet({
 }) {
   const mutate = useMutate();
   const { colors } = useTheme();
+  const { t } = useGroupWords();
   const [target, setTarget] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -396,17 +454,41 @@ export function InviteSheet({
     <Sheet
       visible={visible}
       onClose={onClose}
-      title="Invite to group"
-      subtitle="They can join from the link, even before installing MoneyTrack."
+      title={t('grp.inv.title')}
+      subtitle={t('grp.inv.sub')}
+      footer={
+        <BigActionButton
+          glyph="📤"
+          label={t('grp.inv.send')}
+          hint={t('grp.inv.sendHint')}
+          loading={busy}
+          testID="invite-send"
+          onPress={async () => {
+            setBusy(true);
+            const inv = await mutate(api =>
+              api.groups.createInvite(group.id, { member_id: target }),
+            );
+            if (inv) {
+              try {
+                await shareInvite(inv, group.name, t);
+              } catch {
+                // share sheet dismissed / unavailable: the invite still exists
+              }
+              onClose();
+            }
+            setBusy(false);
+          }}
+        />
+      }
     >
       {placeholders.length > 0 && (
         <>
-          <Text style={[type.label, styles.label, { color: colors.textMuted }]}>
-            Invite as
+          <Text style={[type.bodyStrong, styles.label, { color: colors.text }]}>
+            {t('grp.inv.asQ')}
           </Text>
           <View style={styles.chips}>
             <Chip
-              label="New member"
+              label={t('grp.inv.new')}
               selected={target === null}
               onPress={() => setTarget(null)}
             />
@@ -419,39 +501,20 @@ export function InviteSheet({
               />
             ))}
           </View>
-          <Text style={[type.caption, styles.mb, { color: colors.textFaint }]}>
-            Choosing a name links their existing expenses and balance to their
-            account when they join.
+          <Text style={[type.body, styles.mb, { color: colors.textMuted }]}>
+            {t('grp.inv.asHint')}
           </Text>
         </>
       )}
-      <InfoNote text="Anyone with an open link can join while it's valid (14 days). Share it only with the people you mean." />
-      <Button
-        label="Create & share link"
-        icon="arrowUp"
-        loading={busy}
-        style={styles.mt}
-        onPress={async () => {
-          setBusy(true);
-          const inv = await mutate(api =>
-            api.groups.createInvite(group.id, { member_id: target }),
-          );
-          if (inv) {
-            try {
-              await shareInvite(inv, group.name);
-            } catch {
-              // share sheet dismissed / unavailable: the invite still exists
-            }
-            onClose();
-          }
-          setBusy(false);
-        }}
-      />
+      <InfoNote tone="warning" text={t('grp.inv.warn')} />
     </Sheet>
   );
 }
 
-/** Group settings: rename, simplify debts, household budget, members, archive, export. */
+/**
+ * Group settings: name, home budget, people (invite / manager / remove, add by name);
+ * rare things — fewer payments, report, started on, close / reopen, leave — under More options.
+ */
 export function GroupSettingsSheet({
   group,
   visible,
@@ -470,6 +533,8 @@ export function GroupSettingsSheet({
   const mutate = useMutate();
   const { colors } = useTheme();
   const money = useMoney();
+  const w = useGroupWords();
+  const t = w.t;
   const [name, setName] = useState(group.name);
   const [budget, setBudget] = useState('');
   const [newMember, setNewMember] = useState('');
@@ -489,230 +554,256 @@ export function GroupSettingsSheet({
   }, [visible, group.name, group.monthly_budget_paise]);
   const admin = group.my_role !== 'member';
   const budgetPaise = budget.trim() ? parseRupeesToPaise(budget) : null;
+  const budgetBad = !!budget.trim() && (!budgetPaise || budgetPaise <= 0);
   const save = (patch: Parameters<typeof mutate>[0]) =>
-    mutate(patch, { success: 'Saved' });
+    mutate(patch, { success: t('grp.set.saved') });
   const me = group.members.find(m => m.is_me);
+  const removeName =
+    typeof confirm === 'object' && confirm ? confirm.remove.display_name : '';
   return (
     <>
       <Sheet
         visible={visible && !confirm}
         onClose={onClose}
-        title="Group settings"
+        title={t('grp.set.title')}
+        subtitle={group.name}
         tall
       >
         {admin && (
           <>
             <TextField
-              label="Name"
+              label={t('grp.set.name')}
               value={name}
               onChangeText={setName}
               maxLength={120}
-              right={
+              testID="group-set-name"
+            />
+            <Button
+              label={t('grp.set.saveName')}
+              variant="outline"
+              disabled={!name.trim() || name.trim() === group.name}
+              onPress={() =>
+                save(api => api.groups.update(group.id, { name: name.trim() }))
+              }
+            />
+            {group.type === 'family' && (
+              <>
+                <TextField
+                  label={t('grp.set.budget')}
+                  value={budget}
+                  onChangeText={setBudget}
+                  keyboardType="decimal-pad"
+                  prefix="₹"
+                  placeholder={t('grp.set.budgetPh')}
+                  error={budgetBad ? t('grp.set.budgetBad') : null}
+                />
                 <Button
-                  label="Save"
-                  size="sm"
-                  variant="ghost"
-                  disabled={!name.trim() || name.trim() === group.name}
+                  label={t('grp.set.saveBudget')}
+                  variant="outline"
+                  disabled={budgetBad}
                   onPress={() =>
                     save(api =>
-                      api.groups.update(group.id, { name: name.trim() }),
+                      api.groups.update(group.id, {
+                        monthly_budget_paise: budgetPaise,
+                      }),
                     )
                   }
                 />
-              }
+              </>
+            )}
+          </>
+        )}
+        <Text
+          style={[type.label, styles.label, { color: colors.textMuted }]}
+          accessibilityRole="header"
+        >
+          {t('grp.set.people')}
+        </Text>
+        {group.members
+          .filter(m => m.status === 'active')
+          .map((m, i, arr) => (
+            <View key={m.id}>
+              <ListRow
+                title={
+                  m.is_me
+                    ? t('grp.set.you', { name: m.display_name })
+                    : m.display_name
+                }
+                subtitle={[
+                  m.role === 'owner'
+                    ? t('grp.set.owner')
+                    : m.role === 'admin'
+                    ? t('grp.set.admin')
+                    : null,
+                  m.is_registered ? t('grp.set.onApp') : t('grp.set.notJoined'),
+                  m.balance_paise > 0
+                    ? t('grp.bal.getsBack', { amount: money(m.balance_paise) })
+                    : m.balance_paise < 0
+                    ? t('grp.bal.needsPay', { amount: money(-m.balance_paise) })
+                    : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+                left={
+                  <Avatar
+                    name={m.display_name}
+                    size={36}
+                    muted={!m.is_registered}
+                  />
+                }
+                divider={
+                  !(admin && !m.is_me && m.role !== 'owner') &&
+                  i < arr.length - 1
+                }
+              />
+              {admin && !m.is_me && m.role !== 'owner' ? (
+                <View style={styles.memberActions}>
+                  {!m.is_registered && (
+                    <Button
+                      label={t('grp.set.invite')}
+                      size="sm"
+                      variant="outline"
+                      onPress={() => onInvite(m.id)}
+                      accessibilityHint={t('grp.set.inviteA11y', {
+                        name: m.display_name,
+                      })}
+                    />
+                  )}
+                  {group.my_role === 'owner' && m.is_registered && (
+                    <Button
+                      label={
+                        m.role === 'admin'
+                          ? t('grp.set.makeMember')
+                          : t('grp.set.makeAdmin')
+                      }
+                      size="sm"
+                      variant="outline"
+                      onPress={() =>
+                        save(api =>
+                          api.groups.updateMember(group.id, m.id, {
+                            role: m.role === 'admin' ? 'member' : 'admin',
+                          }),
+                        )
+                      }
+                    />
+                  )}
+                  <Button
+                    label={t('grp.set.remove')}
+                    size="sm"
+                    variant="ghost"
+                    onPress={() => setConfirm({ remove: m })}
+                    accessibilityHint={t('grp.set.removeA11y', {
+                      name: m.display_name,
+                    })}
+                  />
+                </View>
+              ) : null}
+            </View>
+          ))}
+        {admin && !group.archived && (
+          <>
+            <TextField
+              label={t('grp.set.addName')}
+              value={newMember}
+              onChangeText={setNewMember}
+              placeholder={t('grp.new.typeNamePh')}
+              autoCapitalize="words"
+              testID="group-set-add-name"
             />
+            <Button
+              label={t('grp.new.add')}
+              variant="outline"
+              disabled={!newMember.trim()}
+              testID="group-set-add"
+              onPress={async () => {
+                const n = newMember.trim();
+                const r = await mutate(
+                  api => api.groups.addMember(group.id, { display_name: n }),
+                  { success: t('grp.set.added', { name: n }) },
+                );
+                if (r) {
+                  setNewMember('');
+                }
+              }}
+            />
+          </>
+        )}
+        <MoreOptions initiallyOpen={group.archived} testID="group-set-more">
+          {admin && (
             <SwitchRow
-              title="Simplify debts"
-              subtitle="Fewest payments to settle everyone, instead of person-to-person balances."
+              title={t('grp.bal.fewer')}
+              subtitle={t('grp.set.fewerSub')}
               value={group.simplify_debts}
               onValueChange={v =>
                 save(api => api.groups.update(group.id, { simplify_debts: v }))
               }
             />
-            {group.type === 'family' && (
-              <TextField
-                label="Monthly household budget"
-                value={budget}
-                onChangeText={setBudget}
-                keyboardType="decimal-pad"
-                prefix="₹"
-                placeholder="No limit"
-                error={
-                  budget.trim() && (!budgetPaise || budgetPaise <= 0)
-                    ? 'Enter an amount like 60000'
-                    : null
-                }
-                right={
-                  <Button
-                    label="Save"
-                    size="sm"
-                    variant="ghost"
-                    disabled={
-                      !!budget.trim() && (!budgetPaise || budgetPaise <= 0)
-                    }
-                    onPress={() =>
-                      save(api =>
-                        api.groups.update(group.id, {
-                          monthly_budget_paise: budgetPaise,
-                        }),
-                      )
-                    }
-                  />
-                }
-              />
-            )}
-          </>
-        )}
-        <Text style={[type.label, styles.label, { color: colors.textMuted }]}>
-          Members
-        </Text>
-        {group.members
-          .filter(m => m.status === 'active')
-          .map((m, i, arr) => (
-            <ListRow
-              key={m.id}
-              title={m.is_me ? `${m.display_name} (you)` : m.display_name}
-              subtitle={[
-                m.role === 'owner'
-                  ? 'Owner'
-                  : m.role === 'admin'
-                  ? 'Admin'
-                  : null,
-                m.is_registered ? 'On MoneyTrack' : 'Not joined yet',
-                m.balance_paise ? `balance ${money(m.balance_paise)}` : null,
-              ]
-                .filter(Boolean)
-                .join(' · ')}
-              left={
-                <Avatar
-                  name={m.display_name}
-                  size={36}
-                  muted={!m.is_registered}
-                />
+          )}
+          <Button
+            label={t('grp.set.export')}
+            variant="outline"
+            onPress={onExport}
+            accessibilityHint={t('grp.set.exportHint')}
+            testID="group-export"
+          />
+          <Text
+            style={[type.caption, styles.mtSm, { color: colors.textMuted }]}
+          >
+            {t('grp.set.exportHint')}
+          </Text>
+          <KeyValue
+            label={t('grp.set.created')}
+            value={formatDateTime(group.created_at)}
+          />
+          {admin && (
+            <Button
+              label={group.archived ? t('grp.set.reopen') : t('grp.set.close')}
+              variant="outline"
+              style={styles.mt}
+              testID="group-archive"
+              onPress={() =>
+                group.archived
+                  ? save(api =>
+                      api.groups.update(group.id, { archived: false }),
+                    )
+                  : setConfirm('archive')
               }
-              right={
-                admin && !m.is_me && m.role !== 'owner' ? (
-                  <View style={styles.memberActions}>
-                    {!m.is_registered && (
-                      <Button
-                        label="Invite"
-                        size="sm"
-                        variant="ghost"
-                        onPress={() => onInvite(m.id)}
-                      />
-                    )}
-                    {group.my_role === 'owner' && m.is_registered && (
-                      <Button
-                        label={
-                          m.role === 'admin' ? 'Make member' : 'Make admin'
-                        }
-                        size="sm"
-                        variant="ghost"
-                        onPress={() =>
-                          save(api =>
-                            api.groups.updateMember(group.id, m.id, {
-                              role: m.role === 'admin' ? 'member' : 'admin',
-                            }),
-                          )
-                        }
-                      />
-                    )}
-                    <Button
-                      label="Remove"
-                      size="sm"
-                      variant="ghost"
-                      onPress={() => setConfirm({ remove: m })}
-                    />
-                  </View>
-                ) : null
-              }
-              divider={i < arr.length - 1}
             />
-          ))}
-        {admin && !group.archived && (
-          <TextField
-            value={newMember}
-            onChangeText={setNewMember}
-            placeholder="Add someone by name"
-            autoCapitalize="words"
-            right={
-              <Button
-                label="Add"
-                size="sm"
-                variant="ghost"
-                disabled={!newMember.trim()}
-                onPress={async () => {
-                  const r = await mutate(
-                    api =>
-                      api.groups.addMember(group.id, {
-                        display_name: newMember.trim(),
-                      }),
-                    { success: `${newMember.trim()} added` },
-                  );
-                  if (r) {
-                    setNewMember('');
-                  }
-                }}
-              />
-            }
-          />
-        )}
-        <Text style={[type.label, styles.label, { color: colors.textMuted }]}>
-          Report
-        </Text>
-        <Button
-          label="Export CSV report"
-          variant="outline"
-          onPress={onExport}
-        />
-        <KeyValue label="Created" value={formatDateTime(group.created_at)} />
-        {admin && (
-          <Button
-            label={group.archived ? 'Unarchive group' : 'Archive group'}
-            variant="ghost"
-            style={styles.mt}
-            onPress={() =>
-              group.archived
-                ? save(api => api.groups.update(group.id, { archived: false }))
-                : setConfirm('archive')
-            }
-          />
-        )}
-        {me && me.role !== 'owner' && (
-          <Button
-            label="Leave group"
-            variant="ghost"
-            onPress={() => setConfirm('leave')}
-          />
-        )}
+          )}
+          {me && me.role !== 'owner' && (
+            <Button
+              label={t('grp.set.leave')}
+              variant="ghost"
+              style={styles.mtSm}
+              onPress={() => setConfirm('leave')}
+              testID="group-leave"
+            />
+          )}
+        </MoreOptions>
       </Sheet>
       <ConfirmSheet
         visible={!!confirm}
         onClose={() => setConfirm(null)}
         title={
           confirm === 'archive'
-            ? 'Archive this group?'
+            ? t('grp.set.closeQ')
             : confirm === 'leave'
-            ? 'Leave this group?'
-            : `Remove ${
-                typeof confirm === 'object' && confirm
-                  ? confirm.remove.display_name
-                  : ''
-              }?`
+            ? t('grp.set.leaveQ')
+            : t('grp.set.removeQ', { name: removeName })
         }
         body={
           confirm === 'archive'
-            ? 'Archived groups are read-only and hidden from your list. You can unarchive any time.'
+            ? t('grp.set.closeBody')
             : confirm === 'leave'
-            ? 'You can leave once your balance is settled. You will lose access to this group.'
-            : 'They can be removed once their balance is settled. Their past expenses stay in the history.'
+            ? t('grp.set.leaveBody')
+            : t('grp.set.removeBody')
         }
         confirmLabel={
           confirm === 'archive'
-            ? 'Archive'
+            ? t('grp.set.closeYes')
             : confirm === 'leave'
-            ? 'Leave'
-            : 'Remove'
+            ? t('grp.set.leaveYes')
+            : t('grp.set.removeYes')
         }
         danger={confirm !== 'archive'}
         onConfirm={async () => {
@@ -724,9 +815,7 @@ export function GroupSettingsSheet({
           } else if (c === 'leave' && me) {
             const r = await mutate(
               api => api.groups.removeMember(group.id, me.id),
-              {
-                success: `You left ${group.name}`,
-              },
+              { success: t('grp.set.left', { group: group.name }) },
             );
             if (r !== undefined) {
               onClose();
@@ -736,7 +825,9 @@ export function GroupSettingsSheet({
             await mutate(
               api => api.groups.removeMember(group.id, c.remove.id),
               {
-                success: `${c.remove.display_name} removed`,
+                success: t('grp.set.removed', {
+                  name: c.remove.display_name,
+                }),
               },
             );
           }
@@ -747,9 +838,6 @@ export function GroupSettingsSheet({
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
-  row: { flexDirection: 'row', alignItems: 'center' },
-  gap: { width: spacing.md },
   mt: { marginTop: spacing.lg },
   mtSm: { marginTop: spacing.sm },
   mb: { marginBottom: spacing.md },
@@ -764,6 +852,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    flexWrap: 'wrap',
     marginBottom: spacing.xs,
   },
   parts: { marginTop: spacing.lg, marginBottom: spacing.md },
@@ -771,12 +860,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: spacing.sm,
+    gap: spacing.sm,
   },
-  partText: { flex: 1, marginLeft: spacing.md },
+  partText: { flex: 1, marginLeft: spacing.sm },
   memberActions: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    justifyContent: 'flex-end',
-    maxWidth: 190,
+    gap: spacing.sm,
+    paddingLeft: 48,
+    paddingBottom: spacing.md,
   },
 });

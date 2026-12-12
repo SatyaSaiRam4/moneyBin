@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { previewSplit, PERCENT_TOTAL } from '../../api/groups/splitMath';
 import type {
@@ -8,15 +8,23 @@ import type {
   SplitMethod,
 } from '../../api/groups/types';
 import type { Transaction } from '../../api/types';
+import type { StringKey } from '../../i18n';
 import {
   Avatar,
+  BigActionButton,
   Button,
+  Card,
   Chip,
   ErrorState,
   InfoNote,
+  ListRow,
   LoadingSkeleton,
-  SegmentedControl,
+  MoreOptions,
+  PlainEmptyState,
   Sheet,
+  StepButtons,
+  StepHeader,
+  SuccessPanel,
   TextField,
   TxnRow,
 } from '../../components';
@@ -29,15 +37,16 @@ import {
   paiseToInput,
   parseRupeesToPaise,
 } from '../../utils/money';
-import { useMoney } from './common';
+import { useGroupWords, useMoney } from './common';
 
-const METHODS: { value: SplitMethod; label: string }[] = [
-  { value: 'equal', label: 'Equally' },
-  { value: 'exact', label: 'Exact ₹' },
-  { value: 'percent', label: '%' },
-  { value: 'shares', label: 'Shares' },
+const METHODS: { value: SplitMethod; key: StringKey }[] = [
+  { value: 'equal', key: 'grp.exp.m.equal' },
+  { value: 'exact', key: 'grp.exp.m.exact' },
+  { value: 'percent', key: 'grp.exp.m.percent' },
+  { value: 'shares', key: 'grp.exp.m.shares' },
 ];
 
+/** Stored (English) category names, shown with translated words. */
 const CATEGORY_CHOICES = [
   'Food',
   'Groceries',
@@ -49,6 +58,11 @@ const CATEGORY_CHOICES = [
   'Petrol',
   'Other',
 ];
+
+/** Steps of the "Add a shared cost" flow. */
+const TOTAL = 5;
+const STEP_CHECK = 4;
+const STEP_DONE = 5;
 
 /** Text value -> numeric split value (exact: paise; percent: basis points; shares: count). */
 export function toSplitValue(method: SplitMethod, text: string): number | null {
@@ -81,7 +95,11 @@ function fromSplitValue(method: SplitMethod, v: number | null): string {
   return String(v);
 }
 
-/** Add or edit a group expense: payer(s), split method and a live "adds up" indicator. */
+/**
+ * Add or change a shared cost, one question per step:
+ * what for → how much → who paid → who is it for → check → done.
+ * Changing a cost opens straight on the check step (tap a line to change it).
+ */
 export function ExpenseEditorSheet({
   group,
   visible,
@@ -96,10 +114,13 @@ export function ExpenseEditorSheet({
   const mutate = useMutate();
   const { colors } = useTheme();
   const money = useMoney();
+  const w = useGroupWords();
+  const t = w.t;
   const active = useMemo(
     () => group.members.filter(m => m.status === 'active'),
     [group.members],
   );
+  const [step, setStep] = useState(0);
   const [description, setDescription] = useState('');
   const [amountText, setAmountText] = useState('');
   const [category, setCategory] = useState<string | null>(null);
@@ -111,27 +132,38 @@ export function ExpenseEditorSheet({
   const [linked, setLinked] = useState<Transaction | null>(null);
   const [picking, setPicking] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState<{ what: string; amount: number } | null>(
+    null,
+  );
 
+  // Reset only when the sheet opens (or opens for another cost) — not when the group
+  // reloads after saving, so the "done" screen stays on screen.
+  const openKey = visible ? editing?.id ?? 'new' : null;
+  const latest = useRef({ editing, active, me: group.my_member_id });
+  latest.current = { editing, active, me: group.my_member_id };
   useEffect(() => {
-    if (!visible) {
+    if (!openKey) {
       return;
     }
-    if (editing) {
-      setDescription(editing.description);
-      setAmountText(paiseToInput(editing.amount_paise));
-      setCategory(editing.category_name);
-      setMethod(editing.split_method);
-      const inc = editing.parts.filter(p => p.owed_paise > 0 || p.split_value);
+    const { editing: ed, active: members, me } = latest.current;
+    setSaved(null);
+    if (ed) {
+      setStep(STEP_CHECK);
+      setDescription(ed.description);
+      setAmountText(paiseToInput(ed.amount_paise));
+      setCategory(ed.category_name);
+      setMethod(ed.split_method);
+      const inc = ed.parts.filter(p => p.owed_paise > 0 || p.split_value);
       setIncluded(new Set(inc.map(p => p.member_id)));
       setValues(
         Object.fromEntries(
           inc.map(p => [
             p.member_id,
-            fromSplitValue(editing.split_method, p.split_value),
+            fromSplitValue(ed.split_method, p.split_value),
           ]),
         ),
       );
-      const payers = editing.parts.filter(p => p.paid_paise > 0);
+      const payers = ed.parts.filter(p => p.paid_paise > 0);
       if (payers.length === 1) {
         setPayer(payers[0].member_id);
         setPaidText({});
@@ -145,17 +177,18 @@ export function ExpenseEditorSheet({
       }
       setLinked(null);
     } else {
+      setStep(0);
       setDescription('');
       setAmountText('');
       setCategory(null);
       setMethod('equal');
-      setIncluded(new Set(active.map(m => m.id)));
+      setIncluded(new Set(members.map(m => m.id)));
       setValues({});
-      setPayer(group.my_member_id);
+      setPayer(me);
       setPaidText({});
       setLinked(null);
     }
-  }, [visible, editing, active, group.my_member_id]);
+  }, [openKey]);
 
   const amount = parseRupeesToPaise(amountText) ?? 0;
   const participants = active.filter(m => included.has(m.id));
@@ -164,6 +197,7 @@ export function ExpenseEditorSheet({
   );
   const preview = previewSplit(amount, method, splitValues);
   const owedById = new Map(participants.map((m, i) => [m.id, preview.owed[i]]));
+  const nameOf = (m: GroupMember) => w.who(m.display_name, m.is_me);
 
   const payerList =
     payer === 'multiple'
@@ -179,9 +213,9 @@ export function ExpenseEditorSheet({
   const linkedTx = editing?.transaction_id ?? linked?.id ?? null;
   const amountErr =
     amountText.trim() && amount <= 0
-      ? 'Enter an amount like 1250'
+      ? t('grp.exp.amountBad')
       : linked && amount > linked.amount_paise
-      ? `Can't be more than the payment (${formatPaise(linked.amount_paise)})`
+      ? t('grp.exp.amountTooBig', { amount: formatPaise(linked.amount_paise) })
       : null;
   const canSave =
     description.trim().length > 0 &&
@@ -193,23 +227,26 @@ export function ExpenseEditorSheet({
 
   const remainderLine = (() => {
     if (amount <= 0) {
-      return null;
+      return t('grp.exp.needAmount');
+    }
+    if (preview.valid) {
+      return t('grp.exp.addsUp', { amount: money(amount) });
+    }
+    if (participants.length === 0) {
+      return t('grp.exp.pickOne');
     }
     if (method === 'exact' && preview.remainder !== 0) {
       return preview.remainder > 0
-        ? `${money(preview.remainder)} left to assign`
-        : `${money(-preview.remainder)} over the total`;
+        ? t('grp.exp.leftRs', { amount: money(preview.remainder) })
+        : t('grp.exp.overRs', { amount: money(-preview.remainder) });
     }
     if (method === 'percent' && preview.remainder !== 0) {
       const pct = Math.abs(preview.remainder) / 100;
       return preview.remainder > 0
-        ? `${pct}% left to assign`
-        : `${pct}% over 100%`;
+        ? t('grp.exp.leftPct', { pct })
+        : t('grp.exp.overPct', { pct });
     }
-    if (!preview.valid) {
-      return preview.message;
-    }
-    return null;
+    return t('grp.exp.oneShare');
   })();
 
   const submit = async () => {
@@ -234,11 +271,12 @@ export function ExpenseEditorSheet({
               ...body,
               ...(linked ? { transaction_id: linked.id } : {}),
             }),
-      { success: editing ? 'Expense updated' : 'Expense added' },
+      { success: editing ? t('grp.exp.toastEdit') : t('grp.exp.toastAdd') },
     );
     setBusy(false);
     if (res) {
-      onClose();
+      setSaved({ what: body.description, amount });
+      setStep(STEP_DONE);
     }
   };
 
@@ -279,295 +317,480 @@ export function ExpenseEditorSheet({
     }
   };
 
+  const methodLabel = t(METHODS.find(m => m.value === method)!.key);
+  const payerSummary = linkedTx
+    ? t('grp.exp.payerLinked')
+    : payer === 'multiple'
+    ? active
+        .filter(m => (parseRupeesToPaise(paidText[m.id] ?? '') ?? 0) > 0)
+        .map(
+          m => `${nameOf(m)} ${money(parseRupeesToPaise(paidText[m.id]) ?? 0)}`,
+        )
+        .join(', ')
+    : nameOf(active.find(m => m.id === payer) ?? active[0]);
+  // Where "Back" goes from the check step when changing a cost: just close.
+  const nextDisabled = [
+    !description.trim(),
+    amount <= 0 || !!amountErr,
+    !payersOk,
+    !preview.valid,
+    !canSave,
+  ];
+  const back = () => setStep(s => Math.max(0, s - 1));
+  const footer =
+    step < STEP_CHECK ? (
+      <StepButtons
+        onBack={step > 0 ? back : undefined}
+        onNext={() => setStep(step + 1)}
+        nextDisabled={nextDisabled[step]}
+        nextTestID="group-expense-next"
+      />
+    ) : step === STEP_CHECK ? (
+      <View>
+        {editing ? (
+          <Text
+            style={[type.body, styles.footNote, { color: colors.textMuted }]}
+          >
+            {t('grp.exp.editNote')}
+          </Text>
+        ) : null}
+        <StepButtons
+          onBack={editing ? undefined : back}
+          onNext={submit}
+          nextLabel={editing ? t('grp.exp.saveEdit') : t('grp.exp.save')}
+          nextGlyph="✓"
+          nextDisabled={!canSave}
+          nextLoading={busy}
+          nextTestID="group-expense-save"
+        />
+      </View>
+    ) : undefined;
+
   return (
     <>
       <Sheet
         visible={visible && !picking}
         onClose={onClose}
-        title={editing ? 'Edit expense' : 'Add expense'}
+        title={editing ? t('grp.exp.editTitle') : t('grp.exp.addTitle')}
         subtitle={group.name}
         tall
-        footer={
-          <View>
-            {editing ? (
-              <Text
-                style={[
-                  type.caption,
-                  styles.footNote,
-                  { color: colors.textFaint },
-                ]}
-              >
-                Members who share this expense will be asked to confirm the
-                change.
-              </Text>
-            ) : null}
-            <Button
-              label={editing ? 'Save changes' : 'Add expense'}
-              disabled={!canSave}
-              loading={busy}
-              onPress={submit}
-              testID="group-expense-save"
-            />
-          </View>
-        }
+        footer={footer}
       >
-        {!editing && (
-          <Pressable
-            onPress={() => (linked ? setLinked(null) : setPicking(true))}
-            accessibilityRole="button"
-            accessibilityLabel={
-              linked
-                ? `Linked to ${txnTitle(linked)}. Tap to unlink`
-                : 'Add from one of your payments'
-            }
-            style={[
-              styles.linkRow,
-              {
-                borderColor: colors.hairlineGold,
-                backgroundColor: colors.goldMuted,
-              },
-            ]}
-          >
-            <Text style={[type.small, { color: colors.goldLight }]}>
-              {linked
-                ? `From your payment · ${txnTitle(linked)} · ${formatDate(
-                    linked.occurred_at,
-                  )}`
-                : 'Already paid? Add it from your payments'}
-            </Text>
-            <Text style={[type.small, { color: colors.goldLight }]}>
-              {linked ? 'Unlink' : 'Choose'}
-            </Text>
-          </Pressable>
-        )}
-        {linkedTx && (
-          <InfoNote
-            tone="gold"
-            text="Your reports will count only your share of this payment, not the full amount."
-          />
-        )}
-        <TextField
-          label="What was it for?"
-          value={description}
-          onChangeText={setDescription}
-          placeholder="e.g. Dinner at Britto's"
-          autoCapitalize="sentences"
-          maxLength={200}
-          testID="group-expense-description"
-        />
-        <TextField
-          label="Amount"
-          value={amountText}
-          onChangeText={setAmountText}
-          keyboardType="decimal-pad"
-          prefix="₹"
-          placeholder="0"
-          error={amountErr}
-          testID="group-expense-amount"
-        />
-        <View style={styles.chips}>
-          {CATEGORY_CHOICES.map(c => (
-            <Chip
-              key={c}
-              label={c}
-              compact
-              selected={category === c}
-              onPress={() => setCategory(category === c ? null : c)}
+        {step === 0 ? (
+          <>
+            <StepHeader
+              step={1}
+              total={TOTAL}
+              title={t('grp.exp.forQ')}
+              subtitle={t('grp.exp.forHint')}
             />
-          ))}
-        </View>
-
-        <Text style={[type.label, styles.label, { color: colors.textMuted }]}>
-          Paid by
-        </Text>
-        {linkedTx ? (
-          <Text style={[type.body, { color: colors.text }]}>
-            You (from your payment)
-          </Text>
-        ) : (
-          <View style={styles.chips}>
-            {active.map(m => (
-              <Chip
-                key={m.id}
-                label={m.is_me ? 'You' : m.display_name}
-                selected={payer === m.id}
-                onPress={() => setPayer(m.id)}
-              />
-            ))}
-            {active.length > 1 && (
-              <Chip
-                label="Multiple people"
-                selected={payer === 'multiple'}
-                onPress={() => setPayer('multiple')}
-              />
+            {!editing && (
+              <Pressable
+                onPress={() => (linked ? setLinked(null) : setPicking(true))}
+                accessibilityRole="button"
+                accessibilityLabel={
+                  linked
+                    ? t('grp.exp.linkedA11y', { title: txnTitle(linked) })
+                    : t('grp.exp.fromPay')
+                }
+                style={[
+                  styles.linkRow,
+                  {
+                    borderColor: colors.hairlineGold,
+                    backgroundColor: colors.goldMuted,
+                  },
+                ]}
+                testID="group-expense-from-payment"
+              >
+                <Text style={[type.body, styles.flex, { color: colors.text }]}>
+                  {linked
+                    ? t('grp.exp.linked', {
+                        title: txnTitle(linked),
+                        date: formatDate(linked.occurred_at),
+                      })
+                    : `🧾 ${t('grp.exp.fromPay')}`}
+                </Text>
+                <Text style={[type.bodyStrong, { color: colors.goldLight }]}>
+                  {linked ? t('grp.exp.unlink') : t('grp.exp.choose')}
+                </Text>
+              </Pressable>
             )}
-          </View>
-        )}
-        {payer === 'multiple' && !linkedTx && (
-          <View style={styles.block}>
-            {active.map(m => (
-              <AmountRow
-                key={m.id}
-                m={m}
-                value={paidText[m.id] ?? ''}
-                onChange={v => setPaidText(s => ({ ...s, [m.id]: v }))}
-                suffix="₹"
-              />
-            ))}
+            {linkedTx && (
+              <InfoNote tone="gold" text={t('grp.exp.linkedNote')} />
+            )}
+            <TextField
+              label={t('grp.exp.forLabel')}
+              value={description}
+              onChangeText={setDescription}
+              placeholder={t('grp.exp.forPh')}
+              autoCapitalize="sentences"
+              maxLength={200}
+              testID="group-expense-description"
+            />
             <Text
-              style={[
-                type.small,
-                styles.remainder,
-                { color: payersOk ? colors.moneyIn : colors.warning },
-              ]}
-              accessibilityLiveRegion="polite"
+              style={[type.label, styles.label, { color: colors.textMuted }]}
             >
-              {payersOk
-                ? '✓ Payments add up'
-                : paidSum < amount
-                ? `${money(amount - paidSum)} still unpaid`
-                : `${money(paidSum - amount)} more than the total`}
+              {t('grp.exp.typeLabel')}
             </Text>
-          </View>
-        )}
-
-        <Text style={[type.label, styles.label, { color: colors.textMuted }]}>
-          Split
-        </Text>
-        <SegmentedControl
-          options={METHODS}
-          value={method}
-          onChange={m => {
-            setMethod(m);
-            setValues({});
-          }}
-          accessibilityLabel="Split method"
-        />
-        <View style={styles.block}>
-          {active.map(m => {
-            const on = included.has(m.id);
-            return (
-              <View key={m.id} style={styles.memberRow}>
-                <Pressable
-                  onPress={() => toggle(m.id)}
-                  accessibilityRole="checkbox"
-                  accessibilityState={{ checked: on }}
-                  accessibilityLabel={`Include ${
-                    m.is_me ? 'you' : m.display_name
-                  }`}
-                  style={styles.memberToggle}
-                >
-                  <View
-                    style={[
-                      styles.check,
-                      {
-                        borderColor: on ? colors.gold : colors.borderStrong,
-                        backgroundColor: on ? colors.gold : colors.surface,
-                      },
-                    ]}
-                  >
-                    {on && (
-                      <Text
-                        style={[styles.checkMark, { color: colors.onGold }]}
-                      >
-                        ✓
-                      </Text>
-                    )}
-                  </View>
-                  <Avatar name={m.display_name} size={30} muted={!on} />
-                  <Text
-                    style={[
-                      type.body,
-                      styles.memberName,
-                      { color: on ? colors.text : colors.textFaint },
-                    ]}
-                    numberOfLines={1}
-                  >
-                    {m.is_me ? 'You' : m.display_name}
-                  </Text>
-                </Pressable>
-                {on && method !== 'equal' && (
-                  <TextInput
-                    value={values[m.id] ?? ''}
-                    onChangeText={v => setValues(s => ({ ...s, [m.id]: v }))}
-                    keyboardType={
-                      method === 'shares' ? 'number-pad' : 'decimal-pad'
-                    }
-                    placeholder={
-                      method === 'exact'
-                        ? '₹0'
-                        : method === 'percent'
-                        ? '0%'
-                        : '1'
-                    }
-                    placeholderTextColor={colors.textFaint}
-                    accessibilityLabel={`${
-                      method === 'exact'
-                        ? 'Amount'
-                        : method === 'percent'
-                        ? 'Percent'
-                        : 'Shares'
-                    } for ${m.is_me ? 'you' : m.display_name}`}
-                    style={[
-                      styles.valueInput,
-                      {
-                        color: colors.text,
-                        borderColor: colors.borderStrong,
-                        backgroundColor: colors.surface2,
-                      },
-                    ]}
+            <View style={styles.chips}>
+              {CATEGORY_CHOICES.map(c => (
+                <Chip
+                  key={c}
+                  label={catLabel(t, c)}
+                  selected={category === c}
+                  onPress={() => setCategory(category === c ? null : c)}
+                />
+              ))}
+            </View>
+          </>
+        ) : step === 1 ? (
+          <>
+            <StepHeader
+              step={2}
+              total={TOTAL}
+              title={t('grp.exp.amountQ')}
+              subtitle={t('grp.exp.amountHint')}
+            />
+            <TextField
+              label={t('grp.exp.amount')}
+              value={amountText}
+              onChangeText={setAmountText}
+              keyboardType="decimal-pad"
+              prefix="₹"
+              placeholder="0"
+              error={amountErr}
+              testID="group-expense-amount"
+            />
+            {linkedTx && (
+              <InfoNote tone="gold" text={t('grp.exp.linkedNote')} />
+            )}
+          </>
+        ) : step === 2 ? (
+          <>
+            <StepHeader
+              step={3}
+              total={TOTAL}
+              title={t('grp.exp.payerQ')}
+              subtitle={
+                linkedTx ? t('grp.exp.pickHint') : t('grp.exp.payerHint')
+              }
+            />
+            {linkedTx ? (
+              <Text style={[type.lead, { color: colors.text }]}>
+                ✓ {t('grp.exp.payerLinked')}
+              </Text>
+            ) : (
+              <View style={styles.chips}>
+                {active.map(m => (
+                  <Chip
+                    key={m.id}
+                    label={nameOf(m)}
+                    selected={payer === m.id}
+                    onPress={() => setPayer(m.id)}
+                  />
+                ))}
+                {active.length > 1 && (
+                  <Chip
+                    label={`👥 ${t('grp.exp.many')}`}
+                    accessibilityLabel={t('grp.exp.many')}
+                    selected={payer === 'multiple'}
+                    onPress={() => setPayer('multiple')}
                   />
                 )}
+              </View>
+            )}
+            {payer === 'multiple' && !linkedTx && (
+              <View style={styles.block}>
+                <Text style={[type.body, { color: colors.textMuted }]}>
+                  {t('grp.exp.manyHint')}
+                </Text>
+                {active.map(m => (
+                  <AmountRow
+                    key={m.id}
+                    m={m}
+                    name={nameOf(m)}
+                    value={paidText[m.id] ?? ''}
+                    onChange={v => setPaidText(s => ({ ...s, [m.id]: v }))}
+                    a11y={t('grp.exp.paidBy', { name: nameOf(m) })}
+                  />
+                ))}
                 <Text
                   style={[
-                    type.small,
-                    styles.owed,
-                    { color: on ? colors.textMuted : colors.textFaint },
+                    type.body,
+                    styles.remainder,
+                    { color: payersOk ? colors.moneyIn : colors.warning },
                   ]}
+                  accessibilityLiveRegion="polite"
                 >
-                  {on && amount > 0 ? money(owedById.get(m.id) ?? 0) : '—'}
+                  {payersOk
+                    ? t('grp.exp.paidOk')
+                    : paidSum < amount
+                    ? `⚠ ${t('grp.exp.paidShort', {
+                        amount: money(amount - paidSum),
+                      })}`
+                    : `⚠ ${t('grp.exp.paidOver', {
+                        amount: money(paidSum - amount),
+                      })}`}
                 </Text>
               </View>
-            );
-          })}
-        </View>
-        <View style={styles.remainderRow}>
-          <Text
-            style={[
-              type.small,
-              styles.remainder,
-              { color: preview.valid ? colors.moneyIn : colors.warning },
-            ]}
-            accessibilityLiveRegion="polite"
-            testID="group-split-remainder"
-          >
-            {amount <= 0
-              ? 'Enter the amount to see the split'
-              : preview.valid
-              ? `✓ Adds up to ${money(amount)}`
-              : remainderLine}
-          </Text>
-          {method !== 'equal' && participants.length > 0 && (
-            <Button
-              label="Fill evenly"
-              size="sm"
-              variant="ghost"
-              onPress={fillEvenly}
+            )}
+          </>
+        ) : step === 3 ? (
+          <>
+            <StepHeader
+              step={4}
+              total={TOTAL}
+              title={t('grp.exp.splitQ')}
+              subtitle={
+                method === 'equal'
+                  ? t('grp.exp.splitHint')
+                  : t('grp.exp.splitHintOther')
+              }
             />
-          )}
-        </View>
+            <View>
+              {active.map(m => {
+                const on = included.has(m.id);
+                const name = nameOf(m);
+                return (
+                  <View key={m.id} style={styles.memberRow}>
+                    <Pressable
+                      onPress={() => toggle(m.id)}
+                      accessibilityRole="checkbox"
+                      accessibilityState={{ checked: on }}
+                      accessibilityLabel={t('grp.exp.include', { name })}
+                      style={styles.memberToggle}
+                    >
+                      <View
+                        style={[
+                          styles.check,
+                          {
+                            borderColor: on ? colors.gold : colors.borderStrong,
+                            backgroundColor: on ? colors.gold : colors.surface,
+                          },
+                        ]}
+                      >
+                        {on && (
+                          <Text
+                            style={[styles.checkMark, { color: colors.onGold }]}
+                          >
+                            ✓
+                          </Text>
+                        )}
+                      </View>
+                      <Avatar name={m.display_name} size={32} muted={!on} />
+                      <Text
+                        style={[
+                          type.body,
+                          styles.memberName,
+                          { color: on ? colors.text : colors.textMuted },
+                        ]}
+                        numberOfLines={2}
+                      >
+                        {name}
+                      </Text>
+                    </Pressable>
+                    {on && method !== 'equal' && (
+                      <TextInput
+                        value={values[m.id] ?? ''}
+                        onChangeText={v =>
+                          setValues(s => ({ ...s, [m.id]: v }))
+                        }
+                        keyboardType={
+                          method === 'shares' ? 'number-pad' : 'decimal-pad'
+                        }
+                        placeholder={
+                          method === 'exact'
+                            ? '₹0'
+                            : method === 'percent'
+                            ? '0%'
+                            : '1'
+                        }
+                        placeholderTextColor={colors.textFaint}
+                        accessibilityLabel={t(
+                          method === 'exact'
+                            ? 'grp.exp.v.exact'
+                            : method === 'percent'
+                            ? 'grp.exp.v.percent'
+                            : 'grp.exp.v.shares',
+                          { name },
+                        )}
+                        style={[
+                          styles.valueInput,
+                          {
+                            color: colors.text,
+                            borderColor: colors.borderStrong,
+                            backgroundColor: colors.surface2,
+                          },
+                        ]}
+                      />
+                    )}
+                    <Text
+                      style={[
+                        type.body,
+                        styles.owed,
+                        { color: on ? colors.text : colors.textMuted },
+                      ]}
+                    >
+                      {on && amount > 0 ? money(owedById.get(m.id) ?? 0) : '—'}
+                    </Text>
+                  </View>
+                );
+              })}
+            </View>
+            <View style={styles.remainderRow}>
+              <Text
+                style={[
+                  type.body,
+                  styles.remainder,
+                  { color: preview.valid ? colors.moneyIn : colors.warning },
+                ]}
+                accessibilityLiveRegion="polite"
+                testID="group-split-remainder"
+              >
+                {preview.valid || amount <= 0
+                  ? remainderLine
+                  : `⚠ ${remainderLine}`}
+              </Text>
+              {method !== 'equal' && participants.length > 0 && (
+                <Button
+                  label={t('grp.exp.fill')}
+                  size="sm"
+                  variant="outline"
+                  onPress={fillEvenly}
+                />
+              )}
+            </View>
+            <MoreOptions
+              label={t('grp.exp.how')}
+              initiallyOpen={method !== 'equal'}
+              testID="group-expense-how"
+            >
+              <Text
+                style={[
+                  type.label,
+                  styles.labelTop,
+                  { color: colors.textMuted },
+                ]}
+              >
+                {t('grp.exp.howLabel')}
+              </Text>
+              <View style={styles.chips}>
+                {METHODS.map(m => (
+                  <Chip
+                    key={m.value}
+                    label={t(m.key)}
+                    selected={method === m.value}
+                    onPress={() => {
+                      setMethod(m.value);
+                      setValues({});
+                    }}
+                  />
+                ))}
+              </View>
+              {method === 'shares' ? (
+                <Text style={[type.body, { color: colors.textMuted }]}>
+                  {t('grp.exp.m.sharesHint')}
+                </Text>
+              ) : null}
+            </MoreOptions>
+          </>
+        ) : step === STEP_CHECK ? (
+          <>
+            <StepHeader
+              step={TOTAL}
+              total={TOTAL}
+              title={t('grp.exp.checkQ')}
+              subtitle={t('grp.exp.checkHint')}
+            />
+            <Card padded={false} style={styles.list}>
+              <ListRow
+                title={description.trim() || t('grp.exp.notGiven')}
+                subtitle={t('grp.exp.forLabel')}
+                chevron
+                onPress={() => setStep(0)}
+              />
+              <ListRow
+                title={category ? catLabel(t, category) : t('grp.exp.notGiven')}
+                subtitle={t('grp.exp.rowType')}
+                chevron
+                onPress={() => setStep(0)}
+              />
+              <ListRow
+                title={amount > 0 ? money(amount) : t('grp.exp.notGiven')}
+                subtitle={t('grp.exp.amount')}
+                chevron
+                onPress={() => setStep(1)}
+              />
+              <ListRow
+                title={payerSummary}
+                subtitle={t('grp.exp.rowPayer')}
+                chevron
+                onPress={() => setStep(2)}
+              />
+              <ListRow
+                title={t('grp.exp.rowSplitVal', {
+                  names: participants.map(nameOf).join(', '),
+                  how: methodLabel,
+                })}
+                subtitle={t('grp.exp.rowSplit')}
+                chevron
+                divider={false}
+                onPress={() => setStep(3)}
+              />
+            </Card>
+            <Text
+              style={[type.label, styles.label, { color: colors.textMuted }]}
+            >
+              {t('grp.exp.parts')}
+            </Text>
+            {participants.map(m => (
+              <View key={m.id} style={styles.partRow}>
+                <Text
+                  style={[type.body, styles.flex, { color: colors.text }]}
+                  numberOfLines={2}
+                >
+                  {nameOf(m)}
+                </Text>
+                <Text style={[type.bodyStrong, { color: colors.text }]}>
+                  {money(owedById.get(m.id) ?? 0)}
+                </Text>
+              </View>
+            ))}
+            {!preview.valid || !payersOk ? (
+              <InfoNote
+                tone="warning"
+                text={!payersOk ? t('grp.exp.manyHint') : remainderLine}
+              />
+            ) : null}
+          </>
+        ) : saved ? (
+          <SuccessPanel
+            title={editing ? t('grp.exp.savedEdit') : t('grp.exp.savedAdd')}
+            sentence={t('grp.exp.savedSentence', {
+              what: saved.what,
+              amount: money(saved.amount),
+            })}
+          >
+            <BigActionButton
+              glyph="👍"
+              label={t('grp.done')}
+              onPress={onClose}
+              testID="group-expense-done"
+            />
+          </SuccessPanel>
+        ) : null}
       </Sheet>
       <PaymentPickerSheet
         visible={visible && picking}
         onClose={() => setPicking(false)}
-        onPick={t => {
-          setLinked(t);
-          setAmountText(paiseToInput(t.amount_paise));
+        onPick={tx => {
+          setLinked(tx);
+          setAmountText(paiseToInput(tx.amount_paise));
           if (!description.trim()) {
-            setDescription(t.note || t.category_name || txnTitle(t));
+            setDescription(tx.note || tx.category_name || txnTitle(tx));
           }
-          if (!category && t.category_name) {
-            setCategory(t.category_name);
+          if (!category && tx.category_name) {
+            setCategory(tx.category_name);
           }
           setPayer(group.my_member_id);
           setPicking(false);
@@ -577,36 +800,46 @@ export function ExpenseEditorSheet({
   );
 }
 
+/** Translated label for a stored category name (unknown names are shown as they are). */
+function catLabel(
+  t: (k: StringKey, v?: Record<string, string | number>) => string,
+  c: string,
+): string {
+  return CATEGORY_CHOICES.includes(c) ? t(`grp.cat.${c}` as StringKey) : c;
+}
+
 function AmountRow({
   m,
+  name,
   value,
   onChange,
-  suffix,
+  a11y,
 }: {
   m: GroupMember;
+  name: string;
   value: string;
   onChange: (v: string) => void;
-  suffix: string;
+  a11y: string;
 }) {
   const { colors } = useTheme();
   return (
     <View style={styles.memberRow}>
       <View style={styles.memberToggle}>
-        <Avatar name={m.display_name} size={30} />
+        <Avatar name={m.display_name} size={32} />
         <Text
           style={[type.body, styles.memberName, { color: colors.text }]}
-          numberOfLines={1}
+          numberOfLines={2}
         >
-          {m.is_me ? 'You' : m.display_name}
+          {name}
         </Text>
       </View>
       <TextInput
         value={value}
         onChangeText={onChange}
         keyboardType="decimal-pad"
-        placeholder={`${suffix}0`}
+        placeholder="₹0"
         placeholderTextColor={colors.textFaint}
-        accessibilityLabel={`Paid by ${m.is_me ? 'you' : m.display_name}`}
+        accessibilityLabel={a11y}
         style={[
           styles.valueInput,
           {
@@ -620,7 +853,7 @@ function AmountRow({
   );
 }
 
-/** Pick one of your own outgoing payments to add to the group (E03). */
+/** Pick one of your own money-paid payments to add to the group (E03). */
 function PaymentPickerSheet({
   visible,
   onClose,
@@ -631,13 +864,16 @@ function PaymentPickerSheet({
   onPick: (t: Transaction) => void;
 }) {
   const { colors } = useTheme();
+  const { t } = useGroupWords();
   return (
-    <Sheet visible={visible} onClose={onClose} title="Choose a payment" tall>
-      <Text
-        style={[type.small, styles.pickerHint, { color: colors.textMuted }]}
-      >
-        You paid it, so you're the payer. Your reports will count only your
-        share.
+    <Sheet
+      visible={visible}
+      onClose={onClose}
+      title={t('grp.exp.pickTitle')}
+      tall
+    >
+      <Text style={[type.body, styles.pickerHint, { color: colors.textMuted }]}>
+        {t('grp.exp.pickHint')}
       </Text>
       {visible ? <PaymentList onPick={onPick} /> : null}
     </Sheet>
@@ -645,7 +881,7 @@ function PaymentPickerSheet({
 }
 
 function PaymentList({ onPick }: { onPick: (t: Transaction) => void }) {
-  const { colors } = useTheme();
+  const { t } = useGroupWords();
   const txs = useQuery(
     api =>
       api.listTransactions({ direction: 'out', status: 'success', limit: 40 }),
@@ -657,22 +893,18 @@ function PaymentList({ onPick }: { onPick: (t: Transaction) => void }) {
   if (txs.error && !txs.data) {
     return <ErrorState error={txs.error} onRetry={txs.reload} compact />;
   }
-  const items = (txs.data?.items ?? []).filter(t => !t.merged_into_id);
+  const items = (txs.data?.items ?? []).filter(tx => !tx.merged_into_id);
   if (items.length === 0) {
-    return (
-      <Text style={[type.small, { color: colors.textFaint }]}>
-        No outgoing payments yet.
-      </Text>
-    );
+    return <PlainEmptyState glyph="📭" title={t('grp.exp.pickNone')} />;
   }
   return (
     <>
-      {items.map(t => (
+      {items.map(tx => (
         <TxnRow
-          key={t.id}
-          t={t}
-          showDate={formatDate(t.occurred_at)}
-          onPress={() => onPick(t)}
+          key={tx.id}
+          t={tx}
+          showDate={formatDate(tx.occurred_at)}
+          onPress={() => onPick(tx)}
         />
       ))}
     </>
@@ -680,9 +912,12 @@ function PaymentList({ onPick }: { onPick: (t: Transaction) => void }) {
 }
 
 const styles = StyleSheet.create({
+  flex: { flex: 1 },
   label: { marginTop: spacing.lg, marginBottom: spacing.sm },
+  labelTop: { marginBottom: spacing.sm },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  block: { marginTop: spacing.sm },
+  block: { marginTop: spacing.md },
+  list: { paddingHorizontal: spacing.lg },
   memberRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -695,19 +930,20 @@ const styles = StyleSheet.create({
     minHeight: MIN_TOUCH,
   },
   check: {
-    width: 22,
-    height: 22,
+    width: 28,
+    height: 28,
     borderRadius: 6,
-    borderWidth: 1.5,
+    borderWidth: 2,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: spacing.sm,
   },
-  checkMark: { fontSize: 13, fontWeight: '700' },
+  checkMark: { fontSize: 17, fontWeight: '700' },
   memberName: { marginLeft: spacing.sm, flexShrink: 1 },
   valueInput: {
-    width: 84,
-    height: 38,
+    ...type.body,
+    width: 96,
+    minHeight: 48,
     borderWidth: 1,
     borderRadius: radii.sm,
     paddingHorizontal: spacing.sm,
@@ -716,7 +952,7 @@ const styles = StyleSheet.create({
     marginLeft: spacing.sm,
   },
   owed: {
-    width: 84,
+    width: 88,
     textAlign: 'right',
     fontVariant: ['tabular-nums'],
     marginLeft: spacing.sm,
@@ -725,10 +961,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    flexWrap: 'wrap',
     marginTop: spacing.sm,
     minHeight: MIN_TOUCH,
+    gap: spacing.sm,
   },
   remainder: { fontWeight: '600', flexShrink: 1 },
+  partRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 44,
+    gap: spacing.md,
+  },
   linkRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',

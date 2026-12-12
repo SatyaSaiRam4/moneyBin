@@ -6,17 +6,40 @@ import type {
   GroupType,
 } from '../../api/groups/types';
 import { Badge } from '../../components';
-import { usePrefs } from '../../state/PrefsContext';
+import type { StringKey } from '../../i18n';
+import { usePrefs, useT } from '../../state/PrefsContext';
 import { radii, type, useTheme } from '../../theme';
 import { formatPaise, MASK } from '../../utils/money';
 
+/** English group-kind names (kept for older callers; screens use `useGroupWords`). */
 export const GROUP_TYPE_LABELS: Record<GroupType, string> = {
   trip: 'Trip',
-  roommates: 'Roommates',
+  roommates: 'Flatmates',
   event: 'Event',
-  family: 'Household',
-  other: 'Shared',
+  family: 'Family / home',
+  other: 'Other',
 };
+
+const TYPE_KEYS: Record<GroupType, StringKey> = {
+  trip: 'grp.type.trip',
+  roommates: 'grp.type.roommates',
+  event: 'grp.type.event',
+  family: 'grp.type.family',
+  other: 'grp.type.other',
+};
+
+/** Plain, translated words used all over the Groups screens. */
+export function useGroupWords() {
+  const t = useT();
+  return {
+    t,
+    typeLabel: (g: GroupType) => t(TYPE_KEYS[g]),
+    people: (n: number) =>
+      t(n === 1 ? 'grp.people.one' : 'grp.people.other', { n }),
+    /** "You" for me, otherwise the name. */
+    who: (name: string, isMe: boolean) => (isMe ? t('grp.you') : name),
+  };
+}
 
 export const GROUP_TYPES: GroupType[] = [
   'trip',
@@ -73,15 +96,18 @@ export function GroupMark({
   );
 }
 
-/** "you're owed ₹X" / "you owe ₹X" / "settled" — text, never colour alone. */
+/** "You get back ₹X" / "You need to pay ₹X" / "All even" — words, never colour alone. */
 export function BalanceBadge({ paise }: { paise: number }) {
   const money = useMoney();
+  const t = useT();
   if (paise > 0) {
     return (
       <Badge
         tone="in"
-        label={`↓ you're owed ${money(paise, 'never')}`}
-        accessibilityLabel={`You are owed ${money(paise)}`}
+        label={t('grp.badge.getBack', { amount: money(paise, 'never') })}
+        accessibilityLabel={t('grp.badge.getBackA11y', {
+          amount: money(paise),
+        })}
       />
     );
   }
@@ -89,20 +115,23 @@ export function BalanceBadge({ paise }: { paise: number }) {
     return (
       <Badge
         tone="out"
-        label={`↑ you owe ${money(-paise, 'never')}`}
-        accessibilityLabel={`You owe ${money(-paise)}`}
+        label={t('grp.badge.youPay', { amount: money(-paise, 'never') })}
+        accessibilityLabel={t('grp.badge.youPayA11y', {
+          amount: money(-paise),
+        })}
       />
     );
   }
-  return <Badge tone="neutral" label="✓ settled" />;
+  return <Badge tone="neutral" label={t('grp.badge.even')} />;
 }
 
 export function ConfirmationBadge({ status }: { status: Confirmation }) {
+  const t = useT();
   if (status === 'disputed') {
-    return <Badge tone="out" label="Disputed" />;
+    return <Badge tone="out" label={t('grp.status.disputed')} />;
   }
   if (status === 'pending') {
-    return <Badge tone="warning" label="Awaiting confirmation" />;
+    return <Badge tone="warning" label={t('grp.status.pending')} />;
   }
   return null;
 }
@@ -111,15 +140,20 @@ export function ConfirmationBadge({ status }: { status: Confirmation }) {
 export async function shareInvite(
   invite: GroupInvite,
   groupName: string,
+  t: (k: StringKey, v?: Record<string, string | number>) => string,
 ): Promise<boolean> {
-  const who = invite.member_name ? `Hi ${invite.member_name}! ` : '';
+  const who = invite.member_name
+    ? t('grp.share.hi', { name: invite.member_name })
+    : '';
   const res = await Share.share({
-    title: `Join ${groupName} on MoneyTrack`,
+    title: t('grp.share.title', { group: groupName }),
     message:
-      `${who}Join "${groupName}" on MoneyTrack to split expenses with me.\n\n` +
-      `Open in the app: ${invite.url}\n` +
-      `No app yet? ${invite.web_url}\n\n` +
-      'The link expires in 14 days.',
+      who +
+      t('grp.share.body', {
+        group: groupName,
+        url: invite.url,
+        web: invite.web_url,
+      }),
   });
   return res.action !== Share.dismissedAction;
 }

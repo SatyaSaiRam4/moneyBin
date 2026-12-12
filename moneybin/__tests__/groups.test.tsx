@@ -300,7 +300,7 @@ describe('groups screens', () => {
     let text = allText(tree!);
     expect(text).toContain('Goa trip');
     expect(text).toContain('Flat 402');
-    expect(text).toContain('to confirm');
+    expect(text).toContain('1 to check');
 
     let groups: Awaited<ReturnType<Api['groups']['list']>> = [];
     apiRef!.groups.list().then(g => {
@@ -314,14 +314,12 @@ describe('groups screens', () => {
     await flush();
     text = allText(tree!);
     expect(text).toContain('Villa booking');
-    expect(text).toContain('Settle up');
+    expect(text).toContain('Someone paid back');
     expect(text).not.toContain("Couldn't load this");
 
     const expectAfterTab = async (label: string, needle: string) => {
       const tab = tree!.root.find(
-        n =>
-          n.props.accessibilityRole === 'tab' &&
-          n.props.accessibilityLabel === label,
+        n => n.props.accessibilityLabel === label && !!n.props.onPress,
       );
       await ReactTestRenderer.act(async () => {
         tab.props.onPress();
@@ -329,8 +327,8 @@ describe('groups screens', () => {
       await flush();
       expect(allText(tree!)).toContain(needle);
     };
-    await expectAfterTab('Balances', 'Simplify debts');
-    await expectAfterTab('Activity', 'created Goa trip');
+    await expectAfterTab('⚖️ Who pays whom', 'Who should pay whom');
+    await expectAfterTab('🕘 History', 'created Goa trip');
 
     const add = tree!.root.find(
       n => n.props.testID === 'group-add-expense' && !!n.props.onPress,
@@ -340,14 +338,15 @@ describe('groups screens', () => {
     });
     await flush();
     text = allText(tree!);
-    expect(text).toContain('Enter the amount to see the split');
+    expect(text).toContain('Step 1 of 5');
+    expect(text).toContain('What was it for?');
 
     const home = groups.find(g => g.type === 'family')!;
     await ReactTestRenderer.act(async () => {
       navRef!.push('GroupDetail', { id: home.id });
     });
     await flush();
-    expect(allText(tree!)).toContain('Household spending');
+    expect(allText(tree!)).toContain('Home spending this month');
 
     await ReactTestRenderer.act(async () => {
       tree!.unmount();

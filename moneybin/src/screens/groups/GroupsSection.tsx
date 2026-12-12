@@ -1,34 +1,29 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import type { Group, GroupType } from '../../api/groups/types';
+import type { Group } from '../../api/groups/types';
 import {
   Badge,
+  BigActionButton,
   Button,
   Card,
-  Chip,
-  EmptyState,
   ErrorState,
-  InfoNote,
+  HelpButton,
+  HowItWorksSheet,
   ListRow,
   LoadingSkeleton,
+  PlainEmptyState,
   SegmentedControl,
-  Sheet,
-  TextField,
+  useGuide,
 } from '../../components';
 import { useNav } from '../../navigation/NavContext';
-import { useMutate, useQuery } from '../../state/useQuery';
+import { useT } from '../../state/PrefsContext';
+import { useQuery } from '../../state/useQuery';
 import { spacing, type, useTheme } from '../../theme';
-import { parseRupeesToPaise } from '../../utils/money';
-import { usePersons } from '../shared/hooks';
-import {
-  BalanceBadge,
-  GROUP_TYPE_LABELS,
-  GROUP_TYPES,
-  GroupMark,
-  useMoney,
-} from './common';
-import { parseJoinToken } from './deepLinks';
-import { JoinGroupSheet } from './JoinGroupSheet';
+import { BalanceBadge, GroupMark, useGroupWords, useMoney } from './common';
+import { CreateGroupSheet } from './CreateGroupSheet';
+import { PasteLinkSheet } from './JoinGroupSheet';
+
+export { CreateGroupSheet };
 
 /** People | Groups switch at the top of the People tab. */
 export function PeopleGroupsToggle({
@@ -38,29 +33,35 @@ export function PeopleGroupsToggle({
   value: 'people' | 'groups';
   onChange: (v: 'people' | 'groups') => void;
 }) {
+  const t = useT();
   return (
     <View style={styles.segment}>
       <SegmentedControl
         options={[
-          { value: 'people', label: 'People' },
-          { value: 'groups', label: 'Groups' },
+          { value: 'people', label: t('grp.toggle.people') },
+          { value: 'groups', label: t('grp.toggle.groups') },
         ]}
         value={value}
         onChange={onChange}
-        accessibilityLabel="People or groups"
+        accessibilityLabel={t('grp.toggle.a11y')}
       />
     </View>
   );
 }
 
-/** The "Groups" half of the People tab: groups list with balance badges. */
+/**
+ * The "Groups" half of the People tab: what you get back / need to pay over all groups,
+ * one big "Start a new group" button, "Join with a link", and the list of groups.
+ */
 export function GroupsSection() {
   const nav = useNav();
+  const t = useT();
   const { colors } = useTheme();
   const money = useMoney();
   const [showArchived, setShowArchived] = useState(false);
   const [creating, setCreating] = useState(false);
   const [joining, setJoining] = useState(false);
+  const guide = useGuide('groups', true);
   const groups = useQuery(
     api => api.groups.list({ include_archived: showArchived }),
     [showArchived],
@@ -85,54 +86,81 @@ export function GroupsSection() {
 
   return (
     <View>
-      <View style={styles.summary}>
-        <Card style={styles.flex}>
-          <Text style={[type.label, { color: colors.textMuted }]}>
-            Groups owe you
+      <HelpButton
+        label={t('grp.list.guideBtn')}
+        onPress={guide.open}
+        testID="guide-open-groups"
+      />
+      <HowItWorksSheet
+        visible={guide.visible}
+        onClose={guide.close}
+        title={t('grp.list.guideBtn')}
+        steps={[
+          { glyph: '👨‍👩‍👧', text: t('grp.list.guide.1') },
+          { glyph: '🧾', text: t('grp.list.guide.2') },
+          { glyph: '🤝', text: t('grp.list.guide.3') },
+        ]}
+      />
+      <View style={[styles.summary, styles.mt]}>
+        <Card
+          style={styles.flex}
+          accessibilityLabel={t('grp.list.getBackA11y', {
+            amount: money(totals.owed, 'never'),
+          })}
+        >
+          <Text style={[type.body, { color: colors.textMuted }]}>
+            {t('grp.list.getBack')}
           </Text>
           <Text style={[type.amount, { color: colors.moneyIn }]}>
             ↓ {money(totals.owed, 'never')}
           </Text>
         </Card>
         <View style={styles.gap} />
-        <Card style={styles.flex}>
-          <Text style={[type.label, { color: colors.textMuted }]}>
-            You owe groups
+        <Card
+          style={styles.flex}
+          accessibilityLabel={t('grp.list.youPayA11y', {
+            amount: money(totals.owe, 'never'),
+          })}
+        >
+          <Text style={[type.body, { color: colors.textMuted }]}>
+            {t('grp.list.youPay')}
           </Text>
           <Text style={[type.amount, { color: colors.moneyOut }]}>
             ↑ {money(totals.owe, 'never')}
           </Text>
         </Card>
       </View>
-      <View style={styles.actions}>
-        <Button
-          label="New group"
-          icon="plus"
-          size="sm"
-          onPress={() => setCreating(true)}
-          style={styles.flex}
-        />
-        <View style={styles.gap} />
-        <Button
-          label="Join with link"
-          size="sm"
-          variant="outline"
-          onPress={() => setJoining(true)}
-          style={styles.flex}
-        />
-      </View>
+      <BigActionButton
+        glyph="＋"
+        label={t('grp.list.new')}
+        hint={t('grp.list.newHint')}
+        onPress={() => setCreating(true)}
+        testID="groups-new"
+        style={styles.mtL}
+      />
+      <BigActionButton
+        glyph="🔗"
+        variant="secondary"
+        label={t('grp.list.join')}
+        hint={t('grp.list.joinHint')}
+        onPress={() => setJoining(true)}
+        testID="groups-join"
+        style={styles.mtS}
+      />
 
       {groups.loading ? (
         <LoadingSkeleton hero={false} rows={4} />
       ) : groups.error && !groups.data ? (
         <ErrorState error={groups.error} onRetry={groups.reload} />
       ) : active.length === 0 && archived.length === 0 ? (
-        <EmptyState
-          icon="people"
-          title="No groups yet"
-          body="Split trips, flat bills or household spending. Friends don't need the app — add them by name and invite them later."
-          actionLabel="Create a group"
+        <PlainEmptyState
+          glyph="👨‍👩‍👧"
+          title={t('grp.list.none')}
+          body={t('grp.list.noneBody')}
+          actionLabel={t('grp.list.new')}
+          actionGlyph="＋"
           onAction={() => setCreating(true)}
+          testID="groups-empty"
         />
       ) : (
         <>
@@ -154,10 +182,11 @@ export function GroupsSection() {
                 style={[
                   type.label,
                   styles.archivedLabel,
-                  { color: colors.textFaint },
+                  { color: colors.textMuted },
                 ]}
+                accessibilityRole="header"
               >
-                Archived
+                {t('grp.list.closed')}
               </Text>
               <Card padded={false} style={styles.listCard}>
                 {archived.map((g, i) => (
@@ -174,11 +203,13 @@ export function GroupsSection() {
         </>
       )}
       <Button
-        label={showArchived ? 'Hide archived groups' : 'Show archived groups'}
+        label={
+          showArchived ? t('grp.list.hideClosed') : t('grp.list.showClosed')
+        }
         variant="ghost"
-        size="sm"
         onPress={() => setShowArchived(v => !v)}
         style={styles.mt}
+        testID="groups-show-closed"
       />
       <CreateGroupSheet
         visible={creating}
@@ -200,9 +231,28 @@ function GroupRow({
   onPress: () => void;
 }) {
   const money = useMoney();
-  const sub = `${GROUP_TYPE_LABELS[g.type]} · ${g.member_count} member${
-    g.member_count === 1 ? '' : 's'
-  } · ${money(g.total_spend_paise, 'never')} spent`;
+  const w = useGroupWords();
+  const t = w.t;
+  const sub = t('grp.list.rowSub', {
+    type: w.typeLabel(g.type),
+    people: w.people(g.member_count),
+    amount: money(g.total_spend_paise, 'never'),
+  });
+  const toCheck =
+    g.pending_confirmation_count > 0
+      ? t(
+          g.pending_confirmation_count === 1
+            ? 'grp.list.toCheck.one'
+            : 'grp.list.toCheck.other',
+          { n: g.pending_confirmation_count },
+        )
+      : null;
+  const balance =
+    g.my_balance_paise > 0
+      ? t('grp.badge.getBackA11y', { amount: money(g.my_balance_paise) })
+      : g.my_balance_paise < 0
+      ? t('grp.badge.youPayA11y', { amount: money(-g.my_balance_paise) })
+      : t('grp.badge.even');
   return (
     <ListRow
       title={g.name}
@@ -211,12 +261,9 @@ function GroupRow({
       right={
         <View style={styles.badges}>
           <BalanceBadge paise={g.my_balance_paise} />
-          {g.pending_confirmation_count > 0 && (
+          {toCheck && (
             <View style={styles.badgeGap}>
-              <Badge
-                tone="warning"
-                label={`${g.pending_confirmation_count} to confirm`}
-              />
+              <Badge tone="warning" label={`⚠ ${toCheck}`} />
             </View>
           )}
         </View>
@@ -224,228 +271,10 @@ function GroupRow({
       chevron
       divider={divider}
       onPress={onPress}
-      accessibilityLabel={`${g.name}, ${sub}`}
+      accessibilityLabel={[g.name, sub, balance, toCheck]
+        .filter(Boolean)
+        .join('. ')}
     />
-  );
-}
-
-export function CreateGroupSheet({
-  visible,
-  onClose,
-  onCreated,
-}: {
-  visible: boolean;
-  onClose: () => void;
-  onCreated?: (id: string) => void;
-}) {
-  const mutate = useMutate();
-  const { colors } = useTheme();
-  const persons = usePersons();
-  const [name, setName] = useState('');
-  const [kind, setKind] = useState<GroupType>('trip');
-  const [budget, setBudget] = useState('');
-  const [members, setMembers] = useState<
-    { display_name: string; person_id: string | null }[]
-  >([]);
-  const [newName, setNewName] = useState('');
-  const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    if (visible) {
-      setName('');
-      setKind('trip');
-      setBudget('');
-      setMembers([]);
-      setNewName('');
-    }
-  }, [visible]);
-  const budgetPaise = budget.trim() ? parseRupeesToPaise(budget) : null;
-  const budgetErr =
-    budget.trim() && (budgetPaise === null || budgetPaise <= 0)
-      ? 'Enter an amount like 40000'
-      : null;
-  const togglePerson = (id: string, display_name: string) =>
-    setMembers(ms =>
-      ms.some(m => m.person_id === id)
-        ? ms.filter(m => m.person_id !== id)
-        : [...ms, { display_name, person_id: id }],
-    );
-  const addTyped = () => {
-    const n = newName.trim();
-    if (n && !members.some(m => m.display_name === n)) {
-      setMembers(ms => [...ms, { display_name: n, person_id: null }]);
-    }
-    setNewName('');
-  };
-  const suggestions = (persons.data ?? []).slice(0, 12);
-  return (
-    <Sheet visible={visible} onClose={onClose} title="New group" tall>
-      <TextField
-        label="Name"
-        value={name}
-        onChangeText={setName}
-        placeholder="e.g. Goa trip, Flat 402"
-        autoCapitalize="words"
-        maxLength={120}
-      />
-      <Text
-        style={[type.label, styles.fieldLabel, { color: colors.textMuted }]}
-      >
-        Type
-      </Text>
-      <View style={styles.chips}>
-        {GROUP_TYPES.map(t => (
-          <Chip
-            key={t}
-            label={GROUP_TYPE_LABELS[t]}
-            selected={kind === t}
-            onPress={() => setKind(t)}
-          />
-        ))}
-      </View>
-      {kind === 'family' && (
-        <>
-          <TextField
-            label="Monthly household budget (optional)"
-            value={budget}
-            onChangeText={setBudget}
-            keyboardType="decimal-pad"
-            prefix="₹"
-            placeholder="60000"
-            error={budgetErr}
-          />
-          <InfoNote text="Household members see only what each person chooses to share — amount, category and date. Notes stay private unless shared." />
-        </>
-      )}
-      <Text
-        style={[type.label, styles.fieldLabel, { color: colors.textMuted }]}
-      >
-        Members — you're added automatically
-      </Text>
-      {suggestions.length > 0 && (
-        <View style={styles.chips}>
-          {suggestions.map(p => (
-            <Chip
-              key={p.id}
-              label={p.display_name}
-              selected={members.some(m => m.person_id === p.id)}
-              onPress={() => togglePerson(p.id, p.display_name)}
-            />
-          ))}
-        </View>
-      )}
-      <TextField
-        value={newName}
-        onChangeText={setNewName}
-        placeholder="Add someone by name"
-        autoCapitalize="words"
-        onSubmitEditing={addTyped}
-        right={
-          <Button
-            label="Add"
-            size="sm"
-            variant="ghost"
-            onPress={addTyped}
-            disabled={!newName.trim()}
-          />
-        }
-      />
-      {members.filter(m => !m.person_id).length > 0 && (
-        <View style={styles.chips}>
-          {members
-            .filter(m => !m.person_id)
-            .map(m => (
-              <Chip
-                key={m.display_name}
-                label={`${m.display_name}  ✕`}
-                selected
-                accessibilityLabel={`Remove ${m.display_name}`}
-                onPress={() =>
-                  setMembers(ms =>
-                    ms.filter(x => x.display_name !== m.display_name),
-                  )
-                }
-              />
-            ))}
-        </View>
-      )}
-      <Button
-        label="Create group"
-        loading={busy}
-        disabled={!name.trim() || !!budgetErr}
-        style={styles.mt}
-        onPress={async () => {
-          setBusy(true);
-          const g = await mutate(
-            api =>
-              api.groups.create({
-                name: name.trim(),
-                type: kind,
-                monthly_budget_paise:
-                  kind === 'family' && budgetPaise ? budgetPaise : null,
-                members,
-              }),
-            { success: `${name.trim()} created` },
-          );
-          setBusy(false);
-          if (g) {
-            onClose();
-            onCreated?.(g.id);
-          }
-        }}
-      />
-    </Sheet>
-  );
-}
-
-/** Paste an invite link (when the deep link didn't open the app directly). */
-function PasteLinkSheet({
-  visible,
-  onClose,
-}: {
-  visible: boolean;
-  onClose: () => void;
-}) {
-  const [text, setText] = useState('');
-  const [token, setToken] = useState<string | null>(null);
-  useEffect(() => {
-    if (visible) {
-      setText('');
-    }
-  }, [visible]);
-  const parsed = parseJoinToken(text.trim()) ?? null;
-  return (
-    <>
-      <Sheet
-        visible={visible && !token}
-        onClose={onClose}
-        title="Join with a link"
-        subtitle="Paste the invite link someone shared with you."
-      >
-        <TextField
-          value={text}
-          onChangeText={setText}
-          placeholder="moneytrack://join/…"
-          autoCapitalize="none"
-          error={
-            text.trim() && !parsed
-              ? "That doesn't look like an invite link"
-              : null
-          }
-        />
-        <Button
-          label="Continue"
-          disabled={!parsed}
-          onPress={() => setToken(parsed)}
-        />
-      </Sheet>
-      <JoinGroupSheet
-        token={token}
-        onClose={() => {
-          setToken(null);
-          onClose();
-        }}
-      />
-    </>
   );
 }
 
@@ -453,22 +282,12 @@ const styles = StyleSheet.create({
   segment: { marginBottom: spacing.lg },
   flex: { flex: 1 },
   summary: { flexDirection: 'row' },
-  actions: {
-    flexDirection: 'row',
-    marginTop: spacing.md,
-    marginBottom: spacing.lg,
-  },
   gap: { width: spacing.md },
-  listCard: { paddingHorizontal: spacing.lg },
-  badges: { alignItems: 'flex-end' },
+  listCard: { paddingHorizontal: spacing.lg, marginTop: spacing.lg },
+  badges: { alignItems: 'flex-end', maxWidth: 170 },
   badgeGap: { marginTop: spacing.xs },
   archivedLabel: { marginTop: spacing.xl, marginBottom: spacing.sm },
   mt: { marginTop: spacing.md },
-  fieldLabel: { marginTop: spacing.md, marginBottom: spacing.sm },
-  chips: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
-    marginBottom: spacing.md,
-  },
+  mtL: { marginTop: spacing.lg },
+  mtS: { marginTop: spacing.sm },
 });
