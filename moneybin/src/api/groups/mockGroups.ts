@@ -116,7 +116,7 @@ interface State {
 }
 
 const states = new WeakMap<MockDb, State>();
-export const DEMO_JOIN_TOKEN = 'demo-weekend-trek.invite';
+export const DEMO_JOIN_TOKEN = 'demo-weekend-trek.invite2026';
 
 const err = (
   code:

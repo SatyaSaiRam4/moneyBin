@@ -353,3 +353,8 @@ describe('groups screens', () => {
     });
   }, 60000);
 });
+
+test('demo invite link passes the join-link check', () => {
+  expect(parseJoinToken(DEMO_JOIN_TOKEN)).toBe(DEMO_JOIN_TOKEN);
+  expect(parseJoinToken(`https://moneybin.onrender.com/j/${DEMO_JOIN_TOKEN}`)).toBe(DEMO_JOIN_TOKEN);
+});

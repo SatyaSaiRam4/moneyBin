@@ -138,7 +138,6 @@ export function PeopleScreen() {
       <Screen
         title={t('people.title')}
         subtitle={t('people.groupsSub')}
-        guide={guide}
       >
         <PeopleGroupsToggle value={section} onChange={setSection} />
         <GroupsSection />
