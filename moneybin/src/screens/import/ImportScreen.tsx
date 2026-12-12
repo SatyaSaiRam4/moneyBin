@@ -599,7 +599,8 @@ export function ImportScreen() {
             style={[
               type.body,
               styles.mb,
-              { color: colors.textMuted, textAlign: 'center' },
+              styles.center,
+              { color: colors.textMuted },
             ]}
           >
             {t('import.doneNote')}
