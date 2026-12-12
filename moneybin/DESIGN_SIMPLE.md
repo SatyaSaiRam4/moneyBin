@@ -238,6 +238,51 @@ Theme tokens: `MIN_TOUCH` (56), `BIG_TOUCH` (64), `type.lead`, `type.button` in
 | Vault / Attachments | Bill photos and voice notes | |
 | Privacy mode | Hide amounts | |
 | Demo mode | Sample data | |
+| Net outgoing | Difference (paid minus got) | Always followed by "This difference is NOT money owed" |
+| Settled (loan) | ✓ Paid back |  |
+| Written off | Forgiven / Forget this money |  |
+| Disputed | ⚠ Not agreed / They don’t agree |  |
+| Alias | UPI IDs and other names |  |
+| Merge people | Join them (same person) / Separate again |  |
+| Settlement link | "Paid back" page |  |
+| Due date | Pay-back date |  |
+| Budget | Spending limit |  |
+| Safe to spend | How much can I spend each day? / Daily spending money |  |
+| Recurring | Regular bills |  |
+| Sinking fund | A cost that comes every year | Explained once in the goal step |
+| EMI | Loan instalment (EMI) | Keep acronym with plain words |
+| Rollover | Unused money carries over |  |
+| Alert % | Warn me at n% |  |
+| Refund lost | It will not come back |  |
+| Net worth | What I own and owe |  |
+| Cash-flow forecast | Will my money last? |  |
+| Compare periods / variance | Compare with before / difference |  |
+| Money leaks | Small spends that add up |  |
+| Detected subscriptions | Repeating payments we found |  |
+| Upcoming dues | Bills coming up |  |
+| Emergency fund | Emergency money |  |
+| Assets / Liabilities | You own / You owe |  |
+| Savings rate | Part of your money you kept |  |
+| Salary cycle | From salary to salary |  |
+| Learned category rules | Types of spending we learned |  |
+| Calculated / Manual balance | Worked out / Typed |  |
+| Theme Noir / Ivory | Colour of the app: Dark / Light |  |
+| Security | Lock the app |  |
+| Consents / consent | What you allowed |  |
+| Notification capture | Reading payment messages |  |
+| Accounts | Bank accounts and cash |  |
+| Categories | Types of spending |  |
+| Opening balance | Money at the start |  |
+| Import bank CSV | Bring in a bank statement |  |
+| Review inbox | Check new payments |  |
+| Export my data (CSV) | Save my payments as a file (CSV) |  |
+| Quiet hours | Quiet time |  |
+| Explore demo | Try with sample data |  |
+| Verify & continue | Check code and continue |  |
+| Resend code / Resend in | Send the code again / Send again in |  |
+| Send reset code | Send me a code |  |
+| Waking up the server | Connecting… |  |
+| Reset app lock? | Forgot your PIN? |  |
 
 ---
 

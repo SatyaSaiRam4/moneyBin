@@ -25,8 +25,16 @@ import { usePrefs } from '../../state/PrefsContext';
 import { useSession } from '../../state/SessionContext';
 import { useData } from '../../state/DataContext';
 import { useQuery } from '../../state/useQuery';
-import { MIN_TOUCH, radii, spacing, type, useStyles, useTheme } from '../../theme';
+import {
+  MIN_TOUCH,
+  radii,
+  spacing,
+  type,
+  useStyles,
+  useTheme,
+} from '../../theme';
 import type { Palette } from '../../theme';
+import type { StringKey } from '../../i18n';
 import { greetingText, longToday, monthName, relTime } from '../../i18n/format';
 import { istDayKey, istMonthKey } from '../../utils/date';
 import {
@@ -35,7 +43,6 @@ import {
   useMoneyText,
 } from '../insights/widgets';
 import { useCaptureStatus } from '../shared/hooks';
-import { GRADE_LABEL } from '../accuracy/HealthScreen';
 import { usePendingSyncCount } from '../../services/useOfflineSync';
 import { HomeCartCard } from '../cart/HomeCartCard';
 
@@ -397,7 +404,7 @@ function HomeBody({ d, month }: { d: Dashboard; month: string }) {
               health.data
                 ? t('home.healthScore', {
                     score: health.data.score,
-                    grade: GRADE_LABEL[health.data.grade],
+                    grade: t(`health.grade.${health.data.grade}` as StringKey),
                   })
                 : t('home.health')
             }

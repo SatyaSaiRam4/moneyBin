@@ -48,7 +48,7 @@ export function AccountScreen() {
 
   if (session?.mode !== 'real' || !user) {
     return (
-      <Screen back title={t('account.title')} subtitle={t('acct.sub')}>
+      <Screen back title={t('account.title')} subtitle={t('signin.sub')}>
         <Card variant="gold">
           <Text style={[type.heading, { color: colors.text }]}>
             {t('account.demoTitle')}
@@ -136,13 +136,13 @@ export function AccountScreen() {
     <Screen
       back
       title={t('account.title')}
-      subtitle={t('acct.sub')}
+      subtitle={t('signin.sub')}
       guide={{
         key: 'account',
         steps: [
-          { glyph: '✏️', text: t('acct.guide.1') },
-          { glyph: '🔑', text: t('acct.guide.2') },
-          { glyph: '🚪', text: t('acct.guide.3') },
+          { glyph: '✏️', text: t('signin.guide.1') },
+          { glyph: '🔑', text: t('signin.guide.2') },
+          { glyph: '🚪', text: t('signin.guide.3') },
         ],
       }}
     >
@@ -233,7 +233,7 @@ export function AccountScreen() {
               hint={t('account.minChars', { n: PASSWORD_MIN })}
               error={
                 pwSubmitted && next.length < PASSWORD_MIN
-                  ? t('acct.pwShort', { n: PASSWORD_MIN })
+                  ? t('signin.pwShort', { n: PASSWORD_MIN })
                   : null
               }
               testID="account-new-password"

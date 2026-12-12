@@ -302,6 +302,24 @@ Latest run (12 Dec 2026, after Smart Cart): Backend 230 ✅ · App (Jest) 220 �
 
 ---
 
+## 8b. Simple UI redesign (pass 1 + 2)
+
+Goal: every screen understandable for non-technical and elderly users, **without removing any feature**.
+
+| Item | Status | Notes |
+|---|---|---|
+| Design rules, building blocks, glossary | ✅ | `moneybin/DESIGN_SIMPLE.md` (big buttons, plain words, steps not forms, confirm before delete, "More options" for rare things) |
+| Pass 1: Home, Add payment, Payments list + detail, Smart Cart, onboarding | ✅ | |
+| Pass 2: People, Plan, Insights, Settings, Sign-in + app lock, Groups, Ask (AI), Import, Review + accuracy, Bill photos / voice notes, shared pickers, price history | ✅ | Plain subtitle + 3-step "How does this work?" guide on every screen; one big main action; multi-field forms are now steps ending in a check + "Saved" panel; plain confirms |
+| Feature inventory | ✅ | `moneybin/FEATURE_INVENTORY.md`: every feature listed before and ticked after. **Nothing removed**; rare items moved behind "More options" (≤ 2 taps) |
+| Telugu / Hindi | ✅ 🟡 | All new text in en/te/hi (parity test green); needs a native-speaker review |
+| Tests | ✅ | 271 app tests (30 suites), tsc clean, eslint 0 errors, 41 Android unit tests, release APK builds |
+| Real-phone check of the new screens | ⬜ | |
+| Large font (font scale 1.3+) and TalkBack check | ⬜ | |
+| Native-speaker review of Telugu and Hindi text | ⬜ | Colloquial wording, sentences split around names/emails |
+
+---
+
 ## 9. Known issues / limitations
 
 1. Google consent screen uses the shared project branding (Memo/MyApp project) — consider a separate MoneyTrack project before public launch.
@@ -362,3 +380,4 @@ Latest run (12 Dec 2026, after Smart Cart): Backend 230 ✅ · App (Jest) 220 �
 | 12 Dec 2026 | Big batch: insights & planning, accuracy & privacy, groups/family, AI assistant (Gemini), app lock, pickers, local notifications, te/hi, branding, release key, CI. 142 backend + 95 app + 28 Android tests |
 | 12 Dec 2026 | Receipts with on-device OCR (A16), voice notes + dictation (C06), encrypted vault (F14); migration 736136cd0b18 tested on prod copy; APK kept at 58 MB (Play-services OCR). 157 backend + 121 app tests |
 | 12 Dec 2026 | Smart Cart — scan, track & save: barcode/QR scanner (CameraX + ML Kit), MRP OCR, Open Food Facts proxy, budgets, offline carts with idempotent sync, payment linking + duplicate-expense guard, bill reconciliation, price history; migration 35c291ee41ce; APK 59.07 MB (+1.12 MB). 230 backend + 220 app + 41 Android tests (real-device testing pending) |
+| 12 Dec 2026 | Simple UI redesign pass 1 + 2: every screen in plain words (en/te/hi) with guides, big main buttons, step-by-step forms and plain confirms; nothing removed (see FEATURE_INVENTORY.md). 271 app + 41 Android tests. Pending: real-phone, large-font/TalkBack and native-speaker checks |

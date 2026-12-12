@@ -19,14 +19,6 @@ import { useT } from '../../state/PrefsContext';
 import { useQuery } from '../../state/useQuery';
 import { spacing, type, useTheme } from '../../theme';
 
-/** English grade words (Home uses these in its own sentence). */
-export const GRADE_LABEL: Record<TransactionHealth['grade'], string> = {
-  excellent: 'Excellent',
-  good: 'Good',
-  fair: 'Fair',
-  needs_attention: 'Needs attention',
-};
-
 /** A18 — "Is everything written down?": score, plain reasons and links to fix each issue. */
 export function HealthScreen() {
   const t = useT();
