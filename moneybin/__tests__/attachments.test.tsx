@@ -419,11 +419,11 @@ describe('screens (demo mode)', () => {
     });
     await flush();
     const text = allText(tree!);
-    expect(text).toContain('Receipts & voice notes');
-    expect(text).toContain('We read this receipt');
+    expect(text).toContain('Bill photos and voice notes');
+    expect(text).toContain('We read this bill');
     expect(text).toContain('PARADISE BIRYANI');
-    expect(text).toContain('Use merchant & date');
-    expect(text).toContain('Split by items');
+    expect(text).toContain('Use the shop name and date');
+    expect(text).toContain('Split into parts by item');
     expect(
       tree!.root.findAll(
         n =>
@@ -438,8 +438,8 @@ describe('screens (demo mode)', () => {
     await flush();
     const vault = allText(tree!);
     expect(vault).toContain('Storage used');
-    expect(vault).toContain('2 receipts · 1 voice notes');
-    expect(vault).toContain('Auto-delete');
+    expect(vault).toContain('2 bill photos · 1 voice notes');
+    expect(vault).toContain('Auto-delete after');
     expect(vault).not.toContain("Couldn't load this");
     await ReactTestRenderer.act(async () => {
       tree!.unmount();

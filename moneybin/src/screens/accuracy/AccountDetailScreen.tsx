@@ -3,17 +3,19 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { BalanceHistory, BalancePoint } from '../../api/accuracyTypes';
 import {
   AmountText,
-  Button,
+  BigActionButton,
   Card,
-  EmptyState,
   InfoNote,
+  MoreOptions,
+  PlainEmptyState,
   QueryView,
   Screen,
   SectionHeader,
   SegmentedControl,
 } from '../../components';
+import type { StringKey } from '../../i18n';
 import type { ScreenProps } from '../../navigation/routes';
-import { usePrefs } from '../../state/PrefsContext';
+import { usePrefs, useT } from '../../state/PrefsContext';
 import { useQuery } from '../../state/useQuery';
 import { MIN_TOUCH, spacing, type, useTheme } from '../../theme';
 import { addDaysToKey, formatDayKey, istDayKey } from '../../utils/date';
@@ -21,20 +23,11 @@ import { formatPaise, MASK } from '../../utils/money';
 import { AccountSheet } from '../settings/SettingsSubScreens';
 
 type Range = '30' | '90' | '365';
-const RANGES: { value: Range; label: string }[] = [
-  { value: '30', label: '30 days' },
-  { value: '90', label: '90 days' },
-  { value: '365', label: '1 year' },
-];
-const TYPE_LABEL: Record<string, string> = {
-  bank: 'Bank account',
-  wallet: 'Wallet',
-  cash: 'Cash',
-  credit_card: 'Credit card',
-};
+const RANGE_VALUES: Range[] = ['30', '90', '365'];
 
 /** A15 — account balance over time (opening balance + confirmed flows). */
 export function AccountDetailScreen({ params }: ScreenProps<'AccountDetail'>) {
+  const t = useT();
   const [range, setRange] = useState<Range>('90');
   const [editing, setEditing] = useState(false);
   const accounts = useQuery(api => api.listAccounts(), []);
@@ -52,30 +45,47 @@ export function AccountDetailScreen({ params }: ScreenProps<'AccountDetail'>) {
   return (
     <Screen
       back
-      title={account?.label ?? 'Account'}
-      eyebrow={account ? TYPE_LABEL[account.type] : 'Balance'}
+      title={account?.label ?? t('acct.title')}
+      eyebrow={
+        account
+          ? t(`acct.type.${account.type}` as StringKey)
+          : undefined
+      }
+      subtitle={t('acct.sub')}
+      guide={{
+        key: 'account',
+        autoOpen: false,
+        steps: [
+          { glyph: '📅', text: t('acct.guide.1') },
+          { glyph: '📊', text: t('acct.guide.2') },
+          { glyph: '✏️', text: t('acct.guide.3') },
+        ],
+      }}
       refreshing={history.refreshing}
       onRefresh={history.refetch}
-      right={
-        account ? (
-          <Button
-            label="Edit"
-            size="sm"
-            variant="ghost"
-            onPress={() => setEditing(true)}
-            accessibilityHint="Edit this account's name and opening balance"
-          />
-        ) : undefined
-      }
     >
       <SegmentedControl
-        options={RANGES}
+        options={RANGE_VALUES.map(v => ({
+          value: v,
+          label: t(`acct.range.${v}` as StringKey),
+        }))}
         value={range}
         onChange={setRange}
-        accessibilityLabel="Balance period"
+        accessibilityLabel={t('acct.rangeA11y')}
       />
       <View style={styles.mtL} />
       <QueryView query={history}>{h => <Body h={h} />}</QueryView>
+      {account ? (
+        <BigActionButton
+          glyph="✏️"
+          variant="secondary"
+          label={t('acct.edit')}
+          accessibilityHint={t('acct.editHint')}
+          onPress={() => setEditing(true)}
+          style={styles.mtL}
+          testID="account-edit"
+        />
+      ) : null}
       {account ? (
         <AccountSheet
           item={editing ? account : null}
@@ -88,6 +98,10 @@ export function AccountDetailScreen({ params }: ScreenProps<'AccountDetail'>) {
 
 function Body({ h }: { h: BalanceHistory }) {
   const { colors } = useTheme();
+  const t = useT();
+  const { prefs } = usePrefs();
+  const fmt = (p: number) =>
+    prefs.privacyMode ? MASK : formatPaise(p, { decimals: 'never' });
   const flowDays = h.points.filter(p => p.in_paise || p.out_paise);
   const change = h.current_balance_paise - h.start_balance_paise;
   const totalIn = h.points.reduce((s, p) => s + p.in_paise, 0);
@@ -95,48 +109,51 @@ function Body({ h }: { h: BalanceHistory }) {
   return (
     <>
       <Card variant="gold">
-        <Text style={[type.label, { color: colors.gold }]}>
-          {h.type === 'credit_card' ? 'AMOUNT OWED' : 'BALANCE'}
+        <Text style={[type.caption, { color: colors.gold }]}>
+          {h.type === 'credit_card' ? t('acct.owed') : t('acct.balance')}
         </Text>
         <AmountText paise={h.current_balance_paise} size="hero" arrow={false} />
-        <Text style={[type.small, { color: colors.textMuted }]}>
-          as of {formatDayKey(h.to, true)}
+        <Text style={[type.body, { color: colors.textMuted }]}>
+          {t('acct.asOf', { date: formatDayKey(h.to, true) })}
         </Text>
         <View style={styles.row}>
-          <Stat label="Change">
+          <Stat label={t('acct.change')}>
             <AmountText
               paise={Math.abs(change)}
               direction={change >= 0 ? 'in' : 'out'}
               size="sm"
             />
           </Stat>
-          <Stat label="Money in">
+          <Stat label={t('acct.moneyIn')}>
             <AmountText paise={totalIn} direction="in" size="sm" />
           </Stat>
-          <Stat label="Money out">
+          <Stat label={t('acct.moneyOut')}>
             <AmountText paise={totalOut} direction="out" size="sm" />
           </Stat>
         </View>
       </Card>
 
-      <SectionHeader title="Balance over time" />
+      <SectionHeader title={t('acct.overTime')} />
       <Card>
         {flowDays.length ? (
-          <BalanceChart points={h.points} />
+          <>
+            <BalanceChart points={h.points} />
+            <Text style={[type.caption, styles.mtS, { color: colors.textMuted }]}>
+              {t('acct.chartTap')}
+            </Text>
+          </>
         ) : (
-          <EmptyState
-            compact
-            icon="list"
-            title="No payments on this account"
-            body="Link payments to this account (when adding or editing them) to see the balance move."
+          <PlainEmptyState
+            glyph="🏦"
+            title={t('acct.none')}
+            body={t('acct.noneBody')}
           />
         )}
       </Card>
       <InfoNote text={h.note} />
 
       {flowDays.length ? (
-        <>
-          <SectionHeader title="Busiest days" />
+        <MoreOptions label={t('acct.busiest')} testID="account-busiest">
           <Card>
             {[...flowDays]
               .sort(
@@ -148,7 +165,11 @@ function Body({ h }: { h: BalanceHistory }) {
                   key={p.date}
                   style={styles.dayRow}
                   accessible
-                  accessibilityLabel={`${formatDayKey(p.date, true)}`}
+                  accessibilityLabel={t('acct.dayA11y', {
+                    date: formatDayKey(p.date, true),
+                    in: fmt(p.in_paise),
+                    out: fmt(p.out_paise),
+                  })}
                 >
                   <Text
                     style={[type.body, styles.flex, { color: colors.text }]}
@@ -170,7 +191,7 @@ function Body({ h }: { h: BalanceHistory }) {
                 </View>
               ))}
           </Card>
-        </>
+        </MoreOptions>
       ) : null}
     </>
   );
@@ -202,6 +223,7 @@ export function BalanceChart({
 }) {
   const { colors } = useTheme();
   const { prefs } = usePrefs();
+  const t = useT();
   const [selected, setSelected] = useState<number | null>(null);
   const bars = useMemo(() => {
     // at most ~60 bars: sample evenly but always keep the last day
@@ -223,13 +245,14 @@ export function BalanceChart({
   return (
     <View
       accessible
-      accessibilityLabel={`Balance chart from ${formatDayKey(
-        first.date,
-      )} to ${formatDayKey(last.date)}. Starts at ${fmt(
-        first.balance_paise,
-      )}, ends at ${fmt(last.balance_paise)}.`}
+      accessibilityLabel={t('acct.chartA11y', {
+        from: formatDayKey(first.date),
+        to: formatDayKey(last.date),
+        start: fmt(first.balance_paise),
+        end: fmt(last.balance_paise),
+      })}
     >
-      <Text style={[type.small, { color: colors.textMuted }]}>
+      <Text style={[type.body, { color: colors.textMuted }]}>
         {formatDayKey(shown.date, true)} ·{' '}
         <Text style={{ color: colors.text }}>{fmt(shown.balance_paise)}</Text>
       </Text>
@@ -280,6 +303,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   right: { alignItems: 'flex-end' },
   mtL: { marginTop: spacing.lg },
+  mtS: { marginTop: spacing.sm },
   chart: {
     flexDirection: 'row',
     alignItems: 'flex-end',

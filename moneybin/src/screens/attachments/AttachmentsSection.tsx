@@ -2,7 +2,12 @@ import React, { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { Attachment, ParsedReceipt } from '../../api/attachmentTypes';
 import type { Transaction } from '../../api/types';
-import { Button, InfoNote, SectionHeader } from '../../components';
+import {
+  BigActionButton,
+  Button,
+  InfoNote,
+  SectionHeader,
+} from '../../components';
 import type { CapturedImage } from '../../native/mediaCapture';
 import { isLocalId } from '../../services/offlineQueue';
 import {
@@ -148,7 +153,7 @@ export function AttachmentsSection({ t: tx }: { t: Transaction }) {
         />
       ))}
       {empty ? (
-        <Text style={[type.small, styles.mb, { color: colors.textMuted }]}>
+        <Text style={[type.body, styles.mb, { color: colors.textMuted }]}>
           {t('media.emptyTx')}
         </Text>
       ) : null}
@@ -179,25 +184,40 @@ export function AttachmentsSection({ t: tx }: { t: Transaction }) {
         </ScrollView>
       ) : null}
       {voices.map(a => (
-        <VoiceChip
-          key={a.id}
-          attachmentId={a.id}
-          durationMs={a.duration_ms ?? 0}
-          transcript={a.transcript}
-          onLongPress={() => setToDelete(a)}
-        />
+        <View key={a.id}>
+          <VoiceChip
+            attachmentId={a.id}
+            durationMs={a.duration_ms ?? 0}
+            transcript={a.transcript}
+            onLongPress={() => setToDelete(a)}
+          />
+          <Button
+            label={`🗑 ${t('media.delete')}`}
+            variant="ghost"
+            onPress={() => setToDelete(a)}
+            accessibilityHint={t('media.voice.deleteA11y')}
+            style={styles.voiceDelete}
+          />
+        </View>
       ))}
       {pending
         .filter(p => p.kind === 'voice')
         .map(p => (
-          <VoiceChip
-            key={p.id}
-            localUri={p.uri}
-            durationMs={p.duration_ms ?? 0}
-            transcript={p.transcript}
-            pending
-            onLongPress={() => pendingAttachments.remove(p.id)}
-          />
+          <View key={p.id}>
+            <VoiceChip
+              localUri={p.uri}
+              durationMs={p.duration_ms ?? 0}
+              transcript={p.transcript}
+              pending
+              onLongPress={() => pendingAttachments.remove(p.id)}
+            />
+            <Button
+              label={`✕ ${t('media.remove')}`}
+              variant="ghost"
+              onPress={() => pendingAttachments.remove(p.id)}
+              style={styles.voiceDelete}
+            />
+          </View>
         ))}
       {busy ? (
         <InfoNote
@@ -205,28 +225,24 @@ export function AttachmentsSection({ t: tx }: { t: Transaction }) {
           text={busy === 'reading' ? t('media.ocr.reading') : t('media.uploading')}
         />
       ) : null}
-      <View style={styles.row}>
-        <Button
-          label={t('media.receipt.add')}
-          variant="outline"
-          size="sm"
-          icon="plus"
-          disabled={!!busy}
-          onPress={() => setSheet('add')}
-          style={styles.flex}
-          testID="add-receipt"
-        />
-        <View style={styles.gap} />
-        <Button
-          label={t('media.voice.add')}
-          variant="outline"
-          size="sm"
-          disabled={!!busy}
-          onPress={() => setSheet('voice')}
-          style={styles.flex}
-          testID="add-voice-note"
-        />
-      </View>
+      <BigActionButton
+        glyph="📷"
+        variant="secondary"
+        label={t('media.receipt.add')}
+        disabled={!!busy}
+        onPress={() => setSheet('add')}
+        style={styles.mb}
+        testID="add-receipt"
+      />
+      <BigActionButton
+        glyph="🎙️"
+        variant="secondary"
+        label={t('media.voice.add')}
+        disabled={!!busy}
+        onPress={() => setSheet('voice')}
+        style={styles.row}
+        testID="add-voice-note"
+      />
 
       <AddReceiptSheet
         visible={sheet === 'add'}
@@ -274,7 +290,6 @@ export function AttachmentsSection({ t: tx }: { t: Transaction }) {
 
 const styles = StyleSheet.create({
   mb: { marginBottom: spacing.sm },
-  row: { flexDirection: 'row', marginBottom: spacing.md },
-  flex: { flex: 1 },
-  gap: { width: spacing.sm },
+  row: { marginBottom: spacing.md },
+  voiceDelete: { alignSelf: 'flex-start', marginBottom: spacing.sm },
 });

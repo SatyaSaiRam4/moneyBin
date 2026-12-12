@@ -5,6 +5,7 @@ import type { Category, Transaction } from '../../api/types';
 import {
   AmountText,
   Badge,
+  BigActionButton,
   Button,
   Card,
   Icon,
@@ -14,7 +15,7 @@ import {
 } from '../../components';
 import { usePrefs } from '../../state/PrefsContext';
 import { useMutate } from '../../state/useQuery';
-import { spacing, type, useTheme } from '../../theme';
+import { MIN_TOUCH, spacing, type, useTheme } from '../../theme';
 import { formatDayKey } from '../../utils/date';
 import {
   formatPaise,
@@ -107,7 +108,7 @@ export function ReceiptReadCard({
     <Card variant="gold" style={styles.card}>
       <View style={styles.head}>
         <Icon name="check" size={16} color={colors.gold} />
-        <Text style={[type.label, styles.headText, { color: colors.goldLight }]}>
+        <Text style={[type.bodyStrong, styles.headText, { color: colors.goldLight }]}>
           {t('media.ocr.title')}
         </Text>
         <Pressable
@@ -115,11 +116,15 @@ export function ReceiptReadCard({
           hitSlop={10}
           accessibilityRole="button"
           accessibilityLabel={t('media.ocr.ignore')}
+          style={styles.close}
         >
           <Icon name="close" size={16} color={colors.textMuted} />
+          <Text style={[type.caption, styles.closeText, { color: colors.textMuted }]}>
+            {t('media.ocr.ignore')}
+          </Text>
         </Pressable>
       </View>
-      <Text style={[type.caption, { color: colors.textFaint }]}>
+      <Text style={[type.caption, { color: colors.textMuted }]}>
         {t('media.ocr.onPhone')}
       </Text>
 
@@ -127,18 +132,18 @@ export function ReceiptReadCard({
         {r.total_paise !== null ? (
           <AmountText paise={r.total_paise} size="sm" />
         ) : (
-          <Text style={[type.small, { color: colors.textMuted }]}>
+          <Text style={[type.body, { color: colors.textMuted }]}>
             {t('media.ocr.notFound')}
           </Text>
         )}
       </Field>
       <Field label={t('media.ocr.date')} confidence={r.confidence.date}>
-        <Text style={[type.small, { color: colors.text }]}>
+        <Text style={[type.body, { color: colors.text }]}>
           {r.date ? formatDayKey(r.date, true) : t('media.ocr.notFound')}
         </Text>
       </Field>
       <Field label={t('media.ocr.merchant')} confidence={r.confidence.merchant}>
-        <Text style={[type.small, { color: colors.text }]} numberOfLines={1}>
+        <Text style={[type.body, { color: colors.text }]} numberOfLines={2}>
           {r.merchant ?? t('media.ocr.notFound')}
         </Text>
       </Field>
@@ -147,7 +152,7 @@ export function ReceiptReadCard({
           label={t('media.ocr.items', { n: r.items.length })}
           confidence={r.confidence.items}
         >
-          <Text style={[type.small, { color: colors.text }]} numberOfLines={2}>
+          <Text style={[type.body, { color: colors.text }]} numberOfLines={3}>
             {r.items
               .slice(0, 4)
               .map(i => i.name)
@@ -157,7 +162,7 @@ export function ReceiptReadCard({
         </Field>
       ) : null}
       {r.gstin ? (
-        <Text style={[type.caption, { color: colors.textFaint }]}>
+        <Text style={[type.caption, { color: colors.textMuted }]}>
           GSTIN {r.gstin}
         </Text>
       ) : null}
@@ -174,24 +179,25 @@ export function ReceiptReadCard({
 
       <View style={styles.actions}>
         {canUse ? (
-          <Button
+          <BigActionButton
+            glyph="✓"
             label={t('media.ocr.useMerchantDate')}
-            size="sm"
             onPress={() => setConfirm(true)}
+            testID="receipt-use"
           />
         ) : null}
         {r.items.length ? (
-          <Button
+          <BigActionButton
+            glyph="✂️"
+            variant="secondary"
             label={t('media.ocr.splitItems')}
-            size="sm"
-            variant="outline"
             onPress={() => setSplit(true)}
             style={styles.mt}
+            testID="receipt-split"
           />
         ) : null}
         <Button
-          label={t('media.ocr.ignore')}
-          size="sm"
+          label={`✕ ${t('media.ocr.ignore')}`}
           variant="ghost"
           onPress={onDismiss}
           style={styles.mt}
@@ -294,9 +300,11 @@ export function ReceiptSplitSheet({
               ? t('media.split.left', { amount: money(diff) })
               : t('media.split.over', { amount: money(-diff) })}
           </Text>
-          <Button
+          <BigActionButton
+            glyph="✓"
             label={t('media.split.save')}
             disabled={!valid}
+            testID="receipt-split-save"
             loading={busy}
             onPress={async () => {
               setBusy(true);
@@ -326,18 +334,19 @@ export function ReceiptSplitSheet({
         <View key={i} style={styles.splitRow}>
           <View style={styles.flex}>
             <TextField
+              label={t('media.split.itemName')}
               value={r.name}
               onChangeText={v => update(i, { name: v })}
               placeholder={t('media.split.itemName')}
             />
             <Button
-              label={catName(r.category_id)}
+              label={`🏷 ${catName(r.category_id)}`}
               variant="ghost"
-              size="sm"
               onPress={() => setPicking(i)}
             />
           </View>
           <TextField
+            label={t('media.split.amountLabel')}
             value={r.amount}
             onChangeText={v => update(i, { amount: v })}
             keyboardType="decimal-pad"
@@ -352,15 +361,17 @@ export function ReceiptSplitSheet({
             hitSlop={8}
             style={styles.remove}
           >
-            <Icon name="close" size={14} color={colors.textMuted} />
+            <Icon name="close" size={16} color={colors.textMuted} />
+            <Text style={[type.caption, { color: colors.textMuted }]}>
+              {t('media.split.remove')}
+            </Text>
           </Pressable>
         </View>
       ))}
       {diff > 0 ? (
         <Button
-          label={t('media.split.addDifference', { amount: money(diff) })}
+          label={`＋ ${t('media.split.addDifference', { amount: money(diff) })}`}
           variant="outline"
-          size="sm"
           onPress={() =>
             setRows(rs => [
               ...rs,
@@ -405,7 +416,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: spacing.sm,
   },
-  fieldLabel: { width: 88 },
+  fieldLabel: { width: 96 },
   fieldValue: { flex: 1, marginRight: spacing.sm },
   actions: { marginTop: spacing.md },
   mt: { marginTop: spacing.sm },
@@ -414,9 +425,16 @@ const styles = StyleSheet.create({
   splitRow: { flexDirection: 'row', alignItems: 'flex-start' },
   amt: { width: 120, marginLeft: spacing.sm },
   remove: {
-    width: 32,
-    height: 44,
+    minWidth: MIN_TOUCH,
+    minHeight: MIN_TOUCH,
+    marginTop: spacing.xl,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  close: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 44,
+  },
+  closeText: { marginLeft: spacing.xs },
 });

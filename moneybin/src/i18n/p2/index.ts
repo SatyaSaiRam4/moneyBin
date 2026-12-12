@@ -8,6 +8,8 @@ import * as groups from './groups';
 import * as ai from './ai';
 import * as review from './review';
 import * as attachments from './attachments';
+import * as importArea from './import';
+import * as shared from './shared';
 
 export const p2en = {
   ...people.en,
@@ -19,6 +21,8 @@ export const p2en = {
   ...ai.en,
   ...review.en,
   ...attachments.en,
+  ...importArea.en,
+  ...shared.en,
 };
 export const p2te = {
   ...people.te,
@@ -30,6 +34,8 @@ export const p2te = {
   ...ai.te,
   ...review.te,
   ...attachments.te,
+  ...importArea.te,
+  ...shared.te,
 };
 export const p2hi = {
   ...people.hi,
@@ -41,4 +47,6 @@ export const p2hi = {
   ...ai.hi,
   ...review.hi,
   ...attachments.hi,
+  ...importArea.hi,
+  ...shared.hi,
 };

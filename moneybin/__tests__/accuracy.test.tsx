@@ -378,12 +378,12 @@ describe('accuracy screens render in demo mode', () => {
     await settle(apiRef!.confirmImport(job.id, []));
 
     const visits: [TabKey, RouteName, unknown, string][] = [
-      ['home', 'Health', undefined, 'HEALTH SCORE'],
-      ['settings', 'AccountDetail', { id: accountId }, 'Balance over time'],
-      ['settings', 'DataPrivacy', undefined, 'Export everything'],
-      ['home', 'Review', { tab: 'transfers' }, 'Possible self-transfer'],
-      ['home', 'Review', { tab: 'statements' }, 'Statement gaps'],
-      ['home', 'StatementRecon', { importId }, 'Missing in app'],
+      ['home', 'Health', undefined, '/100 complete'],
+      ['settings', 'AccountDetail', { id: accountId }, 'Money in the account, day by day'],
+      ['settings', 'DataPrivacy', undefined, 'Save a copy of all my data'],
+      ['home', 'Review', { tab: 'transfers' }, 'Between my accounts?'],
+      ['home', 'Review', { tab: 'statements' }, 'Bank statement check'],
+      ['home', 'StatementRecon', { importId }, 'On the statement, not in the app'],
       ['people', 'PersonDetail', { id: personId }, 'Money lent or borrowed'],
     ];
     for (const [tab, name, params, expected] of visits) {

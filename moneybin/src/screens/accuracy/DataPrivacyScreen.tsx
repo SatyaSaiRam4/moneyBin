@@ -4,9 +4,10 @@ import { ApiError } from '../../api/client';
 import type { ExportLink } from '../../api/accuracyTypes';
 import {
   Badge,
-  Button,
+  BigActionButton,
   Card,
   InfoNote,
+  MoreOptions,
   QueryView,
   Screen,
   SectionHeader,
@@ -14,6 +15,7 @@ import {
   TextField,
 } from '../../components';
 import { useData } from '../../state/DataContext';
+import { useT } from '../../state/PrefsContext';
 import { useSession } from '../../state/SessionContext';
 import { useToast } from '../../state/ToastContext';
 import { errorMessage, useQuery } from '../../state/useQuery';
@@ -24,6 +26,7 @@ import { ConfirmSheet } from '../shared/Pickers';
 /** F06 / F07 / deletion — export everything, restore into an empty account, delete the account. */
 export function DataPrivacyScreen() {
   const { api, signOut } = useSession();
+  const t = useT();
   const { colors } = useTheme();
   const { show } = useToast();
   const { invalidate } = useData();
@@ -72,11 +75,11 @@ export function DataPrivacyScreen() {
       setRestoreOpen(false);
       setRestoreText('');
       invalidate();
-      show({ message: `Restored ${n} records` });
+      show({ message: t('data.restored', { n }) });
     } catch (e) {
       setRestoreError(
         e instanceof ApiError && e.status === 409
-          ? 'Restore only works into an empty account. Use a fresh account, or delete this one first.'
+          ? t('data.restoreEmptyOnly')
           : errorMessage(e),
       );
     } finally {
@@ -103,24 +106,33 @@ export function DataPrivacyScreen() {
   return (
     <Screen
       back
-      title="Your data"
-      eyebrow="Export · restore · delete"
+      title={t('data.title')}
+      subtitle={t('data.sub')}
+      guide={{
+        key: 'data',
+        autoOpen: false,
+        steps: [
+          { glyph: '📥', text: t('data.guide.1') },
+          { glyph: '📤', text: t('data.guide.2') },
+          { glyph: '🗑', text: t('data.guide.3') },
+        ],
+      }}
       refreshing={deletion.refreshing}
       onRefresh={deletion.refetch}
     >
-      <SectionHeader title="Export everything" />
+      <SectionHeader title={t('data.exportTitle')} />
       <Card>
         <Text style={[type.body, { color: colors.text }]}>
-          A complete copy of your MoneyTrack data as a JSON file: accounts,
-          people, payments, loans, budgets, goals and history.
+          {t('data.exportBody')}
         </Text>
-        <Button
-          label="Download export"
-          variant="outline"
+        <BigActionButton
+          glyph="📥"
+          label={t('data.export')}
+          hint={t('data.exportHint')}
           onPress={exportAll}
           loading={exporting}
           style={styles.mtL}
-          accessibilityHint="Opens a private download link valid for 10 minutes"
+          testID="data-export"
         />
         {link ? (
           <View style={styles.mtSm}>
@@ -128,89 +140,99 @@ export function DataPrivacyScreen() {
               tone={demo ? 'warning' : 'gold'}
               text={
                 demo
-                  ? 'Demo mode has nothing to download. Sign in to export your own data.'
-                  : `Link opened in your browser — valid until ${formatDateTime(
-                      link.expires_at,
-                    )}. Keep the file somewhere private.`
+                  ? t('data.exportDemo')
+                  : t('data.exportOpened', {
+                      time: formatDateTime(link.expires_at),
+                    })
               }
             />
           </View>
         ) : null}
       </Card>
 
-      <SectionHeader title="Restore" />
+      <SectionHeader title={t('data.restoreTitle')} />
       <Card>
         <Text style={[type.body, { color: colors.text }]}>
-          Move to a new account by restoring an export. Works only into an empty
-          account; everything gets fresh IDs.
+          {t('data.restoreBody')}
         </Text>
-        <Button
-          label="Restore from export"
-          variant="ghost"
+        <BigActionButton
+          glyph="📤"
+          variant="secondary"
+          label={t('data.restore')}
           onPress={() => setRestoreOpen(true)}
-          style={styles.mtSm}
+          style={styles.mtL}
+          testID="data-restore"
         />
       </Card>
 
-      <SectionHeader title="Delete account" />
+      <SectionHeader title={t('data.deleteTitle')} />
       <QueryView query={deletion}>
         {d =>
           d.status === 'scheduled' && d.scheduled_for ? (
             <Card variant="gold">
-              <Badge label="Deletion scheduled" tone="warning" />
+              <Badge label={t('data.scheduledBadge')} tone="warning" />
               <Text style={[type.heading, styles.mtSm, { color: colors.text }]}>
-                Everything will be deleted on {formatDateTime(d.scheduled_for)}
+                {t('data.scheduledOn', {
+                  date: formatDateTime(d.scheduled_for),
+                })}
               </Text>
-              <Text style={[type.small, { color: colors.textMuted }]}>
-                Changed your mind? Cancel any time before then and nothing is
-                lost.
+              <Text style={[type.body, { color: colors.textMuted }]}>
+                {t('data.changeMind')}
               </Text>
-              <Button
-                label="Cancel deletion"
+              <BigActionButton
+                glyph="↩"
+                label={t('data.cancel')}
                 onPress={() =>
-                  run(() => api!.cancelDeletion(), 'Deletion cancelled')
+                  run(() => api!.cancelDeletion(), t('data.cancelled'))
                 }
                 loading={busy}
                 style={styles.mtL}
+                testID="data-cancel-delete"
               />
-              <Button
-                label="Delete now instead"
-                variant="ghost"
-                onPress={() => {
-                  setTyped('');
-                  setSheet('now');
-                }}
-                style={styles.mtSm}
-              />
+              <MoreOptions testID="data-delete-more">
+                <BigActionButton
+                  glyph="🗑"
+                  variant="danger"
+                  label={t('data.now')}
+                  onPress={() => {
+                    setTyped('');
+                    setSheet('now');
+                  }}
+                  testID="data-delete-now-open"
+                />
+              </MoreOptions>
             </Card>
           ) : (
             <Card>
               <Text style={[type.body, { color: colors.text }]}>
-                Deleting removes every payment, person, loan, budget, goal and
-                your sign-in. We wait 7 days first so you can change your mind.
+                {t('data.deleteBody')}
               </Text>
-              <Button
-                label="Schedule deletion"
-                variant="outline"
+              <BigActionButton
+                glyph="🗑"
+                variant="danger"
+                label={t('data.schedule')}
                 onPress={() => setSheet('schedule')}
                 style={styles.mtL}
+                testID="data-schedule-delete"
               />
-              <Button
-                label="Delete immediately"
-                variant="ghost"
-                onPress={() => {
-                  setTyped('');
-                  setSheet('now');
-                }}
-                style={styles.mtSm}
-              />
+              <MoreOptions testID="data-delete-more">
+                <BigActionButton
+                  glyph="⚠"
+                  variant="danger"
+                  label={t('data.now')}
+                  onPress={() => {
+                    setTyped('');
+                    setSheet('now');
+                  }}
+                  testID="data-delete-now-open"
+                />
+              </MoreOptions>
             </Card>
           )
         }
       </QueryView>
-      <Text style={[type.caption, styles.mtL, { color: colors.textFaint }]}>
-        Consider downloading an export before deleting. Deleted data can’t be
-        recovered.
+      <Text style={[type.caption, styles.mtL, { color: colors.textMuted }]}>
+        {t('data.footnote')}
       </Text>
 
       <ConfirmSheet
@@ -218,40 +240,40 @@ export function DataPrivacyScreen() {
         onClose={() => setSheet(null)}
         danger
         loading={busy}
-        title="Schedule deletion?"
-        body="Your account and all data will be permanently deleted in 7 days. You can cancel until then."
-        confirmLabel="Schedule deletion"
+        title={t('data.scheduleTitle')}
+        body={t('data.scheduleBody')}
+        confirmLabel={t('data.schedule')}
         onConfirm={() =>
-          run(() => api!.deleteMyAccount(), 'Deletion scheduled in 7 days')
+          run(() => api!.deleteMyAccount(), t('data.scheduled'))
         }
       />
 
       <Sheet
         visible={sheet === 'now'}
         onClose={() => setSheet(null)}
-        title="Delete immediately?"
-        subtitle="This cannot be undone."
+        title={t('data.nowTitle')}
+        subtitle={t('data.nowSub')}
       >
         <Text style={[type.body, styles.mbL, { color: colors.textMuted }]}>
-          All payments, people, loans, budgets, goals, imports and your sign-in
-          are deleted right away. Type DELETE to confirm.
+          {t('data.nowBody')}
         </Text>
         <TextField
-          label="Type DELETE"
+          label={t('data.typeDelete')}
           value={typed}
           onChangeText={setTyped}
           autoCapitalize="characters"
           testID="delete-confirm-input"
         />
-        <Button
-          label="Delete everything now"
+        <BigActionButton
+          glyph="🗑"
+          label={t('data.nowGo')}
           variant="danger"
           disabled={typed.trim() !== 'DELETE'}
           loading={busy}
           onPress={async () => {
             const ok = await run(
               () => api!.deleteAccountNow(),
-              'Your account was deleted',
+              t('data.deletedNow'),
             );
             if (ok) {
               signOut();
@@ -264,12 +286,12 @@ export function DataPrivacyScreen() {
       <Sheet
         visible={restoreOpen}
         onClose={() => setRestoreOpen(false)}
-        title="Restore from export"
-        subtitle="Paste the contents of moneytrack-export.json"
+        title={t('data.restore')}
+        subtitle={t('data.restoreSub')}
         tall
       >
         <TextField
-          label="Export JSON"
+          label={t('data.restoreField')}
           value={restoreText}
           onChangeText={v => {
             setRestoreError(null);
@@ -278,12 +300,15 @@ export function DataPrivacyScreen() {
           multiline
           autoCapitalize="none"
           error={restoreError}
+          testID="data-restore-input"
         />
-        <Button
-          label="Restore"
+        <BigActionButton
+          glyph="📤"
+          label={t('data.restoreGo')}
           disabled={!restoreText.trim()}
           loading={restoring}
           onPress={restore}
+          testID="data-restore-go"
         />
       </Sheet>
     </Screen>

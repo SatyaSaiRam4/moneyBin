@@ -5,17 +5,20 @@ import type { ImportRowData } from '../../api/types';
 import {
   AmountText,
   Badge,
+  BigActionButton,
   Button,
   Card,
-  EmptyState,
   InfoNote,
   ListRow,
+  MoreOptions,
+  PlainEmptyState,
   QueryView,
   Screen,
   SectionHeader,
   TxnRow,
 } from '../../components';
 import { useNav } from '../../navigation/NavContext';
+import { useT } from '../../state/PrefsContext';
 import type { ScreenProps } from '../../navigation/routes';
 import { useMutate, useQuery } from '../../state/useQuery';
 import { spacing, type, useTheme } from '../../theme';
@@ -25,6 +28,7 @@ import { formatDate, formatDayKey } from '../../utils/date';
 export function StatementReconScreen({
   params,
 }: ScreenProps<'StatementRecon'>) {
+  const t = useT();
   const report = useQuery(
     api => api.getStatementReconciliation(params.importId),
     [params.importId],
@@ -32,8 +36,17 @@ export function StatementReconScreen({
   return (
     <Screen
       back
-      title="Reconcile statement"
-      eyebrow="Statement vs your records"
+      title={t('recon.title')}
+      subtitle={t('recon.sub')}
+      guide={{
+        key: 'recon',
+        autoOpen: false,
+        steps: [
+          { glyph: '🔍', text: t('recon.guide.1') },
+          { glyph: '＋', text: t('recon.guide.2') },
+          { glyph: '✏️', text: t('recon.guide.3') },
+        ],
+      }}
       refreshing={report.refreshing}
       onRefresh={report.refetch}
     >
@@ -44,6 +57,7 @@ export function StatementReconScreen({
 
 function Body({ r }: { r: StatementReconciliation }) {
   const { colors } = useTheme();
+  const t = useT();
   const nav = useNav();
   const mutate = useMutate();
   const [adding, setAdding] = useState<number | 'all' | null>(null);
@@ -53,19 +67,19 @@ function Body({ r }: { r: StatementReconciliation }) {
 
   if (r.status !== 'confirmed') {
     return (
-      <EmptyState
-        icon="alert"
-        title="Import not confirmed yet"
-        body="Confirm the import first, then compare it with your records."
+      <PlainEmptyState
+        glyph="⏳"
+        title={t('recon.notConfirmed')}
+        body={t('recon.notConfirmedBody')}
       />
     );
   }
   if (!r.period) {
     return (
-      <EmptyState
-        icon="inbox"
-        title="Nothing to compare"
-        body="This statement has no valid rows."
+      <PlainEmptyState
+        glyph="📭"
+        title={t('recon.nothing')}
+        body={t('recon.nothingBody')}
       />
     );
   }
@@ -74,11 +88,7 @@ function Body({ r }: { r: StatementReconciliation }) {
     setAdding(key);
     const res = await mutate(
       a => a.addMissingStatementRows(r.import_id, rows),
-      {
-        success: `${rows.length || s.missing_in_app} payment${
-          (rows.length || s.missing_in_app) === 1 ? '' : 's'
-        } added`,
-      },
+      { success: t('recon.added', { n: rows.length || s.missing_in_app }) },
     );
     setAdding(null);
     return res;
@@ -87,41 +97,48 @@ function Body({ r }: { r: StatementReconciliation }) {
   return (
     <>
       <Card variant="gold">
-        <Text style={[type.label, { color: colors.gold }]}>
-          {r.filename.toUpperCase()}
+        <Text style={[type.caption, { color: colors.gold }]}>
+          📄 {r.filename}
         </Text>
         <Text style={[type.heading, styles.mtXs, { color: colors.text }]}>
-          {gaps === 0
-            ? 'Statement and app agree'
-            : `${gaps} difference${gaps === 1 ? '' : 's'} found`}
+          {gaps === 0 ? t('recon.agree') : t('recon.diffs', { n: gaps })}
         </Text>
-        <Text style={[type.small, { color: colors.textMuted }]}>
-          {formatDayKey(r.period.from, true)} –{' '}
-          {formatDayKey(r.period.to, true)} · {s.statement_rows} statement rows
-          · {s.matched} matched
+        <Text style={[type.body, { color: colors.textMuted }]}>
+          {t('recon.period', {
+            from: formatDayKey(r.period.from, true),
+            to: formatDayKey(r.period.to, true),
+            rows: s.statement_rows,
+            matched: s.matched,
+          })}
         </Text>
         <View style={styles.totals}>
           <Totals
-            label="Statement"
+            label={t('recon.statement')}
             inP={s.statement_in_paise}
             outP={s.statement_out_paise}
           />
           <Totals
-            label="In the app"
+            label={t('recon.inApp')}
             inP={s.app_in_paise}
             outP={s.app_out_paise}
           />
         </View>
       </Card>
 
+      {r.missing_in_app.length > 1 ? (
+        <BigActionButton
+          glyph="＋"
+          label={t('recon.addAll', { n: r.missing_in_app.length })}
+          hint={t('recon.addAllHint')}
+          loading={adding === 'all'}
+          disabled={adding !== null}
+          onPress={() => add([], 'all')}
+          style={styles.mtL}
+          testID="recon-add-all"
+        />
+      ) : null}
       <SectionHeader
-        title={`Missing in app · ${r.missing_in_app.length}`}
-        actionLabel={r.missing_in_app.length > 1 ? 'Add all' : undefined}
-        onAction={
-          r.missing_in_app.length > 1 && adding === null
-            ? () => add([], 'all')
-            : undefined
-        }
+        title={t('recon.missing', { n: r.missing_in_app.length })}
       />
       {r.missing_in_app.length ? (
         <Card padded={false} style={styles.list}>
@@ -133,37 +150,44 @@ function Body({ r }: { r: StatementReconciliation }) {
               divider={i < r.missing_in_app.length - 1}
               right={
                 <Button
-                  label="Add"
+                  label={t('recon.add')}
                   size="sm"
                   variant="outline"
                   loading={adding === m.row_number || adding === 'all'}
                   onPress={() => add([m.row_number], m.row_number)}
-                  accessibilityHint="Adds this statement row as a payment"
+                  accessibilityHint={t('recon.addHint')}
                 />
               }
             />
           ))}
         </Card>
       ) : (
-        <InfoNote text="Every statement row is in the app." />
+        <InfoNote text={t('recon.allIn')} />
       )}
 
-      <SectionHeader title={`Amount differs · ${r.amount_mismatches.length}`} />
+      <SectionHeader
+        title={t('recon.amountDiff', { n: r.amount_mismatches.length })}
+      />
       {r.amount_mismatches.length ? (
         <Card padded={false} style={styles.list}>
           {r.amount_mismatches.map((m, i) => (
             <ListRow
               key={m.row_number}
-              title={m.data.counterparty_raw || `Row ${m.row_number}`}
-              subtitle={`Statement row ${m.row_number} · ${
-                m.data.occurred_at ? formatDate(m.data.occurred_at) : ''
-              }`}
+              title={
+                m.data.counterparty_raw || t('recon.row', { n: m.row_number })
+              }
+              subtitle={t('recon.rowSub', {
+                n: m.row_number,
+                date: m.data.occurred_at
+                  ? formatDate(m.data.occurred_at)
+                  : t('recon.noDate'),
+              })}
               divider={i < r.amount_mismatches.length - 1}
               chevron
               onPress={() =>
                 nav.push('TransactionDetail', { id: m.transaction.id })
               }
-              accessibilityLabel={`Amount differs for statement row ${m.row_number}. Open the app's payment to fix it.`}
+              accessibilityLabel={t('recon.rowA11y', { n: m.row_number })}
               right={
                 <View style={styles.right}>
                   <AmountText
@@ -171,8 +195,8 @@ function Body({ r }: { r: StatementReconciliation }) {
                     direction={m.data.direction}
                     size="sm"
                   />
-                  <Text style={[type.caption, { color: colors.textFaint }]}>
-                    app:
+                  <Text style={[type.caption, { color: colors.textMuted }]}>
+                    {t('recon.appAmount')}
                   </Text>
                   <AmountText
                     paise={m.transaction.amount_paise}
@@ -186,12 +210,14 @@ function Body({ r }: { r: StatementReconciliation }) {
           ))}
         </Card>
       ) : (
-        <InfoNote text="No amount mismatches." />
+        <InfoNote text={t('recon.noAmountDiff')} />
       )}
 
       <SectionHeader
-        title={`Not in statement · ${r.missing_in_statement.length}`}
-        actionLabel={r.missing_in_statement.length ? 'Flag all' : undefined}
+        title={t('recon.notInStatement', { n: r.missing_in_statement.length })}
+        actionLabel={
+          r.missing_in_statement.length ? t('recon.flagAll') : undefined
+        }
         onAction={
           r.missing_in_statement.length && !flagging
             ? async () => {
@@ -199,7 +225,7 @@ function Body({ r }: { r: StatementReconciliation }) {
                 await mutate(
                   a =>
                     a.flagTransactions(r.missing_in_statement.map(t => t.id)),
-                  { success: 'Flagged for review' },
+                  { success: t('recon.flagged') },
                 );
                 setFlagging(false);
               }
@@ -210,7 +236,7 @@ function Body({ r }: { r: StatementReconciliation }) {
         <>
           <InfoNote
             tone="warning"
-            text="These payments are in the app for this period but not on the statement — possibly a duplicate, another account, or a failed payment."
+            text={t('recon.notInWarn')}
           />
           <Card padded={false} style={[styles.list, styles.mtSm]}>
             {r.missing_in_statement.map(t => (
@@ -224,12 +250,13 @@ function Body({ r }: { r: StatementReconciliation }) {
           </Card>
         </>
       ) : (
-        <InfoNote text="Everything in the app appears on the statement." />
+        <InfoNote text={t('recon.allOnStatement')} />
       )}
-      <Text style={[type.caption, styles.mtL, { color: colors.textFaint }]}>
-        Matching uses reference numbers first, then the same amount and
-        direction within a day. Only successful payments are compared.
-      </Text>
+      <MoreOptions label={t('recon.how')} testID="recon-how">
+        <Text style={[type.body, { color: colors.textMuted }]}>
+          {t('recon.howBody')}
+        </Text>
+      </MoreOptions>
     </>
   );
 }
@@ -244,10 +271,17 @@ function Totals({
   outP: number;
 }) {
   const { colors } = useTheme();
+  const t = useT();
   return (
     <View style={styles.flex}>
       <Text style={[type.caption, { color: colors.textMuted }]}>{label}</Text>
+      <Text style={[type.caption, { color: colors.textMuted }]}>
+        {t('ui.received')}
+      </Text>
       <AmountText paise={inP} direction="in" size="sm" />
+      <Text style={[type.caption, { color: colors.textMuted }]}>
+        {t('ui.sent')}
+      </Text>
       <AmountText paise={outP} direction="out" size="sm" />
     </View>
   );
@@ -264,16 +298,24 @@ function RowLine({
   right: React.ReactNode;
   divider: boolean;
 }) {
+  const t = useT();
   return (
     <ListRow
-      title={data.counterparty_raw || `Row ${rowNumber}`}
-      subtitle={`Row ${rowNumber} · ${
-        data.occurred_at ? formatDate(data.occurred_at) : 'no date'
-      }`}
+      title={data.counterparty_raw || t('recon.row', { n: rowNumber })}
+      subtitle={t('recon.rowLine', {
+        n: rowNumber,
+        date: data.occurred_at
+          ? formatDate(data.occurred_at)
+          : t('recon.noDate'),
+      })}
       divider={divider}
       left={
         <Badge
-          label={data.direction === 'in' ? 'In' : 'Out'}
+          label={
+            data.direction === 'in'
+              ? `↓ ${t('ui.received')}`
+              : `↑ ${t('ui.sent')}`
+          }
           tone={data.direction === 'in' ? 'in' : 'out'}
         />
       }
