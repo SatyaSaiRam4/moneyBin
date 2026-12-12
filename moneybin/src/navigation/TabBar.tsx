@@ -63,6 +63,7 @@ export function TabBar() {
                 numberOfLines={1}
                 adjustsFontSizeToFit
                 minimumFontScale={0.75}
+                maxFontSizeMultiplier={1.3}
               >
                 {label}
               </Text>

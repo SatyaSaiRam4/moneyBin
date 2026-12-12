@@ -16,7 +16,8 @@ import {
   TextField,
 } from '../../components';
 import { useNav } from '../../navigation/NavContext';
-import { usePrefs } from '../../state/PrefsContext';
+import { ContactPickButton } from '../shared/ContactPick';
+import { usePrefs, useT } from '../../state/PrefsContext';
 import { useMutate, useQuery } from '../../state/useQuery';
 import { spacing, type, useTheme } from '../../theme';
 import { formatPaise } from '../../utils/money';
@@ -67,6 +68,7 @@ export function NetBadge({ pos }: { pos?: NetPosition }) {
 }
 
 export function PeopleScreen() {
+  const t = useT();
   const nav = useNav();
   const { colors } = useTheme();
   const [q, setQ] = useState('');
@@ -123,8 +125,8 @@ export function PeopleScreen() {
 
   return (
     <Screen
-      title="People"
-      eyebrow="Who, why, and who owes whom"
+      title={t('people.title')}
+      eyebrow={t('people.eyebrow')}
       refreshing={persons.refreshing}
       onRefresh={() => {
         persons.refetch();
@@ -165,7 +167,7 @@ export function PeopleScreen() {
       <TextField
         value={q}
         onChangeText={setQ}
-        placeholder="Search people or UPI IDs"
+        placeholder={t('people.search')}
         left={
           <Icon
             name="search"
@@ -183,7 +185,7 @@ export function PeopleScreen() {
         debounced ? (
           <EmptyState
             icon="search"
-            title="No one found"
+            title={t('people.noneFound')}
             body={`No person matches "${debounced}".`}
             actionLabel={`Add "${debounced}"`}
             onAction={() => setAdding(true)}
@@ -191,7 +193,7 @@ export function PeopleScreen() {
         ) : (
           <EmptyState
             icon="people"
-            title="No people yet"
+            title={t('people.none')}
             body="People appear as you tag payments. You can also add someone now."
             actionLabel="Add person"
             onAction={() => setAdding(true)}
@@ -243,15 +245,18 @@ export function AddPersonSheet({
   onCreated?: (id: string) => void;
   initialName?: string;
 }) {
+  const t = useT();
   const mutate = useMutate();
   const [name, setName] = useState(initialName);
   const [note, setNote] = useState('');
   const [upi, setUpi] = useState('');
+  const [phone, setPhone] = useState('');
   useEffect(() => {
     if (visible) {
       setName(initialName);
       setNote('');
       setUpi('');
+      setPhone('');
     }
   }, [visible, initialName]);
   const upiErr =
@@ -259,7 +264,7 @@ export function AddPersonSheet({
       ? 'UPI IDs look like name@bank'
       : null;
   return (
-    <Sheet visible={visible} onClose={onClose} title="Add person">
+    <Sheet visible={visible} onClose={onClose} title={t('people.add')}>
       <TextField
         label="Name"
         value={name}
@@ -267,6 +272,20 @@ export function AddPersonSheet({
         autoCapitalize="words"
         placeholder="e.g. Sagar K"
       />
+      <ContactPickButton
+        onPicked={c => {
+          setName(c.name);
+          setPhone(c.phone);
+        }}
+      />
+      {phone ? (
+        <TextField
+          label={t('people.phoneFromContacts')}
+          value={phone}
+          onChangeText={setPhone}
+          keyboardType="phone-pad"
+        />
+      ) : null}
       <TextField
         label="UPI ID (optional)"
         value={upi}
@@ -291,6 +310,13 @@ export function AddPersonSheet({
                 display_name: name.trim(),
                 note: note.trim() || null,
               });
+              if (phone.trim()) {
+                await api.addAlias(created.id, {
+                  alias_type: 'phone',
+                  value: phone.trim(),
+                  confirmed: true,
+                });
+              }
               if (upi.trim()) {
                 await api.addAlias(created.id, {
                   alias_type: 'upi_id',

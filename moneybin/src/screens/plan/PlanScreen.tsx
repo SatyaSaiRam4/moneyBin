@@ -11,6 +11,7 @@ import {
   Screen,
   SectionHeader,
 } from '../../components';
+import { useT } from '../../state/PrefsContext';
 import { useNav } from '../../navigation/NavContext';
 import { useQuery } from '../../state/useQuery';
 import { spacing, type, useTheme } from '../../theme';
@@ -18,6 +19,7 @@ import { formatPaise } from '../../utils/money';
 import { BudgetAlertBanner, UpcomingDuesCard } from '../insights/widgets';
 
 export function PlanScreen() {
+  const t = useT();
   const nav = useNav();
   const { colors } = useTheme();
   const budgets = useQuery(api => api.listBudgets(), []);
@@ -38,8 +40,8 @@ export function PlanScreen() {
 
   return (
     <Screen
-      title="Plan"
-      eyebrow="Budgets, goals & what's next"
+      title={t('plan.title')}
+      eyebrow={t('plan.eyebrow')}
       refreshing={refreshing}
       onRefresh={refetch}
     >
@@ -67,7 +69,7 @@ export function PlanScreen() {
       <BudgetAlertBanner max={3} />
 
       <SectionHeader
-        title="Budgets"
+        title={t('plan.budgets')}
         actionLabel="Manage"
         onAction={() => nav.push('Budgets')}
       />
@@ -126,7 +128,7 @@ export function PlanScreen() {
       )}
 
       <SectionHeader
-        title="Savings goals"
+        title={t('plan.goals')}
         actionLabel="Manage"
         onAction={() => nav.push('Goals')}
       />
@@ -248,10 +250,10 @@ export function PlanScreen() {
         />
       </Card>
 
-      <SectionHeader title="More" />
+      <SectionHeader title={t('plan.more')} />
       <Card padded={false} style={styles.listCard}>
         <ListRow
-          title="Refunds tracker"
+          title={t('plan.refunds')}
           subtitle={
             pendingRefunds.length
               ? `${pendingRefunds.length} waiting · ${formatPaise(
@@ -263,14 +265,14 @@ export function PlanScreen() {
           onPress={() => nav.push('Refunds')}
         />
         <ListRow
-          title="Reports"
-          subtitle="Day, week, month & year · by category and merchant"
+          title={t('plan.reports')}
+          subtitle={t('plan.reportsSub')}
           chevron
           onPress={() => nav.push('Reports')}
         />
         <ListRow
-          title="Import bank CSV"
-          subtitle="Bring in past statements"
+          title={t('plan.import')}
+          subtitle={t('plan.importSub')}
           chevron
           onPress={() => nav.push('Import')}
           divider={false}

@@ -13,6 +13,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MIN_TOUCH, radii, spacing, type, useStyles, useTheme } from '../theme';
 import type { Palette } from '../theme';
+import { useT } from '../state/PrefsContext';
 import { Icon } from './Icon';
 
 interface Props {
@@ -39,6 +40,7 @@ export function Sheet({
   scroll = true,
 }: Props) {
   const styles = useStyles(makeStyles);
+  const t = useT();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const anim = useRef(new Animated.Value(0)).current;
@@ -73,7 +75,7 @@ export function Sheet({
           style={styles.backdrop}
           onPress={onClose}
           accessibilityRole="button"
-          accessibilityLabel="Close"
+          accessibilityLabel={t('common.close')}
         />
         <Animated.View
           style={[
@@ -107,7 +109,7 @@ export function Sheet({
               <Pressable
                 onPress={onClose}
                 accessibilityRole="button"
-                accessibilityLabel="Close"
+                accessibilityLabel={t('common.close')}
                 style={styles.close}
               >
                 <Icon name="close" size={16} color={colors.textMuted} />

@@ -17,6 +17,7 @@ import {
   Screen,
   TxnRow,
 } from '../../components';
+import { useT } from '../../state/PrefsContext';
 import { useNav } from '../../navigation/NavContext';
 import { CategorySuggestionsCard } from '../insights/widgets';
 import type { ReviewTab, ScreenProps } from '../../navigation/routes';
@@ -53,13 +54,14 @@ const TABS: { key: ReviewTab; label: string; field: keyof ReviewInbox }[] = [
 ];
 
 export function ReviewScreen({ params }: ScreenProps<'Review'>) {
+  const tr = useT();
   const [tab, setTab] = useState<ReviewTab>(params?.tab ?? 'missing');
   const inbox = useQuery(api => api.getReconciliation(), []);
   return (
     <Screen
       back
-      title="Review inbox"
-      eyebrow="Keep your records honest"
+      title={tr('review.title')}
+      eyebrow={tr('review.eyebrow')}
       refreshing={inbox.refreshing}
       onRefresh={inbox.refetch}
     >

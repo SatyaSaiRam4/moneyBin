@@ -1,0 +1,156 @@
+import { useEffect, useRef } from 'react';
+import { AppState, Linking } from 'react-native';
+import { useNav } from '../navigation/NavContext';
+import { localNotify } from '../native/localNotify';
+import { secureStore } from '../native/secureStore';
+import { useData } from '../state/DataContext';
+import { usePrefs } from '../state/PrefsContext';
+import { useSession } from '../state/SessionContext';
+import { useToast } from '../state/ToastContext';
+import { parseDeepLink, resolvePaymentLink } from './deepLinks';
+import { nativeConfig, refreshReminders } from './localReminders';
+
+const ASKED_KEY = 'mt.notify.permissionAsked';
+
+/**
+ * Invisible component mounted inside the main app: local notification scheduling, native
+ * preference mirroring, the one-time notification permission prompt and deep links
+ * (notification taps). Group-invite links (join) are handled elsewhere.
+ */
+export function NativeBridges() {
+  const nav = useNav();
+  const { api } = useSession();
+  const { prefs, t } = usePrefs();
+  const { version } = useData();
+  const { show } = useToast();
+  const real = api?.mode === 'real';
+
+  // Latest values for async callbacks.
+  const ref = useRef({ nav, api, prefs, t, show, real });
+  ref.current = { nav, api, prefs, t, show, real };
+
+  // Mirror prefs (and localized templates) to native whenever they change.
+  useEffect(() => {
+    const cfg = nativeConfig(prefs, t);
+    localNotify.configure({
+      ...cfg,
+      paymentPrompts: cfg.paymentPrompts && real,
+    });
+  }, [prefs, t, real]);
+
+  // Ask for POST_NOTIFICATIONS once (Android 13+), only if some alert is enabled.
+  useEffect(() => {
+    if (!localNotify.isSupported()) {
+      return;
+    }
+    const wanted =
+      prefs.notifyDueReminders ||
+      prefs.notifyBudgetAlerts ||
+      prefs.notifyPaymentPrompts;
+    if (!wanted) {
+      return;
+    }
+    let alive = true;
+    (async () => {
+      if (await localNotify.hasPermission()) {
+        return;
+      }
+      if (await secureStore.getItem(ASKED_KEY)) {
+        return;
+      }
+      await secureStore.setItem(ASKED_KEY, '1');
+      if (alive) {
+        await localNotify.requestPermission();
+      }
+    })().catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Re-plan reminders on start, on data changes (debounced) and when returning to the app.
+  useEffect(() => {
+    if (!api || !real) {
+      return;
+    }
+    const id = setTimeout(() => {
+      const c = ref.current;
+      refreshReminders(api, c.prefs, c.t);
+    }, 2500);
+    return () => clearTimeout(id);
+  }, [
+    api,
+    real,
+    version,
+    prefs.notifyDueReminders,
+    prefs.notifyBudgetAlerts,
+    prefs.language,
+  ]);
+  useEffect(() => {
+    if (!api || !real) {
+      return;
+    }
+    const sub = AppState.addEventListener('change', s => {
+      if (s === 'active') {
+        const c = ref.current;
+        refreshReminders(api, c.prefs, c.t);
+      }
+    });
+    return () => sub.remove();
+  }, [api, real]);
+
+  // Deep links from notification taps.
+  useEffect(() => {
+    const handle = async (url?: string | null) => {
+      if (!url) {
+        return;
+      }
+      const link = parseDeepLink(url);
+      const c = ref.current;
+      switch (link.type) {
+        case 'person':
+          c.nav.pushInTab('people', 'PersonDetail', { id: link.id });
+          break;
+        case 'transaction':
+          c.nav.pushInTab('transactions', 'TransactionDetail', { id: link.id });
+          break;
+        case 'budgets':
+          c.nav.pushInTab('plan', 'Budgets');
+          break;
+        case 'recurring':
+          c.nav.pushInTab('plan', 'Recurring');
+          break;
+        case 'review':
+          c.nav.pushInTab('home', 'Review', { tab: 'missing' });
+          break;
+        case 'payment': {
+          if (!c.api) {
+            return;
+          }
+          const id = await resolvePaymentLink(c.api, link);
+          if (id) {
+            ref.current.nav.pushInTab('transactions', 'TransactionDetail', {
+              id,
+            });
+          } else {
+            ref.current.nav.pushInTab('home', 'Review', { tab: 'missing' });
+            ref.current.show({ message: ref.current.t('notify.notSynced') });
+          }
+          break;
+        }
+        default:
+          break; // join links: handled by the groups feature
+      }
+    };
+    Linking.getInitialURL()
+      .then(handle)
+      .catch(() => undefined);
+    const sub = Linking.addEventListener('url', e => {
+      handle(e.url);
+    });
+    return () => sub.remove();
+  }, []);
+
+  return null;
+}

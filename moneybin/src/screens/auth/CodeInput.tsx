@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 import { radii, spacing, type, useStyles, useTheme } from '../../theme';
 import type { Palette } from '../../theme';
+import { useT } from '../../state/PrefsContext';
 
 export const CODE_LENGTH = 6;
 
@@ -73,6 +74,7 @@ export function CodeInput({
 }) {
   const styles = useStyles(makeStyles);
   const { colors } = useTheme();
+  const tr = useT();
   const refs = useRef<(React.ComponentRef<typeof TextInput> | null)[]>([]);
 
   useEffect(() => {
@@ -95,7 +97,7 @@ export function CodeInput({
   };
 
   return (
-    <View style={styles.row} accessibilityLabel="Six digit code">
+    <View style={styles.row} accessibilityLabel={tr('code.label')}>
       {value.map((d, i) => (
         <TextInput
           key={i}
@@ -121,7 +123,10 @@ export function CodeInput({
           autoComplete={i === 0 ? 'sms-otp' : 'off'}
           selectTextOnFocus
           selectionColor={colors.gold}
-          accessibilityLabel={`Digit ${i + 1} of ${CODE_LENGTH}`}
+          accessibilityLabel={tr('code.digit', {
+            n: i + 1,
+            total: CODE_LENGTH,
+          })}
           style={[
             styles.box,
             d ? styles.filled : null,

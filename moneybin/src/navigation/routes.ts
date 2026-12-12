@@ -52,6 +52,7 @@ export interface RouteParams {
   Health: undefined;
   AccountDetail: { id: string };
   DataPrivacy: undefined;
+  Security: undefined;
 }
 
 export type ReviewTab =

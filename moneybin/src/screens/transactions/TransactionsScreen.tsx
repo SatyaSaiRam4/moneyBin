@@ -25,7 +25,7 @@ import {
 import { useNav } from '../../navigation/NavContext';
 import type { ScreenProps } from '../../navigation/routes';
 import { useData } from '../../state/DataContext';
-import { usePrefs } from '../../state/PrefsContext';
+import { usePrefs, useT } from '../../state/PrefsContext';
 import { useQuery } from '../../state/useQuery';
 import { spacing, type, useTheme } from '../../theme';
 import {
@@ -73,6 +73,7 @@ function rangeFor(r: DateRange): { from?: string; to?: string } {
 type SheetKind = null | 'kind' | 'app' | 'date' | 'category' | 'status';
 
 export function TransactionsScreen({ params }: ScreenProps<'Transactions'>) {
+  const tr = useT();
   const nav = useNav();
   const { colors } = useTheme();
   const { hiddenIds } = useData();
@@ -149,7 +150,7 @@ export function TransactionsScreen({ params }: ScreenProps<'Transactions'>) {
       <TextField
         value={q}
         onChangeText={setQ}
-        placeholder="Search people, notes, UPI IDs, amounts"
+        placeholder={tr('tx.search')}
         left={
           <Icon
             name="search"
@@ -219,8 +220,8 @@ export function TransactionsScreen({ params }: ScreenProps<'Transactions'>) {
   return (
     <View style={styles.flex}>
       <Screen
-        title="Transactions"
-        eyebrow="Every payment"
+        title={tr('tx.title')}
+        eyebrow={tr('tx.eyebrow')}
         sticky={sticky}
         refreshing={query.refreshing}
         onRefresh={query.refetch}
@@ -240,7 +241,7 @@ export function TransactionsScreen({ params }: ScreenProps<'Transactions'>) {
               return activeCount || debounced ? (
                 <EmptyState
                   icon="search"
-                  title="No matches"
+                  title={tr('tx.noMatches')}
                   body="Try a different search or clear filters."
                   actionLabel="Clear filters"
                   onAction={() => {
@@ -250,7 +251,7 @@ export function TransactionsScreen({ params }: ScreenProps<'Transactions'>) {
                 />
               ) : (
                 <EmptyState
-                  title="No payments yet"
+                  title={tr('tx.none')}
                   body="Add one manually, allow payment capture, or import a bank CSV."
                   actionLabel="Import CSV"
                   onAction={() => nav.push('Import')}
@@ -318,7 +319,7 @@ export function TransactionsScreen({ params }: ScreenProps<'Transactions'>) {
 
       <OptionSheet
         visible={sheet === 'status'}
-        title="Status"
+        title={tr('tx.status')}
         options={(Object.keys(STATUS_LABELS) as TxnStatus[]).map(s => ({
           value: s,
           label: STATUS_LABELS[s],
@@ -332,7 +333,7 @@ export function TransactionsScreen({ params }: ScreenProps<'Transactions'>) {
       />
       <OptionSheet
         visible={sheet === 'kind'}
-        title="Kind"
+        title={tr('tx.kind')}
         options={ALL_KINDS.map(k => ({ value: k, label: KIND_LABELS[k] }))}
         value={kind}
         onPick={v => {
@@ -343,7 +344,7 @@ export function TransactionsScreen({ params }: ScreenProps<'Transactions'>) {
       />
       <OptionSheet
         visible={sheet === 'app'}
-        title="Source app"
+        title={tr('tx.source')}
         options={(Object.keys(APP_LABELS) as AppSource[]).map(a => ({
           value: a,
           label: APP_LABELS[a],
@@ -357,7 +358,7 @@ export function TransactionsScreen({ params }: ScreenProps<'Transactions'>) {
       />
       <OptionSheet
         visible={sheet === 'date'}
-        title="Date range (IST)"
+        title={tr('tx.dateRange')}
         options={(Object.keys(DATE_LABELS) as DateRange[])
           .filter(r => r !== 'all')
           .map(r => ({ value: r, label: DATE_LABELS[r] }))}

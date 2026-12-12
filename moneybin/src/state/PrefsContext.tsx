@@ -7,7 +7,7 @@ import React, {
   useState,
 } from 'react';
 import { secureStore } from '../native/secureStore';
-import { translate, type Lang, type StringKey } from '../i18n';
+import { translate, type Lang, type StringKey, type Vars } from '../i18n';
 import type { ThemeName } from '../theme';
 
 export interface Prefs {
@@ -16,6 +16,16 @@ export interface Prefs {
   privacyMode: boolean;
   onboarded: boolean;
   appLock: boolean;
+  /** Lock again after this many minutes in the background (0 = immediately). */
+  lockTimeoutMin: 0 | 1 | 5 | 15;
+  /** Offer fingerprint / face unlock on the lock screen. */
+  lockBiometric: boolean;
+  /** Length of the app PIN (4–6), so the lock screen knows when to check it. */
+  pinLength: number;
+  /** FLAG_SECURE: hide content in recents and block screenshots. */
+  hideInRecents: boolean;
+  /** C01: "what was it for?" notification right after a captured payment. */
+  notifyPaymentPrompts: boolean;
   notifyBudgetAlerts: boolean;
   notifyDueReminders: boolean;
   notifyReviewDigest: boolean;
@@ -35,6 +45,11 @@ export const DEFAULT_PREFS: Prefs = {
   privacyMode: false,
   onboarded: false,
   appLock: false,
+  lockTimeoutMin: 1,
+  lockBiometric: true,
+  pinLength: 4,
+  hideInRecents: false,
+  notifyPaymentPrompts: true,
   notifyBudgetAlerts: true,
   notifyDueReminders: true,
   notifyReviewDigest: false,
@@ -48,7 +63,7 @@ interface PrefsValue {
   prefs: Prefs;
   hydrated: boolean;
   update: (patch: Partial<Prefs>) => void;
-  t: (key: StringKey) => string;
+  t: (key: StringKey, vars?: Vars) => string;
 }
 
 const Ctx = createContext<PrefsValue | null>(null);
@@ -95,11 +110,20 @@ export function PrefsProvider({
       prefs,
       hydrated,
       update,
-      t: (k: StringKey) => translate(prefs.language, k),
+      t: (k: StringKey, vars?: Vars) => translate(prefs.language, k, vars),
     }),
     [prefs, hydrated, update],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+/**
+ * Translator for components that may render outside PrefsProvider (falls back to English).
+ * Screens can keep using `usePrefs().t`.
+ */
+export function useT(): (key: StringKey, vars?: Vars) => string {
+  const v = useContext(Ctx);
+  return v ? v.t : (k: StringKey, vars?: Vars) => translate('en', k, vars);
 }
 
 export function usePrefs(): PrefsValue {

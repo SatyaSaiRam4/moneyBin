@@ -65,7 +65,8 @@ export type ErrorCode =
   | 'email_send_failed'
   // accuracy & privacy
   | 'payload_too_large'
-  | 'gone';
+  | 'gone'
+  | 'pdf_password_required';
 
 export interface Page<T> {
   items: T[];

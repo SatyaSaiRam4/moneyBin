@@ -1,4 +1,5 @@
 import { NativeModules, Platform } from 'react-native';
+import { externalActivity } from './externalActivity';
 
 export type CapturedEvent = {
   event_key: string;
@@ -52,6 +53,7 @@ export const notificationCapture = {
   },
   async openPermissionSettings(): Promise<void> {
     if (!native) return;
+    externalActivity.mark();
     await native.openSettings();
   },
   async drainQueue(): Promise<CapturedEvent[]> {

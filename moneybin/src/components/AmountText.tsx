@@ -45,7 +45,7 @@ export function AmountText({
   alwaysVisible,
 }: Props) {
   const { colors } = useTheme();
-  const { prefs } = usePrefs();
+  const { prefs, t } = usePrefs();
   const hidden = prefs.privacyMode && !alwaysVisible;
   const tint =
     color ??
@@ -59,10 +59,12 @@ export function AmountText({
   const glyph = direction && arrow ? (direction === 'in' ? '↓ ' : '↑ ') : '';
   const text = hidden ? MASK : formatPaise(paise, { decimals, showPlus });
   const label = hidden
-    ? 'Amount hidden'
-    : `${
-        direction === 'in' ? 'Received ' : direction === 'out' ? 'Sent ' : ''
-      }${formatPaise(paise)}`;
+    ? t('ui.amountHidden')
+    : direction === 'in'
+    ? t('ui.receivedAmount', { amount: formatPaise(paise) })
+    : direction === 'out'
+    ? t('ui.sentAmount', { amount: formatPaise(paise) })
+    : formatPaise(paise);
   return (
     <Text
       style={[
@@ -73,6 +75,9 @@ export function AmountText({
       ]}
       accessibilityLabel={label}
       numberOfLines={1}
+      adjustsFontSizeToFit
+      minimumFontScale={0.6}
+      maxFontSizeMultiplier={size === 'hero' || size === 'large' ? 1.4 : 2}
     >
       {glyph}
       {text}

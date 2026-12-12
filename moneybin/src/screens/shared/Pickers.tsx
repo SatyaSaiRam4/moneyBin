@@ -14,6 +14,7 @@ import {
 } from '../../components';
 import { spacing, type, useTheme } from '../../theme';
 import { KIND_LABELS, KINDS_BY_DIRECTION } from '../../utils/labels';
+import { ContactPickRow } from './ContactPick';
 import { useCategories, usePersons } from './hooks';
 
 export type PersonChoice =
@@ -59,6 +60,20 @@ export function PersonPickerSheet({
         }
         autoCapitalize="words"
       />
+      {allowCreate && !q.trim() ? (
+        <ContactPickRow
+          onPicked={c => {
+            const existing = (persons.data ?? []).find(
+              p => p.display_name.toLowerCase() === c.name.toLowerCase(),
+            );
+            onPick(
+              existing
+                ? { id: existing.id, display_name: existing.display_name }
+                : { id: null, display_name: c.name },
+            );
+          }}
+        />
+      ) : null}
       {allowCreate && q.trim() && !exact ? (
         <ListRow
           title={`Create "${q.trim()}"`}

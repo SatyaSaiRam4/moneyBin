@@ -35,6 +35,7 @@ import {
 } from '../screens/insights/WealthPlanning';
 import { ReviewScreen } from '../screens/review/ReviewScreen';
 import { AccountScreen } from '../screens/settings/AccountScreen';
+import { SecurityScreen } from '../screens/settings/SecurityScreen';
 import { SettingsScreen } from '../screens/settings/SettingsScreen';
 import {
   AboutScreen,
@@ -54,6 +55,7 @@ import {
   HealthScreen,
   StatementReconScreen,
 } from '../screens/accuracy';
+import { NativeBridges } from '../services/NativeBridges';
 import { useData } from '../state/DataContext';
 import { useSession } from '../state/SessionContext';
 import { useToast } from '../state/ToastContext';
@@ -104,6 +106,7 @@ const SCREENS: ScreenMap = {
   Health: HealthScreen,
   AccountDetail: AccountDetailScreen,
   DataPrivacy: DataPrivacyScreen,
+  Security: SecurityScreen,
 };
 
 const TAB_ORDER: TabKey[] = [
@@ -191,6 +194,7 @@ function Main({ initialAction }: { initialAction?: StartAction | null }) {
       <TabBar />
       <AddPaymentFlow prefill={nav.addPayment} onClose={nav.closeAddPayment} />
       <GroupJoinHandler />
+      <NativeBridges />
     </View>
   );
 }

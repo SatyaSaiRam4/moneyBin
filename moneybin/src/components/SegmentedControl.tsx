@@ -37,6 +37,8 @@ export function SegmentedControl<T extends string>({
             <Text
               style={[styles.text, sel && styles.textSel]}
               numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.7}
             >
               {o.label}
             </Text>

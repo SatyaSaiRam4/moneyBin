@@ -9,6 +9,7 @@ import {
 import { ApiError } from '../api/client';
 import { radii, spacing, type, useStyles, useTheme } from '../theme';
 import type { Palette } from '../theme';
+import { useT } from '../state/PrefsContext';
 import { Button } from './Button';
 import { Icon, type IconName } from './Icon';
 
@@ -65,12 +66,13 @@ export function ErrorState({
   const styles = useStyles(makeStyles);
   const { colors } = useTheme();
   const offline = error instanceof ApiError && error.isOffline;
-  const title = offline ? "You're offline" : "Couldn't load this";
+  const t = useT();
+  const title = offline ? t('ui.offlineTitle') : t('ui.loadFailed');
   const body = offline
-    ? 'Showing nothing rather than something wrong. Reconnect and try again.'
+    ? t('ui.offlineBody')
     : error instanceof Error
     ? error.message
-    : 'Something went wrong.';
+    : t('ui.somethingWrong');
   return (
     <View
       style={[styles.wrap, compact && styles.compact]}
@@ -92,7 +94,7 @@ export function ErrorState({
       <Text style={styles.body}>{body}</Text>
       {onRetry ? (
         <Button
-          label="Try again"
+          label={t('common.retry')}
           onPress={onRetry}
           variant="outline"
           size="sm"
@@ -159,8 +161,9 @@ export function LoadingSkeleton({
   hero?: boolean;
 }) {
   const styles = useStyles(makeStyles);
+  const t = useT();
   return (
-    <View accessibilityLabel="Loading" accessibilityRole="progressbar">
+    <View accessibilityLabel={t('ui.loading')} accessibilityRole="progressbar">
       {hero ? (
         <View style={styles.skHero}>
           <Skeleton width={90} height={10} />

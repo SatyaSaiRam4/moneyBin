@@ -1,6 +1,22 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Local reminders / payment prompts (runtime permission on Android 13+). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Fingerprint / face unlock for the app lock. -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+
+    <!-- Package visibility (Android 11+) for the system pickers we launch. -->
+    <queries>
+      <intent>
+        <action android:name="android.intent.action.PICK" />
+        <data android:mimeType="vnd.android.cursor.dir/phone_v2" />
+      </intent>
+      <intent>
+        <action android:name="android.intent.action.OPEN_DOCUMENT" />
+        <data android:mimeType="*/*" />
+      </intent>
+    </queries>
 
     <application
       android:name=".MainApplication"
@@ -22,6 +38,20 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent-filter>
+        <!-- moneytrack://join/{token}, moneytrack://payment/{event_key}, ... -->
+        <intent-filter>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.DEFAULT" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="moneytrack" />
+        </intent-filter>
+        <!-- Group invite web links (not auto-verified). -->
+        <intent-filter android:autoVerify="false">
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.DEFAULT" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="https" android:host="moneybin.onrender.com" android:pathPrefix="/j/" />
+        </intent-filter>
       </activity>
       <!-- Payment notification capture. Access is granted manually by the user in
            Settings > Notification access; never requested at install. -->
@@ -34,5 +64,9 @@
           <action android:name="android.service.notification.NotificationListenerService" />
         </intent-filter>
       </service>
+      <!-- Snooze / "don't remind" buttons on reminder notifications. -->
+      <receiver
+        android:name=".notify.NotifyActionReceiver"
+        android:exported="false" />
     </application>
 </manifest>

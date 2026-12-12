@@ -7,6 +7,7 @@ import {
   View,
   type ViewStyle,
 } from 'react-native';
+import { useT } from '../../state/PrefsContext';
 import { radii, spacing, type } from '../../theme';
 
 const IVORY = '#FBF8F2';
@@ -64,7 +65,7 @@ export function GoogleButton({
   onPress,
   loading,
   disabled,
-  label = 'Continue with Google',
+  label: labelProp,
   style,
 }: {
   onPress: () => void;
@@ -73,6 +74,8 @@ export function GoogleButton({
   label?: string;
   style?: ViewStyle;
 }) {
+  const t = useT();
+  const label = labelProp ?? t('google.continue');
   const inactive = disabled || loading;
   return (
     <Pressable
