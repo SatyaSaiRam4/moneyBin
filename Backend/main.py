@@ -96,3 +96,11 @@ v1_cart = APIRouter(prefix="/v1")
 v1_cart.include_router(carts_router.router)
 v1_cart.include_router(carts_router.products_router)
 app.include_router(v1_cart)
+
+# Maya: voice-first assistant (warmup ping needs no login so a cold Render instance wakes early)
+from app.routers import maya as maya_router  # noqa: E402
+
+v1_maya = APIRouter(prefix="/v1")
+v1_maya.include_router(maya_router.public)
+v1_maya.include_router(maya_router.router)
+app.include_router(v1_maya)

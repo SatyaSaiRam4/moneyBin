@@ -8,6 +8,13 @@ Env:
 - ``GEMINI_API_KEY`` (required; missing -> assistant answers 503 ``ai_unavailable``)
 - ``GEMINI_MODEL`` (optional; default :data:`DEFAULT_MODEL`)
 - ``GEMINI_TIMEOUT`` (optional seconds per request; default 20)
+- ``GEMINI_MAX_OUTPUT_TOKENS`` (optional; default 2048. Thinking models count their thoughts against this,
+  so the old 1024 could end a turn with ``finishReason: MAX_TOKENS`` and no text at all)
+- ``GEMINI_THINKING_LEVEL`` (optional, e.g. ``low``/``minimal``; sent as ``thinkingConfig.thinkingLevel`` only
+  when set, so a model that doesn't know the field is never sent it)
+
+Model ids: checked against Google's model list on 14 Dec 2026 (see docs/MAYA.md). ``gemini-3.5-flash-lite``
+is a stable id; ``gemini-2.5-flash`` / ``gemini-2.0-flash*`` are shut down and must not be used.
 """
 
 from __future__ import annotations
@@ -24,6 +31,14 @@ API_BASE = "https://generativelanguage.googleapis.com/v1beta"
 # Google's recommended fast, cost-effective stable model (Dec 2026). Override with GEMINI_MODEL.
 DEFAULT_MODEL = "gemini-3.5-flash-lite"
 DEFAULT_TIMEOUT = 20.0
+DEFAULT_MAX_OUTPUT = 2048
+# Ids Google has shut down; if GEMINI_MODEL still names one we fall back to DEFAULT_MODEL instead of
+# failing every request with HTTP 404.
+RETIRED_MODELS = {
+    "gemini-1.5-flash", "gemini-1.5-flash-8b", "gemini-1.5-pro", "gemini-2.0-flash", "gemini-2.0-flash-001",
+    "gemini-2.0-flash-lite", "gemini-2.0-flash-lite-001", "gemini-2.5-flash", "gemini-2.5-pro",
+    "gemini-2.0-flash-live-001", "gemini-live-2.5-flash-preview",
+}
 
 _transport: Optional[httpx.BaseTransport] = None
 
@@ -47,7 +62,20 @@ def configured() -> bool:
 
 
 def model_name() -> str:
-    return _env("GEMINI_MODEL") or DEFAULT_MODEL
+    m = _env("GEMINI_MODEL")
+    if not m:
+        return DEFAULT_MODEL
+    if m in RETIRED_MODELS:
+        log.warning("GEMINI_MODEL=%s is retired by Google; using %s", m, DEFAULT_MODEL)
+        return DEFAULT_MODEL
+    return m
+
+
+def _int_env(name: str, default: int) -> int:
+    try:
+        return max(1, int(_env(name) or default))
+    except ValueError:
+        return default
 
 
 class GeminiClient:
@@ -57,25 +85,38 @@ class GeminiClient:
         self.model = model
         self.transport = transport
         self.timeout = timeout
+        # token usage summed over every call made with this client (from ``usageMetadata``)
+        self.usage = {"prompt_tokens": 0, "output_tokens": 0, "calls": 0}
+        self.max_output_tokens = _int_env("GEMINI_MAX_OUTPUT_TOKENS", DEFAULT_MAX_OUTPUT)
+        self.thinking_level = _env("GEMINI_THINKING_LEVEL")
 
     @property
     def url(self) -> str:
         return f"{API_BASE}/models/{self.model}:generateContent"
 
     def generate(self, *, contents: list[dict], system_instruction: str,
-                 tools: Optional[list[dict]] = None, temperature: float = 0.1) -> dict[str, Any]:
-        """Return the first candidate's ``content`` ({role, parts}). Raises GeminiError."""
+                 tools: Optional[list[dict]] = None, temperature: float = 0.1,
+                 timeout: Optional[float] = None) -> dict[str, Any]:
+        """Return the first candidate's ``content`` ({role, parts}). Raises GeminiError.
+
+        ``timeout`` (seconds) overrides the client timeout for this call, so a caller with an overall
+        deadline never waits past it.
+        """
+        gen: dict[str, Any] = {"temperature": temperature, "maxOutputTokens": self.max_output_tokens}
+        if self.thinking_level:
+            gen["thinkingConfig"] = {"thinkingLevel": self.thinking_level}
         body: dict[str, Any] = {
             "systemInstruction": {"parts": [{"text": system_instruction}]},
             "contents": contents,
-            "generationConfig": {"temperature": temperature, "maxOutputTokens": 1024},
+            "generationConfig": gen,
         }
         if tools:
             body["tools"] = [{"functionDeclarations": tools}]
             body["toolConfig"] = {"functionCallingConfig": {"mode": "AUTO"}}
         headers = {"x-goog-api-key": self.api_key, "Content-Type": "application/json"}
         try:
-            with httpx.Client(transport=self.transport, timeout=self.timeout) as client:
+            t = self.timeout if timeout is None else max(1.0, min(self.timeout, timeout))
+            with httpx.Client(transport=self.transport, timeout=t) as client:
                 resp = client.post(self.url, json=body, headers=headers)
         except httpx.HTTPError as exc:
             log.warning("gemini request failed: %s", type(exc).__name__)
@@ -90,6 +131,12 @@ class GeminiClient:
             content = candidate.get("content") or {}
         except (ValueError, KeyError, IndexError, TypeError) as exc:
             raise GeminiError("malformed response") from exc
+        meta = data.get("usageMetadata") or {}
+        self.usage["calls"] += 1
+        self.usage["prompt_tokens"] += int(meta.get("promptTokenCount") or 0)
+        # thoughts are billed as output
+        self.usage["output_tokens"] += int(meta.get("candidatesTokenCount") or 0) + int(
+            meta.get("thoughtsTokenCount") or 0)
         if not content.get("parts"):
             raise GeminiError(f"empty response ({candidate.get('finishReason')})")
         content.setdefault("role", "model")

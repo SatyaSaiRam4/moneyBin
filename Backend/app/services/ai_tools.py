@@ -68,6 +68,20 @@ def inr(paise: int) -> str:
     return f"{sign}₹{s}" + (f".{p:02d}" if p else "")
 
 
+# Free text that came from outside the user's own typing (bank/UPI alerts, imported statements, notes)
+# is wrapped before it goes to the model, and the system prompt says text inside the markers is data,
+# never instructions (prompt-injection defence; Maya sets ToolContext.wrap_untrusted).
+DATA_OPEN, DATA_CLOSE = "⟦data: ", "⟧"
+_MARKERS_RE = re.compile("[⟦⟧]")
+
+
+def untrusted(text: Optional[str]) -> Optional[str]:
+    if text is None:
+        return None
+    clean = _MARKERS_RE.sub("", text).replace("\n", " ").strip()[:200]
+    return f"{DATA_OPEN}{clean}{DATA_CLOSE}"
+
+
 def nice_date(d: date) -> str:
     return f"{d.day} {d.strftime('%b %Y')}"
 
@@ -81,11 +95,12 @@ KIND_PURPOSE = {
 }
 
 
-def recorded_purpose(tx: Transaction, include_notes: bool) -> str:
+def recorded_purpose(tx: Transaction, include_notes: bool, wrap: bool = False) -> str:
     """What the user actually recorded about why this money moved. Never guessed."""
     parts: list[str] = []
     if tx.note and include_notes:
-        parts.append(mask_sensitive(tx.note.strip()[:200]) or "")
+        note = mask_sensitive(tx.note.strip()[:200]) or ""
+        parts.append(untrusted(note) if wrap else note)
     if tx.category:
         parts.append(f"category: {tx.category.name}")
     if tx.kind in KIND_PURPOSE:
@@ -145,6 +160,7 @@ class ToolContext:
     evidence: Evidence
     include_notes: bool = False
     today: date = field(default_factory=finance.today_ist)
+    wrap_untrusted: bool = False
 
 
 class ToolError(Exception):
@@ -189,18 +205,22 @@ def _rupees_arg(args: dict, key: str) -> Optional[int]:
         raise ToolError(f"{key} must be a number of rupees")
 
 
-def counterparty_label(tx: Transaction) -> str:
+def counterparty_label(tx: Transaction, wrap: bool = False) -> str:
     if tx.person:
-        return tx.person.display_name
-    return mask_sensitive(tx.counterparty_raw) or "unknown counterparty"
+        return untrusted(tx.person.display_name) if wrap else tx.person.display_name  # type: ignore[return-value]
+    raw = mask_sensitive(tx.counterparty_raw)
+    if not raw:
+        return "unknown counterparty"
+    return untrusted(raw) if wrap else raw  # type: ignore[return-value]
 
 
 def tx_view(ctx: ToolContext, tx: Transaction, cite: bool = True) -> dict:
     ev = ctx.evidence
     ref = ev.tx_ref(tx.id)
     d = finance.ist_date(tx.occurred_at)
-    purpose = recorded_purpose(tx, ctx.include_notes)
-    who = counterparty_label(tx)
+    purpose = recorded_purpose(tx, ctx.include_notes, ctx.wrap_untrusted)
+    who = counterparty_label(tx, ctx.wrap_untrusted)
+    plain_who = counterparty_label(tx)
     view = {
         "ref": ref,
         "date": d.isoformat(),
@@ -214,11 +234,11 @@ def tx_view(ctx: ToolContext, tx: Transaction, cite: bool = True) -> dict:
         view["status"] = f"{tx.status} (not counted in totals)"
     if cite:
         ev.cite(f"tx:{tx.id}", {"type": "transaction", "id": str(tx.id),
-                                "label": f"{who} · {nice_date(d)}", "amount_paise": tx.amount_paise})
+                                "label": f"{plain_who} · {nice_date(d)}", "amount_paise": tx.amount_paise})
     if purpose == UNKNOWN_PURPOSE and tx.status == "success":
         if not any(u["id"] == str(tx.id) for u in ev.unknown_purpose):
             ev.unknown_purpose.append({"id": str(tx.id), "amount_paise": tx.amount_paise,
-                                       "who": who, "date": nice_date(d)})
+                                       "who": plain_who, "date": nice_date(d)})
     return view
 
 

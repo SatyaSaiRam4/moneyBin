@@ -603,7 +603,37 @@ class AiUsage(Base):
     owner_id: Mapped[uuid.UUID] = _owner()
     day: Mapped[date] = mapped_column(Date, nullable=False)
     request_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default=text("0"))
+    # Maya: tokens reported by the model (usageMetadata), summed per IST day. Counts only.
+    prompt_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default=text("0"))
+    output_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default=text("0"))
     updated_at: Mapped[datetime] = _updated()
+
+
+MAYA_ACTION_STATUSES = ("proposed", "done", "cancelled", "failed")
+
+
+class MayaAction(Base):
+    """A change Maya proposed (confirm-before-mutate). Nothing is written to the user's money data until
+    the user taps Yes and the app calls ``POST /v1/maya/actions/{id}/confirm`` with an idempotency key."""
+
+    __tablename__ = "maya_actions"
+    __table_args__ = (
+        _in("status", MAYA_ACTION_STATUSES, "ck_maya_actions_status"),
+        UniqueConstraint("owner_id", "idempotency_key", name="uq_maya_actions_owner_idem"),
+        Index("ix_maya_actions_owner_created", "owner_id", "created_at"),
+    )
+    id: Mapped[uuid.UUID] = _pk()
+    owner_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    conversation_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True))
+    kind: Mapped[str] = mapped_column(String(40), nullable=False)
+    payload: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    summary: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="proposed", server_default="proposed")
+    idempotency_key: Mapped[Optional[str]] = mapped_column(String(100))
+    result: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    decided_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = _created()
 
 
 # ---------------- groups / shared expenses / household (E01-E07, B12) ----------------
