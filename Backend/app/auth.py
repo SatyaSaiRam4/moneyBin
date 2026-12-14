@@ -7,6 +7,7 @@ Order: MoneyTrack's own HS256 tokens (iss=moneytrack), then legacy Supabase toke
 from __future__ import annotations
 
 import os
+import time
 import uuid
 from dataclasses import dataclass
 from functools import lru_cache
@@ -20,7 +21,7 @@ from sqlalchemy.orm import Session
 
 from connections import get_db
 
-from .errors import unauthorized
+from .errors import AppError, unauthorized
 from .models import Category, Profile, User
 from .services import tokens as own_tokens
 
@@ -35,6 +36,25 @@ AUDIENCE = "authenticated"
 class CurrentUser:
     user_id: uuid.UUID
     email: Optional[str]
+    recent_auth_at: Optional[int] = None  # unix time of the last sign-in / re-check (``rat`` claim)
+    issued_at: Optional[int] = None  # access token ``iat``
+    dev: bool = False  # X-Dev-User (tests / local only)
+
+    def has_recent_auth(self, max_age: int = own_tokens.RECENT_AUTH_SECONDS) -> bool:
+        if self.dev:
+            return True
+        return self.recent_auth_at is not None and time.time() - self.recent_auth_at <= max_age
+
+
+def reauth_required() -> AppError:
+    return AppError(403, "reauth_required", "please confirm it's you first",
+                    {"max_age_seconds": own_tokens.RECENT_AUTH_SECONDS})
+
+
+def require_recent_auth(user: CurrentUser) -> None:
+    """Sensitive actions (unlink, device removal, capture re-binding, deletion, export) call this."""
+    if not user.has_recent_auth():
+        raise reauth_required()
 
 
 def _env(name: str) -> str:
@@ -117,7 +137,8 @@ def _user_from_request(request: Request) -> CurrentUser:
         dev = request.headers.get("X-Dev-User")
         if dev:
             try:
-                return CurrentUser(user_id=uuid.UUID(dev), email=None)
+                return CurrentUser(user_id=uuid.UUID(dev), email=None,
+                                   dev=request.headers.get("X-Dev-Stale-Auth", "").lower() != "true")
             except ValueError:
                 raise unauthorized("invalid X-Dev-User")
     auth = request.headers.get("Authorization", "")
@@ -129,7 +150,10 @@ def _user_from_request(request: Request) -> CurrentUser:
         user_id = uuid.UUID(str(claims.get("sub")))
     except ValueError:
         raise unauthorized("invalid token subject")
-    return CurrentUser(user_id=user_id, email=claims.get("email"))
+    rat, iat = claims.get("rat"), claims.get("iat")
+    return CurrentUser(user_id=user_id, email=claims.get("email"),
+                       recent_auth_at=int(rat) if isinstance(rat, (int, float)) else None,
+                       issued_at=int(iat) if isinstance(iat, (int, float)) else None)
 
 
 def current_user(request: Request, db: Session = Depends(get_db)) -> CurrentUser:

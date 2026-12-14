@@ -24,6 +24,7 @@ ISSUER = "moneytrack"
 AUDIENCE = "moneytrack-app"
 ACCESS_TTL_SECONDS = 15 * 60
 REFRESH_TTL = timedelta(days=60)
+RECENT_AUTH_SECONDS = 5 * 60  # sensitive actions need a sign-in / re-check this recent
 
 
 @lru_cache(maxsize=1)
@@ -49,7 +50,11 @@ def now() -> datetime:
 
 
 # ---------------- access tokens ----------------
-def issue_access_token(user: User) -> str:
+def issue_access_token(user: User, recent_auth: bool = False) -> str:
+    """``recent_auth=True`` stamps ``rat`` (the time the user last proved who they are: sign-in or re-check).
+
+    Refreshed tokens never carry ``rat``, so a sensitive action needs a fresh proof after 5 minutes.
+    """
     iat = now()
     claims = {
         "iss": ISSUER,
@@ -60,6 +65,8 @@ def issue_access_token(user: User) -> str:
         "exp": int((iat + timedelta(seconds=ACCESS_TTL_SECONDS)).timestamp()),
         "jti": secrets.token_hex(8),
     }
+    if recent_auth:
+        claims["rat"] = int(iat.timestamp())
     return jwt.encode(claims, jwt_secret(), algorithm="HS256")
 
 
@@ -101,11 +108,13 @@ def new_code() -> str:
 
 # ---------------- refresh tokens ----------------
 def issue_refresh_token(db: Session, user_id: uuid.UUID, family_id: Optional[uuid.UUID] = None,
-                        user_agent: Optional[str] = None) -> tuple[str, RefreshToken]:
+                        user_agent: Optional[str] = None,
+                        device_install_id: Optional[str] = None) -> tuple[str, RefreshToken]:
     raw = secrets.token_urlsafe(48)
     row = RefreshToken(
         id=uuid.uuid4(), user_id=user_id, token_hash=sha256_hex(raw), family_id=family_id or uuid.uuid4(),
         expires_at=now() + REFRESH_TTL, user_agent=(user_agent or None) and user_agent[:500],
+        device_install_id=device_install_id,
     )
     db.add(row)
     db.flush()
@@ -137,7 +146,8 @@ def rotate_refresh_token(db: Session, raw: str, user_agent: Optional[str] = None
     user = db.get(User, row.user_id)
     if user is None:
         raise RefreshError("invalid refresh token")
-    new_raw, new_row = issue_refresh_token(db, row.user_id, row.family_id, user_agent or row.user_agent)
+    new_raw, new_row = issue_refresh_token(db, row.user_id, row.family_id, user_agent or row.user_agent,
+                                           row.device_install_id)
     row.revoked_at = ts
     row.replaced_by_id = new_row.id
     return new_raw, user
@@ -151,6 +161,11 @@ def revoke_family(db: Session, family_id: uuid.UUID) -> None:
 def revoke_token(db: Session, raw: str) -> None:
     db.execute(update(RefreshToken).where(RefreshToken.token_hash == sha256_hex(raw), RefreshToken.revoked_at.is_(None))
                .values(revoked_at=now()))
+
+
+def revoke_for_device(db: Session, user_id: uuid.UUID, install_id: str) -> None:
+    db.execute(update(RefreshToken).where(RefreshToken.user_id == user_id, RefreshToken.device_install_id == install_id,
+                                          RefreshToken.revoked_at.is_(None)).values(revoked_at=now()))
 
 
 def revoke_all_for_user(db: Session, user_id: uuid.UUID, except_family: Optional[uuid.UUID] = None) -> None:

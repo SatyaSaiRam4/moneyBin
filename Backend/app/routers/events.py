@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -10,10 +10,12 @@ from connections import get_db
 
 from .. import schemas
 from ..auth import CurrentUser, current_user
+from ..errors import AppError
 from ..models import SourceEvent, Transaction, TransactionSource
 from ..services import ledger
 from ..services.common import tx_out
 from ..services.transactions import add_source, create_transaction, match_person_by_alias
+from .devices import DEVICE_HEADER, check_event_device
 
 router = APIRouter(prefix="/events", tags=["events"])
 
@@ -21,9 +23,16 @@ DUPLICATE_WINDOW = timedelta(minutes=10)
 
 
 @router.post("/batch", response_model=schemas.EventsBatchOut)
-def ingest_batch(body: schemas.EventsBatchIn, user: CurrentUser = Depends(current_user),
+def ingest_batch(body: schemas.EventsBatchIn, request: Request, user: CurrentUser = Depends(current_user),
                  db: Session = Depends(get_db)):
     owner = user.user_id
+    # Capture ownership (Phase 1B): queued events are tagged with the profile they were captured for and
+    # are never accepted under another account; the phone must be an authorized phone of this profile.
+    if body.capture_owner_id is not None and body.capture_owner_id != owner:
+        raise AppError(403, "capture_owner_mismatch",
+                       "these payments were captured for a different account on this phone")
+    check_event_device(db, owner, (request.headers.get(DEVICE_HEADER) or body.device_install_id or "").strip()
+                       or None)
     accepted = duplicates = 0
     out: list[Transaction] = []
     seen: set = set()

@@ -457,12 +457,34 @@ class Consent(Base):
 
 
 class DeviceToken(Base):
+    """A phone signed in to a profile ("Your phones"), plus its optional push token.
+
+    ``install_id`` is a random UUID made on the phone and kept in its secure store. One row per
+    (profile, install). Capture (payment-notification upload) is bound to at most ONE profile per install
+    (partial unique index on ``install_id`` where ``capture_enabled``). Rows are never deleted on revoke:
+    ``revoked_at`` is set and ``authorized`` / ``capture_enabled`` turn off.
+    """
+
     __tablename__ = "device_tokens"
-    __table_args__ = (UniqueConstraint("owner_id", "token", name="uq_device_tokens_owner_token"),)
+    __table_args__ = (
+        UniqueConstraint("owner_id", "token", name="uq_device_tokens_owner_token"),
+        UniqueConstraint("owner_id", "install_id", name="uq_device_tokens_owner_install"),
+        Index("uq_device_tokens_capture_install", "install_id", unique=True,
+              postgresql_where=text("capture_enabled")),
+    )
     id: Mapped[uuid.UUID] = _pk()
     owner_id: Mapped[uuid.UUID] = _owner()
-    token: Mapped[str] = mapped_column(String(500), nullable=False)
+    token: Mapped[Optional[str]] = mapped_column(String(500))  # push token (legacy rows always have one)
     platform: Mapped[str] = mapped_column(String(20), nullable=False)
+    install_id: Mapped[Optional[str]] = mapped_column(String(64))
+    model: Mapped[Optional[str]] = mapped_column(String(120))
+    name: Mapped[Optional[str]] = mapped_column(String(80))
+    first_seen_at: Mapped[datetime] = _created()
+    last_seen_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    authorized: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=text("true"))
+    capture_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False,
+                                                  server_default=text("false"))
+    revoked_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = _created()
     updated_at: Mapped[datetime] = _updated()
 
@@ -501,17 +523,23 @@ class DeletionRequest(Base):
 
 
 # ---------------- authentication (backend-owned) ----------------
-AUTH_CODE_PURPOSES = ("verify_email", "reset_password")
-IDENTITY_PROVIDERS = ("google",)
+AUTH_CODE_PURPOSES = ("verify_email", "reset_password", "phone_login", "link_email", "link_phone", "reauth",
+                      "phone_second_factor")
+IDENTITY_PROVIDERS = ("google",)  # legacy user_identities (kept, read-only since Phase 1B)
+AUTH_IDENTITY_PROVIDERS = ("google", "email", "phone")
 
 
 class User(Base):
-    """An account. ``users.id`` is the ``owner_id`` used by every user-owned table."""
+    """The primary profile. ``users.id`` is the ``owner_id`` used by every user-owned table.
+
+    ``email`` is the primary email (NULL for a phone-only profile). Every way to sign in lives in
+    ``auth_identities``; ``email`` mirrors the primary verified email identity.
+    """
 
     __tablename__ = "users"
     __table_args__ = (CheckConstraint("email = lower(email)", name="ck_users_email_lower"),)
     id: Mapped[uuid.UUID] = _pk()
-    email: Mapped[str] = mapped_column(String(320), nullable=False, unique=True)
+    email: Mapped[Optional[str]] = mapped_column(String(320), unique=True)
     name: Mapped[Optional[str]] = mapped_column(String(200))
     password_hash: Mapped[Optional[str]] = mapped_column(String(255))
     email_verified: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
@@ -521,11 +549,43 @@ class User(Base):
     created_at: Mapped[datetime] = _created()
     updated_at: Mapped[datetime] = _updated()
     last_login_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
-    identities: Mapped[list["UserIdentity"]] = relationship(
+    legacy_identities: Mapped[list["UserIdentity"]] = relationship(
         back_populates="user", cascade="all, delete-orphan", lazy="selectin")
+    identities: Mapped[list["AuthIdentity"]] = relationship(
+        back_populates="user", cascade="all, delete-orphan", lazy="selectin",
+        order_by="AuthIdentity.created_at")
+
+
+class AuthIdentity(Base):
+    """One way to sign in to a profile: a Google account (``sub``), an email or an E.164 phone number.
+
+    (provider, subject) is globally unique, so an identity can never belong to two profiles.
+    """
+
+    __tablename__ = "auth_identities"
+    __table_args__ = (
+        UniqueConstraint("provider", "subject", name="uq_auth_identities_provider_subject"),
+        _in("provider", AUTH_IDENTITY_PROVIDERS, "ck_auth_identities_provider"),
+        Index("uq_auth_identities_primary", "user_id", "provider", unique=True,
+              postgresql_where=text("is_primary")),
+    )
+    id: Mapped[uuid.UUID] = _pk()
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    provider: Mapped[str] = mapped_column(String(20), nullable=False)
+    subject: Mapped[str] = mapped_column(String(320), nullable=False)  # google sub / lower-case email / E.164
+    email: Mapped[Optional[str]] = mapped_column(String(320))  # the Google account's email (display only)
+    verified_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    is_primary: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
+    created_at: Mapped[datetime] = _created()  # "added_at"
+    last_used_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    # phone-only recovery of a profile that has other verified identities (cooling-off clock)
+    recovery_requested_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    user: Mapped[User] = relationship(back_populates="identities")
 
 
 class UserIdentity(Base):
+    """Legacy (pre-1B) Google links. Backfilled into ``auth_identities``; no longer written."""
+
     __tablename__ = "user_identities"
     __table_args__ = (
         UniqueConstraint("provider", "provider_subject", name="uq_user_identities_provider_subject"),
@@ -537,7 +597,7 @@ class UserIdentity(Base):
     provider_subject: Mapped[str] = mapped_column(String(255), nullable=False)
     email: Mapped[Optional[str]] = mapped_column(String(320))
     created_at: Mapped[datetime] = _created()
-    user: Mapped[User] = relationship(back_populates="identities")
+    user: Mapped[User] = relationship(back_populates="legacy_identities")
 
 
 class RefreshToken(Base):
@@ -551,10 +611,11 @@ class RefreshToken(Base):
     replaced_by_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True))
     created_at: Mapped[datetime] = _created()
     user_agent: Mapped[Optional[str]] = mapped_column(String(500))
+    device_install_id: Mapped[Optional[str]] = mapped_column(String(64), index=True)
 
 
 class AuthCode(Base):
-    """One-time 6-digit codes (stored hashed) for email verification and password reset."""
+    """One-time 6-digit codes (stored hashed). ``email`` holds the target: an email or an E.164 phone."""
 
     __tablename__ = "auth_codes"
     __table_args__ = (
