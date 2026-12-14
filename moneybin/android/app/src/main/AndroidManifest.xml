@@ -11,6 +11,12 @@
          declared, receipt photos via the system camera app (ACTION_IMAGE_CAPTURE) also need it at
          runtime: MediaCaptureModule requests it before launching the camera app. -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Re-bind the payment listener after a reboot / app update (BootReceiver). -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- "Is tracking working?" offers (never forces) the system "don't optimise battery" dialog. -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!-- Bank SMS are read from SMS-app NOTIFICATIONS via the listener below. We deliberately do NOT
+         request READ_SMS / RECEIVE_SMS. -->
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
 
     <!-- Package visibility (Android 11+) for the system pickers we launch. -->
@@ -96,6 +102,15 @@
           <action android:name="android.service.notification.NotificationListenerService" />
         </intent-filter>
       </service>
+      <!-- After reboot / app update: ask Android to bind the payment listener again. -->
+      <receiver
+        android:name=".capture.BootReceiver"
+        android:exported="false">
+        <intent-filter>
+          <action android:name="android.intent.action.BOOT_COMPLETED" />
+          <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+        </intent-filter>
+      </receiver>
       <!-- Snooze / "don't remind" buttons on reminder notifications. -->
       <receiver
         android:name=".notify.NotifyActionReceiver"

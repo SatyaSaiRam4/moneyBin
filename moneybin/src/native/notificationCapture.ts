@@ -1,18 +1,78 @@
 import { NativeModules, Platform } from 'react-native';
 import { externalActivity } from './externalActivity';
 
+/** Parsed payment event from the native capture queue (never raw message text). */
 export type CapturedEvent = {
   event_key: string;
-  source: 'notification';
+  /** 'sms' = a bank SMS shown by a messaging app; 'notification' = a payment/bank app alert. */
+  source: 'notification' | 'sms';
+  /** Payment platform (not the app that showed the alert). */
   app_source: 'phonepe' | 'gpay' | 'paytm' | 'bank' | 'other';
+  /** Package that posted the notification (e.g. the SMS app). */
   package_name: string;
+  sender_header?: string | null;
   amount_paise: number;
-  direction: 'in' | 'out';
+  /** 'unknown' = a bank SMS with an amount but no clear in/out words (needs a look). */
+  direction: 'in' | 'out' | 'unknown';
   counterparty_raw: string | null;
+  upi_id?: string | null;
   reference: string | null;
+  bank_code?: string | null;
+  bank_name?: string | null;
+  account_suffix?: string | null;
+  /** Available balance as reported in the SMS (paise). */
+  balance_paise?: number | null;
+  txn_at?: string | null;
   occurred_at: string;
   status: 'success' | 'pending' | 'failed';
+  channel?:
+    | 'upi'
+    | 'imps'
+    | 'neft'
+    | 'rtgs'
+    | 'card'
+    | 'atm'
+    | 'netbanking'
+    | 'cheque'
+    | null;
+  kind_hint?:
+    | 'salary'
+    | 'refund'
+    | 'reversal'
+    | 'atm_withdrawal'
+    | 'card_purchase'
+    | 'interest'
+    | null;
+  device?: string | null;
   parser_version: string;
+};
+
+/** "Is tracking working?" facts from the phone. Every field may be missing. */
+export type TrackingDiagnostics = {
+  notificationAccess: boolean | null;
+  listenerConnected: boolean | null;
+  listenerConnectedAt: string | null;
+  listenerDisconnectedAt: string | null;
+  lastSeen: {
+    sms: string | null;
+    upi_app: string | null;
+    bank_app: string | null;
+    other: string | null;
+  };
+  lastCaptureAt: string | null;
+  counts: {
+    captured: number;
+    ignored_personal: number;
+    ignored_otp: number;
+    not_understood: number;
+  };
+  queued: number | null;
+  batteryOptimizationExempt: boolean | null;
+  defaultSmsPackage: string | null;
+  defaultSmsAppSupported: boolean | null;
+  manufacturer: string | null;
+  model: string | null;
+  sdkInt: number | null;
 };
 
 type NativeNotificationCapture = {
@@ -21,6 +81,10 @@ type NativeNotificationCapture = {
   drainQueue(): Promise<string>;
   ack(keys: string[]): Promise<void> | void;
   lastCaptureAt(): Promise<string | null>;
+  getDiagnostics?(): Promise<string>;
+  requestRebind?(): Promise<boolean | void>;
+  openBatterySettings?(): Promise<void> | void;
+  openAppDetails?(): Promise<void> | void;
 };
 
 const native: NativeNotificationCapture | undefined =
@@ -37,6 +101,78 @@ function parseEvents(json: string): CapturedEvent[] {
   } catch {
     return [];
   }
+}
+
+const str = (v: unknown): string | null =>
+  typeof v === 'string' && v.length > 0 ? v : null;
+const bool = (v: unknown): boolean | null =>
+  typeof v === 'boolean' ? v : null;
+const num = (v: unknown): number | null =>
+  typeof v === 'number' && Number.isFinite(v) ? v : null;
+const count = (v: unknown): number => num(v) ?? 0;
+
+export const EMPTY_DIAGNOSTICS: TrackingDiagnostics = {
+  notificationAccess: null,
+  listenerConnected: null,
+  listenerConnectedAt: null,
+  listenerDisconnectedAt: null,
+  lastSeen: { sms: null, upi_app: null, bank_app: null, other: null },
+  lastCaptureAt: null,
+  counts: { captured: 0, ignored_personal: 0, ignored_otp: 0, not_understood: 0 },
+  queued: null,
+  batteryOptimizationExempt: null,
+  defaultSmsPackage: null,
+  defaultSmsAppSupported: null,
+  manufacturer: null,
+  model: null,
+  sdkInt: null,
+};
+
+/** Parses the native diagnostics JSON; tolerates missing or wrong-typed fields. */
+export function parseDiagnostics(
+  json: string | null | undefined,
+): TrackingDiagnostics {
+  let raw: Record<string, unknown> = {};
+  try {
+    const v: unknown = json ? JSON.parse(json) : {};
+    if (v && typeof v === 'object' && !Array.isArray(v)) {
+      raw = v as Record<string, unknown>;
+    }
+  } catch {
+    raw = {};
+  }
+  const seen = (raw.lastSeen && typeof raw.lastSeen === 'object'
+    ? raw.lastSeen
+    : {}) as Record<string, unknown>;
+  const counts = (raw.counts && typeof raw.counts === 'object'
+    ? raw.counts
+    : {}) as Record<string, unknown>;
+  return {
+    notificationAccess: bool(raw.notificationAccess),
+    listenerConnected: bool(raw.listenerConnected),
+    listenerConnectedAt: str(raw.listenerConnectedAt),
+    listenerDisconnectedAt: str(raw.listenerDisconnectedAt),
+    lastSeen: {
+      sms: str(seen.sms),
+      upi_app: str(seen.upi_app),
+      bank_app: str(seen.bank_app),
+      other: str(seen.other),
+    },
+    lastCaptureAt: str(raw.lastCaptureAt),
+    counts: {
+      captured: count(counts.captured),
+      ignored_personal: count(counts.ignored_personal),
+      ignored_otp: count(counts.ignored_otp),
+      not_understood: count(counts.not_understood),
+    },
+    queued: num(raw.queued),
+    batteryOptimizationExempt: bool(raw.batteryOptimizationExempt),
+    defaultSmsPackage: str(raw.defaultSmsPackage),
+    defaultSmsAppSupported: bool(raw.defaultSmsAppSupported),
+    manufacturer: str(raw.manufacturer),
+    model: str(raw.model),
+    sdkInt: num(raw.sdkInt),
+  };
 }
 
 export const notificationCapture = {
@@ -67,5 +203,46 @@ export const notificationCapture = {
   async lastCaptureAt(): Promise<string | null> {
     if (!native) return null;
     return (await native.lastCaptureAt()) ?? null;
+  },
+  /** Facts for the "Is tracking working?" screen. Null off Android. */
+  async getDiagnostics(): Promise<TrackingDiagnostics | null> {
+    if (!native) return null;
+    if (!native.getDiagnostics) {
+      // Older native build: fall back to what we can still ask.
+      const [ok, last] = await Promise.all([
+        native.isEnabled().catch(() => null),
+        native.lastCaptureAt().catch(() => null),
+      ]);
+      return {
+        ...EMPTY_DIAGNOSTICS,
+        notificationAccess: typeof ok === 'boolean' ? ok : null,
+        lastCaptureAt: last ?? null,
+      };
+    }
+    try {
+      return parseDiagnostics(await native.getDiagnostics());
+    } catch {
+      return { ...EMPTY_DIAGNOSTICS };
+    }
+  },
+  /** Ask Android to reconnect the message reader. Resolves false if not possible. */
+  async requestRebind(): Promise<boolean> {
+    if (!native?.requestRebind) return false;
+    try {
+      const r = await native.requestRebind();
+      return r !== false;
+    } catch {
+      return false;
+    }
+  },
+  async openBatterySettings(): Promise<void> {
+    if (!native?.openBatterySettings) return;
+    externalActivity.mark();
+    await native.openBatterySettings();
+  },
+  async openAppDetails(): Promise<void> {
+    if (!native?.openAppDetails) return;
+    externalActivity.mark();
+    await native.openAppDetails();
   },
 };

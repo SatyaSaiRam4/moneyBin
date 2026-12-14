@@ -51,6 +51,7 @@ import {
 } from '../shared/Pickers';
 import { OptionSheet, useAppLabel } from './TransactionsScreen';
 import { AttachmentsSection } from '../attachments/AttachmentsSection';
+import { SourcesSection } from './SourcesSection';
 
 type SheetName =
   | null
@@ -282,6 +283,8 @@ function Detail({ t }: { t: Transaction }) {
       ) : null}
 
       <AttachmentsSection t={t} />
+
+      <SourcesSection t={t} />
 
       <MoreOptions
         label={tr('detail.more')}

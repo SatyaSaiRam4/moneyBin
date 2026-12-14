@@ -494,6 +494,7 @@ export function CategoriesScreen() {
 // ---------------- Notifications ----------------
 
 export function NotificationSettingsScreen() {
+  const nav = useNav();
   const { prefs, update, t } = usePrefs();
   const { session } = useSession();
   const capture = useCaptureStatus();
@@ -572,6 +573,15 @@ export function NotificationSettingsScreen() {
             testID="notif-capture"
           />
         ) : null}
+        <BigActionButton
+          glyph="🩺"
+          label={t('track.entry')}
+          hint={t('track.entrySub')}
+          variant="secondary"
+          onPress={() => nav.push('TrackingCheck')}
+          style={styles.mtSm}
+          testID="notif-tracking-check"
+        />
       </Card>
 
       <SectionHeader title={t('notifSettings.alertsWeSend')} />

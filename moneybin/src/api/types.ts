@@ -107,6 +107,51 @@ export interface Account {
   current_balance_paise?: number | null;
   balance_as_of?: string | null;
   created_at: ISODateTime;
+  // Phase 1A: bank accounts found from bank SMS / alerts
+  bank_code?: string | null;
+  /** Display name of the bank, e.g. "Union Bank of India". */
+  bank_name?: string | null;
+  /** Last digits only, e.g. "8266". */
+  masked_suffix?: string | null;
+  nickname?: string | null;
+  tracking_enabled?: boolean;
+  last_txn_at?: ISODateTime | null;
+  /** Balance as reported in the last bank SMS (not a live balance). */
+  reported_balance_paise?: number | null;
+  reported_balance_at?: ISODateTime | null;
+  /** Missing = confirmed (older servers / manual accounts). */
+  confirmation_state?: AccountConfirmationState;
+  /** 'new' = ask the user once; 'later' = they chose "Decide later". */
+  prompt_state?: 'new' | 'later' | null;
+  source_device?: string | null;
+  detected_at?: ISODateTime | null;
+}
+
+export type AccountConfirmationState = 'confirmed' | 'pending' | 'rejected';
+export type AccountDecision = 'confirm' | 'reject' | 'later';
+
+/** Where one payment record came from (bank SMS, PhonePe alert, statement line...). */
+export interface TxnSourceInfo {
+  id: UUID;
+  source: TxnSource;
+  app_source: AppSource | null;
+  reference: string | null;
+  package_name?: string | null;
+  sender_header?: string | null;
+  created_at: ISODateTime;
+}
+
+/** A captured bank message whose direction (in / out) we could not read. */
+export interface UnsureEvent {
+  id: UUID;
+  occurred_at: ISODateTime;
+  amount_paise: number;
+  bank_name: string | null;
+  account_suffix: string | null;
+  counterparty_raw: string | null;
+  reference: string | null;
+  sender_header: string | null;
+  created_at: ISODateTime;
 }
 
 export interface Category {
@@ -171,6 +216,10 @@ export interface Transaction {
   warnings?: string[];
   /** Client-only: queued offline and not yet on the server. */
   pending_sync?: boolean;
+  upi_id?: string | null;
+  channel?: string | null;
+  /** Every record this payment was joined from (bank SMS + app alert + statement). */
+  sources?: TxnSourceInfo[];
 }
 
 export interface Obligation {
@@ -364,15 +413,26 @@ export interface ImportMapping {
 
 export interface EventIn {
   event_key: string;
-  source: 'notification';
+  source: 'notification' | 'sms';
   app_source: AppSource;
   package_name?: string;
+  sender_header?: string | null;
   amount_paise: number;
-  direction: Direction;
+  /** 'unknown' only for bank SMS without clear in/out words (kept for a look). */
+  direction: Direction | 'unknown';
   counterparty_raw?: string | null;
+  upi_id?: string | null;
   reference?: string | null;
+  bank_code?: string | null;
+  bank_name?: string | null;
+  account_suffix?: string | null;
+  balance_paise?: number | null;
+  txn_at?: ISODateTime | null;
   occurred_at: ISODateTime;
   status?: TxnStatus;
+  channel?: string | null;
+  kind_hint?: string | null;
+  device?: string | null;
   parser_version: string;
 }
 
@@ -380,6 +440,9 @@ export interface EventBatchResult {
   accepted: number;
   duplicates: number;
   transactions: Transaction[];
+  needs_review?: number;
+  skipped?: number;
+  new_accounts?: number;
 }
 
 export type ConsentScope = 'notification_capture' | 'analytics' | 'ai';
@@ -456,6 +519,16 @@ export interface AccountCreate {
   label: string;
   masked_number?: string | null;
   opening_balance_paise?: number;
+}
+
+/** PATCH /accounts/{id}: any create field plus the Phase 1A bank-account fields. */
+export interface AccountPatch extends Partial<AccountCreate> {
+  current_balance_paise?: number | null;
+  balance_as_of?: string | null;
+  nickname?: string | null;
+  tracking_enabled?: boolean;
+  bank_code?: string | null;
+  masked_suffix?: string | null;
 }
 
 export interface PersonCreate {

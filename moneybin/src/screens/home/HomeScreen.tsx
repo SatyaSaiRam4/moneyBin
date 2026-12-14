@@ -42,6 +42,7 @@ import {
   UpcomingDuesCard,
   useMoneyText,
 } from '../insights/widgets';
+import { DetectedAccountsCard } from '../settings/TrackingScreens';
 import { useCaptureStatus } from '../shared/hooks';
 import { usePendingSyncCount } from '../../services/useOfflineSync';
 import { HomeCartCard } from '../cart/HomeCartCard';
@@ -182,6 +183,9 @@ function HomeBody({ d, month }: { d: Dashboard; month: string }) {
         testID="home-add"
         style={styles.mainAction}
       />
+
+      {/* Phase 1A: a bank account found from SMS — asked once */}
+      <DetectedAccountsCard />
 
       {/* The main jobs */}
       <SectionHeader title={t('home.whatToDo')} />
@@ -450,6 +454,8 @@ function HomeBody({ d, month }: { d: Dashboard; month: string }) {
             onPress={
               capture.status === 'denied'
                 ? () => nav.pushInTab('settings', 'NotificationSettings')
+                : capture.status === 'granted'
+                ? () => nav.pushInTab('settings', 'TrackingCheck')
                 : undefined
             }
             last

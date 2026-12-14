@@ -63,6 +63,12 @@ object CaptureQueue {
 
   fun lastCaptureAt(context: Context): String? = prefs(context).getString(KEY_LAST, null)
 
+  /** Number of captured events waiting to be uploaded. */
+  fun size(context: Context): Int {
+    val p = prefs(context)
+    synchronized(lock) { return readArray(p, KEY_QUEUE).length() }
+  }
+
   private fun readArray(p: SharedPreferences, key: String): JSONArray =
       try {
         JSONArray(p.getString(key, "[]") ?: "[]")

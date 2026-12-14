@@ -38,6 +38,10 @@ import { AccountScreen } from '../screens/settings/AccountScreen';
 import { SecurityScreen } from '../screens/settings/SecurityScreen';
 import { SettingsScreen } from '../screens/settings/SettingsScreen';
 import {
+  BankAccountsScreen,
+  TrackingCheckScreen,
+} from '../screens/settings/TrackingScreens';
+import {
   AboutScreen,
   AccountsScreen,
   CategoriesScreen,
@@ -90,6 +94,8 @@ const SCREENS: ScreenMap = {
   Accounts: AccountsScreen,
   Categories: CategoriesScreen,
   NotificationSettings: NotificationSettingsScreen,
+  TrackingCheck: TrackingCheckScreen,
+  BankAccounts: BankAccountsScreen,
   Consents: ConsentsScreen,
   Help: HelpScreen,
   About: AboutScreen,

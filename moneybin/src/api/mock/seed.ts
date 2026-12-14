@@ -12,6 +12,7 @@ import { addDaysToKey, istDayKey, istToUtcISO, toIST } from '../../utils/date';
 import { uuid } from '../../utils/id';
 import type { MockDb } from './db';
 import { rebuildDerived } from './rules';
+import { seedCaptureSample } from './mockCapture';
 
 const CATEGORY_NAMES: [string, string, string][] = [
   ['Food & Dining', 'food', '#E3B26B'],
@@ -852,5 +853,6 @@ export function createSeedDb(nowFn: () => Date = () => new Date()): MockDb {
       o.due_date = addDaysToKey(today, 9);
     }
   });
+  seedCaptureSample(db, now);
   return db;
 }

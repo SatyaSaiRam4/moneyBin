@@ -215,6 +215,12 @@ export function SettingsScreen() {
           }
           chevron
           onPress={() => nav.push('NotificationSettings')}
+        />
+        <ListRow
+          title={t('track.entry')}
+          subtitle={t('track.entrySub')}
+          chevron
+          onPress={() => nav.push('TrackingCheck')}
           divider={false}
         />
       </Card>
@@ -226,6 +232,12 @@ export function SettingsScreen() {
           subtitle={t('settings.accountsSub')}
           chevron
           onPress={() => nav.push('Accounts')}
+        />
+        <ListRow
+          title={t('bank.title')}
+          subtitle={t('bank.entrySub')}
+          chevron
+          onPress={() => nav.push('BankAccounts')}
         />
         <ListRow
           title={t('categories.title')}

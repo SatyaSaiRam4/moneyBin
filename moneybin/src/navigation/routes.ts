@@ -29,6 +29,9 @@ export interface RouteParams {
   Accounts: undefined;
   Categories: undefined;
   NotificationSettings: undefined;
+  // Phase 1A: capture diagnostics and accounts found from bank SMS
+  TrackingCheck: undefined;
+  BankAccounts: undefined;
   Consents: undefined;
   Help: { type?: 'missing_payment' | 'bug' | 'feedback' | 'other' } | undefined;
   About: undefined;

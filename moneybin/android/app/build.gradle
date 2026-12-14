@@ -151,6 +151,8 @@ dependencies {
     implementation("androidx.camera:camera-lifecycle:${cameraxVersion}")
     implementation("androidx.camera:camera-view:${cameraxVersion}")
     testImplementation("junit:junit:4.13.2")
+    // Real org.json for JVM tests (android.jar only has stubs); reads the shared SMS corpus.
+    testImplementation("org.json:json:20180813")
 
     if (hermesEnabled.toBoolean()) {
         implementation("com.facebook.react:hermes-android")
