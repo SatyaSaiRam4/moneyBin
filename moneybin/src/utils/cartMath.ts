@@ -25,6 +25,72 @@ export const MAX_GST_BPS = 2800;
 export const DEFAULT_WARN_PERCENT = 80;
 export const WARN_CHOICES = [80, 90, 100] as const;
 
+// ---------------- price sources & offers (Smart Shopping upgrade) ----------------
+
+/**
+ * Where an item's `unit_price_paise` came from. The cart total prefers, per line:
+ *   receipt (bill line, `receipt_total_paise`) > confirmed store price (shelf_scan / store)
+ *   > confirmed offer calculation (offer) > manual / last_price > MRP (mrp_scan, or MRP fallback).
+ * A line priced from the MRP is an *estimate* and never shows "savings vs MRP".
+ */
+export type PriceSource =
+  | 'manual'
+  | 'mrp_scan'
+  | 'shelf_scan'
+  | 'last_price'
+  | 'receipt'
+  | 'store'
+  | 'offer';
+
+/** Lower rank = stronger evidence. `mrp` is the implicit fallback when only an MRP is known. */
+export const PRICE_SOURCE_RANK: Record<PriceSource | 'mrp', number> = {
+  receipt: 0,
+  shelf_scan: 1,
+  store: 1,
+  offer: 2,
+  manual: 3,
+  last_price: 3,
+  mrp_scan: 4,
+  mrp: 4,
+};
+
+interface OfferBase {
+  /** stable id: the same offer id is never applied twice */
+  id?: string;
+  /** offers apply only after the user confirms them (an OCR'd label is unconfirmed) */
+  confirmed?: boolean;
+  /** optional free text shown to the user ("Buy 1 Get 1 on Lays") */
+  label?: string;
+}
+
+/** Item-level offers. Quantities are pieces (integers) except `min_qty_milli`. */
+export type ItemOffer =
+  | (OfferBase & { kind: 'percent'; bps: number; min_qty_milli?: number })
+  | (OfferBase & { kind: 'flat'; paise: number; min_qty_milli?: number }) // off the whole line
+  | (OfferBase & { kind: 'buy_get'; buy: number; get: number }) // BOGO = 1+1, Buy 3 Get 1 = 3+1
+  | (OfferBase & { kind: 'multi_price'; count: number; price_paise: number }) // Buy 2 for ₹X
+  | (OfferBase & { kind: 'qty_price'; min_qty_milli: number; unit_price_paise: number }); // ≥ N → ₹X each
+
+/** Bill-level offers (applied after item offers, in list order; one coupon per bill). */
+export type BillOffer =
+  | (OfferBase & { kind: 'bill_percent'; bps: number; max_paise?: number; min_bill_paise?: number })
+  | (OfferBase & { kind: 'bill_flat'; paise: number; min_bill_paise?: number })
+  | (OfferBase & {
+      kind: 'coupon';
+      code: string;
+      bps?: number;
+      paise?: number;
+      max_paise?: number;
+      min_bill_paise?: number;
+    })
+  | (OfferBase & {
+      kind: 'membership';
+      bps?: number;
+      paise?: number;
+      max_paise?: number;
+      min_bill_paise?: number;
+    });
+
 export interface PriceableItem {
   unit?: CartUnit;
   qty_milli: number;
