@@ -11,15 +11,18 @@
  */
 import { ApiError, HttpClient, type ClientDeps } from '../api/client';
 
-export type AuthProvider = 'password' | 'google';
+export type AuthProvider = 'password' | 'google' | 'phone';
 
 export interface AuthUser {
   id: string;
-  email: string;
+  /** Primary email; null for a profile that signs in with a mobile number only. */
+  email: string | null;
   name: string | null;
   email_verified: boolean;
   providers: AuthProvider[];
   avatar_url: string | null;
+  /** Primary verified mobile number (E.164), if any. */
+  phone?: string | null;
 }
 
 export interface TokenPair {
@@ -28,12 +31,98 @@ export interface TokenPair {
   token_type: 'bearer';
   expires_in: number;
   user: AuthUser;
+  new_profile?: boolean;
 }
 
 export interface AuthConfig {
   google_web_client_id: string | null;
   email_enabled: boolean;
   password_min_length: number;
+  /** False until an SMS provider is set up on the server: hide phone sign-in. */
+  phone_enabled?: boolean;
+  phone_default_country?: string;
+}
+
+// ---------------- Phase 1B: sign-in ways, phone codes, recent auth ----------------
+export type IdentityProvider = 'google' | 'email' | 'phone';
+
+export interface Identity {
+  id: string;
+  provider: IdentityProvider;
+  display: string;
+  email: string | null;
+  phone: string | null;
+  verified: boolean;
+  verified_at: string | null;
+  is_primary: boolean;
+  added_at: string;
+  last_used_at: string | null;
+  can_remove: boolean;
+}
+
+export interface IdentityList {
+  items: Identity[];
+  has_password: boolean;
+  phone_enabled: boolean;
+}
+
+export interface PhoneCodeSent {
+  status: 'sent';
+  phone: string;
+  phone_masked: string;
+}
+
+export interface CodeSent {
+  status: 'sent';
+  channel: 'email' | 'sms';
+  hint: string;
+}
+
+/** details of 403 `second_factor_required` from /phone/verify. */
+export interface SecondFactorDetails {
+  challenge: string;
+  methods: Array<'password' | 'email_code' | 'google'>;
+  email_hint: string | null;
+  recovery_available_at: string | null;
+  cooling_off_days: number;
+}
+
+/** ONE way to prove it's you: password, a code we sent, or a linked Google account. */
+export type ProofInput =
+  | { password: string }
+  | { code: string; identity_id?: string }
+  | { google_id_token: string };
+
+export interface ReauthResult {
+  access_token: string;
+  token_type: 'bearer';
+  expires_in: number;
+  recent_auth_expires_in: number;
+}
+
+/** Light client-side shape check / tidy-up of a mobile number before sending (server normalises). */
+export function cleanPhone(raw: string): string {
+  return raw.replace(/[^\d+]/g, '');
+}
+
+export function isLikelyPhone(raw: string): boolean {
+  const d = raw.replace(/\D/g, '');
+  if (raw.trim().startsWith('+')) {
+    return d.length >= 8 && d.length <= 15;
+  }
+  return d.length === 10 || (d.length === 11 && d.startsWith('0')) || (d.length === 12 && d.startsWith('91'));
+}
+
+export function secondFactorOf(e: unknown): SecondFactorDetails | null {
+  if (
+    e instanceof ApiError &&
+    e.code === 'second_factor_required' &&
+    e.details &&
+    typeof (e.details as SecondFactorDetails).challenge === 'string'
+  ) {
+    return e.details as SecondFactorDetails;
+  }
+  return null;
 }
 
 /** What we persist in the secure store. */
@@ -77,7 +166,8 @@ export function isAuthTokens(v: unknown): v is AuthTokens {
     typeof o.refresh_token === 'string' &&
     typeof o.expires_at === 'number' &&
     !!o.user &&
-    typeof o.user.email === 'string'
+    typeof o.user.id === 'string' &&
+    (typeof o.user.email === 'string' || o.user.email === null)
   );
 }
 
@@ -97,20 +187,50 @@ export type AuthClient = ReturnType<typeof createAuthClient>;
  */
 export function createAuthClient(
   deps: Partial<
-    Pick<ClientDeps, 'baseUrl' | 'fetchImpl' | 'getToken' | 'onUnauthorized'>
+    Pick<
+      ClientDeps,
+      | 'baseUrl'
+      | 'fetchImpl'
+      | 'getToken'
+      | 'onUnauthorized'
+      | 'onReauthRequired'
+      | 'getInstallId'
+    >
   > = {},
 ) {
   const http = new HttpClient({
     baseUrl: deps.baseUrl,
     fetchImpl: deps.fetchImpl,
     getToken: () => null,
+    getInstallId: deps.getInstallId,
   });
   const authed = new HttpClient({
     baseUrl: deps.baseUrl,
     fetchImpl: deps.fetchImpl,
     getToken: deps.getToken ?? (() => null),
     onUnauthorized: deps.onUnauthorized,
+    onReauthRequired: deps.onReauthRequired,
+    getInstallId: deps.getInstallId,
   });
+  /** The re-check itself must never trigger another re-check. */
+  const authedNoReauth = new HttpClient({
+    baseUrl: deps.baseUrl,
+    fetchImpl: deps.fetchImpl,
+    getToken: deps.getToken ?? (() => null),
+    onUnauthorized: deps.onUnauthorized,
+    getInstallId: deps.getInstallId,
+  });
+  const authedCall = <T>(
+    path: string,
+    method: 'GET' | 'POST' | 'DELETE' = 'GET',
+    body?: unknown,
+  ) =>
+    authed.request<T>(`/v1/auth${path}`, {
+      method,
+      body,
+      timeoutMs: AUTH_TIMEOUT_MS,
+      retries: method === 'GET' ? 1 : 0,
+    });
   const post = <T>(path: string, body: unknown) =>
     http.request<T>(`/v1/auth${path}`, {
       method: 'POST',
@@ -174,6 +294,67 @@ export function createAuthClient(
         body: { current_password: currentPassword, new_password: newPassword },
         timeoutMs: AUTH_TIMEOUT_MS,
       }),
+
+    // ---- mobile number sign-in ----
+    phoneStart: (phone: string) =>
+      post<PhoneCodeSent>('/phone/start', { phone: cleanPhone(phone) }),
+    /** Throws ApiError `second_factor_required` (see secondFactorOf) for a profile with other sign-in ways. */
+    phoneVerify: (phone: string, code: string) =>
+      post<TokenPair>('/phone/verify', { phone: cleanPhone(phone), code }),
+    phoneSecondFactorSendCode: (challenge: string) =>
+      post<CodeSent>('/phone/second-factor/send-code', { challenge }),
+    phoneSecondFactor: (challenge: string, proof: ProofInput) =>
+      post<TokenPair>('/phone/second-factor', { challenge, ...proof }),
+    phoneRecovery: (challenge: string) =>
+      post<{ status: 'recovery_pending'; available_at: string }>(
+        '/phone/recovery',
+        { challenge },
+      ),
+
+    // ---- recent auth ("Confirm it's you") ----
+    reauthSendCode: (identityId?: string) =>
+      authedNoReauth.request<CodeSent>('/v1/auth/reauth/send-code', {
+        method: 'POST',
+        body: identityId ? { identity_id: identityId } : {},
+        timeoutMs: AUTH_TIMEOUT_MS,
+        retries: 0,
+      }),
+    reauth: (proof: ProofInput) =>
+      authedNoReauth.request<ReauthResult>('/v1/auth/reauth', {
+        method: 'POST',
+        body: proof,
+        timeoutMs: AUTH_TIMEOUT_MS,
+        retries: 0,
+      }),
+
+    // ---- your sign-in ways ----
+    identities: () => authedCall<IdentityList>('/identities'),
+    linkGoogle: (idToken: string) =>
+      authedCall<IdentityList>('/identities/google', 'POST', {
+        id_token: idToken,
+      }),
+    linkEmailStart: (email: string) =>
+      authedCall<CodeSent>('/identities/email/start', 'POST', {
+        email: normalizeEmail(email),
+      }),
+    linkEmailVerify: (email: string, code: string) =>
+      authedCall<IdentityList>('/identities/email/verify', 'POST', {
+        email: normalizeEmail(email),
+        code,
+      }),
+    linkPhoneStart: (phone: string) =>
+      authedCall<PhoneCodeSent>('/identities/phone/start', 'POST', {
+        phone: cleanPhone(phone),
+      }),
+    linkPhoneVerify: (phone: string, code: string) =>
+      authedCall<IdentityList>('/identities/phone/verify', 'POST', {
+        phone: cleanPhone(phone),
+        code,
+      }),
+    makePrimary: (id: string) =>
+      authedCall<IdentityList>(`/identities/${id}/primary`, 'POST'),
+    unlinkIdentity: (id: string) =>
+      authedCall<IdentityList>(`/identities/${id}`, 'DELETE'),
   };
 }
 
@@ -207,6 +388,20 @@ export function authErrorMessage(e: unknown): string {
           : 'Too many attempts. Please wait a minute and try again.';
       case 'email_send_failed':
         return "We couldn't send the email just now. Please try again shortly.";
+      case 'phone_not_configured':
+        return 'Sign-in with a mobile number is not ready yet. Please use Google or email.';
+      case 'sms_send_failed':
+        return "We couldn't send the text message just now. Please try again shortly.";
+      case 'invalid_phone':
+        return e.message || 'Please check the mobile number.';
+      case 'identity_in_use':
+        return 'This is already used by another MoneyTrack account. Sign in to that account instead, or use a different one.';
+      case 'last_identity':
+        return 'This is your only way to sign in. Add another way first, then remove this one.';
+      case 'reauth_required':
+        return "Please confirm it's you to do this.";
+      case 'challenge_expired':
+        return 'This step took too long. Please start again.';
       case 'server':
         return 'The server had a problem. Please try again.';
       default:
@@ -252,6 +447,17 @@ export class SessionManager {
     this.generation += 1;
     this.inflight = null;
     this.tokens = tokens;
+  }
+
+  /** After "Confirm it's you": swap in the new (recent-auth) access token, keep the refresh token. */
+  setAccessToken(accessToken: string, expiresIn: number): void {
+    if (this.tokens) {
+      this.tokens = {
+        ...this.tokens,
+        access_token: accessToken,
+        expires_at: this.now() + (expiresIn ?? 900) * 1000,
+      };
+    }
   }
 
   /** Update the cached user without touching tokens. */

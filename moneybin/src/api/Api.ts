@@ -50,6 +50,12 @@ import type { PlanningApi } from './planningApi';
 import type { AccuracyApi } from './accuracyTypes';
 import type { AttachmentsApi } from './attachmentTypes';
 import type { CartsApi } from './cartTypes';
+import type {
+  Device,
+  DeviceRegister,
+  DevicesApi,
+  EventsMeta,
+} from './deviceTypes';
 
 /** A file chosen with the system picker (see src/native/documentPicker.ts). */
 export interface ImportFileInput {
@@ -98,7 +104,7 @@ export interface Api extends PlanningApi {
   unmergeTransaction(id: UUID): Promise<Transaction>;
 
   // capture events
-  postEvents(events: EventIn[]): Promise<EventBatchResult>;
+  postEvents(events: EventIn[], meta?: EventsMeta): Promise<EventBatchResult>;
 
   // persons
   listPersons(q?: string): Promise<Person[]>;
@@ -181,7 +187,8 @@ export interface Api extends PlanningApi {
   exportData(body: ExportRequest): Promise<string>;
   listConsents(): Promise<Consent[]>;
   setConsent(body: Consent): Promise<Consent>;
-  registerDevice(body: { token: string; platform: string }): Promise<void>;
+  /** Register this phone ("Your phones"); returns the device (undefined from very old servers). */
+  registerDevice(body: DeviceRegister): Promise<Device | undefined>;
   postSupport(body: {
     type: SupportType;
     message: string;
@@ -210,3 +217,7 @@ export interface Api extends AttachmentsApi {}
 /** Smart Cart (src/api/cartTypes.ts) is part of Api. */
  
 export interface Api extends CartsApi {}
+
+/** Your phones (src/api/deviceTypes.ts) are part of Api. */
+ 
+export interface Api extends DevicesApi {}

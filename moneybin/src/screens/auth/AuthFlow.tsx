@@ -26,8 +26,15 @@ import { MIN_TOUCH, spacing, type, useStyles, useTheme } from '../../theme';
 import type { Palette } from '../../theme';
 import { CodeInput, CODE_LENGTH, emptyCode } from './CodeInput';
 import { GoogleButton } from './GoogleButton';
+import { PhoneSignIn } from './PhoneSignIn';
 
-export type AuthView = 'signin' | 'signup' | 'verify' | 'forgot' | 'reset';
+export type AuthView =
+  | 'signin'
+  | 'signup'
+  | 'verify'
+  | 'forgot'
+  | 'reset'
+  | 'phone';
 
 const codeOf = (e: unknown): string | undefined =>
   (e as ApiError | undefined)?.code;
@@ -42,6 +49,13 @@ const AUTH_ERR_KEYS = {
   rate_limited: 'auth.err.rateLimited',
   email_send_failed: 'auth.err.sendFailed',
   server: 'auth.err.server',
+  phone_not_configured: 'auth.err.phoneOff',
+  sms_send_failed: 'auth.err.smsFailed',
+  identity_in_use: 'auth.err.identityInUse',
+  last_identity: 'auth.err.lastIdentity',
+  reauth_required: 'auth.err.reauth',
+  challenge_expired: 'auth.err.challengeExpired',
+  device_revoked: 'auth.err.deviceRevoked',
 } as const;
 
 const GENERIC_ERR = 'Something went wrong. Please try again.';
@@ -298,6 +312,8 @@ export function AuthFlow({
       );
     case 'reset':
       return <Reset email={email} onBack={() => go('forgot')} />;
+    case 'phone':
+      return <PhoneSignIn config={config} onBack={() => go('signin')} />;
     default:
       return (
         <SignIn
@@ -308,6 +324,7 @@ export function AuthFlow({
           onUnverified={() => go('verify', t('auth.notVerifiedNotice'))}
           onForgot={() => go('forgot')}
           onSignUp={() => go('signup')}
+          onPhone={() => go('phone')}
         />
       );
   }
@@ -321,6 +338,7 @@ function SignIn({
   onUnverified,
   onForgot,
   onSignUp,
+  onPhone,
 }: {
   email: string;
   setEmail: (v: string) => void;
@@ -329,6 +347,7 @@ function SignIn({
   onUnverified: () => void;
   onForgot: () => void;
   onSignUp: () => void;
+  onPhone?: () => void;
 }) {
   const styles = useStyles(makeStyles);
   const { colors } = useTheme();
@@ -413,6 +432,18 @@ function SignIn({
           />
           <Divider label={t('auth.orEmail')} />
         </>
+      ) : null}
+      {config?.phone_enabled && onPhone ? (
+        <BigActionButton
+          glyph="📱"
+          label={t('phone.useMobile')}
+          hint={t('phone.useMobileHint')}
+          variant="secondary"
+          onPress={onPhone}
+          disabled={busy !== null}
+          style={styles.mbL}
+          testID="signin-phone"
+        />
       ) : null}
 
       <TextField
@@ -1063,5 +1094,6 @@ const makeStyles = (c: Palette) =>
     demoCard: { marginTop: spacing.xxxl },
     guide: { marginTop: -spacing.md, marginBottom: spacing.lg },
     mtL: { marginTop: spacing.lg },
+    mbL: { marginBottom: spacing.lg },
     mb0: { marginBottom: 0 },
   });

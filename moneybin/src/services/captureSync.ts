@@ -5,6 +5,7 @@ import {
   notificationCapture,
   type CapturedEvent,
 } from '../native/notificationCapture';
+import { getCaptureSession } from './captureBinding';
 
 export function toEventIn(e: CapturedEvent): EventIn {
   return {
@@ -27,6 +28,9 @@ let inFlight: Promise<EventBatchResult | null> | null = null;
 /**
  * Drain the native capture queue, POST to /v1/events/batch (real mode only),
  * and ack on success. Unacked events stay queued and are retried next time.
+ *
+ * Phase 1B: only the profile that owns payment reading on this phone uploads, and only events tagged
+ * for it. Signed out or another profile → nothing is uploaded (events stay queued for their owner).
  */
 export function syncCapturedEvents(api: Api): Promise<EventBatchResult | null> {
   if (api.mode !== 'real' || !notificationCapture.isSupported()) {
@@ -37,11 +41,18 @@ export function syncCapturedEvents(api: Api): Promise<EventBatchResult | null> {
   }
   inFlight = (async () => {
     try {
-      const events = await notificationCapture.drainQueue();
+      const session = getCaptureSession();
+      if (!session || !session.owner) {
+        return null;
+      }
+      const events = await notificationCapture.drainQueue(session.userId);
       if (!events.length) {
         return null;
       }
-      const result = await api.postEvents(events.map(toEventIn));
+      const result = await api.postEvents(events.map(toEventIn), {
+        capture_owner_id: session.userId,
+        ...(session.installId ? { device_install_id: session.installId } : {}),
+      });
       await notificationCapture.ack(events.map(e => e.event_key));
       return result;
     } catch {

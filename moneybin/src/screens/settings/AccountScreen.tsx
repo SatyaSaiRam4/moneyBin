@@ -19,11 +19,13 @@ import { usePrefs } from '../../state/PrefsContext';
 import { useSession } from '../../state/SessionContext';
 import { useToast } from '../../state/ToastContext';
 import { MIN_TOUCH, spacing, type, useTheme } from '../../theme';
+import { useNav } from '../../navigation/NavContext';
 import { ConfirmSheet } from '../shared/Pickers';
 
 const PROVIDER_LABEL: Record<string, StringKey> = {
   password: 'account.providerPassword',
   google: 'account.providerGoogle',
+  phone: 'account.providerPhone',
 };
 
 export function AccountScreen() {
@@ -33,6 +35,7 @@ export function AccountScreen() {
   const { t } = usePrefs();
   const { show } = useToast();
   const [confirmOut, setConfirmOut] = useState(false);
+  const nav = useNav();
 
   const [name, setName] = useState(user?.name ?? '');
   const [savingName, setSavingName] = useState(false);
@@ -147,15 +150,16 @@ export function AccountScreen() {
       }}
     >
       <Card variant="gold" style={styles.profile}>
-        <Avatar name={user.name || user.email} size={56} />
+        <Avatar name={user.name || user.email || user.phone || '?'} size={56} />
         <View style={styles.profileText}>
           <Text style={[type.heading, { color: colors.text }]}>
             {user.name || t('account.noName')}
           </Text>
           <Text style={[type.small, { color: colors.textMuted }]}>
-            {user.email}
+            {user.email ?? user.phone ?? ''}
           </Text>
           <View style={styles.mtXs}>
+            {user.email ? (
             <Badge
               label={
                 user.email_verified
@@ -164,6 +168,7 @@ export function AccountScreen() {
               }
               tone={user.email_verified ? 'in' : 'warning'}
             />
+            ) : null}
           </View>
         </View>
       </Card>
@@ -174,11 +179,40 @@ export function AccountScreen() {
           <ListRow
             key={p}
             title={PROVIDER_LABEL[p] ? t(PROVIDER_LABEL[p]) : p}
-            subtitle={p === 'google' ? t('account.continueGoogle') : user.email}
+            subtitle={
+              p === 'google'
+                ? t('account.continueGoogle')
+                : p === 'phone'
+                ? user.phone ?? null
+                : user.email
+            }
             right={<Badge label={t('account.linked')} tone="gold" />}
             divider={i < user.providers.length - 1}
           />
         ))}
+      </Card>
+
+      <SectionHeader title={t('account.safety')} />
+      <Card padded={false} style={styles.listCard}>
+        <ListRow
+          title={t('ways.title')}
+          subtitle={t('ways.sub')}
+          chevron
+          onPress={() => nav.push('SignInWays')}
+        />
+        <ListRow
+          title={t('phones.title')}
+          subtitle={t('phones.sub')}
+          chevron
+          onPress={() => nav.push('YourPhones')}
+        />
+        <ListRow
+          title={t('recovery.title')}
+          subtitle={t('recovery.sub')}
+          chevron
+          onPress={() => nav.push('AccountRecovery')}
+          divider={false}
+        />
       </Card>
 
       <SectionHeader title={t('account.nameSection')} />

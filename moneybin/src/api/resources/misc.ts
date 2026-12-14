@@ -1,6 +1,7 @@
 import type { Api } from '../Api';
 import { unwrapList, type HttpClient } from '../client';
 import type { Consent, Page } from '../types';
+import type { Device } from '../deviceTypes';
 
 export const miscResource = (
   http: HttpClient,
@@ -23,9 +24,11 @@ export const miscResource = (
     unwrapList(await http.request<Page<Consent> | Consent[]>('/v1/consents')),
   setConsent: body =>
     http.request<Consent>('/v1/consents', { method: 'POST', body }),
-  registerDevice: async body => {
-    await http.request<void>('/v1/devices', { method: 'POST', body });
-  },
+  registerDevice: async body =>
+    (await http.request<Device | undefined>('/v1/devices', {
+      method: 'POST',
+      body,
+    })) ?? undefined,
   postSupport: async body => {
     await http.request<void>('/v1/support', { method: 'POST', body });
   },

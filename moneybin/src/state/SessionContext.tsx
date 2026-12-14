@@ -13,6 +13,8 @@ import { createRealApi } from '../api/realApi';
 import { withOfflineQueue } from '../services/offlineQueue';
 import { googleSignIn } from '../native/googleSignIn';
 import { secureStore } from '../native/secureStore';
+import { registerThisPhone, setCaptureSession } from '../services/captureBinding';
+import { requestReauth } from '../services/reauthBridge';
 import {
   createAuthClient,
   isAuthTokens,
@@ -22,6 +24,7 @@ import {
   type AuthTokens,
   type AuthUser,
   type CodePurpose,
+  type ProofInput,
   type TokenPair,
 } from './auth';
 
@@ -58,6 +61,12 @@ interface SessionValue {
   changePassword: (current: string, next: string) => Promise<void>;
   /** Signs out locally; server revocation is best-effort. */
   signOut: () => Promise<void>;
+  /** Phase 1B: take a TokenPair from any sign-in flow (phone code, second factor…). */
+  acceptTokens: (pair: TokenPair) => void;
+  /** "Confirm it's you": re-check with a password / code / Google; keeps the new access token. */
+  confirmIdentity: (proof: ProofInput) => Promise<void>;
+  /** Refresh the cached account (after linking / removing a sign-in way). */
+  reloadUser: () => Promise<void>;
 }
 
 const Ctx = createContext<SessionValue | null>(null);
@@ -104,6 +113,7 @@ export function SessionProvider({
         getToken: () => managerRef.current?.getAccessToken() ?? null,
         onUnauthorized: () =>
           managerRef.current?.refresh() ?? Promise.resolve(false),
+        onReauthRequired: requestReauth,
       });
   }
   const auth = authRef.current;
@@ -192,6 +202,7 @@ export function SessionProvider({
         createRealApi({
           getToken: () => manager.getAccessToken(),
           onUnauthorized: () => manager.refresh(),
+          onReauthRequired: requestReauth,
           onConnectivity: setOnline,
         }),
         () => manager.current()?.user.id ?? null,
@@ -200,10 +211,21 @@ export function SessionProvider({
     return null;
   }, [mode, manager]);
 
+  // Phase 1B: register this phone and settle payment-reading ownership once per signed-in launch.
+  const userId = session?.mode === 'real' ? session.user.id : null;
+  useEffect(() => {
+    if (!api || api.mode !== 'real' || !userId) {
+      return;
+    }
+    registerThisPhone(api, userId).catch(() => undefined);
+  }, [api, userId]);
+
   const signOut = useCallback(async () => {
     const t = manager.current();
     manager.set(null);
     persist(null);
+    // Uploads pause; the phone keeps reading payments for their owner (queued, encrypted).
+    setCaptureSession(null);
     if (t) {
       // Best effort: the local sign-out already happened.
       auth.logout(t.refresh_token).catch(() => undefined);
@@ -256,6 +278,18 @@ export function SessionProvider({
         await auth.changePassword(current, next);
       },
       signOut,
+      acceptTokens: establish,
+      confirmIdentity: async proof => {
+        const r = await auth.reauth(proof);
+        manager.setAccessToken(r.access_token, r.expires_in);
+        const t = manager.current();
+        if (t) {
+          persist({ mode: 'real', ...t });
+        }
+      },
+      reloadUser: async () => {
+        setUser(await auth.me());
+      },
     }),
     [
       session,

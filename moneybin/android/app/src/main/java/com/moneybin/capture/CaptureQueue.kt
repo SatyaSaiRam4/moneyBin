@@ -16,6 +16,7 @@ object CaptureQueue {
   private const val KEY_QUEUE = "queue"
   private const val KEY_SEEN = "seen_keys"
   private const val KEY_LAST = "last_capture_at"
+  private const val KEY_OWNER = "capture_owner_id"
 
   @Volatile private var prefs: SharedPreferences? = null
   private val lock = Any()
@@ -31,6 +32,8 @@ object CaptureQueue {
       val seen = readArray(p, KEY_SEEN)
       for (i in 0 until seen.length()) if (seen.optString(i) == key) return false
       val queue = readArray(p, KEY_QUEUE)
+      // Phase 1B: tag with the profile that owns capture on this phone (kept even after logout)
+      CaptureOwnership.tagFor(p.getString(KEY_OWNER, null))?.let { event.put(CaptureOwnership.FIELD, it) }
       queue.put(event)
       seen.put(key)
       p.edit()
@@ -46,6 +49,44 @@ object CaptureQueue {
     val p = prefs(context)
     synchronized(lock) { return readArray(p, KEY_QUEUE).toString() }
   }
+
+  /** Only the events [requester] may upload (see [CaptureOwnership]); nothing when signed out. */
+  fun drainFor(context: Context, requester: String?): String {
+    val p = prefs(context)
+    synchronized(lock) {
+      val bound = p.getString(KEY_OWNER, null)
+      val queue = readArray(p, KEY_QUEUE)
+      val out = JSONArray()
+      for (i in 0 until queue.length()) {
+        val e = queue.optJSONObject(i) ?: continue
+        val tag = if (e.has(CaptureOwnership.FIELD)) e.optString(CaptureOwnership.FIELD) else null
+        if (CaptureOwnership.visibleTo(tag, bound, requester)) out.put(e)
+      }
+      return out.toString()
+    }
+  }
+
+  /**
+   * Bind capture on this phone to [ownerId] (null = no owner). Untagged (older) events are claimed by
+   * the owner bound before this call, or by [ownerId] if there was none, so they never change hands.
+   */
+  fun setOwner(context: Context, ownerId: String?) {
+    val p = prefs(context)
+    synchronized(lock) {
+      val previous = p.getString(KEY_OWNER, null)
+      val claimer = CaptureOwnership.tagFor(previous) ?: CaptureOwnership.tagFor(ownerId)
+      val queue = readArray(p, KEY_QUEUE)
+      if (claimer != null) {
+        for (i in 0 until queue.length()) {
+          val e = queue.optJSONObject(i) ?: continue
+          if (!e.has(CaptureOwnership.FIELD)) e.put(CaptureOwnership.FIELD, claimer)
+        }
+      }
+      p.edit().putString(KEY_QUEUE, queue.toString()).putString(KEY_OWNER, ownerId).apply()
+    }
+  }
+
+  fun owner(context: Context): String? = prefs(context).getString(KEY_OWNER, null)
 
   fun ack(context: Context, keys: Set<String>) {
     if (keys.isEmpty()) return
