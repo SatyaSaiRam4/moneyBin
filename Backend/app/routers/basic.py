@@ -12,10 +12,10 @@ from sqlalchemy.orm import Session
 from connections import get_db
 
 from .. import schemas
-from ..auth import CurrentUser, current_user
+from ..auth import CurrentUser, current_user, require_recent_auth
 from ..errors import AppError, conflict, validation_error
 from ..models import (
-    Account, Category, Consent, DeletionRequest, DeviceToken, Goal, Profile, RecurringItem, Refund,
+    Account, Category, Consent, DeletionRequest, Goal, Profile, RecurringItem, Refund,
     SupportTicket, Transaction, User,
 )
 from ..services import capture
@@ -78,6 +78,7 @@ def patch_me(body: schemas.MePatch, user: CurrentUser = Depends(current_user), d
 
 @router.delete("/account", tags=["me"])
 def delete_account(user: CurrentUser = Depends(current_user), db: Session = Depends(get_db)):
+    require_recent_auth(user)
     existing = db.execute(select(DeletionRequest).where(
         DeletionRequest.owner_id == user.user_id, DeletionRequest.status == "scheduled")).scalars().first()
     if existing is None:
@@ -343,19 +344,7 @@ def create_consent(body: schemas.ConsentIn, user: CurrentUser = Depends(current_
     return c
 
 
-@router.post("/devices", response_model=schemas.DeviceOut, status_code=201, tags=["devices"])
-def register_device(body: schemas.DeviceIn, user: CurrentUser = Depends(current_user), db: Session = Depends(get_db)):
-    d = db.execute(select(DeviceToken).where(DeviceToken.owner_id == user.user_id,
-                                             DeviceToken.token == body.token)).scalar_one_or_none()
-    if d is None:
-        d = DeviceToken(owner_id=user.user_id, token=body.token, platform=body.platform)
-        db.add(d)
-    else:
-        d.platform = body.platform
-        d.updated_at = datetime.now(timezone.utc)
-    db.commit()
-    db.refresh(d)
-    return d
+# /devices moved to app/routers/devices.py ("Your phones", Phase 1B)
 
 
 @router.post("/support", response_model=schemas.SupportOut, status_code=201, tags=["support"])

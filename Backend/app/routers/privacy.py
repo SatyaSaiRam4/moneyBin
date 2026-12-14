@@ -22,7 +22,7 @@ from sqlalchemy.orm import Session
 from connections import get_db
 
 from .. import schemas
-from ..auth import CurrentUser, current_user
+from ..auth import CurrentUser, current_user, require_recent_auth
 from ..errors import AppError, bad_request, not_found, validation_error
 from ..models import DeletionRequest, Obligation, Person, Profile, ShareLink
 from ..services import finance, person_report, portability
@@ -53,6 +53,7 @@ def _safe_name(name: str) -> str:
 
 def export_document(body: schemas.ExportIn, user: CurrentUser, db: Session):
     if body.type == "all":
+        require_recent_auth(user)  # everything you own leaves the app: confirm it's you
         if body.format != "json":
             raise validation_error('a full export uses format "json"')
         if body.delivery == "inline":
@@ -157,6 +158,7 @@ def cancel_deletion(user: CurrentUser = Depends(current_user), db: Session = Dep
 def delete_now(body: DeleteNowIn, user: CurrentUser = Depends(current_user), db: Session = Depends(get_db)):
     if body.confirm != "DELETE":
         raise validation_error('type "DELETE" to confirm')
+    require_recent_auth(user)
     portability.purge_owner(db, user.user_id)
     db.commit()
     return {"status": "deleted"}

@@ -6,7 +6,7 @@ with a partial unique index for cross-device dedupe, transfer_peer_id), account 
 source_events and provenance on transaction_sources. Additive only; existing accounts stay confirmed.
 
 Revision ID: bf87171b1f0f
-Revises: 35c291ee41ce
+Revises: 5e1f0b7c9a21
 Create Date: 2026-12-14 15:45:40.915941
 
 """
@@ -18,7 +18,7 @@ from sqlalchemy.dialects import postgresql
 
 # revision identifiers, used by Alembic.
 revision: str = 'bf87171b1f0f'
-down_revision: Union[str, Sequence[str], None] = '35c291ee41ce'
+down_revision: Union[str, Sequence[str], None] = '5e1f0b7c9a21'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

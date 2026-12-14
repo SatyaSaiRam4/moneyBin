@@ -36,6 +36,10 @@ import {
 import { ReviewScreen } from '../screens/review/ReviewScreen';
 import { AccountScreen } from '../screens/settings/AccountScreen';
 import { SecurityScreen } from '../screens/settings/SecurityScreen';
+import { AccountRecoveryScreen } from '../screens/settings/AccountRecoveryScreen';
+import { ConfirmItsYouSheet } from '../screens/settings/ConfirmItsYouSheet';
+import { SignInWaysScreen } from '../screens/settings/SignInWaysScreen';
+import { YourPhonesScreen } from '../screens/settings/YourPhonesScreen';
 import { SettingsScreen } from '../screens/settings/SettingsScreen';
 import {
   BankAccountsScreen,
@@ -116,6 +120,9 @@ const SCREENS: ScreenMap = {
   AccountDetail: AccountDetailScreen,
   DataPrivacy: DataPrivacyScreen,
   Security: SecurityScreen,
+  SignInWays: SignInWaysScreen,
+  YourPhones: YourPhonesScreen,
+  AccountRecovery: AccountRecoveryScreen,
   Vault: VaultScreen,
   SmartCart: SmartCartScreen,
   CartSession: CartScreen,
@@ -209,6 +216,7 @@ function Main({ initialAction }: { initialAction?: StartAction | null }) {
       <AddPaymentFlow prefill={nav.addPayment} onClose={nav.closeAddPayment} />
       <GroupJoinHandler />
       <NativeBridges />
+      <ConfirmItsYouSheet />
     </View>
   );
 }

@@ -56,6 +56,10 @@ export interface RouteParams {
   AccountDetail: { id: string };
   DataPrivacy: undefined;
   Security: undefined;
+  // Phase 1B: sign-in ways, phones, recovery
+  SignInWays: undefined;
+  YourPhones: undefined;
+  AccountRecovery: undefined;
   // receipts & voice notes (A16 / C06 / F14)
   Vault: undefined;
   // Smart Cart — scan, track & save

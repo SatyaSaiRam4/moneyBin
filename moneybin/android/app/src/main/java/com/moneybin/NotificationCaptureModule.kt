@@ -65,6 +65,35 @@ class NotificationCaptureModule(private val ctx: ReactApplicationContext) :
     }
   }
 
+  /** Phase 1B: only the events captured for [ownerId] (the signed-in profile). */
+  @ReactMethod
+  fun drainQueueFor(ownerId: String?, promise: Promise) {
+    try {
+      promise.resolve(CaptureQueue.drainFor(ctx, ownerId))
+    } catch (e: Exception) {
+      promise.reject("E_CAPTURE", e)
+    }
+  }
+
+  @ReactMethod
+  fun setCaptureOwner(ownerId: String?, promise: Promise) {
+    try {
+      CaptureQueue.setOwner(ctx, ownerId)
+      promise.resolve(null)
+    } catch (e: Exception) {
+      promise.reject("E_CAPTURE", e)
+    }
+  }
+
+  @ReactMethod
+  fun getCaptureOwner(promise: Promise) {
+    try {
+      promise.resolve(CaptureQueue.owner(ctx))
+    } catch (e: Exception) {
+      promise.reject("E_CAPTURE", e)
+    }
+  }
+
   @ReactMethod
   fun ack(keys: ReadableArray, promise: Promise) {
     try {

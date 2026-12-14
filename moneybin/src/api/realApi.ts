@@ -17,6 +17,7 @@ import { accuracyResource } from './resources/accuracy';
 import { attachmentsResource } from './resources/attachments';
 import { cartsResource } from './resources/carts';
 import { captureResource } from './resources/capture';
+import { devicesResource } from './resources/devices';
 
 /** HTTP implementation of the Api interface against Backend/API_CONTRACT.md. */
 export function createRealApi(deps: ClientDeps): Api {
@@ -41,5 +42,6 @@ export function createRealApi(deps: ClientDeps): Api {
     ...attachmentsResource(http, deps.baseUrl),
     ...cartsResource(http),
     ...captureResource(http),
+    ...devicesResource(http),
   };
 }

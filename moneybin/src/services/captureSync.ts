@@ -6,6 +6,7 @@ import {
   notificationCapture,
   type CapturedEvent,
 } from '../native/notificationCapture';
+import { getCaptureSession } from './captureBinding';
 
 /** Max events per POST /v1/events/batch (server allows 500; keep requests small). */
 export const CHUNK_SIZE = 100;
@@ -83,6 +84,7 @@ export async function uploadEvents(
   api: Pick<Api, 'postEvents'>,
   events: CapturedEvent[],
   ack: (keys: string[]) => Promise<void>,
+  meta?: Parameters<Api['postEvents']>[1],
 ): Promise<CaptureUploadResult> {
   const total = emptyResult();
   let sent = 0;
@@ -90,7 +92,7 @@ export async function uploadEvents(
   for (let i = 0; i < events.length; i += CHUNK_SIZE) {
     const chunk = events.slice(i, i + CHUNK_SIZE);
     try {
-      addResult(total, await api.postEvents(chunk.map(toEventIn)));
+      addResult(total, await api.postEvents(chunk.map(toEventIn), meta));
       await ack(chunk.map(e => e.event_key));
       sent += chunk.length;
       continue;
@@ -104,7 +106,7 @@ export async function uploadEvents(
     for (let j = 0; j < chunk.length; j += 1) {
       const ev = chunk[j];
       try {
-        addResult(total, await api.postEvents([toEventIn(ev)]));
+        addResult(total, await api.postEvents([toEventIn(ev)], meta));
         await ack([ev.event_key]);
         sent += 1;
       } catch (e) {
@@ -124,6 +126,9 @@ let inFlight: Promise<CaptureUploadResult | null> | null = null;
 /**
  * Drain the native capture queue, POST to /v1/events/batch (real mode only),
  * and ack what the server saved. Unacked events stay queued and are retried next time.
+ *
+ * Phase 1B: only the profile that owns payment reading on this phone uploads, and only events tagged
+ * for it. Signed out or another profile → nothing is uploaded (events stay queued for their owner).
  */
 export function syncCapturedEvents(
   api: Api,
@@ -134,14 +139,28 @@ export function syncCapturedEvents(
   if (inFlight) {
     return inFlight;
   }
+  // Checked before starting: an async body that returns before its first await would clear
+  // `inFlight` in `finally` before it is assigned, leaving a stale promise that blocks every later sync.
+  const session = getCaptureSession();
+  if (!session || !session.owner) {
+    return Promise.resolve(null);
+  }
   inFlight = (async () => {
     try {
-      const events = await notificationCapture.drainQueue();
+      const events = await notificationCapture.drainQueue(session.userId);
       if (!events.length) {
         return null;
       }
-      return await uploadEvents(api, events, keys =>
-        notificationCapture.ack(keys),
+      return await uploadEvents(
+        api,
+        events,
+        keys => notificationCapture.ack(keys),
+        {
+          capture_owner_id: session.userId,
+          ...(session.installId
+            ? { device_install_id: session.installId }
+            : {}),
+        },
       );
     } catch {
       return null; // will retry on next foreground

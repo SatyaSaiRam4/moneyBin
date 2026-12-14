@@ -1,4 +1,5 @@
 import { API_BASE_URL, REQUEST_TIMEOUT_MS } from '../config';
+import { DEVICE_HEADER, getInstallId } from '../native/deviceId';
 import type { ErrorCode } from './types';
 
 export type ClientErrorCode =
@@ -54,6 +55,13 @@ export interface ClientDeps {
   getToken: () => string | null | Promise<string | null>;
   /** Called on 401; return true if the token was refreshed and the request should retry once. */
   onUnauthorized?: () => Promise<boolean>;
+  /**
+   * Called on 403 `reauth_required` (a sensitive action needs a fresh "Confirm it's you").
+   * Return true once the person re-checked (a new access token is in place): the request is retried once.
+   */
+  onReauthRequired?: () => Promise<boolean>;
+  /** This phone's install id for `X-Device-Install-Id` (defaults to the secure-store id; null = none). */
+  getInstallId?: () => Promise<string | null> | string | null;
   /** Connectivity observer — called with false when a request fails at network level, true on success. */
   onConnectivity?: (online: boolean) => void;
   fetchImpl?: typeof fetch;
@@ -87,6 +95,21 @@ const KNOWN_CODES: ErrorCode[] = [
   'invalid_code',
   'rate_limited',
   'email_send_failed',
+  'reauth_required',
+  'identity_in_use',
+  'last_identity',
+  'not_verified',
+  'invalid_phone',
+  'phone_not_configured',
+  'sms_send_failed',
+  'second_factor_required',
+  'challenge_expired',
+  'no_email',
+  'no_code_target',
+  'device_revoked',
+  'device_not_authorized',
+  'capture_bound_elsewhere',
+  'capture_owner_mismatch',
   'pdf_password_required',
   'payload_too_large',
   'gone',
@@ -157,6 +180,7 @@ export class HttpClient {
     const retries = opts.retries ?? (method === 'GET' ? 2 : 0);
     let attempt = 0;
     let refreshed = false;
+    let reauthed = false;
     for (;;) {
       try {
         return await this.once<T>(path, method, opts);
@@ -171,6 +195,17 @@ export class HttpClient {
         ) {
           refreshed = true;
           if (await this.deps.onUnauthorized()) {
+            continue;
+          }
+        }
+        if (
+          err.status === 403 &&
+          err.code === 'reauth_required' &&
+          !reauthed &&
+          this.deps.onReauthRequired
+        ) {
+          reauthed = true;
+          if (await this.deps.onReauthRequired()) {
             continue;
           }
         }
@@ -197,6 +232,15 @@ export class HttpClient {
     const token = await this.deps.getToken();
     if (token) {
       headers.Authorization = `Bearer ${token}`;
+    }
+    let install: string | null = null;
+    try {
+      install = await (this.deps.getInstallId ?? getInstallId)();
+    } catch {
+      install = null;
+    }
+    if (install) {
+      headers[DEVICE_HEADER] = install;
     }
     let body: string | FormData | undefined;
     if (opts.rawBody) {

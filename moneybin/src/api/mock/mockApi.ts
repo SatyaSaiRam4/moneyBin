@@ -39,6 +39,7 @@ import {
   isConfirmed,
   routeEvent,
 } from './mockCapture';
+import { createMockDevices } from './mockDevices';
 
 export interface MockOptions {
   latencyMs?: number;
@@ -987,12 +988,12 @@ export function createMockApi(opts: MockOptions = {}): Api & { db: MockDb } {
         db.consents = [...db.consents.filter(x => x.scope !== body.scope), c];
         return c;
       }),
-    registerDevice: () => respond(() => undefined),
     postSupport: () => respond(() => undefined),
     ...createMockAi(db, respond),
     ...createMockAttachments(db, now, respond),
     ...createMockCarts(db, now, respond),
     ...createMockCapture(db, now, respond),
+    ...createMockDevices(now, respond),
     groups: createMockGroupsApi(db, now, latency),
   };
   return withAccuracyMock(withMockPlanning(api, latency), db, { now, latency });
