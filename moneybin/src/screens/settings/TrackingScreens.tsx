@@ -4,7 +4,14 @@
  * about a newly found account. Plain words, big labelled buttons (DESIGN_SIMPLE.md).
  */
 import React, { useCallback, useEffect, useState } from 'react';
-import { AppState, StyleSheet, Text, View } from 'react-native';
+import {
+  AppState,
+  PermissionsAndroid,
+  Platform,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import type { Account, Direction, UnsureEvent } from '../../api/types';
 import {
   Badge,
@@ -179,6 +186,40 @@ export function TrackingCheckScreen() {
   const demo = api?.mode === 'demo';
   const { diag, reload } = useTrackingDiagnostics();
   const [syncing, setSyncing] = useState(false);
+  // Android 15+ hides bank SMS notifications that mention "OTP" from notification readers, so bank
+  // SMS are also received directly (RECEIVE_SMS). Only bank / commercial senders are ever read.
+  const [smsPerm, setSmsPerm] = useState<LineState>('unknown');
+  const checkSmsPerm = useCallback(() => {
+    if (Platform.OS !== 'android') {
+      return;
+    }
+    PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.RECEIVE_SMS)
+      .then(ok => setSmsPerm(ok ? 'ok' : 'fix'))
+      .catch(() => setSmsPerm('unknown'));
+  }, []);
+  useEffect(() => {
+    checkSmsPerm();
+    // re-check when the user comes back from the phone's settings
+    const sub = AppState.addEventListener('change', st => {
+      if (st === 'active') {
+        checkSmsPerm();
+      }
+    });
+    return () => sub.remove();
+  }, [checkSmsPerm]);
+  const askSmsPerm = async () => {
+    try {
+      const r = await PermissionsAndroid.request(
+        PermissionsAndroid.PERMISSIONS.RECEIVE_SMS,
+      );
+      if (r === PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN) {
+        notificationCapture.openAppDetails().catch(() => undefined);
+      }
+    } catch {
+      // ignore: the line keeps showing "needs a fix"
+    }
+    checkSmsPerm();
+  };
   const { invalidate } = useData();
 
   const when = (iso: string | null) => relTime(t, iso);
@@ -294,6 +335,25 @@ export function TrackingCheckScreen() {
                     .catch(() => undefined)
                 }
                 testID="track-open-access"
+              />
+            ) : null}
+          </CheckLine>
+
+          <CheckLine
+            state={smsPerm}
+            title={t('track.smsPerm')}
+            detail={
+              smsPerm === 'ok' ? t('track.smsPermOn') : t('track.smsPermOff')
+            }
+            testID="track-sms-perm"
+          >
+            {smsPerm !== 'ok' ? (
+              <BigActionButton
+                glyph="✉️"
+                label={t('track.smsPermBtn')}
+                hint={t('track.smsPermBtnHint')}
+                onPress={askSmsPerm}
+                testID="track-sms-perm-btn"
               />
             ) : null}
           </CheckLine>

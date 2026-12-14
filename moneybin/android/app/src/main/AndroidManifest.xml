@@ -13,10 +13,14 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <!-- Re-bind the payment listener after a reboot / app update (BootReceiver). -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Bank SMS capture: Android 15+ hides OTP-looking notifications (every bank SMS footer) from
+         notification listeners. Only bank/commercial senders are parsed; see docs/CAPTURE.md.
+         Google Play: requires the SMS permissions declaration ("SMS-based money management"). -->
+    <uses-permission android:name="android.permission.RECEIVE_SMS" />
     <!-- "Is tracking working?" offers (never forces) the system "don't optimise battery" dialog. -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
-    <!-- Bank SMS are read from SMS-app NOTIFICATIONS via the listener below. We deliberately do NOT
-         request READ_SMS / RECEIVE_SMS. -->
+    <!-- Bank SMS: SMS-app notifications (listener below) plus RECEIVE_SMS (SmsReceiver), because
+         Android 15+ redacts OTP-looking notifications. READ_SMS (inbox history) is NOT requested. -->
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
 
     <!-- Package visibility (Android 11+) for the system pickers we launch. -->
@@ -103,6 +107,14 @@
         </intent-filter>
       </service>
       <!-- After reboot / app update: ask Android to bind the payment listener again. -->
+      <receiver
+        android:name=".capture.SmsReceiver"
+        android:exported="true"
+        android:permission="android.permission.BROADCAST_SMS">
+        <intent-filter android:priority="0">
+          <action android:name="android.provider.Telephony.SMS_RECEIVED" />
+        </intent-filter>
+      </receiver>
       <receiver
         android:name=".capture.BootReceiver"
         android:exported="false">

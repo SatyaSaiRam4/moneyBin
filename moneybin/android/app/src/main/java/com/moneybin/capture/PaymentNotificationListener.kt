@@ -67,28 +67,7 @@ class PaymentNotificationListener : NotificationListenerService() {
     }
   }
 
-  private fun handle(o: CaptureEngine.Outcome, count: Boolean) {
-    val ctx = applicationContext
-    when (o) {
-      is CaptureEngine.Outcome.IgnoredPersonal -> if (count) CaptureDiagnostics.outcome(ctx, CaptureDiagnostics.OUT_PERSONAL)
-      is CaptureEngine.Outcome.IgnoredOtp -> if (count) CaptureDiagnostics.outcome(ctx, CaptureDiagnostics.OUT_OTP)
-      is CaptureEngine.Outcome.NotUnderstood ->
-          if (count) CaptureDiagnostics.outcome(ctx, CaptureDiagnostics.OUT_NOT_UNDERSTOOD)
-      is CaptureEngine.Outcome.Captured -> {
-        val event = JSONObject()
-        for ((k, v) in o.event.toWire()) event.put(k, v ?: JSONObject.NULL)
-        val added = CaptureQueue.enqueue(ctx, event, CaptureEngine.isoUtc(System.currentTimeMillis()))
-        if (added) {
-          CaptureDiagnostics.outcome(ctx, CaptureDiagnostics.OUT_CAPTURED)
-          try {
-            PaymentPrompt.onCaptured(ctx, event)
-          } catch (e: Exception) {
-            Log.w(TAG, "Payment prompt failed: ${e.javaClass.simpleName}")
-          }
-        }
-      }
-    }
-  }
+  private fun handle(o: CaptureEngine.Outcome, count: Boolean) = CaptureSink.handle(applicationContext, o, count)
 
   companion object {
     private const val TAG = "MoneyTrackCapture"

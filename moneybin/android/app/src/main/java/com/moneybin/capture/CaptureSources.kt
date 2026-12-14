@@ -42,6 +42,7 @@ object CaptureSources {
           "com.dreamplug.androidapp" to Src(KIND_OTHER, "other"), // CRED
           // SMS apps (bank SMS alerts). Payment platform is "bank": the SMS comes from the bank.
           "com.google.android.apps.messaging" to Src(KIND_SMS, "bank"), // Google Messages
+          "android.sms.direct" to Src(KIND_SMS, "bank"), // SmsReceiver (RECEIVE_SMS)
           "com.samsung.android.messaging" to Src(KIND_SMS, "bank"), // Samsung Messages
           "com.android.messaging" to Src(KIND_SMS, "bank"), // AOSP Messaging
           "com.android.mms" to Src(KIND_SMS, "bank"), // Xiaomi / OnePlus / older OEM Messaging
