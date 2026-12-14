@@ -39,12 +39,14 @@ export function syncCapturedEvents(api: Api): Promise<EventBatchResult | null> {
   if (inFlight) {
     return inFlight;
   }
+  // Checked before starting: an async body that returns before its first await would clear
+  // `inFlight` in `finally` before it is assigned, leaving a stale promise that blocks every later sync.
+  const session = getCaptureSession();
+  if (!session || !session.owner) {
+    return Promise.resolve(null);
+  }
   inFlight = (async () => {
     try {
-      const session = getCaptureSession();
-      if (!session || !session.owner) {
-        return null;
-      }
       const events = await notificationCapture.drainQueue(session.userId);
       if (!events.length) {
         return null;
