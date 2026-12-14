@@ -494,3 +494,74 @@ Ids are UUIDs generated on the phone. Writes carry `client_updated_at`; the newe
 ## Safety
 - QR codes are classified on the phone: UPI payment QRs show the payee and can fill the store name but are **never paid or opened**; URLs show the host only and are **never opened**; other text is shown as text.
 - Privacy: full export (F06) includes carts, items, remembered products and price history; account purge deletes them; restore re-creates them (the bill attachment link is not restored). The shared `products` cache holds only public catalogue data (no owner) and is pruned after 90 days at startup.
+
+---
+
+# Phase 1B: linked sign-in ways, mobile codes, your phones, capture ownership, recent auth (v1 additions)
+
+The existing `users` row is the **primary profile** (`users.id` = `owner_id` everywhere). Every way to sign in is a row in `auth_identities` (`provider` ∈ `google | email | phone`, `subject` = Google `sub` / lower-case email / E.164 phone, `verified_at`, `is_primary`, `added_at`, `last_used_at`). `(provider, subject)` is globally unique: one identity can never belong to two profiles. Profiles are **never merged** automatically.
+
+## Changed shapes (add-only)
+- `AuthUser` adds `phone: str|null` (primary verified phone). `email` may now be `null` (phone-only profile). `providers` lists `password`, `google`, `phone` (verified ones).
+- `TokenPair` adds `new_profile: bool` (true when this sign-in created the profile).
+- `GET /v1/auth/config` adds `phone_enabled: bool` and `phone_default_country: "+91"`. The app hides / disables phone sign-in when `phone_enabled` is false.
+- Every sign-in endpoint (signup verify, login, google, phone, password reset) issues an access token with claim `rat` (recent-auth time). `/refresh` never does.
+- Sign-in requests may send header **`X-Device-Install-Id: <uuid>`** (random UUID made on the phone, kept in secure store). The phone then becomes an authorized phone of the profile and the session is tied to it (so "remove phone" signs it out).
+
+## Recent auth (sensitive actions)
+Sensitive actions need a sign-in or re-check within **5 minutes**; otherwise **403 `reauth_required`** `details: {max_age_seconds: 300}`. Gated: unlink a sign-in way, make primary, link a new sign-in way (start), remove a phone, move capture from another profile, `DELETE /v1/account`, `POST /v1/account/delete-now`, full export (`POST /v1/exports` with `type:"all"`).
+
+| Method | Path | Body | Response |
+|---|---|---|---|
+| POST | /v1/auth/reauth/send-code | bearer `{identity_id?}` | `{status:"sent", channel:"email"|"sms", hint}` (code to the given verified email/phone; default primary email, else primary phone) |
+| POST | /v1/auth/reauth | bearer, ONE of `{password}` / `{code, identity_id?}` / `{google_id_token}` (a Google account linked to this profile) | `{access_token, token_type, expires_in:900, recent_auth_expires_in:300}` — replace the stored access token (refresh token unchanged) |
+
+On the phone, the existing app lock / fingerprint can be asked first as a local gate; the server still needs the re-check above.
+
+## Mobile number sign-in (6-digit SMS codes)
+Numbers are normalised to E.164 (`+91` default for 10-digit numbers). Bad number → 422 `invalid_phone`. No SMS provider configured → **503 `phone_not_configured`** ("phone sign-in is not set up yet").
+
+| Method | Path | Body | Response |
+|---|---|---|---|
+| POST | /v1/auth/phone/start | `{phone}` | `{status:"sent", phone:"+91…", phone_masked}` |
+| POST | /v1/auth/phone/verify | `{phone, code}` | `TokenPair` (new number → new profile, `new_profile:true`), or **403 `second_factor_required`** (see below) |
+| POST | /v1/auth/phone/second-factor/send-code | `{challenge}` | `{status:"sent", channel:"email", hint}` |
+| POST | /v1/auth/phone/second-factor | `{challenge}` + ONE of `password` / `code` / `google_id_token` | `TokenPair` |
+| POST | /v1/auth/phone/recovery | `{challenge}` | 202 `{status:"recovery_pending", available_at}` |
+
+**Recycled-number protection.** Mobile numbers get reassigned. A phone code alone opens a profile only if the phone is that profile's only verified sign-in way. If the profile also has a verified Google account or email, `/phone/verify` answers 403 `second_factor_required` with `details: {challenge (10 min), methods: ["password"|"email_code"|"google"], email_hint, recovery_available_at|null, cooling_off_days: 7}`. The person proves one of those too, or starts a **7-day cooling-off** recovery (`/phone/recovery`; a notice is emailed). Any sign-in with the other identity during those 7 days cancels it. After it, the phone code alone works. A mobile code proves control of the SIM today. **It is not proof of bank-account ownership.**
+
+Limits: 1 code / 60 s per number+purpose, at most 5 codes per number per hour (also for linking / re-check codes and second-factor emails), 5 wrong tries kill a code, codes live 10 min, stored as HMAC (linking / re-check codes are also bound to the profile that asked).
+
+## Your sign-in ways (bearer)
+`Identity`: `{id, provider:"google"|"email"|"phone", display, email|null, phone|null, verified, verified_at|null, is_primary, added_at, last_used_at|null, can_remove}`.
+
+| Method | Path | Body | Response |
+|---|---|---|---|
+| GET | /v1/auth/identities | — | `{items: Identity[], has_password, phone_enabled}` |
+| POST | /v1/auth/identities/google | `{id_token}` (recent auth) | 201 same list |
+| POST | /v1/auth/identities/email/start | `{email}` (recent auth) | `{status:"sent", channel:"email", hint}` |
+| POST | /v1/auth/identities/email/verify | `{email, code}` | 201 same list |
+| POST | /v1/auth/identities/phone/start | `{phone}` (recent auth) | `{status, phone, phone_masked}` (503 `phone_not_configured` without a provider) |
+| POST | /v1/auth/identities/phone/verify | `{phone, code}` | 201 same list |
+| POST | /v1/auth/identities/{id}/primary | — (recent auth) | same list. Primary email becomes `users.email` |
+| DELETE | /v1/auth/identities/{id} | — (recent auth) | same list; **409 `last_identity`** for the only verified way |
+
+Errors: **409 `identity_in_use`** when the Google account / email / phone already belongs to another profile (also when a Google account's email is another profile's verified email). Ids of other profiles → 404. Signing in with an unrelated Google account opens that account's own (separate) profile.
+
+## Your phones (authorized devices) and capture ownership (bearer)
+`Device`: `{id, install_id|null, platform, model|null, name|null, token|null (push), first_seen_at, last_seen_at, authorized, capture_enabled, revoked_at|null, created_at, this_device, capture_owner:"this_profile"|"other_profile"|"none"}`. Send `X-Device-Install-Id` so `this_device` is set.
+
+| Method | Path | Body | Response |
+|---|---|---|---|
+| POST | /v1/devices | `{install_id?, platform, model?, name?, token?}` | 201 `Device`. First profile on a phone owns capture (`capture_enabled:true`); others get `capture_owner:"other_profile"`. A removed phone → 403 `device_revoked` unless the token was issued after the removal. Pre-1B `{token, platform}` still works |
+| GET | /v1/devices | — | `Device[]` (removed phones last) |
+| PATCH | /v1/devices/{id} | `{name}` | `Device` |
+| DELETE | /v1/devices/{id} | — (recent auth) | `Device` (revoked: signed out, capture off; the row is kept) |
+| POST | /v1/devices/{id}/capture | `{enabled, confirm_switch?}` | `Device`. Turning on while another profile owns capture on that phone → 409 `capture_bound_elsewhere` unless `confirm_switch:true` **and** recent auth |
+
+`POST /v1/events/batch` adds optional `device_install_id` (or header `X-Device-Install-Id`) and `capture_owner_id`. If `capture_owner_id` ≠ the caller → 403 `capture_owner_mismatch`. If an install id is sent and that phone is not an authorized, not-removed phone of the caller → 403 `device_not_authorized`. (Requests without an install id, from older apps, are still accepted.)
+
+**On the phone:** captured events are queued (encrypted) **tagged with the owning profile id**. Logout pauses upload but not capture: events keep queueing under the owner and upload only when that profile signs in again. Another profile on the same phone never uploads them.
+
+Audit rows (`audit_events`): `auth_identity` link / unlink / make_primary / phone_recovery_*, `device` register / revoke / reauthorize / bind_capture / unbind_capture / capture_moved_away.
