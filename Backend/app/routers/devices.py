@@ -95,7 +95,7 @@ def register_device(body: schemas.DeviceIn, request: Request, user: CurrentUser 
                    .with_for_update()).scalar_one_or_none()
     if d is not None and d.revoked_at is not None:
         # A removed phone comes back only with a sign-in made after the removal.
-        fresh = user.dev or (user.issued_at is not None and user.issued_at >= int(d.revoked_at.timestamp()))
+        fresh = user.dev or (user.issued_at is not None and user.issued_at > int(d.revoked_at.timestamp()))
         if not fresh:
             raise AppError(403, "device_revoked", "this phone was removed from your account; please sign in again")
         d.revoked_at = None
