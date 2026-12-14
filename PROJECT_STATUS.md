@@ -60,7 +60,7 @@ Legend: ✅ Done · 🟡 Partly done · ⬜ Not started · 🔑 Needs a key/deci
 | A02 | Manual income/expense/transfer/cash entry | P0 | ✅ | Add-payment flow |
 | A03 | CSV import with preview, mapping, errors | P0 | ✅ | File picker (CSV/PDF) + paste fallback |
 | A04 | PDF statement import (incl. password) | P1 | ✅ | Text PDFs incl. password-protected (password never stored) |
-| A05 | Bank SMS parsing | P1 | ⬜ | Play policy restricts SMS permission |
+| A05 | Bank SMS parsing | P1 | ✅ 🟡 | Phase 1A: from SMS-app notifications (no READ_SMS). Needs a real-device test |
 | A06 | Account Aggregator bank integration | P3 | ⬜ | Needs partner/legal |
 | A07 | Normalize amount, date, direction, source, ref, counterparty, status | P0 | ✅ | |
 | A08 | Deduplicate notifications/imports, keep source evidence | P0 | ✅ | Same reference → one tx, two sources; near-matches go to review |
@@ -319,6 +319,32 @@ Goal: every screen understandable for non-technical and elderly users, **without
 | Native-speaker review of Telugu and Hindi text | ⬜ | Colloquial wording, sentences split around names/emails |
 
 ---
+
+## 8c. Phase 1A — bank SMS capture, bank accounts, dedupe, self-transfers
+
+Root causes of the missed Union Bank "A/c *8266 Credited for Rs:1.00 … Never Share OTP/PIN/CVV" SMS:
+1. SMS apps were not in the capture allowlist, so the notification was dropped unread.
+2. The OTP/PIN/CVV keyword filter rejected the security footer.
+3. The amount regex did not accept `Rs:1.00`, `INR1.00` or `Rs.1.00/-`.
+4. Google Messages puts the text in the messaging-style list (`EXTRA_MESSAGES`), which was never read.
+5. Event keys used the post time, so a re-posted notification became a new event.
+6. A batch over 500 queued events, or one invalid event, was rejected as a whole and blocked the queue for ever.
+
+| Item | Status |
+|---|---|
+| SMS apps in capture sources (Google/Samsung/AOSP/Motorola/OnePlus/Xiaomi Messages, Truecaller), `source:"sms"`, notification package kept apart from payment platform | ✅ implemented + JVM-tested · 🟡 awaiting real-device test |
+| Sender gate (DLT headers + extensible bank header table; contacts/numbers ignored before the body is read) | ✅ implemented + tested · 🟡 real titles shown by Google Messages / Truecaller to be confirmed |
+| OTP classifier (real OTPs rejected, warning footers stripped, mandates/requests/promos ignored) | ✅ implemented + tested |
+| Generic + per-bank parser (13 banks + UPI apps), `PARSER_VERSION` 2.0.0, 134-case corpus shared by JVM tests and backend tests (`Backend/tests/fixtures/bank_sms_corpus.json`) | ✅ implemented + tested |
+| Background reliability: boot / package-replaced rebind, reconnect on disconnect, encrypted queue | ✅ implemented · 🟡 awaiting real-device test (reboot, battery dialog on Android 17) |
+| "Is tracking working?" screen with fix-it buttons; unsure-message resolution | ✅ implemented + jest-tested · 🟡 awaiting real-device test |
+| Multiple bank accounts: (bank, suffix) matching, pending "new account" asked once (Add / Not my account / Decide later), rejected never asked again, tracking switch, SMS-reported balance, "My bank accounts" screen, Home prompt | ✅ implemented + tested |
+| Duplicate merge + enrichment (same ref, or ≤3 min different channel with no conflicting ref), sources recorded, "These are different" split, cross-device unique `ref_key` | ✅ implemented + tested |
+| Self-transfers between confirmed own accounts (auto, both legs kept, excluded from totals); weaker evidence stays a suggestion | ✅ implemented + tested |
+| Upload in chunks of 100, poison events isolated | ✅ implemented + tested |
+| Real Union Bank ₹1 SMS end-to-end on the Motorola Edge 60 Fusion | 🟡 awaiting real-device test |
+
+Migration: `bf87171b1f0f` (additive). Docs: `docs/CAPTURE.md`, `Backend/API_CONTRACT.md` › Phase 1A.
 
 ## 9. Known issues / limitations
 

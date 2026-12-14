@@ -494,3 +494,37 @@ Ids are UUIDs generated on the phone. Writes carry `client_updated_at`; the newe
 ## Safety
 - QR codes are classified on the phone: UPI payment QRs show the payee and can fill the store name but are **never paid or opened**; URLs show the host only and are **never opened**; other text is shown as text.
 - Privacy: full export (F06) includes carts, items, remembered products and price history; account purge deletes them; restore re-creates them (the bill attachment link is not restored). The shared `products` cache holds only public catalogue data (no owner) and is pruned after 90 days at startup.
+
+---
+
+# Phase 1A — bank SMS capture, bank accounts, merge/enrich, self-transfers
+
+Migration `bf87171b1f0f` (revises `35c291ee41ce`). Additive only. See `docs/CAPTURE.md` for the device pipeline.
+
+## Events
+- `POST /events/batch` — `EventIn` gains optional fields (old clients unchanged):
+  `source: "notification"|"sms"`, `direction: "in"|"out"|"unknown"`, `sender_header` (DLT header, e.g. `AD-UNIONB`), `upi_id`, `bank_code` (`UNION SBI HDFC ICICI AXIS CANARA BOB KOTAK PNB IDFC FEDERAL YES INDUSIND PAYTM PHONEPE BHIM`), `bank_name`, `account_suffix` (3–6 digits), `balance_paise` (balance as reported in the SMS), `txn_at`, `channel` (`upi imps neft rtgs card atm netbanking cheque`), `kind_hint` (`salary refund reversal atm_withdrawal card_purchase interest`), `device`.
+  `package_name` is the app that posted the notification (e.g. the SMS app); `app_source` stays the payment platform.
+  Response adds `needs_review`, `skipped`, `new_accounts` (counts). Merged events count as `duplicates`.
+- Ingest rules (in order):
+  1. `event_key` idempotent per user.
+  2. Account: matched on **(bank_code, account_suffix)** only. One confirmed match → assigned. Two or more confirmed → unassigned + `needs_review`. No match → one **pending** account is created (`prompt_state:"new"`, asked once). Rejected account or `tracking_enabled:false` → the event is kept (`skipped`) and no transaction is made; confirming / turning tracking on replays it.
+  3. `direction:"unknown"` → kept as an *unsure* event (no transaction) until the user decides.
+  4. Merge into an existing transaction only when: same normalized reference + same direction + same amount; **or** same direction + amount within **3 min**, compatible accounts, no conflicting reference, and a different capture channel (source + package). Never on amount alone; more than one candidate → new transaction flagged for review. Same reference with opposite direction = reversal/refund, a separate transaction.
+  5. Merged sources enrich empty fields (counterparty, reference, upi_id, channel, account, pending→final status) and record what they filled (`transaction_sources.enriched_fields`).
+  6. Cross-device: `transactions.ref_key = "<direction>:<REF>"` is unique per user (partial unique index `uq_transactions_owner_ref_key`).
+  7. `kind_hint` refund/reversal on a credit → `kind:"refund"` (reduces spending). Failed / pending never count (unchanged `finance.counts`).
+  8. Self-transfer: a debit on a confirmed own account + a credit of the same amount on a *different* confirmed own account within 30 min, exactly one candidate (a shared reference narrows candidates) → both legs `kind:"self_transfer"`, `transfer_review:"auto"`; both kept, excluded from income/expense. Weaker evidence stays a suggestion in `/transfers/suggestions`.
+- `GET /events/unsure` → `{items:[{id, occurred_at, amount_paise, bank_name, account_suffix, counterparty_raw, reference, sender_header, created_at}]}`.
+- `POST /events/unsure/{id}/resolve {direction:"in"|"out"}` → Transaction (409 if already handled). `POST /events/unsure/{id}/ignore` → 204.
+
+## Accounts
+- `Account` adds `bank_code, bank_name, masked_suffix, nickname, tracking_enabled, last_txn_at, reported_balance_paise, reported_balance_at` (as reported in the SMS — **not** a live balance), `confirmation_state: confirmed|pending|rejected`, `prompt_state: new|later|null`, `source_device, detected_at`.
+- `GET /accounts?include_all=true` — default lists **confirmed** accounts only (pending / rejected only with `include_all`). Net worth, forecast and transfer suggestions use confirmed accounts only.
+- `POST /accounts` and `PATCH /accounts/{id}` accept `bank_code, masked_suffix, nickname`; PATCH also `tracking_enabled`.
+- `GET /accounts/detected` → `{items: Account[]}` pending accounts not yet asked about.
+- `POST /accounts/{id}/decision {decision:"confirm"|"reject"|"later", nickname?}` → Account. Confirm assigns earlier unassigned captured payments with the same (bank, suffix) (only if unambiguous) and replays skipped events; reject stops future prompts; later hides the prompt (still listed).
+
+## Transactions
+- `Transaction` adds `upi_id`, `channel`, and `sources:[{id, source, app_source, reference, package_name, sender_header, created_at}]` (filled on `GET /transactions/{id}` only; `[]` elsewhere).
+- `POST /transactions/{id}/sources/{source_id}/split` → `{kept, created}` — "These are different": the merged capture source becomes its own transaction and the fields it filled are cleared from the kept one. 409 if the payment has a single source or the source has no captured event.
