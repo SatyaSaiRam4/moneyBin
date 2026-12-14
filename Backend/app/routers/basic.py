@@ -18,7 +18,9 @@ from ..models import (
     Account, Category, Consent, DeletionRequest, DeviceToken, Goal, Profile, RecurringItem, Refund,
     SupportTicket, Transaction, User,
 )
-from ..services.common import check_owned, get_owned, paginate
+from ..services import capture
+from ..services.banks import normalize_code
+from ..services.common import audit, check_owned, get_owned, paginate
 
 router = APIRouter()
 
@@ -87,14 +89,53 @@ def delete_account(user: CurrentUser = Depends(current_user), db: Session = Depe
 
 # ---------------- accounts ----------------
 @router.get("/accounts", response_model=schemas.Page[schemas.AccountOut], tags=["accounts"])
-def list_accounts(limit: int = Limit, offset: int = Offset, user: CurrentUser = Depends(current_user),
-                  db: Session = Depends(get_db)):
-    return _page(db, select(Account).where(Account.owner_id == user.user_id).order_by(Account.created_at), limit, offset)
+def list_accounts(limit: int = Limit, offset: int = Offset, include_all: bool = False,
+                  user: CurrentUser = Depends(current_user), db: Session = Depends(get_db)):
+    stmt = select(Account).where(Account.owner_id == user.user_id)
+    if not include_all:  # detected-but-undecided and rejected accounts only with include_all=true
+        stmt = stmt.where(Account.confirmation_state == "confirmed")
+    return _page(db, stmt.order_by(Account.created_at), limit, offset)
+
+
+@router.get("/accounts/detected", tags=["accounts"])
+def detected_accounts(user: CurrentUser = Depends(current_user), db: Session = Depends(get_db)):
+    """New bank accounts found in SMS that the user has not been asked about yet (asked once)."""
+    rows = db.execute(select(Account).where(
+        Account.owner_id == user.user_id, Account.confirmation_state == "pending", Account.prompt_state == "new",
+    ).order_by(Account.detected_at, Account.created_at)).scalars()
+    return {"items": [schemas.AccountOut.model_validate(a).model_dump(mode="json") for a in rows]}
+
+
+@router.post("/accounts/{aid}/decision", response_model=schemas.AccountOut, tags=["accounts"])
+def account_decision(aid: uuid.UUID, body: schemas.AccountDecisionIn, user: CurrentUser = Depends(current_user),
+                     db: Session = Depends(get_db)):
+    acc = get_owned(db, Account, aid, user.user_id, "account")
+    before = {"confirmation_state": acc.confirmation_state, "prompt_state": acc.prompt_state}
+    if body.nickname is not None:
+        acc.nickname = body.nickname.strip() or None
+    if body.decision == "later":
+        if acc.confirmation_state == "pending":
+            acc.prompt_state = "later"
+    elif body.decision == "reject":
+        acc.confirmation_state, acc.prompt_state = "rejected", None
+    else:
+        acc.confirmation_state, acc.prompt_state = "confirmed", None
+        db.flush()
+        capture.assign_past(db, acc)
+        if acc.tracking_enabled and acc.bank_code and acc.masked_suffix:
+            capture.replay_skipped(db, user.user_id, acc.bank_code, acc.masked_suffix)
+    audit(db, user.user_id, "account", acc.id, f"decision_{body.decision}", before,
+          {"confirmation_state": acc.confirmation_state, "prompt_state": acc.prompt_state})
+    db.commit()
+    db.refresh(acc)
+    return acc
 
 
 @router.post("/accounts", response_model=schemas.AccountOut, status_code=201, tags=["accounts"])
 def create_account(body: schemas.AccountIn, user: CurrentUser = Depends(current_user), db: Session = Depends(get_db)):
-    acc = Account(owner_id=user.user_id, **body.model_dump())
+    data = body.model_dump()
+    data["bank_code"] = normalize_code(data.get("bank_code"))
+    acc = Account(owner_id=user.user_id, **data)
     db.add(acc)
     db.commit()
     db.refresh(acc)
@@ -108,7 +149,16 @@ def patch_account(aid: uuid.UUID, body: schemas.AccountPatch, user: CurrentUser 
     for k, v in body.model_dump(exclude_unset=True).items():
         if v is None and k in ("type", "label", "opening_balance_paise"):
             raise validation_error(f"{k} cannot be null")
+        if k == "tracking_enabled" and v is None:
+            raise validation_error("tracking_enabled cannot be null")
+        if k == "bank_code":
+            v = normalize_code(v)
+        if k == "nickname" and v is not None:
+            v = v.strip() or None
         setattr(acc, k, v)
+    db.flush()
+    if body.tracking_enabled and acc.confirmation_state == "confirmed" and acc.bank_code and acc.masked_suffix:
+        capture.replay_skipped(db, user.user_id, acc.bank_code, acc.masked_suffix)
     db.commit()
     db.refresh(acc)
     return acc

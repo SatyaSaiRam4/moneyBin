@@ -200,7 +200,7 @@ def forecast(available_paise: Optional[int] = None, period: Optional[Literal["mo
     last_day = end - timedelta(days=1)
 
     # starting balance
-    accounts = list(db.execute(select(Account).where(Account.owner_id == owner)).scalars())
+    accounts = list(db.execute(select(Account).where(Account.owner_id == owner, Account.confirmation_state == "confirmed")).scalars())
     flows = pdb.account_flows(db, owner)
     if available_paise is not None:
         balance, source = available_paise, "user_entered"
@@ -652,7 +652,7 @@ def net_worth(user: CurrentUser = Depends(current_user), db: Session = Depends(g
     today = _today()
     flows = pdb.account_flows(db, owner)
     assets, liabilities = [], []
-    for a in db.execute(select(Account).where(Account.owner_id == owner).order_by(Account.created_at)).scalars():
+    for a in db.execute(select(Account).where(Account.owner_id == owner, Account.confirmation_state == "confirmed").order_by(Account.created_at)).scalars():
         bal, basis, as_of = pdb.account_balance(a, flows)
         note = None if basis == "manual" else "Opening balance + payments recorded on this account."
         if a.type == "credit_card":

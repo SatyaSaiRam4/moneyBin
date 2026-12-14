@@ -92,6 +92,19 @@ class AccountOut(Out):
     current_balance_paise: Optional[int] = None
     balance_as_of: Optional[date] = None
     created_at: UTCDateTime
+    # Phase 1A bank SMS fields
+    bank_code: Optional[str] = None
+    bank_name: Optional[str] = None
+    masked_suffix: Optional[str] = None
+    nickname: Optional[str] = None
+    tracking_enabled: bool = True
+    last_txn_at: Optional[UTCDateTime] = None
+    reported_balance_paise: Optional[int] = None
+    reported_balance_at: Optional[UTCDateTime] = None
+    confirmation_state: str = "confirmed"
+    prompt_state: Optional[str] = None
+    source_device: Optional[str] = None
+    detected_at: Optional[UTCDateTime] = None
 
 
 class AccountIn(In):
@@ -99,6 +112,9 @@ class AccountIn(In):
     label: str = Field(min_length=1, max_length=200)
     masked_number: Optional[str] = Field(None, max_length=50)
     opening_balance_paise: int = 0
+    bank_code: Optional[str] = Field(None, max_length=20)
+    masked_suffix: Optional[str] = Field(None, pattern=r"^\d{3,6}$")
+    nickname: Optional[str] = Field(None, max_length=100)
 
 
 class AccountPatch(In):
@@ -108,6 +124,15 @@ class AccountPatch(In):
     opening_balance_paise: Optional[int] = None
     current_balance_paise: Optional[int] = None
     balance_as_of: Optional[date] = None
+    bank_code: Optional[str] = Field(None, max_length=20)
+    masked_suffix: Optional[str] = Field(None, pattern=r"^\d{3,6}$")
+    nickname: Optional[str] = Field(None, max_length=100)
+    tracking_enabled: Optional[bool] = None
+
+
+class AccountDecisionIn(In):
+    decision: Literal["confirm", "reject", "later"]
+    nickname: Optional[str] = Field(None, max_length=100)
 
 
 class CategoryOut(Out):
@@ -178,6 +203,16 @@ class SplitIn(In):
     note: Optional[str] = None
 
 
+class TxSourceOut(Out):
+    id: uuid.UUID
+    source: str
+    app_source: Optional[str] = None
+    reference: Optional[str] = None
+    package_name: Optional[str] = None
+    sender_header: Optional[str] = None
+    created_at: UTCDateTime
+
+
 class TransactionOut(Out):
     id: uuid.UUID
     account_id: Optional[uuid.UUID]
@@ -204,6 +239,10 @@ class TransactionOut(Out):
     created_at: UTCDateTime
     updated_at: UTCDateTime
     client_id: Optional[str] = None
+    upi_id: Optional[str] = None
+    channel: Optional[str] = None
+    # capture sources (filled on GET /transactions/{id} only)
+    sources: list["TxSourceOut"] = []
     # non-fatal notes from the last edit (e.g. a manual settlement that had to be removed)
     warnings: list[str] = []
 
@@ -251,18 +290,40 @@ class MergeIn(In):
 
 
 # ---------------- events ----------------
+def _blank_none(v):
+    if isinstance(v, str):
+        v = v.strip()
+        return v or None
+    return v
+
+
+OptStr = Annotated[Optional[str], AfterValidator(_blank_none)]
+
+
 class EventIn(In):
     event_key: str = Field(min_length=1, max_length=300)
     source: Literal["notification", "sms"] = "notification"
     app_source: Optional[AppSource] = None
     package_name: Optional[str] = Field(None, max_length=200)
     amount_paise: Paise
-    direction: Direction
+    # "unknown": a bank SMS whose direction could not be read -> kept for the user to decide
+    direction: Literal["out", "in", "unknown"]
     counterparty_raw: Optional[str] = Field(None, max_length=500)
     reference: Optional[str] = Field(None, max_length=200)
     occurred_at: InDateTime
     status: Status = "success"
     parser_version: Optional[str] = Field(None, max_length=50)
+    # Phase 1A (all optional, never invented by the device)
+    sender_header: OptStr = Field(None, max_length=50)
+    upi_id: OptStr = Field(None, max_length=200)
+    bank_code: OptStr = Field(None, max_length=20)
+    bank_name: OptStr = Field(None, max_length=100)
+    account_suffix: Optional[str] = Field(None, pattern=r"^\d{3,6}$")
+    balance_paise: Optional[int] = None
+    txn_at: Optional[InDateTime] = None
+    channel: OptStr = Field(None, max_length=20)
+    kind_hint: OptStr = Field(None, max_length=30)
+    device: OptStr = Field(None, max_length=200)
 
 
 class EventsBatchIn(In):
@@ -273,6 +334,30 @@ class EventsBatchOut(Out):
     accepted: int
     duplicates: int
     transactions: list[TransactionOut]
+    needs_review: int = 0
+    skipped: int = 0
+    new_accounts: int = 0
+
+
+class UnsureEventOut(Out):
+    id: uuid.UUID
+    occurred_at: Optional[str] = None
+    amount_paise: Optional[int] = None
+    bank_name: Optional[str] = None
+    account_suffix: Optional[str] = None
+    counterparty_raw: Optional[str] = None
+    reference: Optional[str] = None
+    sender_header: Optional[str] = None
+    created_at: UTCDateTime
+
+
+class UnsureResolveIn(In):
+    direction: Direction
+
+
+class SourceSplitOut(Out):
+    kept: TransactionOut
+    created: TransactionOut
 
 
 # ---------------- obligations ----------------

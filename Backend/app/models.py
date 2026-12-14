@@ -39,6 +39,9 @@ KINDS = (
 SOURCES = ("manual", "notification", "csv_import", "pdf_import", "sms")
 APP_SOURCES = ("phonepe", "gpay", "paytm", "bank", "cash", "other")
 ACCOUNT_TYPES = ("bank", "wallet", "cash", "credit_card")
+ACCOUNT_CONFIRMATION_STATES = ("confirmed", "pending", "rejected")
+ACCOUNT_PROMPT_STATES = ("new", "later")
+SOURCE_EVENT_STATES = ("unsure", "skipped", "ignored")
 OBLIGATION_DIRECTIONS = ("receivable", "payable")
 OBLIGATION_STATES = ("open", "settled", "written_off", "disputed")
 BUDGET_PERIODS = ("monthly", "weekly")
@@ -92,12 +95,37 @@ class Profile(Base):
 
 class Account(Base):
     __tablename__ = "accounts"
-    __table_args__ = (_in("type", ACCOUNT_TYPES, "ck_accounts_type"),)
+    __table_args__ = (
+        _in("type", ACCOUNT_TYPES, "ck_accounts_type"),
+        _in("confirmation_state", ACCOUNT_CONFIRMATION_STATES, "ck_accounts_confirmation_state"),
+        CheckConstraint("prompt_state IS NULL OR prompt_state IN ('new', 'later')", name="ck_accounts_prompt_state"),
+        Index("ix_accounts_owner_bank_suffix", "owner_id", "bank_code", "masked_suffix"),
+    )
     id: Mapped[uuid.UUID] = _pk()
     owner_id: Mapped[uuid.UUID] = _owner()
     type: Mapped[str] = mapped_column(String(20), nullable=False)
     label: Mapped[str] = mapped_column(String(200), nullable=False)
     masked_number: Mapped[Optional[str]] = mapped_column(String(50))
+    # Phase 1A: bank SMS capture. (bank_code, masked_suffix) is the matching key; the last digits alone
+    # are never assumed unique. Detected accounts start "pending" until the user decides.
+    bank_code: Mapped[Optional[str]] = mapped_column(String(20))
+    masked_suffix: Mapped[Optional[str]] = mapped_column(String(6))
+    nickname: Mapped[Optional[str]] = mapped_column(String(100))
+    tracking_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=text("true"))
+    last_txn_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    # balance as reported in the latest bank SMS (never a live balance)
+    reported_balance_paise: Mapped[Optional[int]] = mapped_column(BigInteger)
+    reported_balance_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    confirmation_state: Mapped[str] = mapped_column(String(20), nullable=False, default="confirmed",
+                                                    server_default="confirmed")
+    prompt_state: Mapped[Optional[str]] = mapped_column(String(10))
+    source_device: Mapped[Optional[str]] = mapped_column(String(200))
+    detected_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+
+    @property
+    def bank_name(self) -> Optional[str]:
+        from .services.banks import bank_name
+        return bank_name(self.bank_code) if self.bank_code else None
     currency: Mapped[str] = mapped_column(String(3), nullable=False, default="INR", server_default="INR")
     opening_balance_paise: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0, server_default="0")
     # user-entered balance (net worth / forecast); credit_card = amount owed
@@ -209,6 +237,9 @@ class Transaction(Base):
         Index("ix_transactions_owner_reference", "owner_id", "reference"),
         Index("uq_transactions_owner_client_id", "owner_id", "client_id", unique=True,
               postgresql_where=text("client_id IS NOT NULL")),
+        # cross-device duplicate guard for captured payments: "<direction>:<normalized reference>"
+        Index("uq_transactions_owner_ref_key", "owner_id", "ref_key", unique=True,
+              postgresql_where=text("ref_key IS NOT NULL")),
     )
     id: Mapped[uuid.UUID] = _pk()
     owner_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
@@ -239,6 +270,12 @@ class Transaction(Base):
     # offline idempotency key (unique per owner when set) and self-transfer suggestion review state
     client_id: Mapped[Optional[str]] = mapped_column(String(100))
     transfer_review: Mapped[Optional[str]] = mapped_column(String(20))
+    # Phase 1A capture details
+    upi_id: Mapped[Optional[str]] = mapped_column(String(200))
+    channel: Mapped[Optional[str]] = mapped_column(String(20))
+    ref_key: Mapped[Optional[str]] = mapped_column(String(250))
+    # the other leg of an automatically detected self-transfer
+    transfer_peer_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("transactions.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = _created()
     updated_at: Mapped[datetime] = _updated()
 
@@ -255,7 +292,11 @@ class Transaction(Base):
 
 class SourceEvent(Base):
     __tablename__ = "source_events"
-    __table_args__ = (UniqueConstraint("owner_id", "event_key", name="uq_source_events_owner_event_key"),)
+    __table_args__ = (
+        UniqueConstraint("owner_id", "event_key", name="uq_source_events_owner_event_key"),
+        CheckConstraint("state IS NULL OR state IN ('unsure', 'skipped', 'ignored')", name="ck_source_events_state"),
+        Index("ix_source_events_owner_bank_suffix", "owner_id", "bank_code", "account_suffix"),
+    )
     id: Mapped[uuid.UUID] = _pk()
     owner_id: Mapped[uuid.UUID] = _owner()
     event_key: Mapped[str] = mapped_column(String(300), nullable=False)
@@ -265,6 +306,11 @@ class SourceEvent(Base):
     parser_version: Mapped[Optional[str]] = mapped_column(String(50))
     payload: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
     transaction_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("transactions.id", ondelete="SET NULL"))
+    # Phase 1A: account evidence for later assignment; state = why no transaction is linked
+    # (unsure = direction unknown, skipped = account rejected / tracking off, ignored = user dismissed)
+    bank_code: Mapped[Optional[str]] = mapped_column(String(20))
+    account_suffix: Mapped[Optional[str]] = mapped_column(String(6))
+    state: Mapped[Optional[str]] = mapped_column(String(20))
     created_at: Mapped[datetime] = _created()
 
 
@@ -284,6 +330,10 @@ class TransactionSource(Base):
     reference: Mapped[Optional[str]] = mapped_column(String(200))
     source_event_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("source_events.id", ondelete="SET NULL"))
     import_row_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("import_rows.id", ondelete="SET NULL"))
+    package_name: Mapped[Optional[str]] = mapped_column(String(200))
+    sender_header: Mapped[Optional[str]] = mapped_column(String(50))
+    # fields this source filled on the transaction (so "these are different" can undo them)
+    enriched_fields: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB)
     created_at: Mapped[datetime] = _created()
 
     transaction: Mapped[Transaction] = relationship(back_populates="sources", foreign_keys=[transaction_id])

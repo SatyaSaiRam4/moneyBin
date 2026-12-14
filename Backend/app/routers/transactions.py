@@ -12,9 +12,9 @@ from connections import get_db
 
 from .. import schemas
 from ..auth import CurrentUser, current_user
-from ..errors import bad_request, conflict, validation_error
+from ..errors import bad_request, conflict, not_found, validation_error
 from ..models import Account, Category, Person, Transaction, TransactionSource, TransactionSplit
-from ..services import ledger
+from ..services import capture, ledger
 from ..services.planning_db import learn_category
 from ..services.common import (
     audit, check_owned, find_or_create_person, get_owned, paginate, parse_bound, tx_out, tx_snapshot,
@@ -158,9 +158,41 @@ def merge(body: schemas.MergeIn, user: CurrentUser = Depends(current_user), db: 
     return tx_out(keep)
 
 
+def _with_sources(db: Session, tx: Transaction) -> schemas.TransactionOut:
+    out = tx_out(tx)
+    out.sources = [schemas.TxSourceOut.model_validate(s) for s in db.execute(select(TransactionSource).where(
+        TransactionSource.owner_id == tx.owner_id, TransactionSource.transaction_id == tx.id,
+    ).order_by(TransactionSource.created_at)).scalars()]
+    return out
+
+
 @router.get("/{tx_id}", response_model=schemas.TransactionOut)
 def get_one(tx_id: uuid.UUID, user: CurrentUser = Depends(current_user), db: Session = Depends(get_db)):
-    return tx_out(get_owned(db, Transaction, tx_id, user.user_id, "transaction"))
+    return _with_sources(db, get_owned(db, Transaction, tx_id, user.user_id, "transaction"))
+
+
+@router.post("/{tx_id}/sources/{source_id}/split", response_model=schemas.SourceSplitOut)
+def split_source(tx_id: uuid.UUID, source_id: uuid.UUID, user: CurrentUser = Depends(current_user),
+                 db: Session = Depends(get_db)):
+    """"These are different": a capture source that was merged in becomes its own transaction."""
+    tx = get_owned(db, Transaction, tx_id, user.user_id, "transaction")
+    src = db.get(TransactionSource, source_id)
+    if src is None or src.owner_id != user.user_id or src.transaction_id != tx.id:
+        raise not_found("source")
+    n = len(list(db.execute(select(TransactionSource.id).where(
+        TransactionSource.owner_id == user.user_id, TransactionSource.transaction_id == tx.id)).scalars()))
+    if n < 2:
+        raise conflict("this payment has only one source")
+    before = tx_snapshot(tx)
+    try:
+        new = capture.split_source(db, tx, src)
+    except ValueError as e:
+        raise conflict(str(e))
+    audit(db, user.user_id, "transaction", tx.id, "split_source", before, {"created_id": str(new.id)})
+    db.commit()
+    db.refresh(tx)
+    db.refresh(new)
+    return {"kept": _with_sources(db, tx), "created": _with_sources(db, new)}
 
 
 @router.patch("/{tx_id}", response_model=schemas.TransactionOut)
