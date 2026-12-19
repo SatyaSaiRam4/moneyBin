@@ -57,7 +57,7 @@ export const isSpend = (t: Transaction) =>
 export const isIncome = (t: Transaction) =>
   counts(t) && t.direction === 'in' && INCOME_KINDS.includes(t.kind);
 
-const inRange = (t: Transaction, from?: string, to?: string) => {
+export const inRange = (t: Transaction, from?: string, to?: string) => {
   const k = istDayKey(t.occurred_at);
   return (!from || k >= from.slice(0, 10)) && (!to || k <= to.slice(0, 10));
 };
@@ -195,7 +195,7 @@ export function publicObligation(o: StoredObligation): Obligation {
 }
 
 /** Outstanding counted toward "they owe me / I owe": open or disputed; write-offs excluded. */
-const outstandingOf = (o: Obligation) =>
+export const outstandingOf = (o: Obligation) =>
   o.state === 'open' || o.state === 'disputed' ? o.outstanding_paise : 0;
 
 export function computePersonSummary(

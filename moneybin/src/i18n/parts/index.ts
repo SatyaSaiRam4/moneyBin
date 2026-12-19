@@ -12,10 +12,16 @@ import {
   type PeopleKey,
 } from './people';
 import { shopping } from './shopping';
+import { uiReports, type ReportsKey } from './ui-reports';
 import { uiShell, type UiShellKey } from './ui-shell';
 
 export type ShoppingKey = keyof typeof shopping.en;
-export type PartKey = MayaKey | PeopleKey | ShoppingKey | UiShellKey;
+export type PartKey =
+  | MayaKey
+  | PeopleKey
+  | ShoppingKey
+  | UiShellKey
+  | ReportsKey;
 
 const people = { en: peopleEn, te: peopleTe, hi: peopleHi };
 
@@ -29,7 +35,7 @@ export const PARTS: {
   en: Record<string, string>;
   te: Record<string, string>;
   hi: Record<string, string>;
-}[] = [maya, people, shopping, uiShell];
+}[] = [maya, people, shopping, uiShell, uiReports];
 
 /** Merged tables per language (used by the parity tests). */
 export const PART_TABLES = {

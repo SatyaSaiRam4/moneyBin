@@ -1,3 +1,4 @@
+import type { ReportsApi } from './reportsApi';
 import type { MayaApi } from './mayaTypes';
 import type {
   Account,
@@ -214,6 +215,9 @@ export interface Api extends PlanningApi {
 /** Accuracy, data-integrity & privacy methods (src/api/accuracyTypes.ts) are part of Api. */
  
 export interface Api extends AccuracyApi {}
+/** Financial Reports: savings, where my money went, download (src/api/reportsApi.ts). */
+// eslint-disable-next-line @typescript-eslint/no-empty-interface
+export interface Api extends ReportsApi {}
 
 /** Receipts & voice notes (src/api/attachmentTypes.ts) are part of Api. */
  

@@ -20,6 +20,7 @@ import { captureResource } from './resources/capture';
 import { devicesResource } from './resources/devices';
 import { mayaResource } from './resources/maya';
 import { peopleResource } from './resources/people';
+import { reportsResource } from './resources/reports';
 
 /** HTTP implementation of the Api interface against Backend/API_CONTRACT.md. */
 export function createRealApi(deps: ClientDeps): Api {
@@ -47,5 +48,6 @@ export function createRealApi(deps: ClientDeps): Api {
     ...devicesResource(http),
     ...mayaResource(http),
     ...peopleResource(http),
+    ...reportsResource(http),
   };
 }

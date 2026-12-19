@@ -16,6 +16,7 @@ from app.routers import planning
 from app.routers import accuracy, privacy
 from app.routers import devices
 from app.routers import money, notifications, person_profile, questions
+from app.routers import reports_v3
 from app.security import install_security
 from app.services.portability import run_startup_purge
 from connections import get_db
@@ -68,6 +69,8 @@ for module in (auth, basic, transactions, events, persons, obligations, imports,
     v1.include_router(module.router)
 for module in (accuracy, privacy, devices, money, notifications, person_profile, questions):
     v1.include_router(module.router)
+v1.include_router(reports_v3.router)
+v1.include_router(reports_v3.public)
 app.include_router(v1)
 
 # AI assistant (F12 / C08)
