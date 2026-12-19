@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Category, Transaction, TxnStatus } from '../../api/types';
 import {
   AmountText,
@@ -11,7 +11,6 @@ import {
   InfoNote,
   KeyValue,
   ListRow,
-  MoreOptions,
   QueryView,
   Screen,
   SectionHeader,
@@ -21,7 +20,7 @@ import {
   TxnRow,
 } from '../../components';
 import { useNav } from '../../navigation/NavContext';
-import { CategorySuggestionChip, useMoneyText } from '../insights/widgets';
+import { CategorySuggestionChip } from '../insights/widgets';
 import type { ScreenProps } from '../../navigation/routes';
 import { useData } from '../../state/DataContext';
 import { useT } from '../../state/PrefsContext';
@@ -31,7 +30,6 @@ import { useMutate, useQuery } from '../../state/useQuery';
 import { spacing, type, useTheme } from '../../theme';
 import {
   addDaysToKey,
-  formatDate,
   formatDateTime,
   istDayKey,
 } from '../../utils/date';
@@ -67,33 +65,8 @@ export function TransactionDetailScreen({
   params,
 }: ScreenProps<'TransactionDetail'>) {
   const tr = useT();
-  const money = useMoneyText();
   const query = useQuery(api => api.getTransaction(params.id), [params.id]);
   const t = query.data;
-  const name = t ? t.person_name ?? t.counterparty_raw : null;
-  const subtitle = t
-    ? t.direction === 'out'
-      ? name
-        ? tr('detail.sentenceOutTo', {
-            amount: money(t.amount_paise),
-            name,
-            date: formatDate(t.occurred_at),
-          })
-        : tr('detail.sentenceOut', {
-            amount: money(t.amount_paise),
-            date: formatDate(t.occurred_at),
-          })
-      : name
-      ? tr('detail.sentenceInFrom', {
-          amount: money(t.amount_paise),
-          name,
-          date: formatDate(t.occurred_at),
-        })
-      : tr('detail.sentenceIn', {
-          amount: money(t.amount_paise),
-          date: formatDate(t.occurred_at),
-        })
-    : undefined;
   return (
     <Screen
       back
@@ -115,6 +88,7 @@ function Detail({ t }: { t: Transaction }) {
   const { hide, unhide, invalidate } = useData();
   const appLabel = useAppLabel();
   const [sheet, setSheet] = useState<SheetName>(null);
+  const [more, setMore] = useState(false);
   const [note, setNote] = useState(t.note ?? '');
   useEffect(() => setNote(t.note ?? ''), [t.note]);
 
@@ -180,6 +154,7 @@ function Detail({ t }: { t: Transaction }) {
             ? `↓ ${tr('ui.received')}`
             : `↑ ${tr('ui.sent')}`}{' '}
           · {formatDateTime(t.occurred_at)}
+          {t.app_source ? ` · ${appLabel(t.app_source)}` : ''}
         </Text>
         {estimated || t.status !== 'success' ? (
           <View style={styles.badges}>
@@ -198,10 +173,6 @@ function Detail({ t }: { t: Transaction }) {
         <InfoNote tone="warning" text={tr('detail.mergedNote')} />
       ) : null}
 
-      <SectionHeader title={tr('detail.about')} />
-      <Text style={[type.body, styles.tapHint, { color: colors.textMuted }]}>
-        {tr('detail.tapToChange')}
-      </Text>
       <Card padded={false} style={styles.listCard}>
         <ListRow
           title={t.person_name ?? tr('detail.addPerson')}
@@ -237,7 +208,7 @@ function Detail({ t }: { t: Transaction }) {
         <CategorySuggestionChip t={t} />
       </Card>
 
-      <SectionHeader title={tr('detail.purpose')} />
+      <View style={styles.mt} />
       <TextField
         value={note}
         onChangeText={setNote}
@@ -259,49 +230,80 @@ function Detail({ t }: { t: Transaction }) {
 
       <AttachmentsSection t={t} />
 
-      <BigActionButton
-        label={tr('maya.payment.ask')}
-        hint={tr('maya.payment.askSub')}
-        variant="secondary"
-        onPress={() =>
-          nav.push('Maya', { transactionId: t.id, source: 'payment' })
-        }
-        testID="detail-ask-maya"
-      />
-
-      <Button
-        label={
-          t.splits.length
-            ? tr('common.edit') + ' · ' + tr('detail.splits')
-            : tr('detail.split')
-        }
-        variant="outline"
-        onPress={() => setSheet('split')}
-        style={styles.mt}
-        testID="detail-split"
-      />
+      <View style={styles.iconRow}>
+        {[
+          {
+            k: 'maya',
+            glyph: '🎙',
+            label: tr('maya.payment.ask'),
+            onPress: () =>
+              nav.push('Maya', { transactionId: t.id, source: 'payment' }),
+            testID: 'detail-ask-maya',
+          },
+          {
+            k: 'split',
+            glyph: '➗',
+            label: t.splits.length ? tr('detail.splits') : tr('detail.split'),
+            onPress: () => setSheet('split'),
+            testID: 'detail-split',
+          },
+          {
+            k: 'more',
+            glyph: '⋯',
+            label: tr('detail.more'),
+            onPress: () => setMore(true),
+            testID: 'detail-more',
+          },
+        ].map(b => (
+          <Pressable
+            key={b.k}
+            onPress={b.onPress}
+            accessibilityRole="button"
+            accessibilityLabel={b.label}
+            testID={b.testID}
+            style={({ pressed }) => [
+              styles.iconBtn,
+              {
+                backgroundColor: colors.surface,
+                borderColor: colors.border,
+                opacity: pressed ? 0.8 : 1,
+              },
+            ]}
+          >
+            <Text style={styles.iconGlyph}>{b.glyph}</Text>
+            <Text
+              style={[type.caption, { color: colors.text }]}
+              numberOfLines={1}
+              maxFontSizeMultiplier={1.3}
+            >
+              {b.label}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
 
       <SourcesSection t={t} />
 
-      <MoreOptions
-        label={tr('detail.more')}
-        openLabel={tr('simple.fewerOptions')}
-        initiallyOpen={!!t.merged_into_id}
-        testID="detail-more"
-      >
+      <Sheet visible={more} onClose={() => setMore(false)} title={tr('detail.more')}>
         <Card padded={false} style={styles.listCard}>
           <ListRow
             title={kindLabel}
             subtitle={tr('detail.kind')}
             chevron
-            onPress={() => setSheet('kind')}
+            onPress={() => {
+              setMore(false);
+              setSheet('kind');
+            }}
             accessibilityLabel={tr('detail.kindA11y', { name: kindLabel })}
           />
           <ListRow
             title={statusLabel}
             subtitle={tr('detail.status')}
             chevron
-            onPress={() => setSheet('status')}
+            onPress={() => {
+              setMore(false);
+              setSheet('status');
+            }}
             accessibilityLabel={tr('detail.statusA11y', { name: statusLabel })}
           />
         </Card>
@@ -309,7 +311,10 @@ function Detail({ t }: { t: Transaction }) {
         <SectionHeader
           title={tr('detail.splits')}
           actionLabel={t.splits.length ? tr('common.edit') : tr('detail.split')}
-          onAction={() => setSheet('split')}
+          onAction={() => {
+            setMore(false);
+            setSheet('split');
+          }}
         />
         <SplitsView t={t} />
 
@@ -356,7 +361,10 @@ function Detail({ t }: { t: Transaction }) {
               hint={tr('detail.mergeHint')}
               glyph="⧉"
               variant="secondary"
-              onPress={() => setSheet('merge')}
+              onPress={() => {
+              setMore(false);
+              setSheet('merge');
+            }}
               testID="detail-merge"
             />
           )}
@@ -366,7 +374,10 @@ function Detail({ t }: { t: Transaction }) {
               hint={tr('detail.refundHint')}
               glyph="↩️"
               variant="secondary"
-              onPress={() => setSheet('refund')}
+              onPress={() => {
+              setMore(false);
+              setSheet('refund');
+            }}
               style={styles.mt}
               testID="detail-refund"
             />
@@ -381,16 +392,18 @@ function Detail({ t }: { t: Transaction }) {
             style={styles.mt}
           />
         </View>
-      </MoreOptions>
-
-      <BigActionButton
-        label={tr('detail.delete')}
-        glyph="🗑"
-        variant="danger"
-        onPress={() => setSheet('delete')}
-        style={styles.delete}
-        testID="detail-delete"
-      />
+        <BigActionButton
+          label={tr('detail.delete')}
+          glyph="🗑"
+          variant="danger"
+          onPress={() => {
+            setMore(false);
+            setSheet('delete');
+          }}
+          style={styles.mt}
+          testID="detail-delete"
+        />
+      </Sheet>
 
       <ConfirmSheet
         visible={sheet === 'delete'}
@@ -806,7 +819,17 @@ const styles = StyleSheet.create({
   badges: { flexDirection: 'row', flexWrap: 'wrap', marginTop: spacing.md },
   sp: { width: spacing.sm },
   listCard: { paddingHorizontal: spacing.lg },
-  tapHint: { marginBottom: spacing.sm },
+  iconRow: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
+  iconBtn: {
+    flex: 1,
+    minHeight: 64,
+    borderRadius: 20,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.xs,
+  },
+  iconGlyph: { fontSize: 20, lineHeight: 26 },
   actions: { marginBottom: spacing.md },
   mt: { marginTop: spacing.sm },
   delete: { marginTop: spacing.xl, marginBottom: spacing.lg },
