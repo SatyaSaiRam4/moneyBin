@@ -16,7 +16,7 @@ import { routeIntent } from '../../maya/router';
 import { uuid } from '../../utils/id';
 import { formatPaise } from '../../utils/money';
 import type { MockDb } from './db';
-import { AI_DISCLAIMER, answerQuestion } from './mockAi';
+import { AI_DISCLAIMER } from './mockAi';
 
 type Respond = <T>(fn: () => T) => Promise<T>;
 
@@ -105,8 +105,8 @@ export function createMockMaya(
         db_ms: 0,
       })),
 
-    mayaChat: body =>
-      respond<MayaChatResponse>(() => {
+    mayaChat: async body => {
+      const local = await respond<MayaChatResponse | null>(() => {
         if (!consented()) {
           throw new ApiError('forbidden', 'Allow Maya first', 403, {
             scope: 'ai',
@@ -152,16 +152,34 @@ export function createMockMaya(
             tools_used: ['propose_cash_transaction'],
           };
         }
-        const draft = answerQuestion(db, text);
-        return {
-          ...base,
-          reply: draft.answer,
-          citations: draft.citations,
-          proposals: [],
-          navigate: null,
-          tools_used: draft.tools_used,
-        };
-      }),
+        return null;
+      });
+      if (local) {
+        return local;
+      }
+      // questions: the demo "Ask" engine (also keeps the short, deletable history)
+      const r = await getApi().askAi(body.text.trim(), body.conversation_id);
+      return {
+        conversation_id: r.conversation_id,
+        message_id: r.message_id,
+        lang: body.lang,
+        reply: r.answer,
+        citations: r.citations,
+        proposals: [],
+        navigate: null,
+        tools_used: r.tools_used,
+        fallback: null,
+        session_reset: false,
+        timings: { backend_ms: 5, tool_ms: 1, llm_ms: 0, llm_calls: 0 },
+        usage: {
+          requests_today: 0,
+          request_limit: 50,
+          tokens_today: 0,
+          token_limit: 200000,
+        },
+        disclaimer: AI_DISCLAIMER,
+      };
+    },
 
     mayaPropose: body =>
       respond(() => {
