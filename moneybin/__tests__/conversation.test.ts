@@ -315,7 +315,7 @@ function harness(over: Partial<RunnerPorts> = {}) {
   const r = new ConversationRunner(ports);
   return { r, calls, heard, timers, advance: (ms: number) => (now += ms) };
 }
-const flush = () => new Promise(res => setImmediate(res));
+const flush = () => new Promise<void>(res => setImmediate(() => res()));
 
 describe('conversation runner (microphone lifecycle)', () => {
   it('listen -> think -> speak -> listens again, until a stop word', async () => {

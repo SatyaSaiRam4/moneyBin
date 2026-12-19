@@ -5,6 +5,7 @@ import { useT } from '../state/PrefsContext';
 import { useQuery } from '../state/useQuery';
 import { MIN_TOUCH, spacing, type, useStyles, useTheme } from '../theme';
 import type { Palette } from '../theme';
+import { useRouteInfo } from '../navigation/RouteInfo';
 import { Avatar } from './Avatar';
 import { Icon } from './Icon';
 
@@ -30,6 +31,9 @@ export function AppBar({
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);
   const unread = useUnreadCount();
+  // small mic: opens Maya already listening (Home, People, Reports; Maya has her own tab)
+  const tab = useRouteInfo()?.tab;
+  const showMic = tab === 'home' || tab === 'people' || tab === 'reports';
   const me = useQuery(api => api.getMe(), []);
   const name = me.data?.profile.display_name ?? null;
   return (
@@ -51,6 +55,17 @@ export function AppBar({
       >
         {title}
       </Text>
+      {showMic ? (
+        <Pressable
+          onPress={() => nav.push('Maya', { listen: true, source: 'appbar' })}
+          accessibilityRole="button"
+          accessibilityLabel={t('mv.appbarMic')}
+          style={styles.icon}
+          testID="header-mic"
+        >
+          <Icon name="mic" size={24} color={colors.accent} />
+        </Pressable>
+      ) : null}
       {onSearch ? (
         <Pressable
           onPress={onSearch}

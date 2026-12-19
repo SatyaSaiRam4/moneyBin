@@ -21,6 +21,7 @@ export * from './States';
 export * from './TextField';
 export * from './TxnRow';
 export * from './PinPad';
+export * from './MayaAvatar';
 export * from './Monogram';
 // Simple UI building blocks (see moneybin/DESIGN_SIMPLE.md)
 export * from './BigActionButton';

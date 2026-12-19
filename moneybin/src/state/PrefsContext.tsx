@@ -8,6 +8,7 @@ import React, {
 } from 'react';
 import { secureStore } from '../native/secureStore';
 import { translate, type Lang, type StringKey, type Vars } from '../i18n';
+import type { MayaPrefs } from '../maya/prefs';
 import type { ThemeName } from '../theme';
 
 export interface Prefs {
@@ -40,6 +41,8 @@ export interface Prefs {
   } | null;
   /** Simple UI: "How does this work?" guides the user has already seen (auto-shown once). */
   seenGuides: string[];
+  /** Maya's voice settings (see src/maya/prefs.ts; merged with defaults by mayaPrefs()). */
+  maya?: Partial<MayaPrefs>;
 }
 
 export const DEFAULT_PREFS: Prefs = {
