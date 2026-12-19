@@ -96,25 +96,16 @@ export function SignInWaysScreen() {
       ? t('ways.kindEmail')
       : t('ways.kindPhone');
 
-  const guide = {
-    key: 'signin-ways',
-    steps: [
-      { glyph: '🔑', text: t('ways.guide.1') },
-      { glyph: '＋', text: t('ways.guide.2') },
-      { glyph: '⭐', text: t('ways.guide.3') },
-    ],
-  };
-
   if (!real) {
     return (
-      <Screen back title={t('ways.title')} subtitle={t('ways.sub')} guide={guide}>
+      <Screen back title={t('ways.title')}>
         <InfoNote text={t('ways.demo')} />
       </Screen>
     );
   }
 
   return (
-    <Screen back title={t('ways.title')} subtitle={t('ways.sub')} guide={guide}>
+    <Screen back title={t('ways.title')}>
       <BigActionButton
         glyph="＋"
         label={t('ways.add')}
@@ -225,10 +216,7 @@ export function SignInWaysScreen() {
               return;
             }
             try {
-              changed(
-                await auth.unlinkIdentity(target.id),
-                t('ways.removed'),
-              );
+              changed(await auth.unlinkIdentity(target.id), t('ways.removed'));
             } finally {
               setConfirmRemove(null);
             }

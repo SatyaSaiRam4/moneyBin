@@ -11,7 +11,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { MIN_TOUCH, radii, spacing, type, useStyles, useTheme } from '../theme';
+import { spacing, type, useStyles, useTheme } from '../theme';
 import type { Palette } from '../theme';
 import { useT } from '../state/PrefsContext';
 import { Icon } from './Icon';
@@ -114,7 +114,6 @@ export function Sheet({
                 testID="sheet-close"
               >
                 <Icon name="close" size={14} color={colors.text} />
-                <Text style={styles.closeText}>{t('common.close')}</Text>
               </Pressable>
             </View>
           ) : null}
@@ -154,8 +153,8 @@ const makeStyles = (c: Palette) =>
       bottom: 0,
       maxHeight: '88%',
       backgroundColor: c.surface,
-      borderTopLeftRadius: radii.xl,
-      borderTopRightRadius: radii.xl,
+      borderTopLeftRadius: 28,
+      borderTopRightRadius: 28,
       shadowColor: c.shadow,
       shadowOpacity: 0.12,
       shadowRadius: 16,
@@ -182,17 +181,18 @@ const makeStyles = (c: Palette) =>
     subtitle: { ...type.body, color: c.textMuted, marginTop: 2 },
     close: {
       flexDirection: 'row',
-      minHeight: MIN_TOUCH - 8,
-      paddingHorizontal: spacing.md,
+      width: 40,
+      height: 40,
       marginLeft: spacing.sm,
-      borderRadius: radii.pill,
-      borderWidth: 1,
-      borderColor: c.borderStrong,
+      borderRadius: 20,
+      backgroundColor: c.surface2,
       alignItems: 'center',
       justifyContent: 'center',
     },
-    closeText: { ...type.small, fontWeight: '600', color: c.text, marginLeft: spacing.xs },
     pressed: { opacity: 0.7 },
     content: { paddingHorizontal: spacing.xxl, paddingBottom: spacing.lg },
     footer: { paddingHorizontal: spacing.xxl, paddingTop: spacing.sm },
   });
+
+/** v4 name for the bottom sheet (the only other place besides the FAB that has a shadow). */
+export const BottomSheet = Sheet;

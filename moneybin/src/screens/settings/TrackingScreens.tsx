@@ -4,29 +4,19 @@
  * about a newly found account. Plain words, big labelled buttons (DESIGN_SIMPLE.md).
  */
 import React, { useCallback, useEffect, useState } from 'react';
-import {
-  AppState,
-  Platform,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { AppState, Platform, StyleSheet, Text, View } from 'react-native';
 import type { Account, Direction, UnsureEvent } from '../../api/types';
 import {
-  InfoTip,
-  Badge,
-  BigActionButton,
-  Button,
+  BottomSheet,
   Card,
-  InfoNote,
-  ListRow,
-  MoreOptions,
-  PlainEmptyState,
+  EmptyState,
+  PrimaryButton,
   QueryView,
+  Row,
   Screen,
-  SectionHeader,
-  Sheet,
+  Section,
   SwitchRow,
+  TextButton,
   TextField,
 } from '../../components';
 import { relTime } from '../../i18n/format';
@@ -37,7 +27,10 @@ import {
 import { useIsFocused } from '../../navigation/focus';
 import { useNav } from '../../navigation/NavContext';
 import { smsInbox } from '../../native/smsInbox';
-import { kickCaptureSync, syncCapturedEvents } from '../../services/captureSync';
+import {
+  kickCaptureSync,
+  syncCapturedEvents,
+} from '../../services/captureSync';
 import { useData } from '../../state/DataContext';
 import { usePrefs } from '../../state/PrefsContext';
 import { useSession } from '../../state/SessionContext';
@@ -83,64 +76,6 @@ function useBalanceText() {
 
 type LineState = 'ok' | 'fix' | 'unknown';
 
-function CheckLine({
-  state,
-  title,
-  detail,
-  children,
-  testID,
-}: {
-  state: LineState;
-  title: string;
-  detail: string;
-  children?: React.ReactNode;
-  testID?: string;
-}) {
-  const { t } = usePrefs();
-  const { colors } = useTheme();
-  const mark = state === 'ok' ? '✓' : state === 'fix' ? '!' : '?';
-  const color =
-    state === 'ok'
-      ? colors.moneyIn
-      : state === 'fix'
-      ? colors.warning
-      : colors.textMuted;
-  const word =
-    state === 'ok'
-      ? t('track.ok')
-      : state === 'fix'
-      ? t('track.fix')
-      : t('track.unknown');
-  return (
-    <View testID={testID}>
-      <Card style={styles.line}>
-        <View
-          style={styles.lineHead}
-          accessible
-          accessibilityLabel={`${title}. ${word}. ${detail}`}
-        >
-          <Text style={[styles.mark, { color }]}>{mark}</Text>
-          <View style={styles.flex}>
-            <Text style={[type.bodyStrong, { color: colors.text }]}>
-              {title}
-            </Text>
-            <Text style={[type.body, styles.mtXs, { color: colors.textMuted }]}>
-              {detail}
-            </Text>
-          </View>
-          <Badge
-            label={word}
-            tone={
-              state === 'ok' ? 'in' : state === 'fix' ? 'warning' : 'neutral'
-            }
-          />
-        </View>
-        {children ? <View style={styles.mtSm}>{children}</View> : null}
-      </Card>
-    </View>
-  );
-}
-
 /** Reads the native diagnostics on focus and whenever the app comes back to the front. */
 export function useTrackingDiagnostics(): {
   diag: TrackingDiagnostics | null;
@@ -176,15 +111,15 @@ export function useTrackingDiagnostics(): {
   return { diag, loading, reload };
 }
 
-// ---------------- "Is tracking working?" ----------------
+// ---------------- Troubleshooting (compact table) ----------------
 
-/** The "Is tracking working?" checks (no screen frame): used as the Details part of Set up tracking. */
+/** The troubleshooting table (no screen frame): label ↔ value rows, fix buttons only when needed. */
 export function TrackingDetails() {
   const { t } = usePrefs();
   const { api } = useSession();
   const { show } = useToast();
-  const { colors } = useTheme();
   const nav = useNav();
+  const { colors } = useTheme();
   const supported = notificationCapture.isSupported();
   const demo = api?.mode === 'demo';
   const { diag, reload } = useTrackingDiagnostics();
@@ -222,13 +157,14 @@ export function TrackingDetails() {
         kickCaptureSync();
       }
     } catch {
-      // ignore: the line keeps showing "needs a fix"
+      // ignore: the row keeps showing "Off"
     }
     checkSmsPerm();
   };
   const { invalidate } = useData();
 
-  const when = (iso: string | null) => relTime(t, iso);
+  const when = (iso: string | null | undefined) =>
+    iso ? relTime(t, iso) : t('v4.never');
 
   const restart = async () => {
     const ok = await notificationCapture.requestRebind();
@@ -264,241 +200,162 @@ export function TrackingDetails() {
     }
   };
 
-  const access: LineState =
-    diag?.notificationAccess == null
-      ? 'unknown'
-      : diag.notificationAccess
-      ? 'ok'
-      : 'fix';
-  const listener: LineState =
-    diag?.listenerConnected == null
-      ? 'unknown'
-      : diag.listenerConnected
-      ? 'ok'
-      : 'fix';
-  const battery: LineState =
-    diag?.batteryOptimizationExempt == null
-      ? 'unknown'
-      : diag.batteryOptimizationExempt
-      ? 'ok'
-      : 'fix';
+  const onOff = (v: boolean | null | undefined) =>
+    v == null ? '—' : v ? t('setup.isOn') : t('v4.off');
   const smsApp = smsAppName(diag?.defaultSmsPackage ?? null);
-  // Bank SMS are received directly (any SMS app works), so naming the app is only a courtesy.
-  const smsState: LineState = smsApp ? 'ok' : 'unknown';
   const lastApp = [diag?.lastSeen.upi_app, diag?.lastSeen.bank_app]
     .filter((x): x is string => !!x)
     .sort()
     .pop();
+  const skipped = diag
+    ? diag.counts.ignored_personal +
+      diag.counts.ignored_otp +
+      diag.counts.not_understood
+    : 0;
 
   return (
     <>
-      {demo ? <InfoNote tone="gold" text={t('track.demo')} /> : null}
+      {demo ? (
+        <Text style={[styles.caption, { color: colors.textMuted }]}>
+          {t('track.demo')}
+        </Text>
+      ) : null}
       {!supported ? (
-        <InfoNote tone="warning" text={t('track.notAndroid')} />
+        <Text style={[styles.caption, { color: colors.textMuted }]}>
+          {t('track.notAndroid')}
+        </Text>
       ) : (
         <>
-          <BigActionButton
-            glyph="📤"
-            label={t('track.syncNow')}
-            hint={t('track.syncNowHint')}
+          <Section>
+            <Row
+              compact
+              title={t('v4.access')}
+              value={onOff(diag?.notificationAccess)}
+              right={
+                diag?.notificationAccess === false ? (
+                  <TextButton
+                    label={t('v4.allow')}
+                    onPress={() =>
+                      notificationCapture
+                        .openPermissionSettings()
+                        .catch(() => undefined)
+                    }
+                    testID="track-open-access"
+                  />
+                ) : undefined
+              }
+              testID="track-access"
+            />
+            <Row
+              compact
+              title={t('v4.smsPerm')}
+              value={onOff(smsPerm === 'unknown' ? null : smsPerm === 'ok')}
+              right={
+                smsPerm === 'fix' ? (
+                  <TextButton
+                    label={t('v4.allow')}
+                    onPress={askSmsPerm}
+                    testID="track-sms-perm-btn"
+                  />
+                ) : undefined
+              }
+              testID="track-sms-perm"
+            />
+            <Row
+              compact
+              title={t('v4.background')}
+              value={onOff(diag?.batteryOptimizationExempt)}
+              right={
+                diag?.batteryOptimizationExempt === false ? (
+                  <TextButton
+                    label={t('v4.allow')}
+                    onPress={() =>
+                      notificationCapture
+                        .openBatterySettings()
+                        .catch(() => undefined)
+                    }
+                    testID="track-battery-btn"
+                  />
+                ) : undefined
+              }
+              testID="track-battery"
+            />
+            <Row
+              compact
+              title={t('v4.reader')}
+              value={onOff(diag?.listenerConnected)}
+              right={
+                <TextButton
+                  label={t('v4.restart')}
+                  onPress={restart}
+                  testID="track-restart"
+                />
+              }
+              testID="track-listener"
+            />
+            <Row
+              compact
+              title={t('v4.lastRead')}
+              value={when(diag?.lastInboxReadAt)}
+              testID="track-last-inbox"
+            />
+            <Row
+              compact
+              title={t('v4.lastSms')}
+              value={when(diag?.lastSeen.sms)}
+              testID="track-last-sms"
+            />
+            {lastApp ? (
+              <Row compact title={t('v4.lastApp')} value={when(lastApp)} />
+            ) : null}
+            <Row
+              compact
+              title={t('v4.lastPayment')}
+              value={when(diag?.lastCaptureAt)}
+              testID="track-last-capture"
+            />
+            <Row
+              compact
+              title={t('v4.waiting')}
+              value={String(diag?.queued ?? 0)}
+              testID="track-pending"
+            />
+            <Row compact title={t('v4.skipped')} value={String(skipped)} />
+            <Row
+              compact
+              title={t('v4.smsApp')}
+              value={smsApp ?? '—'}
+              testID="track-sms-app"
+            />
+          </Section>
+
+          <PrimaryButton
+            variant="soft"
+            label={t('v4.sendNow')}
             loading={syncing}
             onPress={syncNow}
+            style={styles.mtL}
             testID="track-sync"
           />
-
-          <CheckLine
-            state={access}
-            title={t('track.access')}
-            detail={
-              access === 'ok' ? t('track.accessOn') : t('track.accessOff')
-            }
-            testID="track-access"
-          >
-            {access !== 'ok' ? (
-              <BigActionButton
-                glyph="📩"
-                label={t('track.accessBtn')}
-                hint={t('track.accessBtnHint')}
-                onPress={() =>
-                  notificationCapture
-                    .openPermissionSettings()
-                    .catch(() => undefined)
-                }
-                testID="track-open-access"
-              />
-            ) : null}
-          </CheckLine>
-
-          <CheckLine
-            state={smsPerm}
-            title={t('track.smsPerm2')}
-            detail={
-              smsPerm === 'ok' ? t('track.smsPermOn2') : t('track.smsPermOff2')
-            }
-            testID="track-sms-perm"
-          >
-            {smsPerm !== 'ok' ? (
-              <BigActionButton
-                glyph="✉️"
-                label={t('track.smsPermBtn')}
-                hint={t('track.smsPermBtnHint')}
-                onPress={askSmsPerm}
-                testID="track-sms-perm-btn"
-              />
-            ) : null}
-          </CheckLine>
-
-          <CheckLine
-            state={diag?.lastInboxReadAt ? 'ok' : 'unknown'}
-            title={t('track.lastInbox')}
-            detail={
-              diag?.lastInboxReadAt
-                ? t('track.lastInboxAt', {
-                    when: when(diag.lastInboxReadAt),
-                    n: diag.lastInboxFound ?? 0,
-                  })
-                : t('track.lastInboxNever')
-            }
-            testID="track-last-inbox"
-          />
-
-          <CheckLine
-            state={diag?.queued ? 'fix' : diag?.queued === 0 ? 'ok' : 'unknown'}
-            title={t('track.pending', { n: diag?.queued ?? 0 })}
-            detail={
-              diag?.queued ? t('track.pendingSome') : t('track.pendingNone')
-            }
-            testID="track-pending"
-          />
-
-          <CheckLine
-            state={listener}
-            title={t('track.listener')}
-            detail={
-              listener === 'ok'
-                ? t('track.listenerOn', {
-                    when: when(diag?.listenerConnectedAt ?? null),
-                  })
-                : t('track.listenerOff')
-            }
-            testID="track-listener"
-          >
-            <BigActionButton
-              glyph="🔁"
-              label={t('track.restart')}
-              hint={t('track.restartHint')}
-              variant={listener === 'fix' ? 'primary' : 'secondary'}
-              onPress={restart}
-              testID="track-restart"
-            />
-          </CheckLine>
-
-          <CheckLine
-            state={diag?.lastSeen.sms ? 'ok' : 'unknown'}
-            title={t('track.lastSms')}
-            detail={
-              diag?.lastSeen.sms
-                ? t('track.lastSmsAt', { when: when(diag.lastSeen.sms) })
-                : t('track.lastSmsNever')
-            }
-            testID="track-last-sms"
-          />
-          {lastApp ? (
-            <CheckLine
-              state="ok"
-              title={t('track.lastApp')}
-              detail={t('track.lastSmsAt', { when: when(lastApp) })}
-            />
-          ) : null}
-
-          <CheckLine
-            state={diag?.lastCaptureAt ? 'ok' : 'unknown'}
-            title={t('track.lastCapture')}
-            detail={[
-              diag?.lastCaptureAt
-                ? t('track.lastCaptureAt', { when: when(diag.lastCaptureAt) })
-                : t('track.lastCaptureNever'),
-              diag?.queued ? t('track.waiting', { n: diag.queued }) : null,
-              diag &&
-              diag.counts.ignored_personal +
-                diag.counts.ignored_otp +
-                diag.counts.not_understood >
-                0
-                ? t('track.counts', {
-                    personal: diag.counts.ignored_personal,
-                    otp: diag.counts.ignored_otp,
-                    unknown: diag.counts.not_understood,
-                  })
-                : null,
-            ]
-              .filter(Boolean)
-              .join(' ')}
-            testID="track-last-capture"
-          />
-
-          <CheckLine
-            state={battery}
-            title={t('track.battery')}
-            detail={
-              battery === 'ok'
-                ? t('track.batteryOn')
-                : `${t('track.batteryOff')} ${t('track.batteryWhy')}`
-            }
-            testID="track-battery"
-          >
-            {battery !== 'ok' ? (
-              <BigActionButton
-                glyph="🔋"
-                label={t('track.batteryBtn')}
-                hint={t('track.batteryBtnHint')}
-                variant="secondary"
-                onPress={() =>
-                  notificationCapture
-                    .openBatterySettings()
-                    .catch(() => undefined)
-                }
-                testID="track-battery-btn"
-              />
-            ) : null}
-          </CheckLine>
-
-          <CheckLine
-            state={smsState}
-            title={t('track.sms')}
-            detail={
-              smsApp
-                ? `${t('track.smsIs', { app: smsApp })} ${t('track.smsSupported')}`
-                : t('track.smsUnknown2')
-            }
-            testID="track-sms-app"
-          />
-
-          <Text style={[type.small, styles.mtL, { color: colors.textMuted }]}>
-            {t('track.privacy')}
-          </Text>
-
-          <MoreOptions label={t('simple.moreOptions')} testID="track-more">
-            <Button
-              label={t('track.refresh')}
-              variant="outline"
+          <View style={styles.actions}>
+            <TextButton
+              label={t('v4.checkAgain')}
               onPress={reload}
               testID="track-refresh"
             />
-            <Button
-              label={t('track.appSettings')}
-              variant="outline"
+            <TextButton
+              label={t('v4.phoneSettings')}
               onPress={() =>
                 notificationCapture.openAppDetails().catch(() => undefined)
               }
               testID="track-app-settings"
             />
-            <Button
+            <TextButton
               label={t('bank.title')}
-              variant="outline"
               onPress={() => nav.push('BankAccounts')}
               testID="track-bank-accounts"
             />
-          </MoreOptions>
+          </View>
         </>
       )}
 
@@ -510,28 +367,15 @@ export function TrackingDetails() {
 export function TrackingCheckScreen() {
   const { t } = usePrefs();
   return (
-    <Screen
-      back
-      title={t('track.title')}
-      subtitle={t('track.sub')}
-      guide={{
-        key: 'trackingCheck',
-        steps: [
-          { glyph: '👀', text: t('track.guide.1') },
-          { glyph: '🔧', text: t('track.guide.2') },
-          { glyph: '🔁', text: t('track.guide.3') },
-        ],
-      }}
-    >
+    <Screen back title={t('v4.troubleshooting')}>
       <TrackingDetails />
     </Screen>
   );
 }
 
-/** "Messages we could not fully read": money came in / went out / ignore. */
+/** "Messages we could not fully read": money came in / went out / ignore (hidden when none). */
 function UnsureSection() {
   const { t } = usePrefs();
-  const { colors } = useTheme();
   const mutate = useMutate();
   const money = useBalanceText();
   const list = useQuery(a => a.listUnsureEvents(), []);
@@ -555,92 +399,73 @@ function UnsureSection() {
   };
 
   return (
-    <>
-      <SectionHeader title={t('track.unsureTitle')} />
-      <QueryView query={list}>
-        {items =>
-          items.length === 0 ? (
-            <Text
-              style={[type.body, { color: colors.textMuted }]}
-              testID="track-unsure-none"
-            >
-              {t('track.unsureNone')}
-            </Text>
-          ) : (
-            <>
-              <Text style={[type.body, { color: colors.textMuted }]}>
-                {t('track.unsureSub')}
-              </Text>
-              {items.map(ev => {
-                const bank =
-                  [
-                    ev.bank_name,
-                    ev.account_suffix ? `••${ev.account_suffix}` : null,
-                  ]
-                    .filter(Boolean)
-                    .join(' ') || t('track.someBank');
-                const whenText = formatDateTime(ev.occurred_at);
-                return (
-                  <Card key={ev.id} style={styles.line}>
-                    <Text
-                      style={[type.lead, { color: colors.text }]}
-                      accessibilityLabel={t('track.unsureA11y', {
-                        amount: money(ev.amount_paise),
-                        bank,
-                        when: whenText,
-                      })}
-                    >
-                      {t('track.unsureLine', {
-                        amount: money(ev.amount_paise),
-                        bank,
-                        when: whenText,
-                      })}
-                    </Text>
-                    <BigActionButton
-                      glyph="⬇️"
+    <QueryView query={list}>
+      {items =>
+        items.length === 0 ? null : (
+          <Section title={t('track.unsureTitle')}>
+            {items.map(ev => {
+              const bank =
+                [
+                  ev.bank_name,
+                  ev.account_suffix ? `••${ev.account_suffix}` : null,
+                ]
+                  .filter(Boolean)
+                  .join(' ') || t('track.someBank');
+              const whenText = formatDateTime(ev.occurred_at);
+              return (
+                <View key={ev.id} style={styles.unsure}>
+                  <Text
+                    style={styles.unsureLine}
+                    accessibilityLabel={t('track.unsureA11y', {
+                      amount: money(ev.amount_paise),
+                      bank,
+                      when: whenText,
+                    })}
+                  >
+                    {t('track.unsureLine', {
+                      amount: money(ev.amount_paise),
+                      bank,
+                      when: whenText,
+                    })}
+                  </Text>
+                  <View style={styles.btnRow}>
+                    <PrimaryButton
+                      variant="soft"
                       label={t('track.unsureIn')}
-                      variant="secondary"
                       disabled={busy === ev.id}
                       onPress={() => answer(ev, 'in')}
-                      style={styles.mtSm}
+                      style={styles.half}
                       testID={`unsure-in-${ev.id}`}
                     />
-                    <BigActionButton
-                      glyph="⬆️"
+                    <PrimaryButton
+                      variant="soft"
                       label={t('track.unsureOut')}
-                      variant="secondary"
                       disabled={busy === ev.id}
                       onPress={() => answer(ev, 'out')}
-                      style={styles.mtSm}
+                      style={styles.half}
                       testID={`unsure-out-${ev.id}`}
                     />
-                    <Button
-                      label={t('track.unsureIgnore')}
-                      variant="ghost"
-                      disabled={busy === ev.id}
-                      onPress={() => answer(ev, 'ignore')}
-                      testID={`unsure-ignore-${ev.id}`}
-                    />
-                  </Card>
-                );
-              })}
-            </>
-          )
-        }
-      </QueryView>
-    </>
+                  </View>
+                  <TextButton
+                    label={t('track.unsureIgnore')}
+                    disabled={busy === ev.id}
+                    onPress={() => answer(ev, 'ignore')}
+                    style={styles.ignore}
+                    testID={`unsure-ignore-${ev.id}`}
+                  />
+                </View>
+              );
+            })}
+          </Section>
+        )
+      }
+    </QueryView>
   );
 }
 
 // ---------------- found account: ask once ----------------
 
-function DecisionButtons({
-  account,
-  compact,
-}: {
-  account: Account;
-  compact?: boolean;
-}) {
+function DecisionButtons({ account }: { account: Account; compact?: boolean }) {
   const { t } = usePrefs();
   const mutate = useMutate();
   const [busy, setBusy] = useState(false);
@@ -661,33 +486,28 @@ function DecisionButtons({
   };
   return (
     <View style={styles.mtSm}>
-      <BigActionButton
-        glyph="✅"
+      <PrimaryButton
         label={t('bank.add')}
-        hint={t('bank.addHint')}
         disabled={busy}
         onPress={() => decide('confirm')}
         testID={`bank-add-${account.id}`}
       />
-      <BigActionButton
-        glyph="🚫"
-        label={t('bank.notMine')}
-        hint={compact ? undefined : t('bank.notMineHint')}
-        variant="secondary"
-        disabled={busy}
-        onPress={() => decide('reject')}
-        style={styles.mtSm}
-        testID={`bank-reject-${account.id}`}
-      />
-      {account.prompt_state !== 'later' ? (
-        <Button
-          label={t('bank.later')}
-          variant="ghost"
+      <View style={styles.btnRow}>
+        <TextButton
+          label={t('bank.notMine')}
           disabled={busy}
-          onPress={() => decide('later')}
-          testID={`bank-later-${account.id}`}
+          onPress={() => decide('reject')}
+          testID={`bank-reject-${account.id}`}
         />
-      ) : null}
+        {account.prompt_state !== 'later' ? (
+          <TextButton
+            label={t('bank.later')}
+            disabled={busy}
+            onPress={() => decide('later')}
+            testID={`bank-later-${account.id}`}
+          />
+        ) : null}
+      </View>
     </View>
   );
 }
@@ -697,17 +517,16 @@ function FoundAccountCard({ account }: { account: Account }) {
   const { colors } = useTheme();
   return (
     <View testID="bank-found-card">
-      <Card variant="gold" style={styles.line}>
+      <Card style={styles.line}>
         <Text style={[type.heading, { color: colors.text }]}>
           {t('bank.found')}
         </Text>
-        <Text style={[type.lead, styles.mtXs, { color: colors.text }]}>
-          {t('bank.foundBody', {
-            bank: account.bank_name ?? account.label,
-            masked: maskedTail(account),
-          })}
+        <Text style={[type.body, styles.mtXs, { color: colors.textMuted }]}>
+          {`${account.bank_name ?? account.label} ${maskedTail(
+            account,
+          )}`.trim()}
         </Text>
-        <DecisionButtons account={account} compact />
+        <DecisionButtons account={account} />
       </Card>
     </View>
   );
@@ -720,38 +539,24 @@ export function DetectedAccountsCard() {
   return first ? <FoundAccountCard account={first} /> : null;
 }
 
-// ---------------- "My bank accounts" ----------------
+// ---------------- "Bank accounts" ----------------
 
 export function BankAccountsScreen() {
   const { t } = usePrefs();
-  const { colors } = useTheme();
   const nav = useNav();
+  const money = useBalanceText();
   const accounts = useQuery(a => a.listAccounts({ include_all: true }), []);
   const [renaming, setRenaming] = useState<Account | null>(null);
+  const [open, setOpen] = useState<Account | null>(null);
+  const mutate = useMutate();
 
   return (
     <Screen
       back
-      title={t('bank.title')}
-      subtitle={t('bank.sub')}
-      guide={{
-        key: 'bankAccounts',
-        steps: [
-          { glyph: '🏦', text: t('bank.guide.1') },
-          { glyph: '✅', text: t('bank.guide.2') },
-          { glyph: '✏️', text: t('bank.guide.3') },
-        ],
-      }}
+      title={t('set3.row.bank')}
       refreshing={accounts.refreshing}
       onRefresh={accounts.refetch}
     >
-      <BigActionButton
-        glyph="🩺"
-        label={t('bank.checkTracking')}
-        variant="secondary"
-        onPress={() => nav.push('TrackingCheck')}
-        testID="bank-check-tracking"
-      />
       <QueryView query={accounts}>
         {all => {
           const banks = all.filter(a => a.type === 'bank' || !!a.bank_code);
@@ -762,187 +567,136 @@ export function BankAccountsScreen() {
           const mine = banks.filter(
             a => (a.confirmation_state ?? 'confirmed') === 'confirmed',
           );
-          if (banks.length === 0) {
-            return (
-              <PlainEmptyState
-                glyph="🏦"
-                title={t('bank.none')}
-                body={t('bank.noneBody')}
-                actionLabel={t('bank.checkTracking')}
-                actionGlyph="🩺"
-                onAction={() => nav.push('TrackingCheck')}
-                testID="bank-empty"
-              />
-            );
-          }
+          const openNow = open ? all.find(a => a.id === open.id) ?? open : null;
+          const on = openNow ? openNow.tracking_enabled !== false : true;
           return (
             <>
+              {banks.length === 0 ? (
+                <EmptyState
+                  icon="inbox"
+                  title={t('bank.none')}
+                  actionLabel={t('v4.troubleshooting')}
+                  onAction={() => nav.push('TrackingCheck')}
+                />
+              ) : null}
               {pending.length ? (
-                <>
-                  <SectionHeader title={t('bank.waiting')} />
+                <Section title={t('bank.waiting')}>
                   {pending.map(a => (
-                    <Card key={a.id} style={styles.line}>
-                      <AccountFacts account={a} />
+                    <View key={a.id} style={styles.pad}>
+                      <Text style={type.bodyStrong}>
+                        {`${bankTitle(a)} ${maskedTail(a)}`.trim()}
+                      </Text>
                       <DecisionButtons account={a} />
-                    </Card>
+                    </View>
                   ))}
-                </>
+                </Section>
               ) : null}
               {mine.length ? (
-                <>
-                  <SectionHeader title={t('bank.yours')} />
+                <Section title={t('bank.yours')}>
                   {mine.map(a => (
-                    <MyAccountCard
+                    <Row
                       key={a.id}
-                      account={a}
-                      onRename={() => setRenaming(a)}
+                      glyph="🏦"
+                      title={`${bankTitle(a)} ${maskedTail(a)}`.trim()}
+                      value={
+                        a.reported_balance_paise != null
+                          ? money(a.reported_balance_paise)
+                          : undefined
+                      }
+                      onPress={() => setOpen(a)}
+                      testID={`bank-card-${a.id}`}
                     />
                   ))}
-                </>
+                </Section>
               ) : null}
               {rejected.length ? (
-                <MoreOptions
-                  label={t('bank.notYours', { n: rejected.length })}
-                  testID="bank-rejected-more"
-                >
+                <Section title={t('v4.notMine')}>
                   {rejected.map(a => (
-                    <Card key={a.id} style={styles.line}>
-                      <AccountFacts account={a} />
-                      <AddBackButton account={a} />
-                    </Card>
+                    <Row
+                      key={a.id}
+                      compact
+                      title={`${bankTitle(a)} ${maskedTail(a)}`.trim()}
+                      right={<AddBackButton account={a} />}
+                    />
                   ))}
-                </MoreOptions>
+                </Section>
               ) : null}
-              <View style={styles.noteRow}>
-                <Text
-                  style={[type.small, styles.noteText, { color: colors.textMuted }]}
-                >
-                  {t('bank.balanceNote')}
-                </Text>
-                <InfoTip tipKeys={['tip.bankBalance']} about={t('bank.balanceNote')} />
-              </View>
+              <BottomSheet
+                visible={!!openNow}
+                onClose={() => setOpen(null)}
+                title={openNow ? bankTitle(openNow) : undefined}
+              >
+                {openNow ? (
+                  <Section>
+                    <Row
+                      compact
+                      title={t('v4.lastPayment')}
+                      value={
+                        openNow.last_txn_at
+                          ? formatDateTime(openNow.last_txn_at)
+                          : '—'
+                      }
+                    />
+                    <SwitchRow
+                      title={t('bank.tracking')}
+                      value={on}
+                      onValueChange={v =>
+                        mutate(
+                          x =>
+                            x.updateAccount(openNow.id, {
+                              tracking_enabled: v,
+                            }),
+                          { success: t('bank.saved') },
+                        )
+                      }
+                    />
+                    <Row
+                      glyph="✏️"
+                      title={t('bank.rename')}
+                      onPress={() => {
+                        setOpen(null);
+                        setRenaming(openNow);
+                      }}
+                      testID={`bank-rename-${openNow.id}`}
+                    />
+                  </Section>
+                ) : null}
+              </BottomSheet>
             </>
           );
         }}
       </QueryView>
 
-      {/* Everything money-related that used to sit in Settings */}
-      <MoreOptions label={t('set3.bank.more')} testID="bank-more">
-        <Card padded={false} style={styles.moreCard}>
-          <ListRow
-            title={t('accounts.title')}
-            subtitle={t('settings.accountsSub')}
-            chevron
-            onPress={() => nav.push('Accounts')}
-          />
-          <ListRow
-            title={t('categories.title')}
-            chevron
-            onPress={() => nav.push('Categories')}
-          />
-          <ListRow
-            title={t('settings.importCsv')}
-            chevron
-            onPress={() => nav.push('Import')}
-          />
-          <ListRow
-            title={t('settings.reviewInbox')}
-            chevron
-            onPress={() => nav.push('Review')}
-            divider={false}
-          />
-        </Card>
-      </MoreOptions>
+      <Section title={t('set3.more')}>
+        <Row
+          compact
+          title={t('v4.troubleshooting')}
+          onPress={() => nav.push('TrackingCheck')}
+          testID="bank-check-tracking"
+        />
+        <Row
+          compact
+          title={t('accounts.title')}
+          onPress={() => nav.push('Accounts')}
+        />
+        <Row
+          compact
+          title={t('categories.title')}
+          onPress={() => nav.push('Categories')}
+        />
+        <Row
+          compact
+          title={t('settings.importCsv')}
+          onPress={() => nav.push('Import')}
+        />
+        <Row
+          compact
+          title={t('settings.reviewInbox')}
+          onPress={() => nav.push('Review')}
+        />
+      </Section>
       <RenameSheet account={renaming} onClose={() => setRenaming(null)} />
     </Screen>
-  );
-}
-
-function AccountFacts({ account }: { account: Account }) {
-  const { t } = usePrefs();
-  const { colors } = useTheme();
-  const money = useBalanceText();
-  const a = account;
-  const tail = maskedTail(a);
-  return (
-    <View
-      accessible
-      accessibilityLabel={t('bank.rowA11y', {
-        bank: bankTitle(a),
-        suffix: (a.masked_suffix ?? tail).replace(/•/g, ''),
-      })}
-    >
-      <Text style={[type.heading, { color: colors.text }]} numberOfLines={2}>
-        {`${bankTitle(a)} ${tail}`.trim()}
-      </Text>
-      {a.nickname && a.bank_name ? (
-        <Text style={[type.body, { color: colors.textMuted }]}>
-          {a.bank_name}
-        </Text>
-      ) : null}
-      <Text style={[type.body, styles.mtXs, { color: colors.textMuted }]}>
-        {a.last_txn_at
-          ? t('bank.lastTxn', { when: formatDateTime(a.last_txn_at) })
-          : t('bank.lastTxnNone')}
-      </Text>
-      {a.reported_balance_paise !== null &&
-      a.reported_balance_paise !== undefined ? (
-        <Text style={[type.body, styles.mtXs, { color: colors.text }]}>
-          {t('bank.balance', { amount: money(a.reported_balance_paise) })}{' '}
-          <Text style={{ color: colors.textMuted }}>
-            {a.reported_balance_at
-              ? t('bank.balanceAsOf', {
-                  when: formatDateTime(a.reported_balance_at),
-                })
-              : ''}
-          </Text>
-        </Text>
-      ) : (
-        <Text style={[type.body, styles.mtXs, { color: colors.textMuted }]}>
-          {t('bank.balanceNone')}
-        </Text>
-      )}
-      {a.source_device ? (
-        <Text style={[type.caption, styles.mtXs, { color: colors.textMuted }]}>
-          {t('bank.device', { device: a.source_device })}
-        </Text>
-      ) : null}
-    </View>
-  );
-}
-
-function MyAccountCard({
-  account,
-  onRename,
-}: {
-  account: Account;
-  onRename: () => void;
-}) {
-  const { t } = usePrefs();
-  const mutate = useMutate();
-  const on = account.tracking_enabled !== false;
-  return (
-    <View testID={`bank-card-${account.id}`}>
-      <Card style={styles.line}>
-        <AccountFacts account={account} />
-        <SwitchRow
-          title={t('bank.tracking')}
-          subtitle={on ? t('bank.trackingOn') : t('bank.trackingOff')}
-          value={on}
-          onValueChange={v =>
-            mutate(a => a.updateAccount(account.id, { tracking_enabled: v }), {
-              success: t('bank.saved'),
-            })
-          }
-        />
-        <Button
-          label={`✏️ ${t('bank.rename')}`}
-          variant="outline"
-          onPress={onRename}
-          testID={`bank-rename-${account.id}`}
-        />
-      </Card>
-    </View>
   );
 }
 
@@ -950,9 +704,8 @@ function AddBackButton({ account }: { account: Account }) {
   const { t } = usePrefs();
   const mutate = useMutate();
   return (
-    <Button
-      label={t('bank.addBack')}
-      variant="outline"
+    <TextButton
+      label={t('v4.add')}
       onPress={() =>
         mutate(a => a.decideAccount(account.id, 'confirm'), {
           success: t('bank.added'),
@@ -977,7 +730,11 @@ function RenameSheet({
     setName(account?.nickname ?? '');
   }, [account]);
   return (
-    <Sheet visible={!!account} onClose={onClose} title={t('bank.renameTitle')}>
+    <BottomSheet
+      visible={!!account}
+      onClose={onClose}
+      title={t('bank.renameTitle')}
+    >
       <TextField
         label={t('bank.renameLabel')}
         value={name}
@@ -986,7 +743,7 @@ function RenameSheet({
         autoCapitalize="words"
         testID="bank-rename-field"
       />
-      <Button
+      <PrimaryButton
         label={t('common.save')}
         onPress={async () => {
           if (!account) {
@@ -1002,19 +759,34 @@ function RenameSheet({
         }}
         testID="bank-rename-save"
       />
-    </Sheet>
+    </BottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
   line: { marginTop: spacing.md },
-  noteRow: { flexDirection: 'row', alignItems: 'center', marginTop: spacing.lg },
-  noteText: { flex: 1 },
-  moreCard: { paddingHorizontal: spacing.lg, marginTop: spacing.sm },
-  lineHead: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
-  mark: { fontSize: 22, fontWeight: '700', minWidth: 24 },
-  flex: { flex: 1 },
+  caption: {
+    ...type.caption,
+    textAlign: 'center',
+    marginTop: spacing.md,
+  },
+  pad: { padding: spacing.lg },
+  actions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    marginTop: spacing.sm,
+  },
+  btnRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+  },
+  half: { flex: 1 },
+  unsure: { padding: spacing.lg },
+  unsureLine: { ...type.body, marginBottom: spacing.md },
+  ignore: { alignSelf: 'center' },
   mtXs: { marginTop: spacing.xs },
-  mtSm: { marginTop: spacing.sm },
+  mtSm: { marginTop: spacing.md },
   mtL: { marginTop: spacing.xl },
 });

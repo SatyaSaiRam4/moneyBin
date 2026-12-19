@@ -142,9 +142,6 @@ export function LockScreen({
         >
           {t('lock.title')}
         </Text>
-        <Text style={[type.small, { color: colors.textMuted }]}>
-          {t('lock.enterPin')}
-        </Text>
         <Animated.View style={{ transform: [{ translateX: shake }] }}>
           <PinDots length={pinLength} filled={pin.length} error={!!error} />
         </Animated.View>

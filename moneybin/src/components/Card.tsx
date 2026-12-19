@@ -6,7 +6,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
-import { radii, softShadow, spacing, useStyles } from '../theme';
+import { radii, spacing, useStyles } from '../theme';
 import type { Palette } from '../theme';
 
 interface Props {
@@ -57,20 +57,12 @@ const makeStyles = (c: Palette) =>
       borderRadius: radii.xl,
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: c.border,
-      shadowColor: c.shadow,
-      ...softShadow,
     },
     padded: { padding: spacing.lg },
     /** Highlighted card (accent-tinted border). */
     gold: { borderColor: c.hairlineGold, backgroundColor: c.surface },
-    raised: {
-      backgroundColor: c.surface,
-      shadowColor: c.shadow,
-      shadowOpacity: 0.1,
-      shadowRadius: 16,
-      shadowOffset: { width: 0, height: 4 },
-      elevation: 3,
-    },
+    /** v4: no shadows on cards; `raised` is now the same hairline card. */
+    raised: { backgroundColor: c.surface },
     flat: {
       backgroundColor: c.surface2,
       borderColor: 'transparent',

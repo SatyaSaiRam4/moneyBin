@@ -68,15 +68,6 @@ export function AiSettingsScreen() {
     <Screen
       back
       title={t('aiset.title')}
-      subtitle={t('aiset.sub')}
-      guide={{
-        key: 'aiSettings',
-        steps: [
-          { glyph: '🔘', text: t('aiset.guide.1') },
-          { glyph: '🔒', text: t('aiset.guide.2') },
-          { glyph: '🗑', text: t('aiset.guide.3') },
-        ],
-      }}
       refreshing={consents.refreshing}
       onRefresh={consents.refetch}
     >

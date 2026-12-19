@@ -11,25 +11,26 @@ jest.mock(
 );
 jest.useFakeTimers();
 
-test('Settings: a short list of 7 rows, Set up tracking first, Sign out at the bottom', async () => {
+test('Settings: a short list of 8 rows, Tracking first, Sign out at the bottom', async () => {
   const h = await renderApp();
   await h.go('settings', 'Settings');
   const txt = h.text();
   for (const row of [
-    'Set up tracking',
+    'Tracking',
     'Bank accounts',
-    'Sign-in & phones',
-    'Appearance',
-    'Privacy & lock',
     'Alerts',
-    'Help & feedback',
+    'Maya',
+    'Appearance',
+    'Privacy & security',
+    'Account',
+    'Help',
   ]) {
     expect(txt).toContain(row);
   }
   for (const id of [
     'settings-tracking',
     'settings-bank',
-    'settings-signin',
+    'settings-account',
     'settings-appearance',
     'settings-privacy',
     'settings-alerts',
@@ -50,13 +51,13 @@ test('Settings rows open one clear screen each; the old features are still insid
   const h = await renderApp();
   await h.go('settings', 'Settings');
   const opens: [string, string[]][] = [
-    ['settings-tracking', ['One tap turns on tracking']],
-    ['settings-appearance', ['Match phone', 'Language']],
-    ['settings-privacy', ['Lock the app', 'Hide amounts', 'Delete my account', 'Save my payments as a file (CSV)', 'What you allowed']],
+    ['settings-tracking', ['Troubleshooting']],
+    ['settings-appearance', ['Phone', 'Language']],
+    ['settings-privacy', ['App lock', 'Hide amounts', 'Delete my account', 'Export data']],
     ['settings-alerts', ['Quiet time', 'Kinds of alerts']],
-    ['settings-signin', ['Your phones', 'Account recovery']],
-    ['settings-help', ['Common questions', 'About this app']],
-    ['settings-bank', ['My bank accounts']],
+    ['settings-account', ['Sample data']],
+    ['settings-help', ['FAQ', 'About this app']],
+    ['settings-bank', ['Bank accounts']],
   ];
   for (const [id, words] of opens) {
     await h.press(id);
@@ -83,7 +84,6 @@ test('Appearance: Light / Dark / Match phone saved; language list changes the wo
 test('Add a bank or cash: kind → name → last 4 → start money → check → saved', async () => {
   const h = await renderApp({ seenGuides: ['accounts'] });
   await h.go('settings', 'Accounts');
-  expect(h.text()).toContain('Where your money is kept');
   await h.press('accounts-add');
   expect(h.text()).toContain('Step 1 of 5');
   expect(h.text()).toContain('What kind is it?');
@@ -113,7 +113,6 @@ test('Add a bank or cash: kind → name → last 4 → start money → check →
 test('Lock the app: a big "turn on" button opens a plain step-by-step PIN set-up', async () => {
   const h = await renderApp({ seenGuides: ['security'] });
   await h.go('settings', 'Security');
-  expect(h.text()).toContain('Lock the app with a PIN or fingerprint.');
   await h.press('security-turn-on');
   expect(h.text()).toContain('Step 1 of 2');
   expect(h.text()).toContain('Make a new PIN');
@@ -124,11 +123,9 @@ test('Lock the app: a big "turn on" button opens a plain step-by-step PIN set-up
 test('Help: pick what it is about, write, send → plain "Sent" panel', async () => {
   const h = await renderApp({ seenGuides: ['help'] });
   await h.go('settings', 'Help', { type: 'bug' });
-  expect(h.text()).toContain('Common questions');
-  expect(h.text()).toContain('What is it about?');
+  expect(h.text()).toContain('FAQ');
   await h.type('help-message', 'The button did nothing');
   await h.press('help-send');
   expect(h.text()).toContain('✓ Sent — thank you');
-  expect(h.has('help-add-payment')).toBe(true);
   await h.unmount();
 }, 30000);

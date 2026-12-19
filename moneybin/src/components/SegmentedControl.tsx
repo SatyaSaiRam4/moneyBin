@@ -1,6 +1,6 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { MIN_TOUCH, radii, spacing, type, useStyles } from '../theme';
+import { radii, spacing, type, useStyles } from '../theme';
 import type { Palette } from '../theme';
 
 interface Props<T extends string> {
@@ -8,6 +8,8 @@ interface Props<T extends string> {
   value: T;
   onChange: (v: T) => void;
   accessibilityLabel?: string;
+  /** Each tab gets testID `${testIDPrefix}-${value}`. */
+  testIDPrefix?: string;
 }
 
 export function SegmentedControl<T extends string>({
@@ -15,6 +17,7 @@ export function SegmentedControl<T extends string>({
   value,
   onChange,
   accessibilityLabel,
+  testIDPrefix,
 }: Props<T>) {
   const styles = useStyles(makeStyles);
   return (
@@ -28,6 +31,7 @@ export function SegmentedControl<T extends string>({
         return (
           <Pressable
             key={o.value}
+            testID={testIDPrefix ? `${testIDPrefix}-${o.value}` : undefined}
             onPress={() => onChange(o.value)}
             accessibilityRole="tab"
             accessibilityLabel={o.label}
@@ -61,7 +65,7 @@ const makeStyles = (c: Palette) =>
     },
     item: {
       flex: 1,
-      minHeight: MIN_TOUCH - 4,
+      minHeight: 44,
       borderRadius: radii.pill,
       alignItems: 'center',
       justifyContent: 'center',
@@ -69,9 +73,12 @@ const makeStyles = (c: Palette) =>
     },
     itemSel: {
       backgroundColor: c.surface,
-      borderWidth: 1,
-      borderColor: c.accent,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: c.borderStrong,
     },
-    text: { ...type.small, color: c.textMuted },
-    textSel: { color: c.accent, fontWeight: '700' },
+    text: { ...type.label, color: c.textMuted },
+    textSel: { color: c.accent },
   });
+
+/** v4 name: 2–4 tabs that split a big screen. */
+export const SegmentedTabs = SegmentedControl;

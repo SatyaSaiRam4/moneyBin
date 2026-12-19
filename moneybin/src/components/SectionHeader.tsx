@@ -1,34 +1,30 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import type { StringKey } from '../i18n';
-import { MIN_TOUCH, spacing, type, useTheme } from '../theme';
-import { InfoTip } from './InfoTip';
+import { spacing, TOUCH, type, useTheme } from '../theme';
 
 export function SectionHeader({
   title,
   actionLabel,
   onAction,
   style,
-  tipKeys,
 }: {
   title: string;
   actionLabel?: string;
   onAction?: () => void;
   style?: object;
-  /** Small ⓘ after the title (translation keys of 1–2 short lines). */
-  tipKeys?: StringKey[];
+  /** @deprecated ignored (the ⓘ is gone). */
+  tipKeys?: readonly string[];
 }) {
   const { colors } = useTheme();
   return (
     <View style={[styles.row, style]}>
       <View style={styles.titleWrap}>
         <Text
-          style={[type.bodyStrong, styles.title, { color: colors.text }]}
+          style={[type.heading, styles.title, { color: colors.text }]}
           accessibilityRole="header"
         >
           {title}
         </Text>
-        {tipKeys ? <InfoTip tipKeys={tipKeys} about={title} /> : null}
       </View>
       {actionLabel && onAction ? (
         <Pressable
@@ -38,8 +34,8 @@ export function SectionHeader({
           style={styles.action}
           hitSlop={6}
         >
-          <Text style={[type.bodyStrong, { color: colors.accent }]}>
-            {actionLabel} ›
+          <Text style={[type.label, { color: colors.accent }]}>
+            {actionLabel}
           </Text>
         </Pressable>
       ) : null}
@@ -52,14 +48,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: spacing.xl,
+    marginTop: spacing.xxl,
     marginBottom: spacing.sm,
-    minHeight: MIN_TOUCH - 8,
+    minHeight: 32,
   },
   titleWrap: { flexDirection: 'row', alignItems: 'center', flexShrink: 1 },
-  title: { fontSize: 18, flexShrink: 1 },
+  title: { flexShrink: 1 },
   action: {
-    minHeight: MIN_TOUCH,
+    minHeight: TOUCH,
     justifyContent: 'center',
     paddingLeft: spacing.md,
   },

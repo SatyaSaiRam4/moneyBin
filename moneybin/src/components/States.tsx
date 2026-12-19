@@ -11,6 +11,7 @@ import { radii, spacing, type, useStyles, useTheme } from '../theme';
 import type { Palette } from '../theme';
 import { useT } from '../state/PrefsContext';
 import { Button } from './Button';
+import { PrimaryButton } from './Premium';
 import { Icon, type IconName } from './Icon';
 
 export function EmptyState({
@@ -37,12 +38,11 @@ export function EmptyState({
       accessibilityLabel={`${title}. ${body ?? ''}`}
     >
       <View style={styles.medal}>
-        <Icon name={icon} size={22} color={colors.gold} />
+        <Icon name={icon} size={22} color={colors.accent} />
       </View>
       <Text style={styles.title}>{title}</Text>
-      {body ? <Text style={styles.body}>{body}</Text> : null}
       {actionLabel && onAction ? (
-        <Button label={actionLabel} onPress={onAction} style={styles.btn} />
+        <PrimaryButton label={actionLabel} onPress={onAction} style={styles.btn} />
       ) : null}
     </View>
   );
@@ -75,7 +75,7 @@ export function ErrorState({
       <View
         style={[
           styles.medal,
-          { borderColor: offline ? colors.warning : colors.moneyOut },
+          { borderWidth: 1, backgroundColor: 'transparent', borderColor: offline ? colors.warning : colors.moneyOut },
         ]}
       >
         <Icon
@@ -190,9 +190,8 @@ const makeStyles = (c: Palette) =>
     medal: {
       width: 56,
       height: 56,
-      borderRadius: 28,
-      borderWidth: 1,
-      borderColor: c.hairlineGold,
+      borderRadius: radii.tile + 4,
+      backgroundColor: c.accentSoft,
       alignItems: 'center',
       justifyContent: 'center',
       marginBottom: spacing.lg,
@@ -205,7 +204,7 @@ const makeStyles = (c: Palette) =>
       marginTop: spacing.sm,
       maxWidth: 300,
     },
-    btn: { marginTop: spacing.xl },
+    btn: { marginTop: spacing.xl, alignSelf: 'center', minWidth: 200 },
     skHero: {
       backgroundColor: c.surface,
       borderRadius: radii.xl,

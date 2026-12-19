@@ -11,6 +11,7 @@ export * from './Chip';
 export * from './Icon';
 export * from './ListRow';
 export * from './Misc';
+export * from './Premium';
 export * from './Progress';
 export * from './QueryView';
 export * from './Screen';

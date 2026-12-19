@@ -8,7 +8,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
-import { BIG_TOUCH, radii, spacing, type, useStyles, useTheme } from '../theme';
+import { BUTTON_HEIGHT, radii, spacing, type, useStyles, useTheme } from '../theme';
 import type { Palette } from '../theme';
 import { Icon, type IconName } from './Icon';
 
@@ -74,7 +74,7 @@ export function BigActionButton({
         style,
       ]}
     >
-      {glyph || icon ? (
+      {icon ? (
         <View
           style={[
             styles.medal,
@@ -96,16 +96,6 @@ export function BigActionButton({
         ) : (
           <Text style={[styles.label, { color: fg }]}>{label}</Text>
         )}
-        {hint && !loading ? (
-          <Text
-            style={[
-              styles.hint,
-              { color: primary ? colors.onAccent : colors.textMuted },
-            ]}
-          >
-            {hint}
-          </Text>
-        ) : null}
       </View>
     </Pressable>
   );
@@ -114,35 +104,31 @@ export function BigActionButton({
 const makeStyles = (c: Palette) =>
   StyleSheet.create({
     base: {
-      minHeight: BIG_TOUCH,
-      borderRadius: radii.lg,
+      minHeight: BUTTON_HEIGHT,
+      borderRadius: radii.pill,
       paddingHorizontal: spacing.xl,
-      paddingVertical: spacing.md,
+      paddingVertical: spacing.sm,
       flexDirection: 'row',
       alignItems: 'center',
+      justifyContent: 'center',
       alignSelf: 'stretch',
     },
     primary: { backgroundColor: c.accent },
-    secondary: {
-      backgroundColor: c.surface,
-      borderWidth: 1,
-      borderColor: c.borderStrong,
-    },
-    danger: { borderColor: c.moneyOut, backgroundColor: c.moneyOutBg },
+    secondary: { backgroundColor: c.accentSoft },
+    danger: { borderWidth: 1, borderColor: c.moneyOut, backgroundColor: c.surface },
     pressed: { opacity: 0.85, transform: [{ scale: 0.985 }] },
     disabled: { opacity: 0.4 },
     medal: {
-      width: 44,
-      height: 44,
-      borderRadius: 22,
+      width: 28,
+      height: 28,
+      borderRadius: 14,
       alignItems: 'center',
       justifyContent: 'center',
-      marginRight: spacing.md,
+      marginRight: spacing.sm,
     },
-    medalPrimary: { backgroundColor: 'rgba(255,255,255,0.28)' },
-    medalSecondary: { backgroundColor: c.goldMuted },
+    medalPrimary: { backgroundColor: 'transparent' },
+    medalSecondary: { backgroundColor: 'transparent' },
     glyph: { fontSize: 22, lineHeight: 28 },
-    textCol: { flex: 1, justifyContent: 'center' },
-    label: { ...type.button },
-    hint: { ...type.caption, marginTop: 2, opacity: 0.92 },
+    textCol: { justifyContent: 'center', flexShrink: 1 },
+    label: { ...type.bodyStrong, textAlign: 'center' },
   });

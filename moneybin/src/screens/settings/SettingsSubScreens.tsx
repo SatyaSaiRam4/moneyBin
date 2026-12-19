@@ -11,10 +11,14 @@ import {
   Badge,
   Button,
   Card,
-  InfoNote,
   ListRow,
   BigActionButton,
   Chip,
+  EmptyState,
+  PrimaryButton,
+  Row,
+  Section,
+  SegmentedTabs,
   PlainEmptyState,
   QueryView,
   Screen,
@@ -67,15 +71,6 @@ export function AccountsScreen() {
     <Screen
       back
       title={t('accounts.title')}
-      subtitle={t('acc.sub')}
-      guide={{
-        key: 'accounts',
-        steps: [
-          { glyph: '➕', text: t('acc.guide.1') },
-          { glyph: '✏️', text: t('acc.guide.2') },
-          { glyph: '👆', text: t('acc.guide.3') },
-        ],
-      }}
       refreshing={accounts.refreshing}
       onRefresh={accounts.refetch}
     >
@@ -212,7 +207,9 @@ export function AccountSheet({
     setSaving(true);
     const r = await mutate(
       api =>
-        existing ? api.updateAccount(existing.id, body) : api.createAccount(body),
+        existing
+          ? api.updateAccount(existing.id, body)
+          : api.createAccount(body),
       { success: t('accounts.saved') },
     );
     setSaving(false);
@@ -411,15 +408,6 @@ export function CategoriesScreen() {
     <Screen
       back
       title={t('categories.title')}
-      subtitle={t('cat.sub')}
-      guide={{
-        key: 'categories',
-        steps: [
-          { glyph: '🏷️', text: t('cat.guide.1') },
-          { glyph: '➕', text: t('cat.guide.2') },
-          { glyph: '⭐', text: t('cat.guide.3') },
-        ],
-      }}
       refreshing={cats.refreshing}
       onRefresh={cats.refetch}
     >
@@ -522,19 +510,7 @@ export function NotificationSettingsScreen() {
   };
 
   return (
-    <Screen
-      back
-      title={t('notifSettings.title')}
-      subtitle={t('notif.sub')}
-      guide={{
-        key: 'notifications',
-        steps: [
-          { glyph: '📩', text: t('notif.guide.1') },
-          { glyph: '🔔', text: t('notif.guide.2') },
-          { glyph: '🌙', text: t('notif.guide.3') },
-        ],
-      }}
-    >
+    <Screen back title={t('notifSettings.title')}>
       <Card variant={capture.status === 'granted' ? 'gold' : 'default'}>
         <Badge
           label={
@@ -734,15 +710,6 @@ export function ConsentsScreen() {
     <Screen
       back
       title={t('consents.title')}
-      subtitle={t('cons.sub')}
-      guide={{
-        key: 'consents',
-        steps: [
-          { glyph: '🔘', text: t('cons.guide.1') },
-          { glyph: '✋', text: t('cons.guide.2') },
-          { glyph: '↩️', text: t('cons.guide.3') },
-        ],
-      }}
       refreshing={consents.refreshing}
       onRefresh={consents.refetch}
     >
@@ -815,6 +782,7 @@ export function HelpScreen({ params }: ScreenProps<'Help'>) {
   const { t } = usePrefs();
   const mutate = useMutate();
   const nav = useNav();
+  const [tab, setTab] = useState<'contact' | 'faq'>('contact');
   const [open, setOpen] = useState<number | null>(null);
   const [kind, setKind] = useState<SupportType>(params?.type ?? 'feedback');
   const [message, setMessage] = useState('');
@@ -826,69 +794,54 @@ export function HelpScreen({ params }: ScreenProps<'Help'>) {
       ? t('help.bugPh')
       : t('help.feedbackPh');
   return (
-    <Screen
-      back
-      title={t('help.title')}
-      subtitle={t('help.sub')}
-      guide={{
-        key: 'help',
-        steps: [
-          { glyph: '❓', text: t('help.guide.1') },
-          { glyph: '✉️', text: t('help.guide.2') },
-          { glyph: '📤', text: t('help.guide.3') },
-        ],
-      }}
-    >
-      <SectionHeader title={t('help.faqTitle')} />
-      {FAQ.map((f, i) => (
-        <Card
-          key={f.q}
-          style={styles.mbSm}
-          onPress={() => setOpen(open === i ? null : i)}
-          accessibilityLabel={`${t(f.q)}. ${
-            open === i ? t('help.collapse') : t('help.expand')
-          }`}
-        >
-          <Text style={[type.bodyStrong, { color: colors.text }]}>
-            {open === i ? '▾ ' : '▸ '}
-            {t(f.q)}
-          </Text>
-          {open === i ? (
-            <Text
-              style={[type.small, styles.mtSm, { color: colors.textMuted }]}
-            >
-              {t(f.a)}
-            </Text>
-          ) : null}
-        </Card>
-      ))}
+    <Screen back title={t('v4.help')}>
+      <SegmentedTabs
+        value={tab}
+        onChange={setTab}
+        testIDPrefix="help-tab"
+        options={[
+          { value: 'contact', label: t('help.contact') },
+          { value: 'faq', label: t('v4.faq') },
+        ]}
+      />
 
-      <SectionHeader title={t('help.contact')} />
-      {sent ? (
-        <SuccessPanel title={t('help.sent')} sentence={t('help.sentBody')}>
-          <BigActionButton
-            glyph="➕"
-            label={t('help.addPayment')}
-            onPress={() => nav.openAddPayment()}
-            testID="help-add-payment"
-          />
-          <BigActionButton
-            glyph="✉️"
-            label={t('help.sendAnother')}
-            variant="secondary"
-            style={styles.mtSm}
-            onPress={() => {
-              setSent(false);
-              setMessage('');
-            }}
-            testID="help-send-another"
-          />
-        </SuccessPanel>
+      {tab === 'faq' ? (
+        <Section>
+          {FAQ.map((f, i) => (
+            <React.Fragment key={f.q}>
+              <Row
+                title={t(f.q)}
+                onPress={() => setOpen(open === i ? null : i)}
+                accessibilityLabel={`${t(f.q)}. ${
+                  open === i ? t('help.collapse') : t('help.expand')
+                }`}
+              />
+              {open === i ? (
+                <Text
+                  style={[
+                    type.body,
+                    styles.answer,
+                    { color: colors.textMuted },
+                  ]}
+                >
+                  {t(f.a)}
+                </Text>
+              ) : null}
+            </React.Fragment>
+          ))}
+        </Section>
+      ) : sent ? (
+        <EmptyState
+          icon="check"
+          title={t('help.sent')}
+          actionLabel={t('help.sendAnother')}
+          onAction={() => {
+            setSent(false);
+            setMessage('');
+          }}
+        />
       ) : (
-        <Card>
-          <Text style={[type.bodyStrong, styles.mbSm, { color: colors.text }]}>
-            {t('help.messageType')}
-          </Text>
+        <View style={styles.mtL}>
           <View style={styles.chips}>
             {HELP_TYPES.map(o => (
               <Chip
@@ -906,11 +859,8 @@ export function HelpScreen({ params }: ScreenProps<'Help'>) {
             onChangeText={setMessage}
             placeholder={placeholder}
             multiline
-            style={styles.mtL}
           />
-          <InfoNote text={t('help.noSecrets')} />
-          <BigActionButton
-            glyph="📤"
+          <PrimaryButton
             label={t('help.send')}
             testID="help-send"
             disabled={message.trim().length < 5}
@@ -925,18 +875,17 @@ export function HelpScreen({ params }: ScreenProps<'Help'>) {
               }
             }}
           />
-        </Card>
+        </View>
       )}
-      <Card padded={false} style={styles.aboutCard}>
-        <ListRow
+      <Section>
+        <Row
+          glyph="ℹ️"
           title={t('set3.help.about')}
-          subtitle={t('about.version', { v: APP_VERSION })}
-          chevron
+          value={APP_VERSION}
           onPress={() => nav.push('About')}
-          divider={false}
           testID="help-about"
         />
-      </Card>
+      </Section>
     </Screen>
   );
 }
@@ -946,19 +895,7 @@ export function AboutScreen() {
   const { t } = usePrefs();
   const { session } = useSession();
   return (
-    <Screen
-      back
-      title={t('about.title')}
-      subtitle={t('about.sub')}
-      guide={{
-        key: 'about',
-        steps: [
-          { glyph: '🔢', text: t('about.guide.1') },
-          { glyph: '👤', text: t('about.guide.2') },
-          { glyph: '⚙️', text: t('about.guide.3') },
-        ],
-      }}
-    >
+    <Screen back title={t('about.title')}>
       <Card variant="gold" style={styles.center}>
         <Text style={[type.display, { color: colors.gold }]}>MoneyTrack</Text>
         <Text style={[type.small, styles.mtSm, { color: colors.textMuted }]}>
@@ -1004,4 +941,5 @@ const styles = StyleSheet.create({
   mbSm: { marginBottom: spacing.sm },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   center: { alignItems: 'center', paddingVertical: spacing.xxxl },
+  answer: { paddingHorizontal: spacing.lg, paddingBottom: spacing.md },
 });

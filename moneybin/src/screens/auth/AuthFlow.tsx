@@ -3,7 +3,6 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { ApiError } from '../../api/client';
 import {
   BigActionButton,
-  GuideTip,
   InfoNote,
   StepButtons,
   StepHeader,
@@ -406,7 +405,6 @@ function SignIn({
       <Text style={styles.h1} accessibilityRole="header">
         {t('auth.welcomeBack')}
       </Text>
-      <Text style={styles.p}>{t('auth.signInSub')}</Text>
       {notice ? <InfoNote tone="gold" text={notice} /> : null}
 
       {showGoogle ? (
@@ -423,7 +421,6 @@ function SignIn({
         <BigActionButton
           glyph="📱"
           label={t('phone.useMobile')}
-          hint={t('phone.useMobileHint')}
           variant="secondary"
           onPress={onPhone}
           disabled={busy !== null}
@@ -528,11 +525,10 @@ function SignUp({
 
   /** "Next" checks this step first and explains what is missing instead of greying out. */
   const next = () => {
-    setTried(v => v.map((x, i) => (i === step ? true : x)));
-    if (step === 0 && !name.trim()) {
-      return;
-    }
-    if (step === 1 && !isValidEmail(email)) {
+    setTried(v =>
+      v.map((x, i) => (step === 0 ? i < 2 || x : i === step ? true : x)),
+    );
+    if (step === 0 && (!name.trim() || !isValidEmail(email))) {
       return;
     }
     setStep(step + 1);
@@ -549,7 +545,7 @@ function SignUp({
     }
     if (!isValidEmail(email)) {
       setTried([true, true, true]);
-      setStep(1);
+      setStep(0);
       return;
     }
     if (password.length < min) {
@@ -562,7 +558,7 @@ function SignUp({
     } catch (e) {
       if (codeOf(e) === 'email_taken') {
         setTaken(true);
-        setStep(1);
+        setStep(0);
       } else {
         setError(authError(e, t));
       }
@@ -573,34 +569,15 @@ function SignUp({
 
   return (
     <>
-      <View style={styles.titleRow}>
-        <Text style={[styles.h1, styles.titleText]} accessibilityRole="header">
-          {t('auth.createTitle')}
-        </Text>
-        <GuideTip
-          about={t('auth.createTitle')}
-          guide={{
-            key: 'signup',
-            steps: [
-              { glyph: '🙂', text: t('au.su.guide.1') },
-              { glyph: '✉️', text: t('au.su.guide.2') },
-              { glyph: '🔑', text: t('au.su.guide.3') },
-            ],
-          }}
-        />
-      </View>
-      <Text style={styles.p}>{t('auth.createSub')}</Text>
+      <Text style={styles.h1} accessibilityRole="header">
+        {t('auth.createTitle')}
+      </Text>
       {config && !config.email_enabled ? (
         <InfoNote tone="warning" text={t('auth.emailOff')} />
       ) : null}
       {step === 0 ? (
         <>
-          <StepHeader
-            step={1}
-            total={3}
-            title={t('au.su.q.name')}
-            subtitle={t('au.su.q.nameHint')}
-          />
+          <StepHeader step={1} total={2} title={t('auth.createTitle')} />
           <TextField
             label={t('auth.name')}
             value={name}
@@ -610,16 +587,6 @@ function SignUp({
             error={nameErr}
             onSubmitEditing={next}
             testID="signup-name"
-          />
-          <StepButtons onNext={next} nextTestID="signup-next" />
-        </>
-      ) : step === 1 ? (
-        <>
-          <StepHeader
-            step={2}
-            total={3}
-            title={t('au.su.q.email')}
-            subtitle={t('au.su.q.emailHint')}
           />
           <TextField
             label={t('auth.email')}
@@ -642,20 +609,11 @@ function SignUp({
               align="flex-start"
             />
           ) : null}
-          <StepButtons
-            onBack={() => setStep(0)}
-            onNext={next}
-            nextTestID="signup-next"
-          />
+          <StepButtons onNext={next} nextTestID="signup-next" />
         </>
       ) : (
         <>
-          <StepHeader
-            step={3}
-            total={3}
-            title={t('au.su.q.pw')}
-            subtitle={t('au.su.q.pwHint', { n: min })}
-          />
+          <StepHeader step={2} total={2} title={t('au.su.q.pw')} />
           <TextField
             label={t('auth.password')}
             value={password}
@@ -674,7 +632,7 @@ function SignUp({
           {error ? <InfoNote tone="warning" text={error} /> : null}
           <Text style={styles.consent}>{t('auth.consent')}</Text>
           <StepButtons
-            onBack={() => setStep(1)}
+            onBack={() => setStep(0)}
             onNext={submit}
             nextLabel={t('au.su.create')}
             nextGlyph="✓"
@@ -798,9 +756,7 @@ function Verify({
         {t('auth.checkEmail')}
       </Text>
       <Text style={styles.p}>
-        {t('auth.verifyBefore')}{' '}
         <Text style={styles.strong}>{email.trim().toLowerCase()}</Text>
-        {t('auth.verifyAfter')}
       </Text>
       {notice ? <InfoNote tone="gold" text={notice} /> : null}
       <CodeInput
@@ -872,7 +828,6 @@ function Forgot({
       <Text style={styles.h1} accessibilityRole="header">
         {t('auth.resetTitle')}
       </Text>
-      <Text style={styles.p}>{t('auth.resetSub')}</Text>
       <TextField
         label={t('auth.email')}
         value={email}
@@ -941,9 +896,7 @@ function Reset({ email, onBack }: { email: string; onBack: () => void }) {
         {t('auth.newPwTitle')}
       </Text>
       <Text style={styles.p}>
-        {t('auth.resetBefore')}{' '}
-        <Text style={styles.strong}>{email.trim().toLowerCase()}</Text>{' '}
-        {t('auth.resetAfter')}
+        <Text style={styles.strong}>{email.trim().toLowerCase()}</Text>
       </Text>
       <Text style={styles.fieldLabel}>{t('auth.resetCode')}</Text>
       <CodeInput
