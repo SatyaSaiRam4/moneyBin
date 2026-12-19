@@ -52,7 +52,7 @@ export function BigActionButton({
   const { colors } = useTheme();
   const primary = variant === 'primary';
   const fg = primary
-    ? colors.onGold
+    ? colors.onAccent
     : variant === 'danger'
     ? colors.moneyOut
     : colors.text;
@@ -86,7 +86,7 @@ export function BigActionButton({
               {glyph}
             </Text>
           ) : (
-            <Icon name={icon!} size={20} color={primary ? colors.onGold : colors.gold} />
+            <Icon name={icon!} size={20} color={primary ? colors.onAccent : colors.accent} />
           )}
         </View>
       ) : null}
@@ -100,7 +100,7 @@ export function BigActionButton({
           <Text
             style={[
               styles.hint,
-              { color: primary ? colors.onGold : colors.textMuted },
+              { color: primary ? colors.onAccent : colors.textMuted },
             ]}
           >
             {hint}
@@ -122,18 +122,11 @@ const makeStyles = (c: Palette) =>
       alignItems: 'center',
       alignSelf: 'stretch',
     },
-    primary: {
-      backgroundColor: c.gold,
-      shadowColor: c.gold,
-      shadowOpacity: 0.25,
-      shadowRadius: 12,
-      shadowOffset: { width: 0, height: 4 },
-      elevation: 3,
-    },
+    primary: { backgroundColor: c.accent },
     secondary: {
-      backgroundColor: c.surface2,
+      backgroundColor: c.surface,
       borderWidth: 1,
-      borderColor: c.hairlineGold,
+      borderColor: c.borderStrong,
     },
     danger: { borderColor: c.moneyOut, backgroundColor: c.moneyOutBg },
     pressed: { opacity: 0.85, transform: [{ scale: 0.985 }] },

@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useMemo } from 'react';
-import { ivory, noir, type Palette } from './colors';
+import { night, pearl, type Palette } from './colors';
 
 export type ThemeName = 'dark' | 'light';
 
@@ -8,7 +8,7 @@ interface ThemeValue {
   name: ThemeName;
 }
 
-const ThemeCtx = createContext<ThemeValue>({ colors: noir, name: 'dark' });
+const ThemeCtx = createContext<ThemeValue>({ colors: pearl, name: 'light' });
 
 export function ThemeProvider({
   name,
@@ -18,7 +18,7 @@ export function ThemeProvider({
   children: React.ReactNode;
 }) {
   const value = useMemo(
-    () => ({ name, colors: name === 'light' ? ivory : noir }),
+    () => ({ name, colors: name === 'dark' ? night : pearl }),
     [name],
   );
   return <ThemeCtx.Provider value={value}>{children}</ThemeCtx.Provider>;

@@ -9,10 +9,14 @@ import React, {
 } from 'react';
 import { BackHandler } from 'react-native';
 import {
+  isLegacyTab,
+  LEGACY_TAB,
+  ROOT_TAB,
   TAB_ROOTS,
   type AddPaymentPrefill,
   type Route,
   type RouteName,
+  type MainTab,
   type RouteParams,
   type TabKey,
 } from './routes';
@@ -27,13 +31,13 @@ const makeRoute = <N extends RouteName>(
   params,
 });
 
-type Stacks = Record<TabKey, Route[]>;
+type Stacks = Record<MainTab, Route[]>;
 
 interface NavValue {
-  tab: TabKey;
+  tab: MainTab;
   stacks: Stacks;
   /** Tabs that have been visited (mounted lazily). */
-  mounted: Set<TabKey>;
+  mounted: Set<MainTab>;
   switchTab: (t: TabKey) => void;
   push: <N extends RouteName>(
     name: N,
@@ -59,19 +63,22 @@ const Ctx = createContext<NavValue | null>(null);
 
 const initialStacks = (): Stacks => ({
   home: [makeRoute('Home', undefined)],
-  transactions: [makeRoute('Transactions', undefined)],
   people: [makeRoute('People', undefined)],
-  plan: [makeRoute('Plan', undefined)],
-  settings: [makeRoute('Settings', undefined)],
+  shopping: [makeRoute('SmartCart', undefined)],
+  reports: [makeRoute('Reports', undefined)],
+  maya: [makeRoute('Maya', undefined)],
 });
 
 export function NavProvider({ children }: { children: React.ReactNode }) {
-  const [tab, setTab] = useState<TabKey>('home');
+  const [tab, setTab] = useState<MainTab>('home');
   const [stacks, setStacks] = useState<Stacks>(initialStacks);
-  const [mounted, setMounted] = useState<Set<TabKey>>(new Set(['home']));
+  const [mounted, setMounted] = useState<Set<MainTab>>(new Set(['home']));
   const [addPayment, setAddPayment] = useState<AddPaymentPrefill | null>(null);
 
-  const switchTab = useCallback((t: TabKey) => {
+  const tabRef = useRef(tab);
+  tabRef.current = tab;
+
+  const switchMain = useCallback((t: MainTab) => {
     setMounted(m => (m.has(t) ? m : new Set(m).add(t)));
     setTab(prev => {
       if (prev === t) {
@@ -80,10 +87,33 @@ export function NavProvider({ children }: { children: React.ReactNode }) {
       }
       return t;
     });
+    tabRef.current = t;
   }, []);
 
-  const tabRef = useRef(tab);
-  tabRef.current = tab;
+  const switchTab = useCallback(
+    (key: TabKey) => {
+      if (isLegacyTab(key)) {
+        const { tab: t, route } = LEGACY_TAB[key];
+        if (!route) {
+          switchMain(t);
+          return;
+        }
+        // old "Payments" / "Settings" tabs are now screens on top of Home
+        setMounted(m => (m.has(t) ? m : new Set(m).add(t)));
+        setTab(t);
+        tabRef.current = t;
+        setStacks(s => {
+          const top = s[t][s[t].length - 1];
+          return top?.name === route
+            ? s
+            : { ...s, [t]: [...s[t], makeRoute(route, undefined)] };
+        });
+        return;
+      }
+      switchMain(key);
+    },
+    [switchMain],
+  );
 
   const push = useCallback(
     <N extends RouteName>(name: N, params?: RouteParams[N]) => {
@@ -97,7 +127,12 @@ export function NavProvider({ children }: { children: React.ReactNode }) {
   ) as NavValue['push'];
 
   const pushInTab = useCallback(
-    <N extends RouteName>(t: TabKey, name: N, params?: RouteParams[N]) => {
+    <N extends RouteName>(key: TabKey, name: N, params?: RouteParams[N]) => {
+      // old tab names and tab-root screens map onto the five tabs
+      const t: MainTab = ROOT_TAB[name] ?? (isLegacyTab(key) ? LEGACY_TAB[key].tab : key);
+      if ((name as RouteName) === 'Ask') {
+        name = 'Maya' as N;
+      }
       setMounted(m => (m.has(t) ? m : new Set(m).add(t)));
       setTab(t);
       tabRef.current = t;

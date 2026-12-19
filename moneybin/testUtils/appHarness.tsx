@@ -132,7 +132,9 @@ export async function renderApp(
   await flush();
   return {
     tree,
-    nav: navRef!,
+    get nav() {
+      return navRef!;
+    },
     api: apiRef!,
     flush,
     text,

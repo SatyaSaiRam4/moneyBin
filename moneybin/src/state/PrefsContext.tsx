@@ -43,7 +43,7 @@ export interface Prefs {
 
 export const DEFAULT_PREFS: Prefs = {
   language: 'en',
-  theme: 'dark',
+  theme: 'light',
   privacyMode: false,
   onboarded: false,
   appLock: false,

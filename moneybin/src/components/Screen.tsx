@@ -10,16 +10,26 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNav } from '../navigation/NavContext';
+import { useRouteInfo } from '../navigation/RouteInfo';
 import { useT } from '../state/PrefsContext';
 import { useSession } from '../state/SessionContext';
-import { MIN_TOUCH, spacing, type, useStyles, useTheme } from '../theme';
+import {
+  MIN_TOUCH,
+  spacing,
+  TAB_BAR_HEIGHT,
+  type,
+  useStyles,
+  useTheme,
+} from '../theme';
 import type { Palette } from '../theme';
 import { Icon } from './Icon';
+import { AppBar } from './AppBar';
 import { HowItWorks, type GuideSpec } from './HowItWorks';
 
-export const TAB_BAR_SPACE = 124;
+/** Bottom room for the tab bar (bar height + a little air); the phone's inset is added on top. */
+export const TAB_BAR_SPACE = TAB_BAR_HEIGHT + 16;
 /** Extra bottom space so a floating action button never covers the last content. */
-export const FAB_SPACE = 64 + 24;
+export const FAB_SPACE = 60 + 32;
 
 interface Props {
   title?: string;
@@ -43,8 +53,13 @@ interface Props {
   sticky?: React.ReactNode;
   /** Reserve room at the bottom for a floating action button. */
   fabSpace?: boolean;
-  /** App bar shown above the header (Settings · MoneyTrack · bell). */
+  /**
+   * @deprecated The app bar is drawn automatically on the first screen of every tab, so this is
+   * ignored there. On other screens it is still drawn above the header.
+   */
   topBar?: React.ReactNode;
+  /** Show a search icon in the tab app bar (tab first screens only). */
+  onSearch?: () => void;
 }
 
 export function Screen({
@@ -63,23 +78,37 @@ export function Screen({
   sticky,
   fabSpace = false,
   topBar,
+  onSearch,
 }: Props) {
   const styles = useStyles(makeStyles);
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const nav = useNav();
   const t = useT();
-  const onBack = typeof back === 'function' ? back : back ? nav.pop : undefined;
+  const info = useRouteInfo();
+  const isTabRoot = !!info?.isRoot;
+  const onBack =
+    isTabRoot
+      ? undefined
+      : typeof back === 'function'
+      ? back
+      : back
+      ? nav.pop
+      : undefined;
   const bottom =
     (tabBarSpace ? TAB_BAR_SPACE : spacing.xxl) +
     (fabSpace ? FAB_SPACE : 0) +
     insets.bottom;
 
   const header =
-    title || onBack || right || guide ? (
+    isTabRoot || title || onBack || right || guide ? (
       <View style={styles.header}>
-        {topBar}
-        <View style={styles.headerRow}>
+        {isTabRoot ? (
+          <AppBar title={title ?? ''} onSearch={onSearch} />
+        ) : (
+          topBar
+        )}
+        <View style={isTabRoot && !right ? undefined : styles.headerRow}>
           {onBack ? (
             <Pressable
               onPress={onBack}
@@ -89,15 +118,15 @@ export function Screen({
               hitSlop={6}
               testID="screen-back"
             >
-              <Icon name="chevronLeft" size={18} color={colors.text} />
+              <Icon name="chevronLeft" size={18} color={colors.accent} />
               <Text style={styles.backText}>{t('common.back')}</Text>
             </Pressable>
           ) : null}
-          <View style={styles.flex} />
+          {isTabRoot && !right ? null : <View style={styles.flex} />}
           {right}
         </View>
         {eyebrow ? <Text style={styles.eyebrow}>{eyebrow}</Text> : null}
-        {title ? (
+        {title && !isTabRoot ? (
           <Text
             style={styles.title}
             accessibilityRole="header"
@@ -134,9 +163,9 @@ export function Screen({
                 <RefreshControl
                   refreshing={refreshing}
                   onRefresh={onRefresh}
-                  tintColor={colors.gold}
-                  colors={[colors.gold]}
-                  progressBackgroundColor={colors.surface2}
+                  tintColor={colors.accent}
+                  colors={[colors.accent]}
+                  progressBackgroundColor={colors.surface}
                 />
               ) : undefined
             }
@@ -205,17 +234,13 @@ const makeStyles = (c: Palette) =>
     back: {
       flexDirection: 'row',
       minHeight: MIN_TOUCH,
-      paddingLeft: spacing.md,
       paddingRight: spacing.lg,
-      borderRadius: MIN_TOUCH / 2,
-      borderWidth: 1,
-      borderColor: c.borderStrong,
       alignItems: 'center',
       justifyContent: 'center',
     },
-    backText: { ...type.bodyStrong, color: c.text, marginLeft: spacing.xs },
+    backText: { ...type.bodyStrong, color: c.accent, marginLeft: spacing.xs },
     pressed: { opacity: 0.7 },
-    eyebrow: { ...type.label, color: c.gold, marginTop: spacing.sm },
+    eyebrow: { ...type.label, color: c.accent, marginTop: spacing.sm },
     title: { ...type.title, color: c.text, marginTop: spacing.xs },
-    subtitle: { ...type.lead, color: c.textMuted, marginTop: spacing.xs },
+    subtitle: { ...type.body, color: c.textMuted, marginTop: spacing.xs },
   });

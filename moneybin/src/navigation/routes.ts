@@ -1,7 +1,14 @@
 import type { Direction, TxnKind, TxnStatus } from '../api/types';
 import type { MayaParams } from '../maya/trigger';
 
-export type TabKey = 'home' | 'transactions' | 'people' | 'plan' | 'settings';
+/** The five bottom tabs, in order. */
+export type MainTab = 'home' | 'people' | 'shopping' | 'reports' | 'maya';
+/**
+ * Old tab names. They are no longer tabs; `pushInTab` / `switchTab` still accept them and map them:
+ * transactions → Home + "All payments", plan → Reports tab, settings → Home + Settings.
+ */
+export type LegacyTab = 'transactions' | 'plan' | 'settings';
+export type TabKey = MainTab | LegacyTab;
 
 export interface TxnListFilter {
   direction?: Direction;
@@ -24,7 +31,20 @@ export interface RouteParams {
   SafeToSpend: undefined;
   Recurring: undefined;
   Refunds: undefined;
+  /** Reports tab (first screen of the Reports tab). */
   Reports: undefined;
+  /** The earlier "Where did my money go?" report list. */
+  ReportsClassic: undefined;
+  /** Set up tracking: one button that turns everything on. */
+  SetupTracking: { auto?: boolean } | undefined;
+  /** Settings → Appearance (theme + language). */
+  Appearance: undefined;
+  /** Settings → Privacy & lock. */
+  PrivacyLock: undefined;
+  /** Settings → Alerts (types, reminders, quiet hours). */
+  Alerts: undefined;
+  /** Settings → Sign-in & phones. */
+  SignInPhones: undefined;
   Import: undefined;
   Settings: undefined;
   Accounts: undefined;
@@ -104,12 +124,31 @@ export interface ScreenProps<N extends RouteName> {
   params: RouteParams[N];
 }
 
-export const TAB_ROOTS: Record<TabKey, RouteName> = {
+export const TAB_ROOTS: Record<MainTab, RouteName> = {
   home: 'Home',
-  transactions: 'Transactions',
   people: 'People',
-  plan: 'Plan',
-  settings: 'Settings',
+  shopping: 'SmartCart',
+  reports: 'Reports',
+  maya: 'Maya',
+};
+
+/** Where an old tab name now lives (and the screen to show on top of it, if any). */
+export const LEGACY_TAB: Record<LegacyTab, { tab: MainTab; route?: RouteName }> =
+  {
+    transactions: { tab: 'home', route: 'Transactions' },
+    plan: { tab: 'reports' },
+    settings: { tab: 'home', route: 'Settings' },
+  };
+
+export const isLegacyTab = (t: TabKey): t is LegacyTab => t in LEGACY_TAB;
+
+/** Routes that are the first screen of a tab: opening them always means "go to that tab". */
+export const ROOT_TAB: Partial<Record<RouteName, MainTab>> = {
+  People: 'people',
+  SmartCart: 'shopping',
+  Reports: 'reports',
+  Maya: 'maya',
+  Ask: 'maya',
 };
 
 /** Prefill for the add-payment flow. */

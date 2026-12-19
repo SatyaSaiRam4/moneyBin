@@ -21,7 +21,10 @@ export type IconName =
   | 'filter'
   | 'dots'
   | 'swap'
-  | 'inbox';
+  | 'inbox'
+  | 'bell'
+  | 'mic'
+  | 'cart';
 
 interface Props {
   name: IconName;
@@ -421,6 +424,135 @@ export function Icon({ name, size = 22, color, style }: Props) {
               borderLeftWidth: sw,
               borderColor: c,
               transform: [{ rotate: '45deg' }],
+            })}
+          />
+        </>
+      );
+      break;
+    case 'bell':
+      content = (
+        <>
+          <View
+            style={abs({
+              width: s * 0.6,
+              height: s * 0.6,
+              left: s * 0.2,
+              top: s * 0.1,
+              borderTopLeftRadius: s * 0.3,
+              borderTopRightRadius: s * 0.3,
+              borderWidth: sw,
+              borderBottomWidth: 0,
+              borderColor: c,
+            })}
+          />
+          <View
+            style={bar({
+              width: s * 0.78,
+              height: sw,
+              left: s * 0.11,
+              top: s * 0.7,
+            })}
+          />
+          <View
+            style={bar({
+              width: s * 0.2,
+              height: s * 0.12,
+              left: s * 0.4,
+              top: s * 0.82,
+              borderRadius: s * 0.1,
+            })}
+          />
+        </>
+      );
+      break;
+    case 'mic':
+      content = (
+        <>
+          <View
+            style={abs({
+              width: s * 0.32,
+              height: s * 0.5,
+              left: s * 0.34,
+              top: s * 0.04,
+              borderRadius: s * 0.16,
+              borderWidth: sw,
+              borderColor: c,
+            })}
+          />
+          <View
+            style={abs({
+              width: s * 0.58,
+              height: s * 0.3,
+              left: s * 0.21,
+              top: s * 0.36,
+              borderBottomLeftRadius: s * 0.29,
+              borderBottomRightRadius: s * 0.29,
+              borderWidth: sw,
+              borderTopWidth: 0,
+              borderColor: c,
+            })}
+          />
+          <View
+            style={bar({
+              width: sw,
+              height: s * 0.16,
+              left: s * 0.5 - sw / 2,
+              top: s * 0.68,
+            })}
+          />
+          <View
+            style={bar({
+              width: s * 0.34,
+              height: sw,
+              left: s * 0.33,
+              top: s * 0.86,
+            })}
+          />
+        </>
+      );
+      break;
+    case 'cart':
+      content = (
+        <>
+          <View
+            style={bar({
+              width: s * 0.2,
+              height: sw,
+              left: s * 0.04,
+              top: s * 0.14,
+            })}
+          />
+          <View
+            style={abs({
+              width: s * 0.66,
+              height: s * 0.4,
+              left: s * 0.2,
+              top: s * 0.24,
+              borderWidth: sw,
+              borderTopWidth: sw,
+              borderColor: c,
+              borderBottomLeftRadius: sw * 2,
+              borderBottomRightRadius: sw * 2,
+            })}
+          />
+          <View
+            style={abs({
+              width: s * 0.17,
+              height: s * 0.17,
+              borderRadius: s,
+              backgroundColor: c,
+              left: s * 0.3,
+              top: s * 0.74,
+            })}
+          />
+          <View
+            style={abs({
+              width: s * 0.17,
+              height: s * 0.17,
+              borderRadius: s,
+              backgroundColor: c,
+              left: s * 0.62,
+              top: s * 0.74,
             })}
           />
         </>

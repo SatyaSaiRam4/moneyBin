@@ -25,6 +25,8 @@ with where it lives afterwards. **Never remove functionality.** Rare options may
   to grow it. Allow 2–3 lines for names and titles (`numberOfLines={2}` or more, not 1).
 - `TileGrid` switches to one column when the font scale is ≥ 1.3.
 
+> **UI v3:** the colours below are the old Noir/Ivory table. The current look is the white "Pearl" theme — see `DESIGN_WHITE.md` for the live palette. The rules (sizes, words, contrast ≥ 4.5 : 1) are unchanged.
+
 ### Contrast (≥ 4.5 : 1 on every surface, both themes)
 | Token | Noir & Champagne (dark) | Ivory (light) |
 |---|---|---|

@@ -1,6 +1,14 @@
 import React from 'react';
 import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
-import { MIN_TOUCH, radii, spacing, type, useStyles, useTheme } from '../theme';
+import {
+  MIN_TOUCH,
+  radii,
+  spacing,
+  TAB_BAR_HEIGHT,
+  type,
+  useStyles,
+  useTheme,
+} from '../theme';
 import type { Palette } from '../theme';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useT } from '../state/PrefsContext';
@@ -32,8 +40,9 @@ export function SwitchRow({
         onValueChange={onValueChange}
         disabled={disabled}
         accessibilityLabel={title}
-        trackColor={{ false: colors.surface3, true: colors.goldMuted }}
-        thumbColor={value ? colors.gold : colors.textMuted}
+        trackColor={{ false: colors.borderStrong, true: colors.accent }}
+        thumbColor={value ? colors.onAccent : colors.surface}
+        ios_backgroundColor={colors.borderStrong}
       />
     </View>
   );
@@ -63,15 +72,18 @@ export function KeyValue({
 }
 
 /**
- * Floating "+" button. Sits just above the floating tab bar (safe-area aware); screens that
- * show it should pass `fabSpace` to <Screen> so the last content can scroll clear of it.
+ * Floating "＋ words" action button, bottom-right, just above the tab bar (safe-area aware).
+ * One per screen, for the main action. Pass `fabSpace` to <Screen> so the last row scrolls clear.
+ * Pass `bare` when the screen has no tab bar under it (pushed screens): it then sits lower.
  */
 export function Fab({
   onPress,
   label,
+  bare,
 }: {
   onPress: () => void;
   label?: string;
+  bare?: boolean;
 }) {
   const styles = useStyles(makeStyles);
   const { colors } = useTheme();
@@ -84,13 +96,16 @@ export function Fab({
       accessibilityLabel={label ?? t('ui.addPayment')}
       style={({ pressed }) => [
         styles.fab,
-        { bottom: 96 + Math.max(insets.bottom, spacing.md) },
+        {
+          bottom:
+            (bare ? 0 : TAB_BAR_HEIGHT) + insets.bottom + spacing.lg,
+        },
         pressed && styles.pressed,
       ]}
       testID="fab"
     >
-      <Icon name="plus" size={20} color={colors.onGold} />
-      <Text style={styles.fabText} numberOfLines={1}>
+      <Icon name="plus" size={20} color={colors.onAccent} />
+      <Text style={styles.fabText} numberOfLines={2}>
         {label ?? t('ui.addPayment')}
       </Text>
     </Pressable>
@@ -116,7 +131,7 @@ export function GoldRule() {
     <View
       style={{
         height: StyleSheet.hairlineWidth,
-        backgroundColor: colors.hairlineGold,
+        backgroundColor: colors.border,
         marginVertical: spacing.lg,
       }}
     />
@@ -193,18 +208,18 @@ const makeStyles = (c: Palette) =>
       position: 'absolute',
       right: spacing.xl,
       flexDirection: 'row',
-      minHeight: 64,
+      minHeight: 60,
       paddingHorizontal: spacing.xl,
-      borderRadius: 32,
-      backgroundColor: c.gold,
+      borderRadius: 30,
+      backgroundColor: c.accent,
       alignItems: 'center',
       justifyContent: 'center',
-      shadowColor: c.gold,
-      shadowOpacity: 0.35,
-      shadowRadius: 14,
-      shadowOffset: { width: 0, height: 6 },
-      elevation: 8,
+      shadowColor: c.shadow,
+      shadowOpacity: 0.22,
+      shadowRadius: 10,
+      shadowOffset: { width: 0, height: 4 },
+      elevation: 6,
     },
     pressed: { transform: [{ scale: 0.96 }] },
-    fabText: { ...type.button, color: c.onGold, marginLeft: spacing.sm },
+    fabText: { ...type.button, color: c.onAccent, marginLeft: spacing.sm },
   });

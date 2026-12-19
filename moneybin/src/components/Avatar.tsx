@@ -1,9 +1,12 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { type, useTheme } from '../theme';
+import { avatarColors, useTheme } from '../theme';
 import { initials } from '../utils/labels';
 
-/** Initials monogram set in a thin champagne ring. */
+/**
+ * Round avatar with initials on a pastel colour chosen from a stable hash of the name
+ * (WhatsApp-style). `muted` = unknown person → neutral grey.
+ */
 export function Avatar({
   name,
   size = 44,
@@ -14,52 +17,34 @@ export function Avatar({
   muted?: boolean;
 }) {
   const { colors } = useTheme();
+  const pal = muted
+    ? { bg: colors.surface3, fg: colors.textMuted }
+    : avatarColors(colors, name);
   return (
     <View
       style={[
-        styles.ring,
+        styles.circle,
         {
           width: size,
           height: size,
           borderRadius: size / 2,
-          borderColor: muted ? colors.border : colors.hairlineGold,
-          backgroundColor: colors.surface2,
+          backgroundColor: pal.bg,
         },
       ]}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     >
-      <View
-        style={[
-          styles.inner,
-          {
-            width: size - 6,
-            height: size - 6,
-            borderRadius: (size - 6) / 2,
-            borderColor: colors.border,
-          },
-        ]}
+      <Text
+        allowFontScaling={false}
+        style={[styles.text, { fontSize: size * 0.38, color: pal.fg }]}
       >
-        <Text
-          style={{
-            fontFamily: type.serif,
-            fontSize: size * 0.36,
-            color: muted ? colors.textMuted : colors.gold,
-            letterSpacing: 0.5,
-          }}
-        >
-          {initials(name)}
-        </Text>
-      </View>
+        {initials(name)}
+      </Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  ring: { borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  inner: {
-    borderWidth: StyleSheet.hairlineWidth,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  circle: { alignItems: 'center', justifyContent: 'center' },
+  text: { fontWeight: '700' },
 });

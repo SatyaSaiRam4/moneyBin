@@ -6,13 +6,13 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
-import { radii, spacing, useStyles } from '../theme';
+import { radii, softShadow, spacing, useStyles } from '../theme';
 import type { Palette } from '../theme';
 
 interface Props {
   children: React.ReactNode;
   style?: StyleProp<ViewStyle>;
-  variant?: 'default' | 'gold' | 'raised' | 'flat';
+  variant?: 'default' | 'gold' | 'raised' | 'flat'; // 'gold' = accent-highlighted
   onPress?: () => void;
   accessibilityLabel?: string;
   padded?: boolean;
@@ -57,17 +57,25 @@ const makeStyles = (c: Palette) =>
       borderRadius: radii.xl,
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: c.border,
+      shadowColor: c.shadow,
+      ...softShadow,
     },
-    padded: { padding: spacing.xl },
+    padded: { padding: spacing.lg },
+    /** Highlighted card (accent-tinted border). */
     gold: { borderColor: c.hairlineGold, backgroundColor: c.surface },
     raised: {
-      backgroundColor: c.surface2,
+      backgroundColor: c.surface,
       shadowColor: c.shadow,
-      shadowOpacity: 0.3,
-      shadowRadius: 18,
-      shadowOffset: { width: 0, height: 10 },
-      elevation: 4,
+      shadowOpacity: 0.1,
+      shadowRadius: 16,
+      shadowOffset: { width: 0, height: 4 },
+      elevation: 3,
     },
-    flat: { backgroundColor: c.surface2, borderColor: 'transparent' },
+    flat: {
+      backgroundColor: c.surface2,
+      borderColor: 'transparent',
+      shadowOpacity: 0,
+      elevation: 0,
+    },
     pressed: { opacity: 0.85 },
   });
