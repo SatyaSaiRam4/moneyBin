@@ -368,11 +368,7 @@ const ROWS = {
 
   // ---- Money to receive / pay
   'mn.title': ['Money', 'డబ్బు', 'पैसे'],
-  'mn.sub': [
-    'Money people owe you, money you owe, and your regular payments.',
-    'మీకు ఇవ్వాల్సిన డబ్బు, మీరు ఇవ్వాల్సిన డబ్బు, మీ రెగ్యులర్ పేమెంట్లు.',
-    'लोगों से आपको मिलने वाले पैसे, आपको देने वाले पैसे और नियमित पेमेंट।',
-  ],
+  'mn.sub': ["Money to receive, to pay, and regular bills.", "రావాల్సినవి, ఇవ్వాల్సినవి, క్రమం తప్పని బిల్లులు.", "लेना, देना और नियमित बिल।"],
   'mn.guide.1': [
     '"To receive" is money others owe you.',
     '"రావాల్సినవి" అంటే ఇతరులు మీకు ఇవ్వాల్సిన డబ్బు.',

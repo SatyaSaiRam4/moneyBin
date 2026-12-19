@@ -36,13 +36,12 @@ async function goa(h: Harness) {
   return list.find(g => g.name === 'Goa trip')!;
 }
 
-test('Groups opens its own guide on the first visit and has one big "Start a new group" button', async () => {
+test('Groups has a small ⓘ and has one big "Start a new group" button', async () => {
   const h = await renderApp({ seenGuides: ['people'] });
   await openGroups(h);
-  expect(h.text()).toContain('How do groups work?');
-  expect(h.text()).toContain(
-    'Tap “Start a new group” for a trip, your flat or your family.',
-  );
+  expect(h.text()).not.toContain('How do groups work?');
+  await h.press('guide-open-groups');
+  expect(h.text()).toContain('A group shares costs, like a trip or flat.');
   expect(h.text()).toContain('You will get back');
   expect(h.text()).toContain('You need to pay');
   expect(h.text()).toContain('1 to check');
@@ -91,7 +90,7 @@ test('Add a shared cost: what for → how much → who paid → who for → chec
   const g = await goa(h);
   await h.go('people', 'GroupDetail', { id: g.id });
   expect(h.text()).toContain(
-    'Shared costs in this group, and who needs to pay whom.',
+    'Shared costs and who pays whom.',
   );
   await h.press('group-add-expense');
   expect(h.text()).toContain('Step 1 of 5');
@@ -123,14 +122,12 @@ test('Add a shared cost: what for → how much → who paid → who for → chec
   await h.unmount();
 }, 30000);
 
-test('Group page: guide opens by itself; a cost to check asks "Is that right?"', async () => {
+test('Group page: small ⓘ; a cost to check asks "Is that right?"', async () => {
   const h = await renderApp({ seenGuides: ['people', 'groups'] });
   const g = await goa(h);
   await h.go('people', 'GroupDetail', { id: g.id });
-  expect(h.text()).toContain(
-    'Tap “Add a shared cost” each time someone pays for the group.',
-  );
-  await h.press('guide-got-it');
+  await h.press('guide-open-group');
+  expect(h.text()).toContain('Add a shared cost each time someone pays.');
   expect(h.text()).toContain('needs your OK');
   await h.pressText('Check this');
   expect(h.text()).toContain('Is that right?');

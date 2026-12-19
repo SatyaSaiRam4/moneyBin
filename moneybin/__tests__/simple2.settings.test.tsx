@@ -113,9 +113,7 @@ test('Add a bank or cash: kind → name → last 4 → start money → check →
 test('Lock the app: a big "turn on" button opens a plain step-by-step PIN set-up', async () => {
   const h = await renderApp({ seenGuides: ['security'] });
   await h.go('settings', 'Security');
-  expect(h.text()).toContain(
-    'Ask for a PIN or fingerprint so only you can open the app.',
-  );
+  expect(h.text()).toContain('Lock the app with a PIN or fingerprint.');
   await h.press('security-turn-on');
   expect(h.text()).toContain('Step 1 of 2');
   expect(h.text()).toContain('Make a new PIN');

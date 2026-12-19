@@ -285,10 +285,15 @@ test('Where my money went: view chips, rows with ₹ and %, spending limits', as
 test('privacy mode hides every amount on both tabs', async () => {
   const h = await renderReports({ privacyMode: true });
   expect(h.text()).toContain('Left over');
-  expect(h.text()).not.toMatch(/₹\s?\d/);
+  // (the grey "Example: got ₹5,000 …" line is a fixed teaching example, not the user's money)
+  const noMoney = () => h
+      .text()
+      .replace('Example: got ₹5,000, paid ₹3,000 → left ₹2,000', '')
+      .replace('Example: Food limit ₹5,000 a month.', '');
+  expect(noMoney()).not.toMatch(/₹\s?\d/);
   await h.press('Where my money went');
   expect(h.text()).toContain('You spent');
-  expect(h.text()).not.toMatch(/₹\s?\d/);
+  expect(noMoney()).not.toMatch(/₹\s?\d/);
   await ReactTestRenderer.act(async () => h.tree.unmount());
 }, 30000);
 
@@ -315,7 +320,7 @@ test('Download sheet: dates, scope, format, note, and a demo explanation', async
   expect(h.text()).toContain('CSV');
   await h.press('rep-dl-make');
   expect(h.text()).toContain('Your report is ready');
-  expect(h.text()).toContain('sample data');
+  expect(h.text()).toContain('Sample data');
   await ReactTestRenderer.act(async () => h.tree.unmount());
 }, 30000);
 

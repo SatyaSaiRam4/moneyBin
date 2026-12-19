@@ -7,11 +7,6 @@ type Row = readonly [en: string, te: string, hi: string];
 
 const ROWS = {
   'rep.title': ['Reports', 'రిపోర్టులు', 'रिपोर्ट'],
-  'rep.sub': [
-    'See how much you saved and where your money went.',
-    'ఎంత మిగిలిందో, డబ్బు ఎక్కడికి పోయిందో చూడండి.',
-    'देखिए कितना बचा और पैसा कहाँ गया।',
-  ],
   'rep.tab.save': ['Savings', 'పొదుపు', 'बचत'],
   'rep.tab.spent': ['Where my money went', 'డబ్బు ఎక్కడికి పోయింది', 'पैसा कहाँ गया'],
   'rep.tabA11y': ['Choose a report', 'రిపోర్టు ఎంచుకోండి', 'रिपोर्ट चुनिए'],
@@ -82,31 +77,31 @@ const ROWS = {
 
   // savings tab
   'rep.s.left': ['Left over', 'మిగిలింది', 'बचा'],
-  'rep.s.leftSub': ['Money you got minus money you spent', 'వచ్చిన డబ్బు నుంచి ఖర్చు తీసేస్తే', 'मिला हुआ पैसा घटा खर्चा'],
+  'rep.s.leftSub': ["Example: got ₹5,000, paid ₹3,000 → left ₹2,000", "ఉదా: వచ్చింది ₹5,000, ఇచ్చింది ₹3,000 → మిగిలింది ₹2,000", "उदा: मिले ₹5,000, दिए ₹3,000 → बचे ₹2,000"],
   'rep.s.leftNeg': ['You spent {amount} more than you got.', 'మీకు వచ్చిన దానికంటే {amount} ఎక్కువ ఖర్చు చేశారు.', 'आपने मिले पैसे से {amount} ज़्यादा खर्च किया।'],
   'rep.s.leftA11y': ['{label}: {amount}', '{label}: {amount}', '{label}: {amount}'],
   'rep.s.got': ['Money got', 'వచ్చిన డబ్బు', 'मिला पैसा'],
   'rep.s.spent': ['Money spent', 'ఖర్చు చేసిన డబ్బు', 'खर्च किया पैसा'],
   'rep.s.pct': ['You kept {pct}% of the money you got.', 'వచ్చిన డబ్బులో {pct}% మిగుల్చుకున్నారు.', 'मिले पैसे का {pct}% आपने बचाया।'],
-  'rep.s.pctNone': ['No money came in on these dates, so there is no percent yet.', 'ఈ తేదీల్లో డబ్బు రాలేదు, అందుకే శాతం లేదు.', 'इन तारीखों में पैसा नहीं आया, इसलिए प्रतिशत नहीं है।'],
+  'rep.s.pctNone': ["No money came in, so no percent.", "డబ్బు రాలేదు, అందుకే శాతం లేదు.", "पैसा नहीं आया, इसलिए प्रतिशत नहीं।"],
   'rep.s.months': ['Money got and spent, month by month', 'నెల నెలా వచ్చిన, ఖర్చైన డబ్బు', 'महीने-दर-महीने मिला और खर्च हुआ पैसा'],
-  'rep.s.monthsSub': ['The last 6 months.', 'గత 6 నెలలు.', 'पिछले 6 महीने।'],
+  'rep.s.monthsSub': ["Last 6 months.", "గత 6 నెలలు.", "पिछले 6 महीने।"],
   'rep.s.monthRow': ['{month}: got {got}, spent {spent}', '{month}: వచ్చింది {got}, ఖర్చు {spent}', '{month}: मिला {got}, खर्च {spent}'],
   'rep.s.separate': ['Do not mix these up', 'వీటిని కలపకండి', 'इन्हें मिलाइए मत'],
   'rep.s.saved': ['Saved in your goals', 'మీ లక్ష్యాల్లో దాచినది', 'आपके लक्ष्यों में जमा'],
-  'rep.s.savedHint': ['Money you wrote down as saved.', 'మీరు దాచినట్లు రాసుకున్న డబ్బు.', 'जो पैसा आपने बचत में लिखा।'],
+  'rep.s.savedHint': ["Money you noted as saved.", "మీరు దాచినట్లు రాసినది.", "जो आपने बचत में लिखा।"],
   'rep.s.expected': ['Money still to come to you', 'ఇంకా మీకు రావాల్సిన డబ్బు', 'जो पैसा अभी आना बाकी है'],
-  'rep.s.expectedHint': ['People have to pay you back. It is not in “Left over”.', 'వాళ్లు మీకు తిరిగి ఇవ్వాలి. ఇది “మిగిలింది”లో లేదు.', 'लोगों को आपको लौटाना है। यह “बचा” में नहीं गिना।'],
+  'rep.s.expectedHint': ["People still owe you. Not in “Left over”.", "వాళ్లు ఇంకా ఇవ్వాలి. “మిగిలింది”లో లేదు.", "लोगों को अभी देना है। “बचा” में नहीं।"],
   'rep.s.banks': ['Bank balance from the bank message', 'బ్యాంకు మెసేజ్‌లోని బ్యాలెన్స్', 'बैंक मैसेज वाला बैलेंस'],
-  'rep.s.banksHint': ['Copied from your bank’s message. It is not live, so it may be old.', 'మీ బ్యాంకు మెసేజ్ నుంచి తీసుకున్నది. ఇది ఇప్పటిది కాకపోవచ్చు.', 'आपके बैंक के मैसेज से लिया है। यह लाइव नहीं है, पुराना हो सकता है।'],
+  'rep.s.banksHint': ["From your bank’s last message. May be old.", "బ్యాంకు చివరి మెసేజ్ నుంచి. పాతది కావచ్చు.", "बैंक के आखिरी मैसेज से। पुराना हो सकता है।"],
   'rep.s.bankRow': ['{label}: {amount} (as reported on {date})', '{label}: {amount} ({date}న చెప్పినట్లు)', '{label}: {amount} ({date} को बताए अनुसार)'],
-  'rep.s.noBanks': ['No bank message with a balance yet.', 'బ్యాలెన్స్ ఉన్న బ్యాంకు మెసేజ్ ఇంకా రాలేదు.', 'बैलेंस वाला बैंक मैसेज अभी नहीं आया।'],
+  'rep.s.noBanks': ["No bank balance yet.", "బ్యాంకు బ్యాలెన్స్ ఇంకా లేదు.", "बैंक बैलेंस अभी नहीं।"],
 
   // goals
   'rep.g.title': ['Savings goals', 'పొదుపు లక్ష్యాలు', 'बचत के लक्ष्य'],
   'rep.g.done': ['{done} of {n} goals reached', '{n} లక్ష్యాల్లో {done} చేరుకున్నారు', '{n} में से {done} लक्ष्य पूरे'],
   'rep.g.none': ['No savings goal yet', 'పొదుపు లక్ష్యం ఇంకా లేదు', 'अभी कोई बचत लक्ष्य नहीं'],
-  'rep.g.noneBody': ['Pick something to save for, like a phone or a trip.', 'ఫోన్ లేదా ప్రయాణం లాంటిది ఎంచుకోండి.', 'फ़ोन या सफ़र जैसा कुछ चुनिए।'],
+  'rep.g.noneBody': ["Example: a phone or a trip.", "ఉదా: ఫోన్ లేదా ప్రయాణం.", "उदा: फ़ोन या सफ़र।"],
   'rep.g.new': ['New goal', 'కొత్త లక్ష్యం', 'नया लक्ष्य'],
   'rep.g.of': ['{saved} of {target} ({pct}%)', '{target}లో {saved} ({pct}%)', '{target} में से {saved} ({pct}%)'],
   'rep.g.reached': ['✓ Goal reached', '✓ లక్ష్యం చేరారు', '✓ लक्ष्य पूरा'],
@@ -140,15 +135,15 @@ const ROWS = {
   'rep.w.rowA11y': ['{label}: {amount}, {pct} percent. Tap to see these payments.', '{label}: {amount}, {pct} శాతం. ఆ పేమెంట్లు చూడటానికి నొక్కండి.', '{label}: {amount}, {pct} प्रतिशत। ये पेमेंट देखने के लिए दबाइए।'],
   'rep.w.biggest': ['Biggest payments', 'అతి పెద్ద పేమెంట్లు', 'सबसे बड़े पेमेंट'],
   'rep.w.none': ['No spending on these dates', 'ఈ తేదీల్లో ఖర్చు లేదు', 'इन तारीखों में खर्चा नहीं'],
-  'rep.w.noneBody': ['Try other dates or all accounts.', 'వేరే తేదీలు లేదా అన్ని ఖాతాలు చూడండి.', 'दूसरी तारीखें या सभी खाते देखिए।'],
+  'rep.w.noneBody': ["Try other dates.", "వేరే తేదీలు చూడండి.", "दूसरी तारीखें देखिए।"],
   'rep.w.seeAll': ['See these payments', 'ఈ పేమెంట్లు చూడండి', 'ये पेमेंट देखिए'],
 
   // spending limits
   'rep.b.title': ['Monthly spending limit', 'నెలవారీ ఖర్చు పరిమితి', 'महीने की खर्च सीमा'],
-  'rep.b.sub': ['We warn you before you spend too much.', 'ఎక్కువ ఖర్చు చేసే ముందే హెచ్చరిస్తాం.', 'ज़्यादा खर्च से पहले हम बता देंगे।'],
+  'rep.b.sub': ["Example: Food limit ₹5,000 a month.", "ఉదా: ఆహారం పరిమితి నెలకు ₹5,000.", "उदा: खाने की सीमा ₹5,000 महीना।"],
   'rep.b.set': ['Set a spending limit', 'ఖర్చు పరిమితి పెట్టండి', 'खर्च की सीमा तय कीजिए'],
   'rep.b.none': ['No spending limit yet', 'ఖర్చు పరిమితి ఇంకా లేదు', 'अभी कोई खर्च सीमा नहीं'],
-  'rep.b.noneBody': ['Set one for everything, or one for a type like food.', 'అన్నిటికీ ఒకటి లేదా ఆహారం లాంటి రకానికి ఒకటి పెట్టండి.', 'सबके लिए एक, या खाने जैसी किस्म के लिए एक तय कीजिए।'],
+  'rep.b.noneBody': ["Example: Food ₹5,000 a month.", "ఉదా: ఆహారం నెలకు ₹5,000.", "उदा: खाना महीने का ₹5,000।"],
   'rep.b.of': ['{spent} of {limit}', '{limit}లో {spent}', '{limit} में से {spent}'],
   'rep.b.ok': ['Going well', 'బాగానే ఉంది', 'ठीक चल रहा है'],
   'rep.b.near': ['⚠ Close to the limit', '⚠ పరిమితికి దగ్గరలో ఉంది', '⚠ सीमा के पास'],
@@ -156,11 +151,11 @@ const ROWS = {
   'rep.b.rowA11y': ['{name}: {spent} of {limit}. {state}. Tap to change.', '{name}: {limit}లో {spent}. {state}. మార్చడానికి నొక్కండి.', '{name}: {limit} में से {spent}। {state}। बदलने के लिए दबाइए।'],
   'rep.b.week': ['every week', 'ప్రతి వారం', 'हर हफ़्ते'],
   'rep.b.all': ['All my spending', 'నా ఖర్చు అంతా', 'मेरा सारा खर्च'],
-  'rep.b.note': ['Limits are counted for the current month.', 'పరిమితులు ఈ నెలకే లెక్కిస్తాం.', 'सीमाएँ मौजूदा महीने की गिनी जाती हैं।'],
+  'rep.b.note': ["Counted for this month.", "ఈ నెలకు లెక్కిస్తాం.", "इस महीने की गिनती।"],
 
   // download
   'rep.dl.button': ['Download report', 'రిపోర్టు డౌన్‌లోడ్ చేయండి', 'रिपोर्ट डाउनलोड करें'],
-  'rep.dl.hint': ['Save a PDF or a file to keep or share', 'ఉంచుకోవడానికి లేదా పంపడానికి PDF లేదా ఫైల్', 'रखने या भेजने के लिए PDF या फ़ाइल'],
+  'rep.dl.hint': ["PDF or file to keep or share", "ఉంచుకోవడానికి లేదా పంపడానికి PDF/ఫైల్", "रखने या भेजने के लिए PDF/फ़ाइल"],
   'rep.dl.title': ['Download a report', 'రిపోర్టు డౌన్‌లోడ్', 'रिपोर्ट डाउनलोड'],
   'rep.dl.note': ['MoneyTrack report (not a bank statement)', 'MoneyTrack రిపోర్టు (బ్యాంకు స్టేట్‌మెంట్ కాదు)', 'MoneyTrack रिपोर्ट (बैंक स्टेटमेंट नहीं)'],
   'rep.dl.when': ['1. Which dates?', '1. ఏ తేదీలు?', '1. कौन सी तारीखें?'],
@@ -182,7 +177,7 @@ const ROWS = {
   'rep.dl.has': ['{n} payments are in it.', 'అందులో {n} పేమెంట్లు ఉన్నాయి.', 'इसमें {n} पेमेंट हैं।'],
   'rep.dl.included': ['What is in it', 'అందులో ఉన్నవి', 'इसमें क्या है'],
   'rep.dl.linkNote': ['The link works for 10 minutes.', 'ఈ లింక్ 10 నిమిషాలు పనిచేస్తుంది.', 'यह लिंक 10 मिनट चलेगा।'],
-  'rep.dl.demo': ['This is sample data, so nothing can be downloaded. With your own account the report opens here.', 'ఇది నమూనా డేటా, అందుకే డౌన్‌లోడ్ కాదు. మీ సొంత ఖాతాలో రిపోర్టు ఇక్కడ తెరుచుకుంటుంది.', 'यह नमूना डेटा है, इसलिए डाउनलोड नहीं होगा। आपके अपने खाते में रिपोर्ट यहीं खुलेगी।'],
+  'rep.dl.demo': ["Sample data can’t be downloaded.", "నమూనా డేటా డౌన్‌లోడ్ కాదు.", "नमूना डेटा डाउनलोड नहीं होता।"],
   'rep.dl.shareMsg': ['My MoneyTrack report: {url}', 'నా MoneyTrack రిపోర్టు: {url}', 'मेरी MoneyTrack रिपोर्ट: {url}'],
 
   // more tools

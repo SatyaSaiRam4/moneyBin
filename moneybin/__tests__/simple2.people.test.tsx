@@ -10,13 +10,13 @@ jest.mock(
 );
 jest.useFakeTimers();
 
-test('People opens its guide on the first visit and has one big "Add a person" button', async () => {
+test('People has a small ⓘ (not an auto-open guide) and one big "Add a person" button', async () => {
   const h = await renderApp();
   await h.go('people', 'People');
   expect(h.text()).toContain('See who owes you money and whom you owe.');
-  expect(h.text()).toContain(
-    'Tap “Add a person” to add a friend or family member.',
-  );
+  expect(h.text()).not.toContain('How does this work?');
+  await h.press('guide-open-people');
+  expect(h.text()).toContain('Tap a name to see what you gave and got.');
   expect(h.text()).toContain('They owe me');
   expect(h.text()).toContain('Money to receive and pay');
   expect(h.has('people-add')).toBe(true);
