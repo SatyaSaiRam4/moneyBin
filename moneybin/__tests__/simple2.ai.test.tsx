@@ -48,7 +48,7 @@ test('Maya: the old Ask route opens Maya; consent card, guide opens by itself on
   expect(h.text()).toContain('Where this comes from (tap to open)');
   expect(h.has('ask-new')).toBe(true);
   await h.pressText('Open person: Sagar K · ₹2,000');
-  expect(h.text()).toContain('This difference is NOT money owed.');
+  expect(h.text()).toContain('Mark as paid back');
   await h.unmount();
 }, 30000);
 
