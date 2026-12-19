@@ -119,40 +119,61 @@ export function createMockPeople(
       questions.push(q);
       addNote('unknown_counterparty', txParams(unknown), 'question', q.id, true);
     }
-    const incoming = txs.find(t => t.direction === 'in' && t.person_id);
-    if (incoming) {
-      addNote('incoming_transaction', txParams(incoming), 'transaction', incoming.id, false);
-      const ob = db.obligations.find(
-        o =>
-          o.direction === 'receivable' &&
-          o.state === 'open' &&
-          o.person_id === incoming.person_id &&
-          o.outstanding_paise > 0,
+    // sample "possible repayment": a payment from someone who owes the user money
+    const ob = db.obligations.find(
+      o => o.direction === 'receivable' && o.state === 'open' && o.outstanding_paise > 0,
+    );
+    if (ob) {
+      let incoming = txs.find(
+        t =>
+          t.direction === 'in' &&
+          t.person_id === ob.person_id &&
+          t.kind === 'unclassified',
       );
-      if (ob) {
-        const m: RepaymentSuggestion = {
+      if (!incoming) {
+        incoming = {
+          ...(txs[0] ?? ({} as Transaction)),
           id: uuid(),
-          state: 'suggested',
-          amount_paise: Math.min(incoming.amount_paise, ob.outstanding_paise),
-          created_at: iso(),
-          resolved_at: null,
-          transaction: incoming,
-          obligation: publicObligation(ob),
+          person_id: ob.person_id,
           person_name: ob.person_name,
-        };
-        matches.push(m);
-        addNote(
-          'possible_repayment',
-          {
-            ...txParams(incoming),
-            match_amount_paise: m.amount_paise,
-            owed_paise: ob.outstanding_paise,
-          },
-          'repayment_match',
-          m.id,
-          true,
-        );
+          amount_paise: Math.max(100, Math.floor(ob.outstanding_paise / 2 / 100) * 100),
+          direction: 'in',
+          kind: 'unclassified',
+          status: 'success',
+          occurred_at: iso(),
+          counterparty_raw: ob.person_name,
+          note: null,
+          category_id: null,
+          category_name: null,
+          splits: [],
+          merged_into_id: null,
+          needs_review: false,
+        } as Transaction;
+        db.transactions.unshift(incoming);
       }
+      addNote('incoming_transaction', txParams(incoming), 'transaction', incoming.id, false);
+      const m: RepaymentSuggestion = {
+        id: uuid(),
+        state: 'suggested',
+        amount_paise: Math.min(incoming.amount_paise, ob.outstanding_paise),
+        created_at: iso(),
+        resolved_at: null,
+        transaction: incoming,
+        obligation: publicObligation(ob),
+        person_name: ob.person_name,
+      };
+      matches.push(m);
+      addNote(
+        'possible_repayment',
+        {
+          ...txParams(incoming),
+          match_amount_paise: m.amount_paise,
+          owed_paise: ob.outstanding_paise,
+        },
+        'repayment_match',
+        m.id,
+        true,
+      );
     }
   };
 

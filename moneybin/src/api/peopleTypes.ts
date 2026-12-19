@@ -22,6 +22,13 @@ export interface PersonIdentity {
   source: string;
 }
 
+export const IDENTITY_KINDS: IdentityKind[] = [
+  'upi_id',
+  'bank_account',
+  'phone',
+  'name_alias',
+];
+
 export type ObligationCategory =
   | 'friend'
   | 'family'

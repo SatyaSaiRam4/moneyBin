@@ -9,6 +9,7 @@ import { useSession } from '../state/SessionContext';
 import { useToast } from '../state/ToastContext';
 import { parseDeepLink, resolvePaymentLink } from './deepLinks';
 import { nativeConfig, refreshReminders } from './localReminders';
+import { syncAlerts } from './notificationSync';
 
 const ASKED_KEY = 'mt.notify.permissionAsked';
 
@@ -77,6 +78,7 @@ export function NativeBridges() {
     const id = setTimeout(() => {
       const c = ref.current;
       refreshReminders(api, c.prefs, c.t);
+      syncAlerts(api, c.t, { privacyMode: c.prefs.privacyMode });
     }, 2500);
     return () => clearTimeout(id);
   }, [
@@ -95,6 +97,7 @@ export function NativeBridges() {
       if (s === 'active') {
         const c = ref.current;
         refreshReminders(api, c.prefs, c.t);
+        syncAlerts(api, c.t, { privacyMode: c.prefs.privacyMode });
       }
     });
     return () => sub.remove();
@@ -123,6 +126,18 @@ export function NativeBridges() {
           break;
         case 'review':
           c.nav.pushInTab('home', 'Review', { tab: 'missing' });
+          break;
+        case 'notifications':
+          c.nav.pushInTab('home', 'Notifications');
+          break;
+        case 'needs-answer':
+          c.nav.pushInTab('home', 'NeedsAnswer');
+          break;
+        case 'money':
+          c.nav.pushInTab('home', 'Money');
+          break;
+        case 'maya':
+          c.nav.pushInTab('home', 'Maya', { context: link.context });
           break;
         case 'payment': {
           if (!c.api) {

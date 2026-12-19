@@ -66,6 +66,12 @@ export interface RouteParams {
   SmartCart: undefined;
   CartSession: { id: string };
   CartPrices: { key?: string } | undefined;
+  // Phase 2: alerts, questions, money lists
+  Notifications: undefined;
+  NotificationTypes: undefined;
+  NeedsAnswer: { questionId?: string } | undefined;
+  Money: { tab?: 'receive' | 'pay' | 'regular' } | undefined;
+  Maya: { context?: string } | undefined;
 }
 
 export type ReviewTab =
