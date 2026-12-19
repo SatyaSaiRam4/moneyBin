@@ -45,7 +45,7 @@ Legend: ✅ Done · 🟡 Partly done · ⬜ Not started · 🔑 Needs a key/deci
 | Rollback procedure documented | ⬜ | |
 | Monitoring (Sentry) with data scrubbing | ⬜ | Optional key later |
 | Firebase Cloud Messaging (push) | 🔑 ⬜ | Backend `/v1/devices` exists; needs Firebase project |
-| Gemini (AI assistant) | ✅ | `GEMINI_API_KEY` in Render; optional `GEMINI_MODEL`, `AI_DAILY_LIMIT` |
+| Gemini (Maya / AI assistant) | ✅ | `GEMINI_API_KEY` in Render; optional `GEMINI_MODEL`, `AI_DAILY_LIMIT`, `MAYA_DAILY_TOKEN_LIMIT`, `MAYA_PROVIDER` (see docs/MAYA.md). ⚠ Free-tier key: Google may use the data — use a paid key before real users |
 | Release signing key | ✅ | `moneybin/android/app/moneytrack-release.keystore` + `keystore.properties` (gitignored) — BACK UP BOTH. SHA-1 F9:65:95:EF:E9:C2:3E:A7:88:D8:62:55:A2:D8:68:6A:E2:00:13:9F |
 | App display name/icon | ✅ | "MoneyTrack", gold M monogram adaptive icon |
 
@@ -102,7 +102,7 @@ Legend: ✅ Done · 🟡 Partly done · ⬜ Not started · 🔑 Needs a key/deci
 | C05 | Learn from category corrections, show confidence | P1 | ✅ | Learns counterparty→category; suggestions with confidence |
 | C06 | Voice notes / speech-to-text | P2 | ✅ 🟡 | ≤60 s voice notes with waveform + playback; separate "Dictate note" (Android SpeechRecognizer, offline preferred). Not yet tested on a real phone |
 | C07 | Search by person, amount, date, note, category, source, ref, status | P0 | ✅ | |
-| C08 | Natural-language questions | P2 | ✅ | Ask MoneyTrack (Gemini) — needs real-key test |
+| C08 | Natural-language questions | P2 | ✅ | Now **Maya** (voice + text, Gemini tools) — needs real-key + real-phone test |
 | C09 | Custom categories, tags, projects, trips | P1 | 🟡 | Categories + tags; groups cover trips; no separate "projects" |
 | C10 | Split one transaction across categories | P1 | ✅ | |
 
@@ -395,6 +395,33 @@ Migration **5e1f0b7c9a21** (after 35c291ee41ce). Details: "Phase 1B" section of 
 | Release Google Sign-In | Code already uses the Web client id from `/v1/auth/config` as `serverClientId`, so debug and release builds both work. **Blocked on you:** add an Android OAuth client in Google Cloud for package `com.moneybin` with release SHA-1 `F9:65:95:EF:E9:C2:3E:A7:88:D8:62:55:A2:D8:68:6A:E2:00:13:9F` (same project as the Web client). Keep the Web client id in `GOOGLE_CLIENT_IDS` (no change needed on Render) |
 
 Notes: older app versions keep working (no install id → events still accepted). They will get `reauth_required` on account deletion / full export until updated. `tests/test_accuracy.py::test_delete_now_removes_user_and_tokens` now mints a recently-authenticated token (and checks a stale one is refused).
+
+---
+
+## Maya core (voice assistant) — spec §13, §15 (in-app), §16, §17, §18
+
+Migration **d7e3a91c5b20** (after bf87171b1f0f). Endpoints: "Maya" section of `Backend/API_CONTRACT.md`. Diagnosis, architecture, timings, Gemini Live evaluation and cost table: `docs/MAYA.md`.
+
+| Item | Status |
+|---|---|
+| Diagnosis of the old voice/AI path (no mic or voice in Ask, no TTS, offline-only STT, reused recognizer, timeouts vs cold start, 1024-token cap, no token limits, untrusted text unmarked) | Done — written up in docs/MAYA.md §1, every item fixed |
+| Speech-to-text fixes: fresh recognizer per session, online retry when te-IN/hi-IN offline pack missing, ready/speech-start/speech-end events, silence hints, PERMISSION_BLOCKED + "Open phone settings" | Implemented; Kotlin compiles; **awaiting real-device test** |
+| Text-to-speech: Kotlin `TextToSpeechModule` (en-IN/te-IN/hi-IN, speaking state, stop/barge-in), JS wrapper with text-only fallback, rupees spoken as words | Implemented + tested (jest fallback); **awaiting real-device test** (installed voices) |
+| Local intent router (no network): open screens, language, privacy on/off, stop, today/yesterday/month spend, needs review, review walkthrough, record cash (en/te/hi + Telugu-English / Hindi-English), shopping via bridge | Implemented + tested (jest, 60+ phrases) |
+| Smart Cart voice | Placeholder interface `src/maya/shoppingBridge.ts` (`registerShoppingVoice`) — `src/utils/shoppingVoice.ts` not on main yet; until then cart phrases open Smart Cart |
+| Backend tool registry: whitelisted, pydantic-validated tools (queries with filters + totals, person summary, who owes, reports by category/month, compare months, split with exact paise, shopping total, open screen, propose cash/correct/link/person/due). No SQL/code, no payment tool | Implemented + tested (pytest) |
+| Confirm-before-mutate: proposals → Yes/No/Change card → confirm with idempotency key (row lock, single transaction, 30-min expiry) | Implemented + tested (pytest + jest demo) |
+| Cross-user protection, prompt-injection wrapping (`⟦data: …⟧`), amount post-check | Implemented + tested |
+| Minimal context (capped turns, idle session reset), token + request daily limits, provider/model via env, retired-model fallback, 25 s server deadline, graceful offline fallback | Implemented + tested |
+| `/v1/maya/warmup` on open, "One moment…" after 1.5 s, "Waking up the server" note, per-stage timings (stt/router/backend/tool/llm/tts) in a dev debug panel + server logs | Implemented; real timings **not measured yet** (needs key + phone) |
+| Streaming | Not done, documented why (RN fetch, tool round first, post-check before speaking) |
+| Maya screen (replaces Ask; `Ask` route alias kept): big mic with Listening/Thinking/Speaking, "🎤 Microphone is on", Stop, tap-to-interrupt, text input, history, suggestions, consent card that never blocks simple commands, "Things we noticed", citations, confirmation cards, error + retry, dev timings | Implemented + render-tested; awaiting real-device + elderly-user check |
+| "Review pending payments" walkthrough (one at a time; answers bound to the asked payment id) | Implemented + tested (pure + screen) |
+| "Ask Maya about this payment" on payment detail (voice notes unchanged) | Implemented + tested |
+| Wake word / background listening | Not started (later phase); `src/maya/trigger.ts` ready for it (utterance runs directly) |
+| Demo mode: scripted Maya | Implemented |
+| Gemini Live | Evaluated, **not enabled** (cost ≈ $0.02/min, audio leaves the phone, Telugu unverified) — docs/MAYA.md §5 |
+| Strings in `src/i18n/parts/maya.ts` (en/te/hi), merged on top of the base tables; "Ask" renamed to "Maya" where user-visible | Implemented; parity tested; **native-speaker check needed** |
 
 ---
 
