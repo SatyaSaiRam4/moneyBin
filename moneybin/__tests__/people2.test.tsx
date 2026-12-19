@@ -136,13 +136,13 @@ describe('demo flows', () => {
     await h.unmount();
   }, 30000);
 
-  test('alert choices and Maya stub open', async () => {
+  test('alert choices open, and Maya opens from a notification', async () => {
     const h = await renderApp({ seenGuides: ['notifTypes'] });
     await h.go('home', 'NotificationTypes');
     expect(h.text()).toContain('Choose your alerts');
     expect(h.text()).toContain('Security alert');
     await h.go('home', 'Maya', { context: 'x' });
-    expect(h.text()).toContain('Maya is not ready on this phone yet');
+    expect(h.text()).toContain('Hello, I am Maya');
     await h.unmount();
   }, 30000);
 });

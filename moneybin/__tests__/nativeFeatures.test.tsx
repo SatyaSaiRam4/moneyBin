@@ -6,7 +6,7 @@ import ReactTestRenderer from 'react-test-renderer';
 import App from '../App';
 import { ApiError } from '../src/api/client';
 import type { Budget, Obligation } from '../src/api/types';
-import { en, type StringKey as BaseKey } from '../src/i18n/en';
+import { en } from '../src/i18n/en';
 import { hi } from '../src/i18n/hi';
 import { te } from '../src/i18n/te';
 import { translate, type StringKey as AnyKey } from '../src/i18n';
@@ -43,11 +43,14 @@ describe('translations', () => {
       expect([k, holes(table[k])]).toEqual([k, holes(en[k])]);
     }
   });
-  test.each(PARTS.map((p, i) => [String(i), p] as const))('part #%s: te / hi cover every key with matching placeholders', (_n, part) => {
+  test.each(PARTS.map((p, i) => [String(i), p] as const))('part #%s: te / hi cover every key with matching placeholders', (n, part) => {
     const partKeys = Object.keys(part.en) as (keyof typeof part.en)[];
     expect(partKeys.length).toBeGreaterThan(0);
     for (const k of partKeys) {
-      expect((en as Record<string, string>)[k]).toBeUndefined(); // parts never redefine a base key
+      // Parts don't redefine base keys, except Maya (part #0), which renames the old "Ask" labels on purpose.
+      if (n !== '0') {
+        expect((en as Record<string, string>)[k]).toBeUndefined();
+      }
       for (const table of [part.te, part.hi]) {
         expect(table[k]?.trim().length).toBeGreaterThan(0);
         expect([k, holes(table[k])]).toEqual([k, holes(part.en[k])]);

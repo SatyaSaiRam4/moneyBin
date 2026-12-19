@@ -535,20 +535,6 @@ const ROWS = {
   'pf.merge': ['Yes, merge them', 'అవును, కలపండి', 'हाँ, मिला दें'],
   'pf.mergeDone': ['Merged', 'కలిపాము', 'मिला दिया'],
   'pf.saved': ['Saved', 'సేవ్ అయింది', 'सेव हो गया'],
-
-  // ---- Maya stub
-  'maya.title': ['Maya', 'Maya', 'Maya'],
-  'maya.sub': [
-    'Your money helper.',
-    'మీ డబ్బు సహాయకురాలు.',
-    'आपकी पैसों की मददगार।',
-  ],
-  'maya.body': [
-    'Maya is not ready on this phone yet. For now, open the alert and answer it yourself.',
-    'Maya ఈ ఫోన్‌లో ఇంకా సిద్ధంగా లేదు. ఇప్పటికి, అలర్ట్ తెరిచి మీరే జవాబు ఇవ్వండి.',
-    'Maya अभी इस फ़ोन पर तैयार नहीं है। अभी के लिए अलर्ट खोलकर खुद जवाब दें।',
-  ],
-  'maya.back': ['Back to alerts', 'అలర్ట్‌లకు వెళ్ళండి', 'अलर्ट पर वापस जाएँ'],
 } as const satisfies Record<string, Row>;
 
 export type PeopleKey = keyof typeof ROWS;
