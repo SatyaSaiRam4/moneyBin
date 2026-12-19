@@ -508,3 +508,12 @@ Migration `c2a9d4e7f101` (after `bf87171b1f0f`). Details: `Backend/API_CONTRACT.
 | 19 Dec 2026 | Phase 2: confirmed identities, Needs-your-answer, Money to receive / pay with repayment matching, Notification Centre (push blocked on Firebase). Migration c2a9d4e7f101 |
 | 19 Dec 2026 | Smart Shopping upgrade: four modes (Quick calculator, Speak your list, continuous product scanning, full bill scan), MRP vs shop price with price priority, item and bill offers (no double discounts), apply-bill + planned vs actual; migration c7a3e9d5b210. 398 backend + 408 app + 70 Android tests (real-device testing pending) |
 | 19 Dec 2026 | Two-server failover: app tries the last working server and switches to the other on a connection failure / hosting 502-503-504 (never on the API's own errors); migrations take an advisory lock so both servers can start together; invite links open from both hosts. 22 new app tests; both servers need identical env vars (README "Running two servers"). Not yet tried with the real second server. |
+
+
+## UI v3 — white "Pearl" look, five tabs, short Settings, one-button tracking set-up
+Foundation + Home + Settings + Set up tracking + onboarding are done (see `moneybin/DESIGN_WHITE.md`,
+`moneybin/FEATURE_INVENTORY_V3.md`). Tabs: Home · People · Shopping · Reports · Maya (old tab names
+still work in `pushInTab`). The Reports tab is a temporary hub (`src/screens/reports/ReportsScreen.tsx`)
+for the Reports builder to replace. Light theme is the default; dark is "Night"; "Match phone" is
+`prefs.theme = 'system'`. Needs a real-device check: the 4-step "Turn everything on" sequence
+(system screens, return detection, "Restricted setting" help on sideloaded builds).
