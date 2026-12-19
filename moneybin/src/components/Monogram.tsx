@@ -1,42 +1,23 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import { useTheme } from '../theme';
+import { Image, StyleSheet } from 'react-native';
 
-/** The MoneyTrack mark: a white "M" on a solid emerald rounded square (matches the app icon). */
+/** The MoneyTrack logo (the same artwork as the app icon: Maya, the rupee and the growth arrow). */
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const LOGO = require('../assets/logo.png');
+
 export function Monogram({ size = 88 }: { size?: number }) {
-  const { colors } = useTheme();
   return (
-    <View
+    <Image
+      source={LOGO}
       accessible
+      accessibilityRole="image"
       accessibilityLabel="MoneyTrack"
-      style={[
-        styles.box,
-        {
-          width: size,
-          height: size,
-          borderRadius: size * 0.26,
-          backgroundColor: colors.accent,
-        },
-      ]}
-    >
-      <Text
-        allowFontScaling={false}
-        style={[
-          styles.m,
-          {
-            color: colors.onAccent,
-            fontSize: size * 0.5,
-            lineHeight: size * 0.62,
-          },
-        ]}
-      >
-        M
-      </Text>
-    </View>
+      style={[styles.logo, { width: size, height: size }]}
+      resizeMode="contain"
+    />
   );
 }
 
 const styles = StyleSheet.create({
-  box: { alignItems: 'center', justifyContent: 'center' },
-  m: { fontWeight: '800', textAlign: 'center' },
+  logo: { backgroundColor: 'transparent' },
 });

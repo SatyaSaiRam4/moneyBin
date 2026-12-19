@@ -1,5 +1,5 @@
 <resources>
-    <color name="launcher_background">#0B0B0D</color>
+    <color name="launcher_background">#04181C</color>
     <color name="launcher_gold">#D4B483</color>
     <color name="window_background">#FFFFFF</color>
     <color name="notification_accent">#0A7458</color>
