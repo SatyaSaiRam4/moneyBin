@@ -2,7 +2,34 @@
 
 Maya replaces the "Ask" screen. You talk or type to her. She answers out loud in English, Telugu or Hindi, and mixed speech like "Sagar naku 500 pampinchadu" works too. She records money only after you say **Yes** on a card, and she **never sends money**.
 
-Contents: 1 Diagnosis · 2 Architecture · 3 Privacy & safety · 4 Speed & timings · 5 Gemini Live evaluation · 6 Cost estimate · 7 What still needs a real phone
+Contents: **0 Maya 2.0 brain (read this first)** · 1 Diagnosis · 2 Architecture · 3 Privacy & safety · 4 Speed & timings · 5 Gemini Live evaluation (NOT built) · 6 Cost estimate · 7 What still needs a real phone · 8 Understanding accuracy and the corpus · 9 Models · 10 Confirmation safety · 11 Premium / plan · 12 Live eval · 13 Cost, again
+
+## 0. Maya 2.0 brain: what changed (read this first)
+
+**Hard constraints from the owner (still true):** recurring voice cost is ₹0. Speech recognition is the phone's own Android `SpeechRecognizer`, speech output is the phone's own Google Android TTS, and the only paid thing is Gemini **text**, called from the server only (the key is never in the APK). Nothing here adds or scaffolds Gemini Live, Gemini TTS, ElevenLabs, Sarvam, Google Cloud speech or Azure. The earlier "premium voice" scaffold was **dropped on purpose**. Shopping was removed from the product, so every Maya shopping tool, intent, string and test is gone.
+
+**One turn now goes through four stages, cheapest first:**
+
+```
+ phone: local router (≤ 1 ms)  ── greetings, stop, open a screen, language, privacy mode, cash record with no person
+   │ (anything else) POST /v1/maya/chat   {text, stt:{confidence,alternatives}, client_turn_id, choice?}
+   ▼
+ server: understanding (Backend/app/services/maya_nlu.py, ≈ 6 ms)
+   ├─ follow-up? ("and last month?", "only Union Bank", "change it to 600", "cancel that", "show me those")
+   ├─ ambiguous (two Rameshes, "fifteen hundred" vs "fifty hundred", missing amount, low STT confidence)
+   │      ─▶ ONE short question + tappable choices, nothing is executed                       route = clarify
+   ├─ confident ─▶ whitelisted tools ─▶ answer written from templates in en / te / hi         route = fast   (no model, no quota, no cost)
+   └─ otherwise ─▶ Gemini (cheap or strong model by task) over the same tools                 route = llm
+```
+
+- **The model is only for what the parser cannot do** (open questions, odd phrasing, multi-step reasoning, advice-like chat). Spend / received / savings / who owes / one person's totals / category and bank filters / compare months / review lists / "record this" / delete / repay / dues are answered by tools and templates. That is faster (≈ 30–60 ms server time, no model round trip), free, and cannot hallucinate a number.
+- `MAYA_FAST_PATH=false` is a kill switch that sends everything to the model.
+- **Totals always come from backend queries in integer paise.** Templates only paste the tools' preformatted `₹` strings. The evidence check (every sentence's amounts must exist in a tool result) runs on template answers and model answers alike.
+- **The phone never guesses.** The local router now only handles a cash record when it has a clear digit amount and **no person**; amounts said in words ("ek hazaar do sau") and anything naming a person go to the server, which knows the user's people (it found two bugs in the old local rules: "do sau" read as ₹2 and "sagar bhai" read as a person called *Bhai*).
+- Personality: calm, warm, respectful, short, patient with elderly users, never judging how someone spends, no repeated greetings (see `maya_text.SYSTEM_PROMPT` and the templates).
+
+### Capabilities
+See **docs/MAYA_CAPABILITIES.md** (every feature × commands, queries, mutations, confirmation, offline, permissions, languages) and **docs/MAYA_DEVICE_TESTS.md** (a blank 120-command sheet for a real phone).
 
 ---
 
@@ -35,7 +62,6 @@ I checked the whole path before changing anything. Every problem below was fixed
    ├─ open a screen · change language · privacy on/off · stop
    ├─ today's / yesterday's / this month's spend  ─▶ existing GET /v1/reports
    ├─ "which payments need review" · "review pending payments" (walkthrough)
-   ├─ shopping commands ─▶ src/maya/shoppingBridge.ts (Smart Cart voice; placeholder until shoppingVoice.ts lands)
    └─ "I paid 200 cash for vegetables" / "Sagar naku 500 pampinchadu" ─▶ POST /v1/maya/actions ─▶ confirmation card
         │ (anything else)
         ▼
@@ -48,7 +74,6 @@ I checked the whole path before changing anything. Every problem below was fixed
 - **The local router** handles English, Telugu and Hindi in native script and in English letters (Tenglish / Hinglish). It is deliberately conservative: anything unclear goes to the AI. Amounts can be digits (also Devanagari or Telugu digits), "2k", "1.5 lakh", or words ("five hundred", "paanch sau", "aidu vandalu", "ఐదు వందలు").
 - **Language:** the reply language is the app language. The system prompt tells Gemini to answer in that language's script even when the user mixes languages, so the te-IN / hi-IN voice can read it.
 - **Confirm before mutate:** every change is a `maya_actions` row in status `proposed` (expires after 30 min). The card says, for example, "Should I record ₹500 as received from Sagar?" with **Yes / No / Change**. Only Yes calls `POST /v1/maya/actions/{id}/confirm` with an idempotency key. The write and the status change happen in one DB transaction under a row lock, so a double tap or a retry never writes twice. Cash payments also carry `client_id = maya:<action id>`.
-- **Low-risk actions:** cart edits from Smart Cart voice run directly and show an **Undo** button.
 - **Review pending payments:** `src/maya/reviewSession.ts` asks about one payment at a time, oldest first. Each answer is applied to the payment **that was asked about** (its id travels with the question), never to "the current one". So a late speech result after Skip can't land on the wrong payment. Covered by tests.
 - **Wake word / background listening:** not built (later phase). `src/maya/trigger.ts` already supports it. `mayaParams("Maya, how much did I spend today?")` opens Maya with the utterance and runs it at once, with no "How can I help?" first. `mayaParams("Maya")` opens Maya listening.
 - **Ask Maya about this payment:** a button on the payment detail screen, next to the existing receipts and voice notes (nothing removed). It opens Maya with `context.transaction_id`. The server checks the payment belongs to the user and gives the model a short, wrapped description of it.
@@ -87,7 +112,9 @@ Each turn records `stt_ms`, `router_ms`, `backend_ms`, `tool_ms`, `llm_ms` and `
 - The real wait is the cold start and the model round trips, which warmup, the deadline and "One moment…" address.
 - If needed later: stream sentence by sentence over SSE (`:streamGenerateContent?alt=sse`), check each sentence, then speak it.
 
-## 5. Gemini Live API evaluation (not enabled)
+## 5. Gemini Live API evaluation (not enabled, and NOT scaffolded: the owner ruled out any paid voice API)
+
+> Kept only as the record of why. No Live / TTS code, token endpoint or flag exists in the repo.
 
 All facts were checked on 14 Dec 2026 from Google's official docs. The `ai.google.dev/gemini-api/docs/*` URLs now redirect to `aistudio.google.com/docs/*`.
 
@@ -156,4 +183,75 @@ The free tier would cost $0, but see the privacy caveat in §3, and its rate lim
    - Mixed-language questions ("ee month nenu entha spend chesanu", "Sagar naku 500 pampinchadu").
    - The token counts in `ai_usage`.
 6. **Confirmation cards with large font sizes:** Yes / No / Change readable and reachable.
-7. **Smart Cart voice:** once `src/utils/shoppingVoice.ts` registers via `registerShoppingVoice`, test add, remove and total with Undo.
+
+
+## 8. Understanding accuracy and the regression corpus
+
+**What it handles** (English, Telugu, Hindi, mixed, native script or English letters, with speech-recognition spelling errors): spend / received today, yesterday, day before yesterday, this and last week, this and last month, this year, "last 7 days", a weekday ("last Tuesday"), "Dec 12", "between Dec 1 and Dec 10"; filters by bank ("union", "yoona", "yunion", "యూనియన్"), app ("phone pe", "gpay", "gepay"), person and category; cash income and expense; correct or delete a payment ("the last one" or "the 500 one"); which payments need review / who is an unknown payment; link a payment to a person; add a person; money to receive or pay (create, repayment, overdue, due this week); savings, where money goes, food spend, compare months; open any screen, open / generate / download a report, language, privacy, tracking status, "how does X work"; split a bill; greetings, stop, cancel.
+
+**Entities.** Person names match across scripts and spellings by a phonetic key (`maya_lex.name_score`): Sagar / సాగర్ / सागर / saagar / "sagar bhai" are one person, `Sagar` and `Sagarika` are not. Two people with the same first name ("Ramesh Kumar", "Ramesh Naidu") always produce *"Which one did you mean: Ramesh Kumar or Ramesh Naidu?"*. The same rule protects the model tools and the direct `POST /maya/actions` endpoint (HTTP 409 `ambiguous_person`). Amounts: 500, ₹2,500, Rs.2,500, 5k, 2.5k, 1.5 lakh, five hundred, two thousand five hundred, paanch sau, ek hazaar do sau, dhai sau, dedh sau, ఐదు వందలు, రెండు వేలు, aidondalu, Telugu / Devanagari digits. A bare "do" or "ek" is not an amount.
+
+**Ambiguity rule (implemented and tested).** If an amount, person, payment or intent is unclear, Maya asks one short question with 2–3 tappable choices and executes nothing: *"Did you say ₹1,500 or ₹5,000?"* (sound-alike "fifteen hundred" vs "fifty hundred", or when the recognizer's own alternatives disagree on the amount), *"Which payment?"* (two payments with the same amount), *"Did you pay it or receive it?"*, *"How much was it?"*, *"I heard: …. Is that right?"* (STT confidence below `MAYA_STT_MIN_CONFIDENCE`, default 0.55, for anything that would change data). Tapping a choice re-sends the original text with `choice:{slot,value}`.
+
+**Follow-ups** use the previous assistant turn's stored context (`ai_messages.meta`: intent, tool, filters, period; never text or amounts) with the existing 15-minute idle rule.
+
+### The corpus
+- `Backend/tests/fixtures/maya_corpus.json`: **413 labelled utterances**, built by `Backend/scripts/maya_corpus_gen.py` (en 181, te 94, hi 103, mixed 35; 31 with realistic recognizer errors). Each row: text → expected `{intent, tool, args}` or a clarification slot. Rows marked `local` must also be understood by the phone's TypeScript router (`moneybin/__tests__/mayaCorpus.test.ts`).
+- `Backend/tests/fixtures/maya_holdout.json`: **74 utterances written after the parser was tuned** and not used for tuning, to estimate accuracy honestly.
+- Tests: `Backend/tests/test_maya_brain.py` (parser accuracy per language ≥ 95 %, schema validity of every expected tool call, end-to-end behaviours below with a fake model and a real database), `moneybin/__tests__/mayaCorpus.test.ts` (local router).
+
+**Results (fake-model tests; no real Gemini was called):**
+
+| Set | Rows | Parser exact match (intent + tool + args) |
+|---|---|---|
+| Corpus (used while building the parser) | 413 | 413 / 413 (en 181/181, te 94/94, hi 103/103, mixed 35/35, noisy 31/31) |
+| **Held-out set (first run, before any fix)** | 74 | **67 / 74 = 90.5 %** (7 misses: "how much did I get today", "show my pending dues" direction, "mujhe kis kis se paise lene hain", "I bought vegetables for 250 cash", "payments that need checking", "where is my money going", and **"mujhe loan chahiye" (I need a loan) wrongly became a dues query**) |
+| Held-out set after fixing those 7 | 74 | 74 / 74 (not an unbiased number any more) |
+
+**Be careful with these numbers.** The corpus was written by the same author as the parser, so 100 % on it only means the regression suite is green. The honest estimate is the **first held-out run, ≈ 90 %**, on quiet, short, clearly worded commands. The goal "≥ 95 % on the quiet supported-command set" is therefore **met on the corpus and not demonstrated on unseen sentences**. Real accuracy with real voices, accents, noise and the real model is **unmeasured**: it needs the owner's key (section 12) and the sheet in `docs/MAYA_DEVICE_TESTS.md`. Sentences the parser is unsure of fall through to Gemini instead of being guessed, which is the safe direction.
+
+## 9. Models (checked 19 Dec 2026)
+
+Source: https://aistudio.google.com/docs/models and https://aistudio.google.com/docs/pricing.
+
+| Role | Env var | Default | Why |
+|---|---|---|---|
+| Tool-heavy, follow-ups, multi-step | `MAYA_MODEL` (`GEMINI_MODEL` still works) | `gemini-3.8-flash` | Listed **stable**, described for agents; the strongest *confirmed-stable* model. `gemini-4-carbon` / `gemini-4-neon` are described as stronger but the models page does not label them stable, so they are **not** the default (set `MAYA_MODEL` to try them). |
+| Simple chat, how-to answers | `MAYA_MODEL_FAST` | `gemini-3.5-flash-lite` | Listed stable, "fastest, most cost-effective 3.5 model". |
+
+- **Routing** (`maya.choose_model`): a turn the parser classes as plain chat / "how does X work", short, no digits and no history → fast model; everything else → strong model. If the first model fails (HTTP error, empty answer), the **other tier is tried once** inside the same 25 s deadline, then the plain-words fallback. Retired ids (`gemini-2.5-flash`, `gemini-2.0-flash*`, …) fall back to the default with a warning; no id is hard-coded outside `gemini.py`.
+- **Price warning:** `gemini-3.8-flash` costs **$0.75 / $3.75 per 1M tokens (input / output) through 31 Dec 2026 and $1.50 / $7.50 from 1 Jan 2027**; `gemini-3.5-flash-lite` is $0.30 / $2.50. Set `MAYA_MODEL=gemini-3.5-flash-lite` to keep cost lowest at some accuracy risk (measure with the eval first).
+
+## 10. Confirmation safety (implemented and tested)
+
+- A card is a `maya_actions` row bound to the **authenticated user**, a **10-minute** expiry (was 30) and a conversation. A new turn that creates a card **cancels older waiting cards in that conversation**, so a late "yes" can never apply an old suggestion. Cancelled, expired and already-done cards are rejected (409 / 410); the same idempotency key on a done card returns the same result.
+- `POST /v1/maya/actions/{id}/confirm` now **requires** `source: "tap" | "voice"` and `client_turn_id` (8–64 chars). For `source: "voice"` the server answers **409 `needs_tap`** (nothing changes, the user taps Yes instead) when: Maya finished speaking less than `MAYA_VOICE_CONFIRM_GUARD_MS` (default 1500 ms) before the "yes" (`maya_speech_ended_ms_ago`), or the "yes" carries the same `client_turn_id` as the turn that made the card, or `stt_confidence` < 0.8. Taps always pass. So Maya's own speech ("Should I record ₹500? Yes or no") can never confirm anything by being heard back by the microphone.
+- **No voice command bypasses the app lock or biometrics.** Maya only ever acts through the signed-in app session. Sensitive requests (app lock, PIN, password, biometrics, delete account, log out, export my data) are not executed: Maya says so and opens **Settings**, which is behind the app lock.
+- Maya never starts payments. "Send ₹500 to Sagar on UPI" gets a kind refusal and an offer to record it instead.
+- App-side wiring needed in `useMaya` (voice builder): send `source:"voice"`, a new `client_turn_id`, `maya_speech_ended_ms_ago` and `stt_confidence` with a spoken yes; on `needs_tap` show the card and wait for the tap; send `stt` (confidence + alternatives) and a `client_turn_id` with every spoken chat; render `clarification.choices` as buttons and re-send the original text with `choice`; apply `command` (language / privacy / stop). The API client (`src/api/resources/maya.ts`) already carries all of these fields; `mayaConfirm` defaults to `source:"tap"`.
+
+## 11. Plan (free | premium) and limits: scaffolding only
+
+- `users.plan` (`free` default, `premium`) and `ai_messages.meta` come from migration **`e5b81c9a3d44`** (chained from `c7a3e9d5b210`). Nothing sets `premium` yet: **there is no billing**. Google Play Billing needs a Play Console account with a payments profile and an app listing, which the owner does not have yet. When it exists, the backend only needs to verify a purchase token and set `users.plan`.
+- Limits per plan: free uses `AI_DAILY_LIMIT` and `MAYA_DAILY_TOKEN_LIMIT`; premium uses `MAYA_DAILY_LIMIT_PREMIUM` (default 6× free) and `MAYA_DAILY_TOKEN_LIMIT_PREMIUM` (default 5× free). Answers that need no model never count.
+- `GET /v1/maya/usage` returns `plan`, the limits and `requests_remaining` / `tokens_remaining`; every chat response carries the same `usage`.
+
+## 12. Measuring the real model (owner-run)
+
+`Backend/scripts/maya_eval.py` sends every corpus row to the real model with the production system prompt and tool list, reads the first tool call, and compares tool + arguments with the corpus. It never executes tools and never touches a database. Run it yourself:
+
+```
+cd Backend
+export GEMINI_API_KEY=<your own key>          # never commit it; never put it in the app
+python scripts/maya_eval.py                    # whole corpus with MAYA_MODEL
+python scripts/maya_eval.py --model gemini-3.5-flash-lite --lang te --lang hi --sleep 1.5
+python scripts/maya_eval.py --fixture tests/fixtures/maya_holdout.json --json out.json
+```
+
+It prints pass-rate per language and per intent, noisy-speech rows, latency p50 / p95 per call, and the offline parser's score on the same rows. I have **not** run it (no key, and I was told never to use a production key), so **real Gemini accuracy is unmeasured**.
+
+## 13. Cost, again (voice = ₹0)
+
+- **Voice: ₹0 recurring.** On-phone recognition and on-phone TTS. No audio leaves the phone.
+- **Text model** (unchanged in kind): one model question ≈ 7,000 input + 450 output tokens. Strong model `gemini-3.8-flash`: about **$0.007** per question through 31 Dec 2026 and **$0.014** from 1 Jan 2027. Fast model `gemini-3.5-flash-lite`: about **$0.0032**.
+- **What changed:** most everyday commands no longer reach the model at all. If (assumption, **not measured**) a third of a typical user's 3 daily commands still need the model, that is ≈ 30 model questions a month ≈ **$0.1–0.4 per active user per month** depending on the tier mix and the January price change. The extra cost of this change is **₹0 for voice** and **lower** for text than the old estimate in section 6, which assumed every question used the model.

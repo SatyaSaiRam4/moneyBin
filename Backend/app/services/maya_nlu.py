@@ -39,6 +39,8 @@ SCREEN_WORDS: list[tuple[set[str], str]] = [
     ({"review"}, "Review"),
     ({"home", "హోమ్", "होम"}, "Home"),
     ({"accounts", "banks"}, "Accounts"),
+    ({"forecast", "forecasts"}, "Forecast"),
+    ({"notifications", "alerts"}, "Notifications"),
     ({"categories"}, "Categories"),
     ({"help", "సహాయం", "मदद"}, "Help"),
     ({"tracking", "ట్రాకింగ్", "ट्रैकिंग"}, "TrackingCheck"),
