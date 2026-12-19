@@ -48,7 +48,6 @@ import {
   MayaBubble,
   MayaStatus,
   MicButton,
-  PillButton,
   ReviewBar,
   UserBubble,
 } from './MayaWidgets';
@@ -123,7 +122,6 @@ export function MayaScreen({ params }: { params?: MayaParams }) {
   useEffect(() => {
     mayaBus.setWakeHandler(() => maya.runner.dispatch({ type: 'WAKE_DETECTED' }));
     return () => mayaBus.setWakeHandler(null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [maya.runner]);
 
   // Opened with something to do: start AT ONCE. Nothing here waits for the network, the history or

@@ -322,6 +322,18 @@ function moneyIntent(s: string, withPeople: boolean): MayaIntent | null {
       purpose: purposeOf(s),
     };
   }
+  // "Add ₹200 food", "add 200 for petrol" (a short note-style command, no person)
+  const add = s.match(
+    /^(?:add|note|log) (?:₹ ?|rs\.? ?)?\d[\d,]*(?:\.\d+)? ?(?:rs|rupees?)? ?(?:for |on )?([a-z][a-z ]{1,28})$/,
+  );
+  if (add && !isQuestion) {
+    return {
+      type: 'addCash',
+      direction: 'out',
+      amountPaise,
+      purpose: add[1].trim(),
+    };
+  }
   return null;
 }
 
