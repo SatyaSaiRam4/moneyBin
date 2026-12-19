@@ -52,6 +52,7 @@ class Outcome:
     skipped: bool = False
     unsure: bool = False
     new_account: bool = False
+    auto_account: Optional[Account] = None  # added without asking (bank SMS): tell the user, offer "Not mine"
     review: bool = False
     extra: list[Transaction] = field(default_factory=list)
 
@@ -88,6 +89,19 @@ class AccountMatch:
     assign: Optional[Account] = None   # confirmed + unique -> transactions go here
     state: str = "none"                # none | confirmed | ambiguous | pending | rejected
     created: bool = False
+    auto_added: bool = False           # created already confirmed because a bank SMS named it
+
+
+def auto_confirm_ok(ev: schemas.EventIn) -> bool:
+    """A bank SMS that got past the phone's bank-sender gate was sent to the user's own number, so the
+    account it names is theirs. UPI-app notifications carry no bank account and never auto-confirm."""
+    return ev.source == "sms" and bool(normalize_code(ev.bank_code)) and bool(ev.account_suffix)
+
+
+def confirm_auto(db: Session, acc: Account) -> None:
+    acc.confirmation_state, acc.prompt_state = "confirmed", None
+    db.flush()
+    assign_past(db, acc)
 
 
 def match_account(db: Session, owner: uuid.UUID, ev: schemas.EventIn) -> AccountMatch:
@@ -105,15 +119,22 @@ def match_account(db: Session, owner: uuid.UUID, ev: schemas.EventIn) -> Account
         return AccountMatch(rejected[0], None, "rejected")
     pending = [a for a in accs if a.confirmation_state == "pending"]
     if pending:
+        if auto_confirm_ok(ev):
+            confirm_auto(db, pending[0])
+            return AccountMatch(pending[0], pending[0], "confirmed")
         return AccountMatch(pending[0], None, "pending")
     name = bank_name(code, ev.bank_name) or code
+    auto = auto_confirm_ok(ev)
     acc = Account(
         owner_id=owner, type="bank", label=f"{name} ••{suffix}"[:200], masked_number=f"XX{suffix}",
-        bank_code=code, masked_suffix=suffix, confirmation_state="pending", prompt_state="new",
+        bank_code=code, masked_suffix=suffix,
+        confirmation_state="confirmed" if auto else "pending", prompt_state=None if auto else "new",
         detected_at=datetime.now(timezone.utc), source_device=ev.device,
     )
     db.add(acc)
     db.flush()
+    if auto:
+        return AccountMatch(acc, acc, "confirmed", created=True, auto_added=True)
     return AccountMatch(acc, None, "pending", created=True)
 
 
@@ -266,6 +287,7 @@ def ingest(db: Session, owner: uuid.UUID, ev: schemas.EventIn, se: SourceEvent, 
     se.account_suffix = ev.account_suffix
     m = match_account(db, owner, ev)
     out.new_account = m.created
+    out.auto_account = m.account if (m.created and m.auto_added) else None
     if m.account is not None and m.state != "rejected":
         _touch_account(m.account, ev)
     if m.state == "rejected" or (m.assign is not None and not m.assign.tracking_enabled):
@@ -435,3 +457,29 @@ def split_source(db: Session, tx: Transaction, src: TransactionSource) -> Transa
     db.flush()
     ledger.sync_transaction(db, tx)
     return new
+
+
+def release_pending_accounts(db: Session, owner: Optional[uuid.UUID] = None) -> int:
+    """One-time / idempotent: confirm accounts left "pending" by the old ask-first flow and let their
+    transactions attach. Ambiguous (suffix shared by several confirmed accounts) is left alone."""
+    stmt = select(Account).where(Account.confirmation_state == "pending", Account.bank_code.is_not(None),
+                                 Account.masked_suffix.is_not(None))
+    if owner is not None:
+        stmt = stmt.where(Account.owner_id == owner)
+    n = 0
+    for acc in db.execute(stmt).scalars().all():
+        confirm_auto(db, acc)
+        if acc.tracking_enabled:
+            replay_skipped(db, acc.owner_id, acc.bank_code, acc.masked_suffix)
+        n += 1
+    return n
+
+
+def detach_account(db: Session, acc: Account) -> int:
+    """"Not mine": the account's transactions are kept but no longer belong to it."""
+    rows = list(db.execute(select(Transaction).where(
+        Transaction.owner_id == acc.owner_id, Transaction.account_id == acc.id)).unique().scalars())
+    for tx in rows:
+        tx.account_id = None
+    db.flush()
+    return len(rows)

@@ -17,6 +17,16 @@ class BootReceiver : BroadcastReceiver() {
     val action = intent?.action ?: return
     if (action != Intent.ACTION_BOOT_COMPLETED && action != Intent.ACTION_MY_PACKAGE_REPLACED) return
     requestRebindIfGranted(context)
+    // Pick up bank SMS that arrived while the phone was off / the app updated.
+    val pending = goAsync()
+    Thread {
+          try {
+            SmsInboxReader.catchUp(context)
+          } finally {
+            pending.finish()
+          }
+        }
+        .start()
   }
 
   companion object {

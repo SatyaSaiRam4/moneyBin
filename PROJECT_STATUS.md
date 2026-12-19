@@ -540,3 +540,18 @@ for the Reports builder to replace. Light theme is the default; dark is "Night";
 `prefs.theme = 'system'`. Needs a real-device check: the 4-step "Turn everything on" sequence
 (system screens, return detection, "Restricted setting" help on sideloaded builds).
 | 19 Dec 2026 | UI v3: white Pearl theme, five tabs, simple Home/Settings, one-tap tracking setup, chat-style People/Maya, Reports (2 tabs). 592 app + 457 backend + 70 Android tests |
+
+
+## 8d. "Money received but not showing" fix (19 Dec 2026)
+
+Root causes: (1) bank SMS were never seen: Android 15+ redacts OTP-looking notifications, the direct `SmsReceiver` was never verified on a phone, and it cannot run when the app is "stopped" or the permission is off (zero SMS events in production); (2) an unknown bank account stayed "pending" and hidden from All accounts until the user answered a question.
+
+| Item | Status |
+|---|---|
+| `SmsInboxReader`/`SmsInboxCore`: sender-gated inbox catch-up (90 days once, then high-water mark; app open, foreground, boot) | ✅ implemented + JVM-tested (7 tests, 20 synthetic bank SMS + the real Union SMS, gate-before-body, key equality) · 🟡 awaiting a real phone |
+| `READ_SMS` in the manifest + Play "SMS-based money management" declaration | ✅ manifest · 🔴 Play declaration form is the owner's job at publish time |
+| Wizard asks RECEIVE_SMS + READ_SMS together, "don't ask again", restricted-setting help, "Found N bank messages", immediate upload after setup | ✅ implemented + jest · 🟡 never run on a real phone |
+| Diagnostics lines (SMS permission, last inbox read, messages waiting) and SMS-app name fallback (`<queries>`) | ✅ |
+| Backend: SMS account auto-confirmed, transaction attached at once, "Added …" notification + "Not mine" (detach) | ✅ implemented + pytest |
+| Migration `e5b1c4d8a7f3` confirms existing pending accounts, attaches held payments | ✅ tested on a scratch Postgres (up/down/up, `alembic check` clean) · 🟡 not yet run on production |
+| Real Union Bank SMS end to end on the Motorola Edge 60 Fusion | 🟡 awaiting a real SMS (no phone was connected during this work) |

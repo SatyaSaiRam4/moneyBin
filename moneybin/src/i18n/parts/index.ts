@@ -4,6 +4,7 @@
  * features can add strings without touching en.ts / te.ts / hi.ts. te / hi are typed against the part's
  * English keys, so tsc catches a missing translation; the parity tests check {placeholders}.
  */
+import { capture2, type Capture2Key } from './capture2';
 import { maya, type MayaKey } from './maya';
 import {
   peopleEn,
@@ -23,7 +24,8 @@ export type PartKey =
   | ShoppingKey
   | UiShellKey
   | ReportsKey
-  | UiPeopleKey;
+  | UiPeopleKey
+  | Capture2Key;
 
 const people = { en: peopleEn, te: peopleTe, hi: peopleHi };
 const uiPeople = { en: uiPeopleEn, te: uiPeopleTe, hi: uiPeopleHi };
@@ -38,7 +40,7 @@ export const PARTS: {
   en: Record<string, string>;
   te: Record<string, string>;
   hi: Record<string, string>;
-}[] = [maya, people, shopping, uiShell, uiReports, uiPeople];
+}[] = [maya, people, shopping, uiShell, uiReports, uiPeople, capture2];
 
 /** Merged tables per language (used by the parity tests). */
 export const PART_TABLES = {

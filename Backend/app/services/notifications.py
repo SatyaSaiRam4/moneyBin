@@ -177,7 +177,8 @@ def on_transaction(db: Session, owner: uuid.UUID, tx: Transaction) -> list[Notif
 
 
 def on_ingest(db: Session, owner: uuid.UUID, created: Iterable[Transaction],
-              unsure: Iterable[SourceEvent] = (), new_accounts: int = 0) -> int:
+              unsure: Iterable[SourceEvent] = (), new_accounts: int = 0,
+              auto_accounts: Iterable[Account] = ()) -> int:
     """Called by ``POST /events/batch`` after the events are stored. Never breaks ingestion."""
     from . import questions
 
@@ -195,6 +196,12 @@ def on_ingest(db: Session, owner: uuid.UUID, created: Iterable[Transaction],
                                params={"amount_paise": p.get("amount_paise"), "counterparty": p.get("counterparty_raw")},
                                entity_type="question", entity_id=q.id, action_needed=True)
                     count += int(n is not None)
+            for acc in auto_accounts:  # added without asking: informational, with a "Not mine" action
+                n = notify(db, owner, "new_bank_account", dedupe_key=f"acct:{acc.id}:added",
+                           title_key="notif.account_added.title", body_key="notif.account_added.body",
+                           params={"label": acc.label}, entity_type="account", entity_id=acc.id,
+                           action_needed=True)
+                count += int(n is not None)
             if new_accounts:
                 for acc in db.execute(select(Account).where(
                         Account.owner_id == owner, Account.confirmation_state == "pending",

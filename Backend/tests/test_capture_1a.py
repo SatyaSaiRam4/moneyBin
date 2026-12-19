@@ -75,7 +75,8 @@ def test_corpus_events_accepted(user, case):
         assert t["upi_id"] == exp["upi_id"]
     if exp.get("kind_hint") in ("refund", "reversal"):
         assert t["kind"] == "refund"
-    assert t["account_id"] is None  # never auto-assigned before the user confirms the account
+    # a bank SMS names the user's own account: added and attached at once, never held back
+    assert (t["account_id"] is not None) == bool(exp.get("account_suffix") and exp.get("bank_code"))
 
 
 def test_corpus_has_rejects_and_every_bank():
@@ -87,40 +88,116 @@ def test_corpus_has_rejects_and_every_bank():
 
 
 # ---------------- the Union Bank ₹1 SMS + account detection ----------------
-def test_union_rs1_sms_detects_account_and_asks_once(user):
+def test_union_rs1_sms_adds_confirmed_account_without_asking(user):
     r = post(user, sms("u1", reference="634812345678", balance_paise=123456, txn_at=DEC(14)))
     assert r["accepted"] == 1 and r["new_accounts"] == 1
-    tid = r["transactions"][0]["id"]
-    # pending account is not a real account yet
-    assert user.get("/v1/accounts").json()["total"] == 0
-    det = user.get("/v1/accounts/detected").json()["items"]
-    assert len(det) == 1
-    a = det[0]
+    t = r["transactions"][0]
+    accs = user.get("/v1/accounts").json()  # confirmed at once: visible in "All accounts"
+    assert accs["total"] == 1
+    a = accs["items"][0]
+    assert t["account_id"] == a["id"]
     assert a["bank_code"] == "UNION" and a["bank_name"] == "Union Bank of India" and a["masked_suffix"] == "8266"
-    assert a["confirmation_state"] == "pending" and a["prompt_state"] == "new"
+    assert a["confirmation_state"] == "confirmed" and a["prompt_state"] is None
     assert a["reported_balance_paise"] == 123456 and a["reported_balance_at"] == "2026-12-14T10:00:00Z"
     assert a["source_device"] == "motorola edge 60 fusion"
+    assert user.get("/v1/accounts/detected").json()["items"] == []
+    # totals include it straight away
+    assert income(user) == 100
     # a second SMS from the same account does not create a second record
     r = post(user, sms("u2", amount_paise=5000, direction="out", occurred_at=DEC(15), balance_paise=118556))
-    assert r["new_accounts"] == 0
-    # decide later -> not asked again, still pending
-    assert user.post(f"/v1/accounts/{a['id']}/decision", json={"decision": "later"}).json()["prompt_state"] == "later"
-    assert user.get("/v1/accounts/detected").json()["items"] == []
-    acc = confirm(user, nickname="Salary account")
-    assert acc["confirmation_state"] == "confirmed" and acc["nickname"] == "Salary account"
-    assert acc["reported_balance_paise"] == 118556  # latest reported balance wins
-    assert acc["last_txn_at"] == DEC(15)
-    # earlier captured transactions are now assigned to the account
-    assert user.get(f"/v1/transactions/{tid}").json()["account_id"] == acc["id"]
-    # future SMS auto-assign
-    r = post(user, sms("u3", amount_paise=700, occurred_at=DEC(16)))
-    assert r["transactions"][0]["account_id"] == acc["id"]
+    assert r["new_accounts"] == 0 and r["transactions"][0]["account_id"] == a["id"]
+    assert expense(user) == 5000
     assert user.get("/v1/accounts").json()["total"] == 1
+    acc = confirm(user, nickname="Salary account")  # naming it still works
+    assert acc["nickname"] == "Salary account" and acc["reported_balance_paise"] == 118556
+
+
+def test_added_account_notification_and_not_mine_detaches(user):
+    r = post(user, sms("nm1"), sms("nm2", amount_paise=900, occurred_at=DEC(15)))
+    aid = user.get("/v1/accounts").json()["items"][0]["id"]
+    notes = user.get("/v1/notifications").json()["items"]
+    added = [n for n in notes if n["entity_type"] == "account"]
+    assert len(added) == 1 and added[0]["title_key"] == "notif.account_added.title"
+    assert added[0]["action_state"] == "needed" and added[0]["params"]["label"].startswith("Union Bank")
+    # more SMS from the same account: still only one notification
+    post(user, sms("nm3", amount_paise=10, occurred_at=DEC(16)))
+    assert len([n for n in user.get("/v1/notifications").json()["items"] if n["entity_type"] == "account"]) == 1
+    # "Not mine"
+    d = user.post(f"/v1/accounts/{aid}/decision", json={"decision": "reject"}).json()
+    assert d["confirmation_state"] == "rejected"
+    assert user.get("/v1/accounts").json()["total"] == 0
+    items = user.get("/v1/transactions").json()["items"]
+    assert len(items) == 3 and all(t["account_id"] is None for t in items)  # kept, detached
+    n = [n for n in user.get("/v1/notifications").json()["items"] if n["entity_type"] == "account"][0]
+    assert n["action_state"] == "rejected"
+    # later SMS from it are kept aside, not turned into payments or a new account
+    r = post(user, sms("nm4", amount_paise=77, occurred_at=DEC(17)))
+    assert r["skipped"] == 1 and r["new_accounts"] == 0
+
+
+def test_upi_app_notification_does_not_auto_add_accounts(user):
+    r = post(user, phonepe("p1"))
+    assert r["accepted"] == 1 and r["new_accounts"] == 0 and r["transactions"][0]["account_id"] is None
+    assert user.get("/v1/accounts", params={"include_all": True}).json()["total"] == 0
+
+
+def test_release_of_old_pending_accounts_and_held_payments(user):
+    """Data left by the old ask-first flow: a pending account and payments not attached to it."""
+    import uuid as _uuid
+    from sqlalchemy import update
+    from connections import SessionLocal
+    from app.models import Account, Transaction
+    from app.services import capture
+    r = post(user, sms("rel1"), sms("rel2", amount_paise=4000, direction="out", occurred_at=DEC(15)))
+    owner = _uuid.UUID(str(user.owner))
+    db = SessionLocal()
+    try:
+        db.execute(update(Account).where(Account.owner_id == owner).values(
+            confirmation_state="pending", prompt_state="new"))
+        db.execute(update(Transaction).where(Transaction.owner_id == owner).values(account_id=None))
+        db.commit()
+        assert user.get("/v1/accounts").json()["total"] == 0
+        assert capture.release_pending_accounts(db, owner) == 1
+        db.commit()
+        assert capture.release_pending_accounts(db, owner) == 0  # idempotent
+    finally:
+        db.close()
+    accs = user.get("/v1/accounts").json()["items"]
+    assert len(accs) == 1 and accs[0]["confirmation_state"] == "confirmed"
+    items = user.get("/v1/transactions").json()["items"]
+    assert len(items) == 2 and all(t["account_id"] == accs[0]["id"] for t in items)
+    assert income(user) == 100 and expense(user) == 4000
+
+
+def test_sms_and_phonepe_for_one_payment_merge_and_count_once(user):
+    r = post(user, phonepe("m1", amount_paise=25000, direction="out", reference="634812340001", occurred_at=DEC(14)),
+             sms("m2", amount_paise=25000, direction="out", reference="634812340001", occurred_at=DEC(14, 10, 1)))
+    assert r["accepted"] == 1 and r["duplicates"] == 1
+    assert expense(user) == 25000
+    tx = r["transactions"][0]
+    assert tx["account_id"] is not None  # the SMS brought the bank account along
+
+
+def test_auto_added_accounts_are_per_user(user, make_user):
+    other_user = make_user()
+    post(user, sms("iso1"))
+    assert user.get("/v1/accounts").json()["total"] == 1
+    assert other_user.get("/v1/accounts", params={"include_all": True}).json()["total"] == 0
+    r = post(other_user, sms("iso1"))  # same event key, other user: its own account
+    assert r["accepted"] == 1 and r["new_accounts"] == 1
+    assert other_user.get("/v1/accounts").json()["total"] == 1
+
+
+def test_ambiguous_without_suffix_stays_unassigned(user):
+    for label, suf in (("A", "1111"), ("B", "2222")):
+        user.post("/v1/accounts", json={"type": "bank", "label": label, "bank_code": "union", "masked_suffix": suf})
+    r = post(user, sms("ns", account_suffix=None))
+    assert r["transactions"][0]["account_id"] is None and r["new_accounts"] == 0
 
 
 def test_rejected_account_never_asked_again_and_skipped(user):
     post(user, sms("r1"))
-    aid = user.get("/v1/accounts/detected").json()["items"][0]["id"]
+    aid = user.get("/v1/accounts").json()["items"][0]["id"]
     assert user.post(f"/v1/accounts/{aid}/decision", json={"decision": "reject"}).json()["confirmation_state"] == "rejected"
     r = post(user, sms("r2", amount_paise=999, occurred_at=DEC(15)))
     assert r["skipped"] == 1 and r["accepted"] == 0 and r["new_accounts"] == 0
@@ -147,7 +224,7 @@ def test_tracking_off_skips_and_back_on_replays(user):
 
 def test_same_suffix_different_banks_are_different_accounts(user):
     post(user, sms("s1"), sms("s2", bank_code="SBI", sender_header="VM-SBIUPI", occurred_at=DEC(15)))
-    det = user.get("/v1/accounts/detected").json()["items"]
+    det = user.get("/v1/accounts").json()["items"]
     assert {(a["bank_code"], a["masked_suffix"]) for a in det} == {("UNION", "8266"), ("SBI", "8266")}
 
 
@@ -290,10 +367,9 @@ def test_self_transfer_between_confirmed_accounts(user):
 
 def test_self_transfer_not_applied_on_amount_alone(user):
     _two_accounts(user)
-    # one leg on an unknown (pending) account -> not applied
+    # one leg without any bank account (a UPI-app alert) -> not applied
     r = post(user, sms("n1", amount_paise=300000, direction="out", occurred_at=DEC(11)),
-             sms("n2", amount_paise=300000, direction="in", bank_code="HDFC", account_suffix="1111",
-                 sender_header="AX-HDFCBK", occurred_at=DEC(11, 10, 1)))
+             phonepe("n2", amount_paise=300000, direction="in", occurred_at=DEC(11, 10, 1)))
     assert {t["kind"] for t in r["transactions"]} == {"unclassified"}
     # two possible credit legs -> ambiguous -> not applied
     r = post(user, sms("n3", amount_paise=400000, direction="in", bank_code="SBI", account_suffix="4321",
@@ -309,3 +385,33 @@ def test_old_clients_still_work(user):
     r = post(user, {"event_key": "old", "source": "notification", "app_source": "gpay", "amount_paise": 500,
                     "direction": "in", "occurred_at": DEC(3), "parser_version": "1.0.0"})
     assert r["accepted"] == 1 and r["skipped"] == 0 and r["new_accounts"] == 0
+
+
+def test_migration_confirms_pending_accounts_and_attaches_payments(user):
+    """The Alembic data step (e5b1c4d8a7f3) gives the same result as the runtime routine."""
+    import importlib.util
+    import pathlib
+    import uuid as _uuid
+    from sqlalchemy import text, update
+    from connections import SessionLocal
+    from app.models import Account, Transaction
+    post(user, sms("mg1"), sms("mg2", amount_paise=4000, direction="out", occurred_at=DEC(15)))
+    owner = _uuid.UUID(str(user.owner))
+    db = SessionLocal()
+    try:
+        db.execute(update(Account).where(Account.owner_id == owner).values(
+            confirmation_state="pending", prompt_state="new"))
+        db.execute(update(Transaction).where(Transaction.owner_id == owner).values(account_id=None))
+        db.commit()
+        path = pathlib.Path(__file__).resolve().parents[1] / "alembic" / "versions" / "e5b1c4d8a7f3_confirm_sms_accounts.py"
+        spec = importlib.util.spec_from_file_location("mig", path)
+        mig = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mig)
+        mig.op = type("Op", (), {"execute": staticmethod(lambda sql: db.execute(text(sql)))})
+        mig.upgrade()
+        db.commit()
+    finally:
+        db.close()
+    accs = user.get("/v1/accounts").json()["items"]
+    assert len(accs) == 1
+    assert all(t["account_id"] == accs[0]["id"] for t in user.get("/v1/transactions").json()["items"])

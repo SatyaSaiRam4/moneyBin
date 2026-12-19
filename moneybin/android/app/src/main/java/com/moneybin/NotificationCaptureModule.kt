@@ -18,6 +18,7 @@ import com.moneybin.capture.CaptureEngine
 import com.moneybin.capture.CaptureQueue
 import com.moneybin.capture.CaptureSources
 import com.moneybin.capture.PaymentNotificationListener
+import com.moneybin.capture.SmsInboxReader
 import org.json.JSONObject
 
 class NotificationCaptureModule(private val ctx: ReactApplicationContext) :
@@ -124,12 +125,7 @@ class NotificationCaptureModule(private val ctx: ReactApplicationContext) :
       for (k in CaptureDiagnostics.KINDS) lastSeen.put(k, iso(CaptureDiagnostics.lastSeen(ctx, k)))
       val counts = JSONObject()
       for (k in CaptureDiagnostics.OUTCOMES) counts.put(k, CaptureDiagnostics.count(ctx, k))
-      val defaultSms =
-          try {
-            Telephony.Sms.getDefaultSmsPackage(ctx)
-          } catch (_: Exception) {
-            null
-          }
+      val defaultSms = defaultSmsPackage()
       val pm = ctx.getSystemService(android.content.Context.POWER_SERVICE) as? PowerManager
       val exempt =
           try {
@@ -151,6 +147,10 @@ class NotificationCaptureModule(private val ctx: ReactApplicationContext) :
               .put("batteryOptimizationExempt", exempt)
               .put("defaultSmsPackage", defaultSms ?: JSONObject.NULL)
               .put("defaultSmsAppSupported", defaultSms != null && CaptureSources.isSmsApp(defaultSms))
+              .put("smsReceivePermission", SmsInboxReader.hasReceivePermission(ctx))
+              .put("smsReadPermission", SmsInboxReader.hasReadPermission(ctx))
+              .put("lastInboxReadAt", iso(SmsInboxReader.lastReadAt(ctx)))
+              .put("lastInboxFound", SmsInboxReader.lastFound(ctx))
               .put("manufacturer", Build.MANUFACTURER)
               .put("model", Build.MODEL)
               .put("sdkInt", Build.VERSION.SDK_INT)
@@ -158,6 +158,34 @@ class NotificationCaptureModule(private val ctx: ReactApplicationContext) :
     } catch (e: Exception) {
       promise.reject("E_CAPTURE", e)
     }
+  }
+
+  /** The phone's SMS app: system default first, then the role holder, then whoever handles smsto:. */
+  private fun defaultSmsPackage(): String? {
+    try {
+      Telephony.Sms.getDefaultSmsPackage(ctx)?.let { return it }
+    } catch (_: Exception) {}
+    try {
+      val i = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:"))
+      return ctx.packageManager.queryIntentActivities(i, 0).firstOrNull()?.activityInfo?.packageName
+    } catch (_: Exception) {}
+    return null
+  }
+
+  /**
+   * Imports bank SMS from the inbox (needs READ_SMS): the last 90 days the first time, then only newer
+   * ones. Resolves JSON {permission, firstRun, bank, found, queued, scanned}. Runs off the UI thread.
+   */
+  @ReactMethod
+  fun catchUpSms(promise: Promise) {
+    Thread {
+          try {
+            promise.resolve(SmsInboxReader.catchUp(ctx).toString())
+          } catch (e: Exception) {
+            promise.reject("E_CAPTURE", e)
+          }
+        }
+        .start()
   }
 
   /** Ask Android to reconnect the listener (only when access is granted). Resolves true if asked. */

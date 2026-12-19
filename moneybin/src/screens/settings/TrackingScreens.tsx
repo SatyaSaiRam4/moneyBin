@@ -6,7 +6,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   AppState,
-  PermissionsAndroid,
   Platform,
   StyleSheet,
   Text,
@@ -36,7 +35,8 @@ import {
 } from '../../native/notificationCapture';
 import { useIsFocused } from '../../navigation/focus';
 import { useNav } from '../../navigation/NavContext';
-import { syncCapturedEvents } from '../../services/captureSync';
+import { smsInbox } from '../../native/smsInbox';
+import { kickCaptureSync, syncCapturedEvents } from '../../services/captureSync';
 import { useData } from '../../state/DataContext';
 import { usePrefs } from '../../state/PrefsContext';
 import { useSession } from '../../state/SessionContext';
@@ -195,7 +195,8 @@ export function TrackingDetails() {
     if (Platform.OS !== 'android') {
       return;
     }
-    PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.RECEIVE_SMS)
+    smsInbox
+      .hasPermissions()
       .then(ok => setSmsPerm(ok ? 'ok' : 'fix'))
       .catch(() => setSmsPerm('unknown'));
   }, []);
@@ -211,11 +212,13 @@ export function TrackingDetails() {
   }, [checkSmsPerm]);
   const askSmsPerm = async () => {
     try {
-      const r = await PermissionsAndroid.request(
-        PermissionsAndroid.PERMISSIONS.RECEIVE_SMS,
-      );
-      if (r === PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN) {
+      // "receive" + "read" together: one system dialog
+      const r = await smsInbox.requestPermissions();
+      if (r === 'never') {
         notificationCapture.openAppDetails().catch(() => undefined);
+      } else if (r === 'ok') {
+        await smsInbox.catchUp(); // read the last 3 months now, then upload
+        kickCaptureSync();
       }
     } catch {
       // ignore: the line keeps showing "needs a fix"
@@ -279,12 +282,8 @@ export function TrackingDetails() {
       ? 'ok'
       : 'fix';
   const smsApp = smsAppName(diag?.defaultSmsPackage ?? null);
-  const smsState: LineState =
-    diag?.defaultSmsAppSupported == null
-      ? 'unknown'
-      : diag.defaultSmsAppSupported
-      ? 'ok'
-      : 'fix';
+  // Bank SMS are received directly (any SMS app works), so naming the app is only a courtesy.
+  const smsState: LineState = smsApp ? 'ok' : 'unknown';
   const lastApp = [diag?.lastSeen.upi_app, diag?.lastSeen.bank_app]
     .filter((x): x is string => !!x)
     .sort()
@@ -331,9 +330,9 @@ export function TrackingDetails() {
 
           <CheckLine
             state={smsPerm}
-            title={t('track.smsPerm')}
+            title={t('track.smsPerm2')}
             detail={
-              smsPerm === 'ok' ? t('track.smsPermOn') : t('track.smsPermOff')
+              smsPerm === 'ok' ? t('track.smsPermOn2') : t('track.smsPermOff2')
             }
             testID="track-sms-perm"
           >
@@ -347,6 +346,29 @@ export function TrackingDetails() {
               />
             ) : null}
           </CheckLine>
+
+          <CheckLine
+            state={diag?.lastInboxReadAt ? 'ok' : 'unknown'}
+            title={t('track.lastInbox')}
+            detail={
+              diag?.lastInboxReadAt
+                ? t('track.lastInboxAt', {
+                    when: when(diag.lastInboxReadAt),
+                    n: diag.lastInboxFound ?? 0,
+                  })
+                : t('track.lastInboxNever')
+            }
+            testID="track-last-inbox"
+          />
+
+          <CheckLine
+            state={diag?.queued ? 'fix' : diag?.queued === 0 ? 'ok' : 'unknown'}
+            title={t('track.pending', { n: diag?.queued ?? 0 })}
+            detail={
+              diag?.queued ? t('track.pendingSome') : t('track.pendingNone')
+            }
+            testID="track-pending"
+          />
 
           <CheckLine
             state={listener}
@@ -444,14 +466,8 @@ export function TrackingDetails() {
             title={t('track.sms')}
             detail={
               smsApp
-                ? `${t('track.smsIs', { app: smsApp })} ${
-                    smsState === 'fix'
-                      ? t('track.smsNotSupported')
-                      : smsState === 'ok'
-                      ? t('track.smsSupported')
-                      : ''
-                  }`.trim()
-                : t('track.smsUnknown')
+                ? `${t('track.smsIs', { app: smsApp })} ${t('track.smsSupported')}`
+                : t('track.smsUnknown2')
             }
             testID="track-sms-app"
           />

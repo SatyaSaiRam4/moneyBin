@@ -3,15 +3,17 @@
  * system screen the app waits for the user to come back, re-checks, and moves on.
  *
  *   1. alerts   — allow alerts from MoneyTrack (POST_NOTIFICATIONS)
- *   2. sms      — allow bank SMS (RECEIVE_SMS)
+ *   2. sms      — allow bank SMS (RECEIVE_SMS + READ_SMS, one dialog), then read the last 90 days
  *   3. access   — allow reading payment notifications (system notification-access page)
  *   4. battery  — don't let the phone stop MoneyTrack (battery exemption)
  * (The microphone for Maya is asked the first time Maya is used — not here.)
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, PermissionsAndroid, Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { localNotify } from '../native/localNotify';
 import { notificationCapture } from '../native/notificationCapture';
+import { smsInbox, type SmsCatchUp } from '../native/smsInbox';
+import { kickCaptureSync } from './captureSync';
 
 export type SetupStep = 'alerts' | 'sms' | 'access' | 'battery';
 export const SETUP_STEPS: SetupStep[] = ['alerts', 'sms', 'access', 'battery'];
@@ -103,7 +105,10 @@ export function waitForReturn(
   });
 }
 
-const isAndroid = Platform.OS === 'android';
+/** What the last bank-SMS import found (shown as "Found N bank messages"). */
+let lastImport: SmsCatchUp | null = null;
+export const getLastSmsImport = (): SmsCatchUp | null => lastImport;
+
 export const trackingSupported = (): boolean =>
   notificationCapture.isSupported();
 
@@ -118,11 +123,7 @@ export const nativeDeps: SetupDeps = {
       case 'alerts':
         return localNotify.isSupported() ? localNotify.hasPermission() : true;
       case 'sms':
-        return isAndroid
-          ? PermissionsAndroid.check(
-              PermissionsAndroid.PERMISSIONS.RECEIVE_SMS,
-            ).catch(() => false)
-          : true;
+        return smsInbox.hasPermissions();
       case 'access':
         return notificationCapture.hasPermission();
       case 'battery': {
@@ -147,12 +148,16 @@ export const nativeDeps: SetupDeps = {
         return;
       }
       case 'sms': {
-        const r = await PermissionsAndroid.request(
-          PermissionsAndroid.PERMISSIONS.RECEIVE_SMS,
-        );
-        if (r === PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN) {
+        // One system dialog for "receive" + "read". On sideloaded installs Android may block it
+        // ("Restricted setting"): the wizard then shows how to allow it in the app's info page.
+        const r = await smsInbox.requestPermissions();
+        if (r === 'never') {
           await notificationCapture.openAppDetails();
           await waitForReturn();
+        }
+        if (await smsInbox.hasPermissions()) {
+          // Read the last 90 days of bank messages now, so older payments show up too.
+          lastImport = (await smsInbox.catchUp()) ?? lastImport;
         }
         return;
       }
@@ -178,6 +183,8 @@ export interface TrackingSetup {
   /** Steps the guided run already tried and the user left off. */
   tried: Set<SetupStep>;
   allOn: boolean;
+  /** Bank payment messages found in the inbox by the last import (null = none run yet). */
+  smsFound: number | null;
   /** "Turn everything on". */
   turnOn: () => Promise<void>;
   /** Do just one step again. */
@@ -192,6 +199,9 @@ export function useTrackingSetup(deps: SetupDeps = nativeDeps): TrackingSetup {
   const [running, setRunning] = useState(false);
   const [current, setCurrent] = useState<SetupStep | null>(null);
   const [tried, setTried] = useState<Set<SetupStep>>(new Set());
+  const [smsFound, setSmsFound] = useState<number | null>(
+    () => lastImport?.found ?? null,
+  );
   const alive = useRef(true);
   const busy = useRef(false);
 
@@ -232,8 +242,10 @@ export function useTrackingSetup(deps: SetupDeps = nativeDeps): TrackingSetup {
         s => alive.current && setCurrent(s),
         s => alive.current && setStatus(s),
       );
+      kickCaptureSync(); // upload what was just found, now
       if (alive.current) {
         void final;
+        setSmsFound(lastImport?.found ?? null);
         setTried(t => new Set([...t, ...SETUP_STEPS.filter(k => !before[k])]));
       }
     } finally {
@@ -256,6 +268,10 @@ export function useTrackingSetup(deps: SetupDeps = nativeDeps): TrackingSetup {
       try {
         await deps.perform(step).catch(() => undefined);
         setTried(t => new Set(t).add(step));
+        kickCaptureSync();
+        if (alive.current) {
+          setSmsFound(lastImport?.found ?? null);
+        }
       } finally {
         busy.current = false;
         await refresh();
@@ -276,6 +292,7 @@ export function useTrackingSetup(deps: SetupDeps = nativeDeps): TrackingSetup {
     current,
     tried,
     allOn: allOn(status),
+    smsFound,
     turnOn,
     doStep,
     refresh,

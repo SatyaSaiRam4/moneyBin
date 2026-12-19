@@ -699,3 +699,10 @@ All numbers come from `analytics.counting_transactions` + `finance` (same as `/d
 - `GET /v1/reports/spending?from&to&account_id&group_by=category|person|bank|app` → `{from, to, group_by, income_paise, expense_paise, rows:[{key, label, total_paise, count, percent}] (biggest first; keys: category id / `none`, person id, account id / `none`, app_source), previous:{from, to, expense_paise} (the period of equal length just before), biggest:[{id, label, amount_paise, date}] (top 5 payments)}`.
 - `POST /v1/reports/export {from?, to?, scope:"all"|"person"|"account"|"app", scope_id?, format:"csv"|"pdf"}` → `{token, path, expires_at, filename, content_type, note:"MoneyTrack report (not a bank statement)", count, includes:[str]}`. `scope_id`: person id / account id or `cash` / one of `phonepe gpay paytm bank cash other`. Person + pdf reuses the person report (`/v1/exports/{token}`).
 - `GET /v1/reports/download/{token}` — **no bearer**, valid 10 min; CSV (same columns as `/v1/exports`, UPI IDs masked) or PDF; invalid → 410 `gone`.
+
+
+## Bank accounts from SMS are added without asking
+
+- `POST /v1/events/batch`: an event with `source:"sms"`, a known `bank_code` and an `account_suffix` whose (bank, suffix) is unknown creates the account with `confirmation_state:"confirmed"` (`prompt_state: null`) and attaches the transaction in the same batch. `new_accounts` counts it. It is no longer returned by `GET /v1/accounts/detected`.
+- A notification of type `new_bank_account` with `title_key:"notif.account_added.title"`, `params.label`, `entity_type:"account"`, `action_state:"needed"` is created once per account. Its "Not mine" action is `POST /v1/accounts/{id}/decision` with `{"decision":"reject"}`: the account becomes `rejected`, its transactions keep existing with `account_id: null`, the notification resolves as `rejected`. `confirm` resolves it as `done`.
+- Unchanged: ambiguous matches and events without a suffix stay unassigned/needs-review; `source:"notification"` events never create accounts; rejected accounts skip later events; `confirm` replays skipped ones.
