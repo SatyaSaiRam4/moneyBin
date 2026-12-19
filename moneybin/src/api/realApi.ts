@@ -17,7 +17,6 @@ import { accuracyResource } from './resources/accuracy';
 import { attachmentsResource } from './resources/attachments';
 import { captureResource } from './resources/capture';
 import { devicesResource } from './resources/devices';
-import { quickpayResource } from './resources/quickpay';
 import { mayaResource } from './resources/maya';
 import { quickpayResource } from './resources/quickpay';
 import { peopleResource } from './resources/people';
