@@ -1028,7 +1028,8 @@ class Attachment(Base):
 # spending total. Only the payment a completed cart is linked to (a normal transaction) counts.
 CART_STATUSES = ("active", "completed", "cancelled")
 CART_UNITS = ("pc", "kg", "l")
-CART_PRICE_SOURCES = ("manual", "mrp_scan", "shelf_scan", "last_price", "receipt")
+CART_PRICE_SOURCES = ("manual", "mrp_scan", "shelf_scan", "last_price", "receipt", "store", "offer")
+CART_ENTRY_MODES = ("classic", "calculator", "voice", "scan", "bill")
 BARCODE_FORMATS = ("ean_13", "ean_8", "upc_a", "upc_e", "code_128", "qr", "unknown")
 
 
@@ -1038,6 +1039,8 @@ class Cart(Base):
     __tablename__ = "carts"
     __table_args__ = (
         _in("status", CART_STATUSES, "ck_carts_status"),
+        CheckConstraint("entry_mode IS NULL OR entry_mode IN ('classic', 'calculator', 'voice', 'scan', 'bill')",
+                        name="ck_carts_entry_mode"),
         CheckConstraint("budget_paise IS NULL OR budget_paise > 0", name="ck_carts_budget_positive"),
         CheckConstraint("warn_percent BETWEEN 50 AND 100", name="ck_carts_warn_percent"),
         Index("ix_carts_owner_status_started", "owner_id", "status", "started_at"),
@@ -1064,6 +1067,12 @@ class Cart(Base):
     bill_total_paise: Mapped[Optional[int]] = mapped_column(BigInteger)
     bill_attachment_id: Mapped[Optional[uuid.UUID]] = mapped_column(
         ForeignKey("attachments.id", ondelete="SET NULL"))
+    # Smart Shopping upgrade: how the cart was started, bill-level offers, and what the scanned bill said
+    entry_mode: Mapped[Optional[str]] = mapped_column(String(12))
+    bill_offers: Mapped[Optional[list[Any]]] = mapped_column(JSONB)
+    bill_date: Mapped[Optional[date]] = mapped_column(Date)
+    bill_tax_paise: Mapped[Optional[int]] = mapped_column(BigInteger)
+    bill_discount_paise: Mapped[Optional[int]] = mapped_column(BigInteger)
     # offline sync: last-writer-wins on the phone's clock; version bumps on every applied change
     client_updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
@@ -1084,8 +1093,10 @@ class CartItem(Base):
         CheckConstraint("unit_price_paise IS NULL OR unit_price_paise >= 0", name="ck_cart_items_price"),
         CheckConstraint("discount_paise IS NULL OR discount_bps IS NULL", name="ck_cart_items_one_discount"),
         CheckConstraint("gst_bps BETWEEN 0 AND 2800", name="ck_cart_items_gst"),
+        CheckConstraint("receipt_total_paise IS NULL OR receipt_total_paise >= 0", name="ck_cart_items_receipt"),
         CheckConstraint(
-            "price_source IS NULL OR price_source IN ('manual', 'mrp_scan', 'shelf_scan', 'last_price', 'receipt')",
+            "price_source IS NULL OR price_source IN ('manual', 'mrp_scan', 'shelf_scan', 'last_price', 'receipt', "
+            "'store', 'offer')",
             name="ck_cart_items_price_source"),
         Index("ix_cart_items_cart_position", "cart_id", "position"),
     )
@@ -1106,6 +1117,9 @@ class CartItem(Base):
     tax_inclusive: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=text("true"))
     gst_bps: Mapped[int] = mapped_column(SmallInteger, nullable=False, default=0, server_default="0")
     price_source: Mapped[Optional[str]] = mapped_column(String(12))
+    # Smart Shopping upgrade: the line as printed on the bill (wins over every other price) and one offer
+    receipt_total_paise: Mapped[Optional[int]] = mapped_column(BigInteger)
+    offer: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB)
     line_total_paise: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0, server_default="0")
     deleted_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))  # soft delete (undo)
     client_updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)

@@ -14,8 +14,8 @@ from __future__ import annotations
 
 import re
 import uuid
-from datetime import datetime, timedelta, timezone
-from typing import Annotated, Literal, Optional
+from datetime import date, datetime, timedelta, timezone
+from typing import Annotated, Any, Literal, Optional
 
 from fastapi import APIRouter, Depends, Query, Response
 from pydantic import BaseModel, Field
@@ -44,7 +44,9 @@ MAX_ITEMS = 1000
 StrictInt = Annotated[int, Field(strict=True)]
 Unit = Literal["pc", "kg", "l"]
 BarcodeFormat = Literal["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "qr", "unknown"]
-PriceSource = Literal["manual", "mrp_scan", "shelf_scan", "last_price", "receipt"]
+PriceSource = Literal["manual", "mrp_scan", "shelf_scan", "last_price", "receipt", "store", "offer"]
+EntryMode = Literal["classic", "calculator", "voice", "scan", "bill"]
+MAX_BILL_OFFERS = 20
 # payment matching windows
 LINK_BEFORE = timedelta(hours=2)
 LINK_AFTER = timedelta(hours=12)
@@ -67,6 +69,8 @@ class CartItemIn(BaseModel):
     tax_inclusive: bool = True
     gst_bps: Optional[StrictInt] = None
     price_source: Optional[PriceSource] = None
+    receipt_total_paise: Optional[StrictInt] = None
+    offer: Optional[dict[str, Any]] = None  # validated by cart_math (kind, confirmed, ...)
     position: StrictInt = Field(default=0, ge=0, le=1_000_000)
     deleted: bool = False
     client_updated_at: schemas.InDateTime
@@ -80,6 +84,8 @@ class CartIn(BaseModel):
     note: Optional[str] = Field(default=None, max_length=1000)
     started_at: Optional[schemas.InDateTime] = None
     status: Optional[Literal["active", "cancelled"]] = None
+    entry_mode: Optional[EntryMode] = None
+    bill_offers: Optional[list[dict[str, Any]]] = Field(default=None, max_length=MAX_BILL_OFFERS)
     client_updated_at: schemas.InDateTime
     items: Optional[list[CartItemIn]] = Field(default=None, max_length=MAX_ITEMS)
 
@@ -107,6 +113,30 @@ class BillItemIn(BaseModel):
     amount_paise: StrictInt = Field(ge=0, le=10**12)
 
 
+class BillLineIn(BaseModel):
+    """One line of a scanned bill, checked by the user on the phone."""
+    id: Optional[uuid.UUID] = None            # phone-generated id for a NEW item (idempotent replays)
+    cart_item_id: Optional[uuid.UUID] = None  # the user matched it to this cart item
+    name: str = Field(min_length=1, max_length=200)
+    unit: Unit = "pc"
+    qty_milli: StrictInt = Field(default=1000, gt=0, le=cart_math.MAX_QTY_MILLI)
+    unit_price_paise: Optional[StrictInt] = Field(default=None, ge=0, le=cart_math.MAX_PRICE_PAISE)
+    mrp_paise: Optional[StrictInt] = Field(default=None, gt=0, le=cart_math.MAX_PRICE_PAISE)
+    amount_paise: StrictInt = Field(ge=0, le=10**12)  # the line total printed on the bill
+
+
+class ApplyBillIn(BaseModel):
+    bill_total_paise: schemas.Paise
+    store_name: Optional[str] = Field(default=None, max_length=200)
+    bill_date: Optional[date] = None
+    tax_paise: Optional[StrictInt] = Field(default=None, ge=0, le=10**12)
+    discount_paise: Optional[StrictInt] = Field(default=None, ge=0, le=10**12)
+    attachment_id: Optional[uuid.UUID] = None
+    items: list[BillLineIn] = Field(default_factory=list, max_length=300)
+    add_missing: bool = True  # bill lines that match no cart item become new items
+    client_updated_at: schemas.InDateTime
+
+
 class ReconcileIn(BaseModel):
     bill_total_paise: schemas.Paise
     attachment_id: Optional[uuid.UUID] = None
@@ -121,7 +151,8 @@ def _ts(d: Optional[datetime]) -> Optional[str]:
 def _item_dict(it: CartItem) -> dict:
     return {"unit": it.unit, "qty_milli": it.qty_milli, "unit_price_paise": it.unit_price_paise,
             "mrp_paise": it.mrp_paise, "discount_paise": it.discount_paise, "discount_bps": it.discount_bps,
-            "tax_inclusive": it.tax_inclusive, "gst_bps": it.gst_bps, "deleted": it.deleted_at is not None}
+            "tax_inclusive": it.tax_inclusive, "gst_bps": it.gst_bps, "deleted": it.deleted_at is not None,
+            "price_source": it.price_source, "receipt_total_paise": it.receipt_total_paise, "offer": it.offer}
 
 
 def _item_out(it: CartItem) -> dict:
@@ -133,6 +164,10 @@ def _item_out(it: CartItem) -> dict:
         "discount_paise": it.discount_paise, "discount_bps": it.discount_bps, "tax_inclusive": it.tax_inclusive,
         "gst_bps": it.gst_bps, "price_source": it.price_source, "priced": ln.priced,
         "line_total_paise": ln.line_total_paise, "tax_paise": ln.tax_paise, "discount_applied_paise": ln.discount_paise,
+        "receipt_total_paise": it.receipt_total_paise, "offer": it.offer,
+        "effective_price_source": ln.price_source, "estimate": ln.estimate,
+        "offer_discount_paise": ln.offer_discount_paise, "offer_status": ln.offer_status,
+        "savings_vs_mrp_paise": ln.savings_vs_mrp_paise,
         "deleted": it.deleted_at is not None, "deleted_at": _ts(it.deleted_at),
         "client_updated_at": _ts(it.client_updated_at), "created_at": _ts(it.created_at),
         "updated_at": _ts(it.updated_at),
@@ -151,7 +186,8 @@ def _payment(db: Session, cart: Cart) -> Optional[dict]:
 
 def _cart_out(db: Session, cart: Cart, *, with_items: bool = True, include_deleted: bool = False) -> dict:
     items = list(cart.items)
-    totals = cart_math.totals([_item_dict(i) for i in items], cart.budget_paise, cart.warn_percent)
+    totals = cart_math.totals([_item_dict(i) for i in items], cart.budget_paise, cart.warn_percent,
+                              cart.bill_offers)
     out = {
         "id": str(cart.id), "store_name": cart.store_name, "currency": cart.currency,
         "budget_paise": cart.budget_paise, "warn_percent": cart.warn_percent, "status": cart.status,
@@ -162,6 +198,10 @@ def _cart_out(db: Session, cart: Cart, *, with_items: bool = True, include_delet
         "bill_attachment_id": str(cart.bill_attachment_id) if cart.bill_attachment_id else None,
         "bill_difference_paise": (cart.bill_total_paise - cart.estimated_total_paise)
         if cart.bill_total_paise is not None else None,
+        "entry_mode": cart.entry_mode, "bill_offers": cart.bill_offers or [],
+        "bill_date": cart.bill_date.isoformat() if cart.bill_date else None,
+        "bill_tax_paise": cart.bill_tax_paise, "bill_discount_paise": cart.bill_discount_paise,
+        "bill_check": bill_check(totals, cart.bill_total_paise),
         "client_updated_at": _ts(cart.client_updated_at), "version": cart.version,
         "created_at": _ts(cart.created_at), "updated_at": _ts(cart.updated_at), "totals": totals,
     }
@@ -170,8 +210,29 @@ def _cart_out(db: Session, cart: Cart, *, with_items: bool = True, include_delet
     return out
 
 
+def bill_check(totals: dict, bill_total: Optional[int]) -> Optional[dict]:
+    """Planned (before the bill) vs actual. The difference is called "saved" only when the bill lines
+    or a confirmed offer back it up; otherwise it is just a difference."""
+    if bill_total is None and not totals["receipt_line_count"]:
+        return None
+    planned = totals["planned_total_paise"]
+    actual = bill_total if bill_total is not None else totals["total_paise"]
+    diff = actual - planned
+    supported = totals["receipt_line_count"] > 0 or totals["offer_discount_paise"] > 0 or any(
+        b["status"] == "applied" for b in totals["bill_offers"])
+    if diff == 0:
+        kind = "same"
+    elif diff > 0:
+        kind = "more"
+    else:
+        kind = "saved" if supported else "less"
+    return {"planned_paise": planned, "actual_paise": actual, "difference_paise": diff, "kind": kind,
+            "planned_is_estimate": totals["is_estimate"]}
+
+
 def _recompute(cart: Cart) -> None:
-    t = cart_math.totals([_item_dict(i) for i in cart.items], cart.budget_paise, cart.warn_percent)
+    t = cart_math.totals([_item_dict(i) for i in cart.items], cart.budget_paise, cart.warn_percent,
+                         cart.bill_offers)
     cart.estimated_total_paise = t["total_paise"]
     cart.item_count = t["line_count"]
 
@@ -259,6 +320,8 @@ def _apply_item(db: Session, cart: Cart, item_id: uuid.UUID, body: CartItemIn, o
     it.tax_inclusive = body.tax_inclusive
     it.gst_bps = data["gst_bps"]
     it.price_source = body.price_source
+    it.receipt_total_paise = body.receipt_total_paise
+    it.offer = body.offer
     it.position = body.position
     if body.deleted:
         it.deleted_at = it.deleted_at or datetime.now(timezone.utc)
@@ -360,6 +423,15 @@ def put_cart(cart_id: uuid.UUID, body: CartIn, response: Response, user: Current
         cart.budget_paise = body.budget_paise
         cart.warn_percent = body.warn_percent
         cart.note = (body.note or "").strip() or None
+        if body.entry_mode is not None:
+            cart.entry_mode = body.entry_mode
+        if body.bill_offers is not None:
+            for o in body.bill_offers:
+                try:
+                    cart_math.validate_bill_offer(o)
+                except cart_math.CartMathError as exc:
+                    raise validation_error(str(exc), {"bill_offer": o.get("kind")})
+            cart.bill_offers = body.bill_offers
         if body.started_at is not None:
             cart.started_at = body.started_at
         if body.status == "cancelled" and cart.status == "active":
@@ -549,14 +621,27 @@ def _check_linkable(db: Session, owner: uuid.UUID, cart: Cart, tx_id: uuid.UUID)
     return tx
 
 
+def _history_price(it: CartItem) -> Optional[int]:
+    """What one unit really cost: from the bill line when there is one, else the confirmed price.
+    MRP-only estimates are not history."""
+    if it.receipt_total_paise is not None:
+        return cart_math.div_half_up(it.receipt_total_paise * 1000, it.qty_milli)
+    if it.unit_price_paise is None or it.price_source == "mrp_scan":
+        return None
+    return it.unit_price_paise
+
+
 def _record_history(db: Session, owner: uuid.UUID, cart: Cart, when: datetime) -> None:
     db.execute(PriceHistory.__table__.delete().where(PriceHistory.owner_id == owner, PriceHistory.cart_id == cart.id))
     for it in cart.items:
-        if it.deleted_at is not None or it.unit_price_paise is None or it.barcode_format == "qr":
+        if it.deleted_at is not None or it.barcode_format == "qr":
+            continue
+        price = _history_price(it)
+        if price is None:
             continue
         db.add(PriceHistory(owner_id=owner, product_key=product_key(it.barcode, it.name), barcode=it.barcode,
                             name=it.name, store_name=cart.store_name, unit=it.unit,
-                            unit_price_paise=it.unit_price_paise, qty_milli=it.qty_milli, cart_id=cart.id,
+                            unit_price_paise=price, qty_milli=it.qty_milli, cart_id=cart.id,
                             observed_at=when))
         _remember_product(db, owner, it, cart.store_name)
 
@@ -743,11 +828,106 @@ def reconcile(cart_id: uuid.UUID, body: ReconcileIn, user: CurrentUser = Depends
     audit(db, owner, "cart", cart.id, "reconcile", None, {"bill_total_paise": body.bill_total_paise})
     db.commit()
     db.refresh(cart)
-    live = [_item_out(i) for i in cart.items if i.deleted_at is None and i.unit_price_paise is not None]
+    live = [o for o in (_item_out(i) for i in cart.items if i.deleted_at is None) if o["priced"]]
     comparison = compare_bill(live, [b.model_dump() for b in body.items or []])
     return {"cart": _cart_out(db, cart, with_items=False), "estimate_paise": cart.estimated_total_paise,
             "bill_total_paise": body.bill_total_paise,
             "difference_paise": body.bill_total_paise - cart.estimated_total_paise, **comparison}
+
+
+@router.post("/{cart_id}/apply-bill")
+def apply_bill(cart_id: uuid.UUID, body: ApplyBillIn, user: CurrentUser = Depends(current_user),
+               db: Session = Depends(get_db)):
+    """Fill a cart from its scanned bill (Smart Shopping "Scan the full bill"): every bill line the user
+    checked becomes the price of the matching item (``receipt_total_paise``, which wins over every other
+    price), and lines that match nothing are added as new items. Works for an active cart, and for a
+    completed one (bill scanned after paying). Never creates or changes a payment: linking still goes
+    through /complete or /link with their duplicate checks. Idempotent: replays set the same values."""
+    owner = user.user_id
+    cart = _owned_cart(db, cart_id, owner)
+    if cart.status == "cancelled":
+        raise conflict("this cart was cancelled; resume it first")
+    if body.attachment_id is not None:
+        att = get_owned(db, Attachment, body.attachment_id, owner, "attachment")
+        if att.kind != "receipt":
+            raise validation_error("attachment is not a receipt")
+        if cart.transaction_id is not None:
+            if att.transaction_id not in (None, cart.transaction_id):
+                raise conflict("this receipt is attached to a different payment")
+            att.transaction_id = cart.transaction_id
+        cart.bill_attachment_id = att.id
+    live = [i for i in cart.items if i.deleted_at is None]
+    by_id = {i.id: i for i in live}
+    explicit = [b for b in body.items if b.cart_item_id is not None]
+    for b in explicit:
+        if b.cart_item_id not in by_id:
+            raise not_found("cart item")
+    taken = {b.cart_item_id for b in explicit}
+    rest = [b for b in body.items if b.cart_item_id is None and (b.id is None or b.id not in by_id)]
+    free_items = [i for i in live if i.id not in taken]
+    cmp = compare_bill([{"id": i.id, "name": i.name, "line_total_paise": 0} for i in free_items],
+                       [{"name": b.name, "amount_paise": b.amount_paise} for b in rest])
+    name_match: dict[int, uuid.UUID] = {}
+    used: set[int] = set()
+    for m in cmp["matched"]:
+        idx = next(k for k, b in enumerate(rest) if k not in used and b.name == m["bill_name"]
+                   and b.amount_paise == m["bill_paise"])
+        used.add(idx)
+        name_match[idx] = m["cart_item_id"]
+    now = datetime.now(timezone.utc)
+    stamp = max(body.client_updated_at, now)
+    matched = added = 0
+
+    def set_receipt(it: CartItem, b: BillLineIn) -> None:
+        it.receipt_total_paise = b.amount_paise
+        if b.mrp_paise is not None and it.mrp_paise is None:
+            it.mrp_paise = b.mrp_paise
+        it.client_updated_at = max(it.client_updated_at, stamp)
+        it.line_total_paise = cart_math.line(_item_dict(it)).line_total_paise
+
+    for b in explicit:
+        set_receipt(by_id[b.cart_item_id], b)
+        matched += 1
+    for b in body.items:  # replays of lines added earlier (their phone id is now an item)
+        if b.cart_item_id is None and b.id is not None and b.id in by_id:
+            set_receipt(by_id[b.id], b)
+            matched += 1
+    for k, b in enumerate(rest):
+        if k in name_match:
+            set_receipt(by_id[name_match[k]], b)
+            matched += 1
+        elif body.add_missing:
+            if len(cart.items) >= MAX_ITEMS:
+                raise validation_error(f"a cart holds at most {MAX_ITEMS} items")
+            if b.unit == "pc" and b.qty_milli % 1000:
+                raise validation_error("pieces must be whole numbers", {"name": b.name})
+            item_id = b.id or uuid.uuid4()
+            if db.get(CartItem, item_id) is not None:
+                raise conflict("this item id is already used", {"item_id": str(item_id)})
+            it = CartItem(id=item_id, owner_id=owner, cart_id=cart.id, name=b.name.strip(), unit=b.unit,
+                          qty_milli=b.qty_milli, unit_price_paise=b.unit_price_paise, mrp_paise=b.mrp_paise,
+                          price_source="receipt", receipt_total_paise=b.amount_paise, tax_inclusive=True, gst_bps=0,
+                          position=len(cart.items), client_updated_at=stamp)
+            cart.items.append(it)
+            it.line_total_paise = cart_math.line(_item_dict(it)).line_total_paise
+            added += 1
+    cart.bill_total_paise = body.bill_total_paise
+    cart.bill_tax_paise = body.tax_paise
+    cart.bill_discount_paise = body.discount_paise
+    cart.bill_date = body.bill_date
+    if body.store_name and body.store_name.strip() and not cart.store_name:
+        cart.store_name = body.store_name.strip()
+    cart.client_updated_at = max(cart.client_updated_at, stamp)
+    _bump(cart)
+    if cart.status == "completed":
+        db.flush()
+        _record_history(db, owner, cart, cart.completed_at or now)
+    audit(db, owner, "cart", cart.id, "apply_bill", None,
+          {"bill_total_paise": body.bill_total_paise, "matched": matched, "added": added})
+    db.commit()
+    db.refresh(cart)
+    out = _cart_out(db, cart)
+    return {"cart": out, "matched": matched, "added": added, "bill_check": out["bill_check"]}
 
 
 # ---------------- products ----------------
