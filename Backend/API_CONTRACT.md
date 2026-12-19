@@ -596,3 +596,63 @@ Errors: **409 `identity_in_use`** when the Google account / email / phone alread
 **On the phone:** captured events are queued (encrypted) **tagged with the owning profile id**. Logout pauses upload but not capture: events keep queueing under the owner and upload only when that profile signs in again. Another profile on the same phone never uploads them.
 
 Audit rows (`audit_events`): `auth_identity` link / unlink / make_primary / phone_recovery_*, `device` register / revoke / reauthorize / bind_capture / unbind_capture / capture_moved_away.
+
+---
+
+## Phase 2 — people, "Needs your answer", Money to receive / pay, repayment matching, Notification Centre
+
+All paths are under `/v1`, owner-scoped (another user's id → 404). Money is integer paise. Migration `c2a9d4e7f101` (after `bf87171b1f0f`). Python entry points for Maya tools: `app/services/questions.py` (`list_pending`, `answer`, `skip`, `answer_many`, `view`), `person_identity.py` (`add_identity`, `find_person_id`, `learn_from_transaction`, `similar_persons`, `link_transaction`), `repayments.py` (`suggest_for_transaction`, `confirm`, `reject`, `undo`), `notifications.py` (`notify`, `on_ingest`, `run_checks`).
+
+**Identities.** `person_identities(owner, person, kind upi_id|bank_account|phone|name_alias, value normalised, bank_code, confirmed_at, source)`, unique `(owner, kind, value)`: one identity → one person. Normal forms: UPI lower-case `x@y`; phone last 10 digits; bank account `<bank_code|unknown>:<last ≤6 digits>`; name lower-case, single spaces. Capture links a person automatically **only** through a confirmed identity (UPI id first, then exact name). A similar name is only suggested; a notification with no UPI id / name is never linked to "the previous person". Confirmed `person_aliases` were copied into identities by the migration (aliases kept).
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | /persons/{id}/identities | `{items:[{id,kind,value,bank_code,confirmed_at,source}]}` |
+| POST | /persons/{id}/identities | `{kind,value,bank_code?}` → 201. Already confirmed for another person → 409 `identity_in_use` (`details.person_id`); unusable value → 422 |
+| DELETE | /persons/{id}/identities/{iid} | 204 |
+| GET | /persons/{id}/similar | `{items:[{person_id,display_name,score}]}` — suggestion only; merging stays the explicit `POST /persons/{id}/merge` (identities move with it; `unmerge` gives them back) |
+| GET | /persons/{id}/profile?from&to | `{summary (as /summary), identities, payment_apps, bank_accounts, group_expenses, repayment_history, purposes}`. History: `/persons/{id}/transactions` with the same `from`/`to` |
+
+`PATCH /transactions/{id}` with `person_id` set on a payment that had none saves its UPI id / exact name as confirmed identities. `Transaction.purpose` (string ≤100) is new on `TransactionOut` / `TransactionPatch`.
+
+**Questions.** `pending_questions(kind who|purpose|direction, transaction_id | source_event_id, state pending|answered|skipped, reminders_sent, answer)`. `who` is created for a new captured payment with no person; `purpose` for an outgoing payment with a person but no purpose/note/category (after a `who` answer too); `direction` for an unsure bank SMS (stays out of totals until answered, same as `/events/unsure`). A question answered on another screen closes itself when listed.
+
+| Method | Path | Body → Response |
+|---|---|---|
+| GET | /questions?kind= | `{items:[Question], purposes:[quick-pick keys]}` |
+| GET | /questions/queue | same items, oldest first, each with `position` and its own `transaction_id` |
+| POST | /questions/{id}/answer | `{person_id? \| new_person_name?, purpose?, direction?, bank_account?:{bank_code?,suffix}, transaction_id?}` → `{question, result, already_answered}`. `transaction_id` is checked against the question (mismatch → 409). Same answer again → 200 `already_answered:true`; different answer → 409. `who` result lists `learned` identities; a typed name whose UPI id is already confirmed links to that person (no duplicate) |
+| POST | /questions/{id}/skip | `{question}` |
+| POST | /questions/answers | `{items:[{question_id, transaction_id?, skip?, …answer}]}` → `{results:[{question_id, ok, …}], ok, failed}`; processed in order, one failure does not stop the rest |
+
+`Question`: `{id, kind, state, transaction_id, source_event_id, transaction (TransactionOut)|null, event|null, suggestions:[similar persons], purposes, reminders_sent, created_at}`.
+
+**Money to receive / pay** (over `obligations`; `category` friend|family|business|refund|personal_loan|shared_expense|rent|emi|subscription|card_bill|electricity|internet|group_expense|other, set on `POST/PATCH /obligations`; `ObligationOut` gains `category`, `is_overdue`).
+
+| Method | Path | Response |
+|---|---|---|
+| GET | /money/receive?category&status=active\|completed\|all | `{items:[ObligationOut + reason, expected_date, received_paise, remaining_paise, status open\|overdue\|completed\|disputed\|written_off, repayment_count], total_outstanding_paise, overdue_paise, count, refunds:[expected/partial refunds]}` |
+| GET | /money/pay?… | same + `regular_due_soon:[recurring items due ≤30 days]`, `regular_due_soon_paise` (Regular payments tab uses the existing recurring/subscription endpoints unchanged) |
+| GET | /obligations/{id}/repayments | `{obligation, items:[{allocation_id,transaction_id,amount_paise,occurred_at,direction,match_id|null,manual}], remaining_paise}` |
+
+**Repayment matching.** A new payment from/to a person with an open obligation in that direction creates a `repayment_matches` row (`suggested`) for the oldest such obligation, amount = min(payment left, owed). Nothing changes until confirmed. Confirm creates a manual `settlement_allocation` (no second transaction) and turns the payment into `repayment_received/made` so it is not also income/spending; undo removes the allocation and restores the old kind. A rejected/undone pair is never suggested again. Payments of kind `repayment_*` / `loan_*` are left to the existing ledger.
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | /repayments/suggestions | `{items:[{id,state,amount_paise,transaction,obligation,person_name}]}` |
+| POST | /repayments/{id}/confirm | `{amount_paise?}` (≤ owed and ≤ payment left, else 422). Idempotent |
+| POST | /repayments/{id}/reject | |
+| POST | /repayments/{id}/undo | only after confirm; later confirm → 409 |
+
+**Notification Centre.** `notifications(type, title_key, body_key, params, entity_type/id, dedupe_key unique per user, action_state none|needed|done|rejected, created_at, read_at, resolved_at)`. The server sends keys + params only (the app renders text, masks amounts/names in privacy mode and on the lock screen). Dedupe keys: `txn:<id>:<type>`, `acct:<id>:new_bank_account`, `evt:<id>:unknown_direction`, `ob:<id>:<type>:<due>`, `rec:<id>:<due>`, `q:<id>:remind:<n>`, `dev:<id>:stale:<date>`. Types: incoming/outgoing_transaction, unknown_counterparty, missing_purpose, new_bank_account, possible_repayment, collection_reminder, upcoming/overdue_payment, emi/subscription/bill_reminder, group_suggestion, group_repayment, budget_alert, goal_update, tracking_problem, sync_problem, security_alert. **Generated today:** ingest (`events/batch`), repayment matcher, `POST /notifications/check`; group/budget/goal/sync/security types are accepted but no producer yet.
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | /notifications?unread&type&limit&offset | `{items:[…, maya_link:"moneytrack://maya?context=<id>"], unread_count}` |
+| GET | /notifications/unread-count | `{unread_count}` |
+| POST | /notifications/check | due / overdue obligations, recurring items (≤3 days), question reminders (daily, until `purpose_reminder_limit`, default 3), stale capture phone. Idempotent → `{created, unread_count}` |
+| POST | /notifications/read-all · /{id}/read | |
+| POST | /notifications/{id}/action | `{action: answer\|skip\|confirm\|reject\|dismiss, …answer fields, amount_paise?}` — `answer`/`skip` for question alerts, `confirm`/`reject` for repayment alerts; wrong action for the type → 422 |
+| GET/PUT | /notifications/preferences | `{types:{<type>:bool}, purpose_reminder_limit}`; a switched-off type is not created |
+
+**Firebase push: BLOCKED** (needs a Firebase project + service-account key). `/v1/devices` registration and `token` storage are unchanged; no push is sent. Until then the app shows a local Android notification for new alerts when it is opened (and on return to foreground).
