@@ -1,6 +1,7 @@
 import type { Api } from '../api/Api';
 import type { TFunction } from '../i18n';
 import { localNotify, type NotifyNativeConfig } from '../native/localNotify';
+import { quickPayWords } from '../quickpay/words';
 import { secureStore } from '../native/secureStore';
 import type { Prefs } from '../state/PrefsContext';
 import {
@@ -26,6 +27,8 @@ export function nativeConfig(prefs: Prefs, t: TFunction): NotifyNativeConfig {
     publicText: t('notify.public'),
     snoozeLabel: t('notify.snooze'),
     disableLabel: t('notify.disable'),
+    hideAmounts: prefs.privacyMode,
+    qp: quickPayWords(t),
   };
 }
 

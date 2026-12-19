@@ -19,7 +19,7 @@ class QuickPayModule(private val ctx: ReactApplicationContext) : ReactContextBas
   @ReactMethod
   fun getRequest(promise: Promise) {
     try {
-      val key = currentActivity?.intent?.getStringExtra(QuickMayaActivity.EXTRA_KEY)
+      val key = ctx.currentActivity?.intent?.getStringExtra(QuickMayaActivity.EXTRA_KEY)
       if (key.isNullOrBlank()) {
         promise.resolve(null)
         return
@@ -89,7 +89,7 @@ class QuickPayModule(private val ctx: ReactApplicationContext) : ReactContextBas
 
   @ReactMethod
   fun closeCard(promise: Promise) {
-    currentActivity?.runOnUiThread { currentActivity?.finish() }
+    ctx.currentActivity?.runOnUiThread { ctx.currentActivity?.finish() }
     promise.resolve(null)
   }
 

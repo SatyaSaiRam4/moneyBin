@@ -45,6 +45,8 @@ export type CapturedEvent = {
     | null;
   device?: string | null;
   parser_version: string;
+  /** "What was it for?" typed on the payment notification before this event was uploaded. */
+  purpose?: string;
   /** Phase 1B: the profile this event was read for (missing on events read before any owner). */
   owner_id?: string;
 };
