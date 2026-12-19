@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Share, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Share, StyleSheet, Text, View } from 'react-native';
 import type { AliasType, Obligation, PersonSummary } from '../../api/types';
 import {
   ActionTile,
@@ -24,7 +24,6 @@ import {
   Sheet,
   TextField,
   TileGrid,
-  TxnRow,
 } from '../../components';
 import type { StringKey } from '../../i18n';
 import { useNav } from '../../navigation/NavContext';
@@ -37,7 +36,9 @@ import { errorMessage, useMutate, useQuery } from '../../state/useQuery';
 import { spacing, type, useTheme } from '../../theme';
 import {
   addDaysToKey,
+  dayHeading,
   formatDate,
+  formatTime,
   formatDayKey,
   isDayKey,
   istDayKey,
@@ -191,9 +192,6 @@ function Body({
       }),
     add: () => nav.openAddPayment({ person_id: p.id, person_name: name }),
   };
-  // The most useful action is the big one; the others are tiles below it.
-  const main: keyof typeof pay =
-    theyOwe > 0 ? 'theyRepaid' : iOwe > 0 ? 'iRepaid' : 'add';
   const actions: {
     key: keyof typeof pay;
     glyph: string;
@@ -230,88 +228,110 @@ function Body({
       testID: 'person-add-payment',
     },
   ];
-  const mainAction = actions.find(a => a.key === main)!;
+
+  const net = theyOwe - iOwe;
+  const sentence =
+    net > 0
+      ? t('up.p.owesYou', { n: name, a: money(net) })
+      : net < 0
+      ? t('up.p.youOwe', { n: name, a: money(-net) })
+      : t('up.p.clear', { n: name });
+  const sentenceColor =
+    net > 0 ? colors.moneyIn : net < 0 ? colors.moneyOut : colors.text;
+  const request = () =>
+    Share.share({
+      message: t('up.p.requestMsg', { n: name, a: money(Math.max(net, 0)) }),
+    }).catch(() => undefined);
+  const owed = net !== 0;
+  const bigBtn = (
+    glyph: string,
+    label: string,
+    onPress: () => void,
+    testID: string,
+  ) => (
+    <Pressable
+      key={testID}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      testID={testID}
+      style={({ pressed }) => [
+        styles.act,
+        {
+          backgroundColor: colors.surface2,
+          borderColor: colors.border,
+          opacity: pressed ? 0.8 : 1,
+        },
+      ]}
+    >
+      <Text style={type.heading}>{glyph}</Text>
+      <Text
+        style={[type.caption, styles.actText, { color: colors.text }]}
+        maxFontSizeMultiplier={1.4}
+      >
+        {label}
+      </Text>
+    </Pressable>
+  );
+  const visibleTxns = (history.data?.items ?? []).filter(
+    x => !hiddenIds.has(x.id),
+  );
+  const days: { key: string; items: typeof visibleTxns }[] = [];
+  visibleTxns.forEach(x => {
+    const key = istDayKey(x.occurred_at);
+    const last = days[days.length - 1];
+    if (last && last.key === key) {
+      last.items.push(x);
+    } else {
+      days.push({ key, items: [x] });
+    }
+  });
 
   return (
     <>
-      <View style={styles.head}>
-        <Avatar name={name} size={64} />
-        <View style={styles.headText}>
-          {p.note ? (
-            <Text style={[type.body, { color: colors.textMuted }]}>
-              {p.note}
-            </Text>
-          ) : null}
-          <Text style={[type.caption, { color: colors.textMuted }]}>
-            {t(
-              s.transaction_count === 1
-                ? 'person.count.one'
-                : 'person.count.other',
-              { n: s.transaction_count },
-            )}
-          </Text>
-        </View>
-      </View>
-      <Button
-        label={t('person.edit')}
-        variant="outline"
-        onPress={() => setSheet('edit')}
-        testID="person-edit"
-      />
-
-      <Card variant="gold" style={styles.mt}>
-        {theyOwe > 0 ? (
-          <Text
-            style={[type.lead, styles.owe, { color: colors.moneyIn }]}
-            testID="person-owes-you"
-          >
-            ↓ {t('person.owesYou', { name, amount: money(theyOwe) })}
+      <View style={styles.hero}>
+        <Avatar name={name} size={72} />
+        {p.note ? (
+          <Text style={[type.body, styles.center, { color: colors.textMuted }]}>
+            {p.note}
           </Text>
         ) : null}
-        {iOwe > 0 ? (
-          <Text
-            style={[type.lead, styles.owe, { color: colors.moneyOut }]}
-            testID="person-you-owe"
-          >
-            ↑ {t('person.youOwe', { name, amount: money(iOwe) })}
-          </Text>
-        ) : null}
-        {theyOwe <= 0 && iOwe <= 0 ? (
-          <Text style={[type.lead, styles.owe, { color: colors.text }]}>
-            ✓ {t('person.clear')}
-          </Text>
-        ) : null}
-        <Text style={[type.caption, { color: colors.textMuted }]}>
-          {t('person.onlyLoans')}
+        <Text
+          style={[type.title, styles.center, { color: sentenceColor }]}
+          testID={
+            net > 0 ? 'person-owes-you' : net < 0 ? 'person-you-owe' : undefined
+          }
+          accessibilityRole="header"
+        >
+          {sentence}
         </Text>
-      </Card>
-
-      <BigActionButton
-        glyph={mainAction.glyph}
-        label={mainAction.label}
-        hint={mainAction.hint}
-        onPress={pay[main]}
-        testID="person-main-action"
-        style={styles.mt}
-      />
-      <Text style={[type.bodyStrong, styles.mt, { color: colors.text }]}>
-        {t('person.otherActions')}
-      </Text>
-      <View style={styles.mtSm}>
-        <TileGrid>
-          {actions
-            .filter(a => a.key !== main)
-            .map(a => (
-              <ActionTile
-                key={a.key}
-                glyph={a.glyph}
-                title={a.label}
-                subtitle={a.hint}
-                onPress={pay[a.key]}
-                testID={a.testID}
-              />
-            ))}
-        </TileGrid>
+        <Text style={[type.caption, { color: colors.textMuted }]}>
+          {t(
+            s.transaction_count === 1
+              ? 'person.count.one'
+              : 'person.count.other',
+            { n: s.transaction_count },
+          )}
+        </Text>
+      </View>
+      <View style={styles.actRow}>
+        {net > 0
+          ? bigBtn('📩', t('up.p.request'), request, 'person-request')
+          : null}
+        {owed
+          ? bigBtn(
+              '✅',
+              t('up.p.paidBack'),
+              net > 0 ? pay.theyRepaid : pay.iRepaid,
+              'person-main-action',
+            )
+          : null}
+        {bigBtn(
+          '✍️',
+          t('up.p.addPayment'),
+          pay.add,
+          owed ? 'person-add-payment' : 'person-main-action',
+        )}
       </View>
 
       {s.unclassified_count > 0 ? (
@@ -324,112 +344,206 @@ function Body({
         />
       ) : null}
 
-      <SectionHeader title={t('person.loans')} />
-      {s.obligations.length === 0 ? (
-        <Text style={[type.body, { color: colors.textMuted }]}>
-          {t('person.loansNone')}
-        </Text>
-      ) : (
-        <>
-          {openObs.map(o => (
-            <ObligationCard
-              key={o.id}
-              o={o}
-              onPress={() => setSheet({ ob: o })}
-            />
-          ))}
-          {closedObs.map(o => (
-            <ObligationCard
-              key={o.id}
-              o={o}
-              onPress={() => setSheet({ ob: o })}
-            />
-          ))}
-        </>
-      )}
-
-      <SectionHeader title={t('person.totals', { name })} />
-      <SegmentedControl
-        options={RANGES.map(x => ({ value: x, label: rangeLabel(x) }))}
-        value={range}
-        onChange={setRange}
-        accessibilityLabel={t('person.range')}
-      />
-      <Card style={styles.mt}>
-        <View style={styles.row}>
-          <View style={styles.flex}>
-            <Text style={[type.body, { color: colors.textMuted }]}>
-              {t('person.paidThem')}
-            </Text>
-            <AmountText paise={s.total_sent_paise} direction="out" size="md" />
-          </View>
-          <View style={styles.flex}>
-            <Text style={[type.body, { color: colors.textMuted }]}>
-              {t('person.gotFrom')}
-            </Text>
-            <AmountText
-              paise={s.total_received_paise}
-              direction="in"
-              size="md"
-            />
-          </View>
-        </View>
-        <View style={[styles.divider, { backgroundColor: colors.border }]} />
-        <Text style={[type.body, { color: colors.textMuted }]}>
-          {t('person.diff')}
-        </Text>
-        <AmountText
-          paise={s.net_outgoing_paise}
-          size="large"
-          arrow={false}
-          color={colors.text}
-        />
-        <Text
-          style={[type.body, { color: colors.warning, marginTop: spacing.xs }]}
-        >
-          {t('person.diffWarn')}
-        </Text>
-        <Text style={[type.caption, { color: colors.textMuted }]}>
-          {t('person.diffWhy')}
-        </Text>
-      </Card>
-
-      <SectionHeader
-        title={
-          range !== 'all'
-            ? t('person.historyRange', { range: rangeLabel(range) })
-            : t('person.history')
-        }
-      />
       {history.loading ? (
         <LoadingSkeleton hero={false} rows={4} />
       ) : history.error && !history.data ? (
         <ErrorState error={history.error} onRetry={history.reload} compact />
-      ) : (history.data?.items ?? []).length === 0 ? (
+      ) : visibleTxns.length === 0 ? (
         <PlainEmptyState
           glyph="📋"
-          title={t('person.historyNone')}
-          actionLabel={t('person.addPay')}
+          title={t('up.p.noChat')}
+          actionLabel={t('up.p.addPayment')}
           actionGlyph="＋"
           onAction={pay.add}
         />
       ) : (
-        <Card padded={false} style={styles.listCard}>
-          {(history.data?.items ?? [])
-            .filter(x => !hiddenIds.has(x.id))
-            .map(x => (
-              <TxnRow
-                key={x.id}
-                t={x}
-                showDate={formatDate(x.occurred_at)}
-                onPress={() => nav.push('TransactionDetail', { id: x.id })}
-              />
-            ))}
-        </Card>
+        <View testID="person-chat">
+          {days.map(d => (
+            <View key={d.key}>
+              <Text
+                style={[
+                  type.caption,
+                  styles.dayHead,
+                  { color: colors.textMuted },
+                ]}
+              >
+                {dayHeading(d.key)}
+              </Text>
+              {d.items.map(x => {
+                const got = x.direction === 'in';
+                return (
+                  <View
+                    key={x.id}
+                    style={[styles.bubbleRow, got ? styles.left : styles.right]}
+                  >
+                    <Pressable
+                      onPress={() =>
+                        nav.push('TransactionDetail', { id: x.id })
+                      }
+                      accessibilityRole="button"
+                      accessibilityLabel={`${t(
+                        got ? 'up.p.gotBubble' : 'up.p.paidBubble',
+                      )} ${money(x.amount_paise)}, ${formatDate(
+                        x.occurred_at,
+                      )}`}
+                      style={[
+                        styles.bubble,
+                        {
+                          backgroundColor: got
+                            ? colors.moneyInBg
+                            : colors.moneyOutBg,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          type.body,
+                          {
+                            color: got ? colors.moneyIn : colors.moneyOut,
+                            fontWeight: '700',
+                          },
+                        ]}
+                      >
+                        {got ? '↓ ' : '↑ '}
+                        {money(x.amount_paise)}
+                      </Text>
+                      {x.purpose || x.note || x.category_name ? (
+                        <Text
+                          style={[type.caption, { color: colors.text }]}
+                          numberOfLines={2}
+                        >
+                          {x.purpose ?? x.note ?? x.category_name}
+                        </Text>
+                      ) : null}
+                      <Text
+                        style={[
+                          type.caption,
+                          styles.time,
+                          { color: colors.textMuted },
+                        ]}
+                      >
+                        {formatTime(x.occurred_at)}
+                      </Text>
+                    </Pressable>
+                  </View>
+                );
+              })}
+            </View>
+          ))}
+        </View>
       )}
 
       <View style={styles.mt}>
-        <MoreOptions label={t('person.more')} testID="person-more">
+        <MoreOptions
+          label={t('up.p.details')}
+          openLabel={t('up.p.details')}
+          testID="person-details"
+        >
+          <Button
+            label={t('person.edit')}
+            variant="outline"
+            onPress={() => setSheet('edit')}
+            testID="person-edit"
+          />
+          <Text style={[type.bodyStrong, styles.mt, { color: colors.text }]}>
+            {t('person.otherActions')}
+          </Text>
+          <View style={styles.mtSm}>
+            <TileGrid>
+              {actions
+                .filter(a => a.key !== 'add')
+                .map(a => (
+                  <ActionTile
+                    key={a.key}
+                    glyph={a.glyph}
+                    title={a.label}
+                    subtitle={a.hint}
+                    onPress={pay[a.key]}
+                    testID={a.testID}
+                  />
+                ))}
+            </TileGrid>
+          </View>
+
+          <SectionHeader title={t('person.loans')} />
+          {s.obligations.length === 0 ? (
+            <Text style={[type.body, { color: colors.textMuted }]}>
+              {t('person.loansNone')}
+            </Text>
+          ) : (
+            <>
+              {openObs.map(o => (
+                <ObligationCard
+                  key={o.id}
+                  o={o}
+                  onPress={() => setSheet({ ob: o })}
+                />
+              ))}
+              {closedObs.map(o => (
+                <ObligationCard
+                  key={o.id}
+                  o={o}
+                  onPress={() => setSheet({ ob: o })}
+                />
+              ))}
+            </>
+          )}
+
+          <SectionHeader title={t('person.totals', { name })} />
+          <SegmentedControl
+            options={RANGES.map(x => ({ value: x, label: rangeLabel(x) }))}
+            value={range}
+            onChange={setRange}
+            accessibilityLabel={t('person.range')}
+          />
+          <Card style={styles.mt}>
+            <View style={styles.row}>
+              <View style={styles.flex}>
+                <Text style={[type.body, { color: colors.textMuted }]}>
+                  {t('person.paidThem')}
+                </Text>
+                <AmountText
+                  paise={s.total_sent_paise}
+                  direction="out"
+                  size="md"
+                />
+              </View>
+              <View style={styles.flex}>
+                <Text style={[type.body, { color: colors.textMuted }]}>
+                  {t('person.gotFrom')}
+                </Text>
+                <AmountText
+                  paise={s.total_received_paise}
+                  direction="in"
+                  size="md"
+                />
+              </View>
+            </View>
+            <View
+              style={[styles.divider, { backgroundColor: colors.border }]}
+            />
+            <Text style={[type.body, { color: colors.textMuted }]}>
+              {t('person.diff')}
+            </Text>
+            <AmountText
+              paise={s.net_outgoing_paise}
+              size="large"
+              arrow={false}
+              color={colors.text}
+            />
+            <Text
+              style={[
+                type.body,
+                { color: colors.warning, marginTop: spacing.xs },
+              ]}
+            >
+              {t('person.diffWarn')}
+            </Text>
+            <Text style={[type.caption, { color: colors.textMuted }]}>
+              {t('person.diffWhy')}
+            </Text>
+          </Card>
+
           {s.by_kind.length ? (
             <>
               <SectionHeader title={t('person.byKind')} />
@@ -935,12 +1049,32 @@ function EditPersonSheet({
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  head: {
-    flexDirection: 'row',
+  hero: { alignItems: 'center', marginBottom: spacing.lg },
+  center: { textAlign: 'center', marginTop: spacing.sm },
+  actRow: { flexDirection: 'row', marginBottom: spacing.lg },
+  act: {
+    flex: 1,
+    minHeight: 76,
+    marginHorizontal: spacing.xs,
+    borderRadius: 16,
+    borderWidth: 1,
     alignItems: 'center',
-    marginBottom: spacing.lg,
+    justifyContent: 'center',
+    padding: spacing.sm,
   },
-  headText: { flex: 1, marginLeft: spacing.lg },
+  actText: { textAlign: 'center', marginTop: 2 },
+  dayHead: { textAlign: 'center', marginVertical: spacing.md },
+  bubbleRow: { flexDirection: 'row', marginBottom: spacing.sm },
+  left: { justifyContent: 'flex-start' },
+  right: { justifyContent: 'flex-end' },
+  bubble: {
+    maxWidth: '78%',
+    minHeight: 56,
+    borderRadius: 18,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+  },
+  time: { alignSelf: 'flex-end' },
   row: { flexDirection: 'row' },
   rowBetween: {
     flexDirection: 'row',

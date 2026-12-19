@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import type {
   AppSource,
   Category,
@@ -41,7 +41,9 @@ import {
 } from '../../utils/date';
 import { APP_LABELS, ALL_KINDS, STATUS_LABELS } from '../../utils/labels';
 import { formatPaise } from '../../utils/money';
+import { useMoneyText } from '../insights/widgets';
 import { CategoryPickerSheet } from '../shared/Pickers';
+import { applyLocalFilters, paymentTotals } from './paymentFilters';
 
 type DateRange = 'all' | '7d' | 'month' | 'last_month' | '90d';
 const DATE_KEYS: Record<DateRange, StringKey> = {
@@ -84,7 +86,8 @@ type SheetKind =
   | 'app'
   | 'date'
   | 'category'
-  | 'status';
+  | 'status'
+  | 'account';
 
 /**
  * Payments list: search, two everyday filters (money out / money in) and "When", with the rest
@@ -112,7 +115,10 @@ export function TransactionsScreen({ params }: ScreenProps<'Transactions'>) {
   const [needsReview, setNeedsReview] = useState<boolean | undefined>(
     params?.filter?.needs_review,
   );
+  const [accountId, setAccountId] = useState<string | undefined>();
   const [limit, setLimit] = useState(50);
+  const money = useMoneyText();
+  const accounts = useQuery(api => api.listAccounts(), []);
   const [sheet, setSheet] = useState<SheetKind>(null);
 
   useEffect(() => {
@@ -150,11 +156,11 @@ export function TransactionsScreen({ params }: ScreenProps<'Transactions'>) {
     [JSON.stringify(filters)],
   );
   const activeCount =
-    [direction, status, kind, app, category, needsReview].filter(
+    [direction, status, kind, app, category, needsReview, accountId].filter(
       v => v !== undefined && v !== null,
     ).length + (range !== 'all' ? 1 : 0);
   // filters that live in the "More filters" sheet
-  const moreCount = [status, kind, app, category, needsReview].filter(
+  const moreCount = [status, kind, app, category, accountId].filter(
     v => v !== undefined && v !== null,
   ).length;
 
@@ -166,6 +172,7 @@ export function TransactionsScreen({ params }: ScreenProps<'Transactions'>) {
     setRange('all');
     setCategory(null);
     setNeedsReview(undefined);
+    setAccountId(undefined);
   };
 
   const sticky = (
@@ -185,18 +192,23 @@ export function TransactionsScreen({ params }: ScreenProps<'Transactions'>) {
         style={styles.search}
         testID="txn-search"
       />
-      <View style={styles.chips}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.chips}
+        testID="txn-chips"
+      >
         <Chip
-          label={`↑ ${tr('tx.filter.out')}`}
-          selected={direction === 'out'}
-          onPress={() => setDirection(direction === 'out' ? undefined : 'out')}
-          accessibilityLabel={tr('tx.filter.outA11y')}
-        />
-        <Chip
-          label={`↓ ${tr('tx.filter.in')}`}
+          label={`↓ ${tr('up.pay.got')}`}
           selected={direction === 'in'}
           onPress={() => setDirection(direction === 'in' ? undefined : 'in')}
           accessibilityLabel={tr('tx.filter.inA11y')}
+        />
+        <Chip
+          label={`↑ ${tr('up.pay.paid')}`}
+          selected={direction === 'out'}
+          onPress={() => setDirection(direction === 'out' ? undefined : 'out')}
+          accessibilityLabel={tr('tx.filter.outA11y')}
         />
         <Chip
           label={
@@ -206,10 +218,15 @@ export function TransactionsScreen({ params }: ScreenProps<'Transactions'>) {
           onPress={() => setSheet('date')}
         />
         <Chip
+          label={tr('up.pay.needs')}
+          selected={!!needsReview}
+          onPress={() => setNeedsReview(needsReview ? undefined : true)}
+        />
+        <Chip
           label={
             moreCount
-              ? tr('tx.filter.moreN', { n: moreCount })
-              : `${tr('tx.filter.more')} ▾`
+              ? tr('up.pay.filtersN', { n: moreCount })
+              : `${tr('up.pay.filters')} ▾`
           }
           selected={moreCount > 0}
           onPress={() => setSheet('filters')}
@@ -221,7 +238,7 @@ export function TransactionsScreen({ params }: ScreenProps<'Transactions'>) {
             onPress={clearAll}
           />
         ) : null}
-      </View>
+      </ScrollView>
     </View>
   );
 
@@ -255,7 +272,11 @@ export function TransactionsScreen({ params }: ScreenProps<'Transactions'>) {
       >
         <QueryView query={query}>
           {page => {
-            const items = page.items.filter(t => !hiddenIds.has(t.id));
+            const items = applyLocalFilters(page.items, {
+              accountId,
+              hiddenIds,
+            });
+            const totals = paymentTotals(items);
             if (!items.length) {
               return activeCount || debounced ? (
                 <PlainEmptyState
@@ -285,6 +306,20 @@ export function TransactionsScreen({ params }: ScreenProps<'Transactions'>) {
             }
             return (
               <>
+                <Text
+                  style={[
+                    type.bodyStrong,
+                    styles.totals,
+                    { color: colors.text },
+                  ]}
+                  testID="txn-totals"
+                  accessibilityRole="header"
+                >
+                  {tr('up.pay.totals', {
+                    a: money(totals.paid),
+                    b: money(totals.got),
+                  })}
+                </Text>
                 {groupByDay(items).map(([day, list]) => {
                   const out = list
                     .filter(
@@ -356,6 +391,19 @@ export function TransactionsScreen({ params }: ScreenProps<'Transactions'>) {
         onClose={() => setSheet(null)}
       >
         <ListRow
+          title={
+            accountId
+              ? accountId === 'none'
+                ? tr('tx.app.cash')
+                : (accounts.data ?? []).find(a => a.id === accountId)?.label ??
+                  tr('tx.any')
+              : tr('tx.any')
+          }
+          subtitle={tr('up.pay.account')}
+          chevron
+          onPress={() => setSheet('account')}
+        />
+        <ListRow
           title={status ? tr(`ui.status.${status}`) : tr('tx.any')}
           subtitle={tr('tx.status')}
           chevron
@@ -393,6 +441,20 @@ export function TransactionsScreen({ params }: ScreenProps<'Transactions'>) {
         />
       </Sheet>
 
+      <OptionSheet
+        visible={sheet === 'account'}
+        title={tr('up.pay.account')}
+        options={(accounts.data ?? []).map(a => ({
+          value: a.id,
+          label: a.label,
+        }))}
+        value={accountId}
+        onPick={v => {
+          setAccountId(v);
+          setSheet(null);
+        }}
+        onClose={() => setSheet(null)}
+      />
       <OptionSheet
         visible={sheet === 'status'}
         title={tr('tx.status')}
@@ -530,7 +592,12 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   search: { marginBottom: spacing.sm },
   searchIcon: { marginRight: spacing.sm },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', marginBottom: spacing.xs },
+  chips: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingBottom: spacing.xs,
+  },
+  totals: { marginBottom: spacing.sm },
   group: { marginBottom: spacing.md },
   dayHead: {
     flexDirection: 'row',

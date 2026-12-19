@@ -12,7 +12,6 @@ import type { AiCitation } from '../../api/types';
 import { BigActionButton, Card, TextField } from '../../components';
 import { useT } from '../../state/PrefsContext';
 import {
-  BIG_TOUCH,
   MIN_TOUCH,
   radii,
   spacing,
@@ -28,14 +27,13 @@ import { maskAmounts } from '../ai/aiShared';
 import type { MayaItem, MayaPhase } from './useMaya';
 
 // ---------------- mic ----------------
-export function MicButton({
+/** "Listening… / Thinking… / Speaking…" line plus the "🎤 microphone is on" pill. */
+export function MayaStatus({
   phase,
   micOn,
-  onPress,
 }: {
   phase: MayaPhase;
   micOn: boolean;
-  onPress: () => void;
 }) {
   const t = useT();
   const { colors } = useTheme();
@@ -48,6 +46,45 @@ export function MicButton({
       : phase === 'speaking'
       ? t('maya.mic.speaking')
       : t('maya.mic.tap');
+  return (
+    <View style={styles.statusRow}>
+      {micOn ? (
+        <View
+          style={styles.micOn}
+          accessibilityLiveRegion="polite"
+          testID="maya-mic-on"
+        >
+          <Text style={[type.caption, { color: colors.moneyOut }]}>
+            {t('maya.mic.on')}
+          </Text>
+        </View>
+      ) : null}
+      <Text
+        style={[
+          type.caption,
+          { color: phase === 'idle' ? colors.textMuted : colors.text },
+        ]}
+        accessibilityLiveRegion="polite"
+        testID="maya-phase"
+      >
+        {label}
+      </Text>
+    </View>
+  );
+}
+
+/** Round mic button for the message bar (tap to talk / stop / interrupt). */
+export function MicButton({
+  phase,
+  onPress,
+}: {
+  phase: MayaPhase;
+  micOn?: boolean;
+  onPress: () => void;
+}) {
+  const t = useT();
+  const { colors } = useTheme();
+  const styles = useStyles(makeStyles);
   const a11y =
     phase === 'listening'
       ? t('maya.mic.a11yStop')
@@ -55,56 +92,44 @@ export function MicButton({
       ? t('maya.mic.a11yInterrupt')
       : t('maya.mic.a11yTalk');
   const glyph =
-    phase === 'listening'
-      ? '●'
-      : phase === 'thinking'
-      ? '…'
-      : phase === 'speaking'
-      ? '🔊'
-      : '🎤';
+    phase === 'listening' ? '●' : phase === 'speaking' ? '🔊' : '🎤';
   return (
-    <View style={styles.micWrap}>
-      {micOn ? (
-        <View
-          style={styles.micOn}
-          accessibilityLiveRegion="polite"
-          testID="maya-mic-on"
-        >
-          <Text style={[type.bodyStrong, { color: colors.moneyOut }]}>
-            {t('maya.mic.on')}
-          </Text>
-        </View>
-      ) : null}
-      <Pressable
-        onPress={onPress}
-        disabled={phase === 'thinking'}
-        accessibilityRole="button"
-        accessibilityLabel={a11y}
-        accessibilityState={{
-          busy: phase === 'thinking',
-          disabled: phase === 'thinking',
-        }}
-        style={({ pressed }) => [
-          styles.mic,
-          phase === 'listening' && styles.micListening,
-          phase === 'thinking' && styles.micThinking,
-          pressed && styles.pressed,
-        ]}
-        testID="maya-mic"
-      >
-        {phase === 'thinking' ? (
-          <ActivityIndicator color={colors.onGold} size="large" />
-        ) : (
-          <Text style={styles.micGlyph}>{glyph}</Text>
-        )}
-      </Pressable>
-      <Text
-        style={styles.micLabel}
-        accessibilityLiveRegion="polite"
-        testID="maya-phase"
-      >
-        {label}
-      </Text>
+    <Pressable
+      onPress={onPress}
+      disabled={phase === 'thinking'}
+      accessibilityRole="button"
+      accessibilityLabel={a11y}
+      accessibilityState={{
+        busy: phase === 'thinking',
+        disabled: phase === 'thinking',
+      }}
+      style={({ pressed }) => [
+        styles.mic,
+        phase === 'listening' && styles.micListening,
+        phase === 'thinking' && styles.micThinking,
+        pressed && styles.pressed,
+      ]}
+      testID="maya-mic"
+    >
+      {phase === 'thinking' ? (
+        <ActivityIndicator color={colors.onGold} />
+      ) : (
+        <Text style={styles.micGlyph}>{glyph}</Text>
+      )}
+    </Pressable>
+  );
+}
+
+/** Small round "M" shown beside Maya's messages. */
+export function MayaAvatar() {
+  const styles = useStyles(makeStyles);
+  return (
+    <View
+      style={styles.avatar}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    >
+      <Text style={styles.avatarText}>M</Text>
     </View>
   );
 }
@@ -126,7 +151,7 @@ export function UserBubble({
         style={styles.userBubble}
         accessibilityLabel={`${t('maya.you')}: ${text}`}
       >
-        <Text style={[type.body, { color: colors.text }]}>
+        <Text style={[type.body, { color: colors.onGold }]}>
           {maskAmounts(text, hidden)}
         </Text>
       </View>
@@ -154,125 +179,130 @@ export function MayaBubble({
   const styles = useStyles(makeStyles);
   const [undone, setUndone] = useState(false);
   return (
-    <Card variant={item.error ? 'flat' : 'gold'} style={styles.answer}>
-      <Text style={styles.answerHeading} accessibilityRole="header">
-        {item.error ? `⚠ ${t('maya.name')}` : t('maya.name')}
-      </Text>
-      <Text
-        style={[
-          type.body,
-          { color: item.error ? colors.warning : colors.text },
-        ]}
-        selectable
-      >
-        {maskAmounts(item.text, hidden)}
-      </Text>
-      {item.citations?.length ? (
-        <View style={styles.citeWrap}>
-          <Text style={[type.label, { color: colors.textMuted }]}>
-            {t('ask.evidence')}
-          </Text>
-          <View style={styles.chips}>
-            {item.citations.map((c, i) => {
-              const amount =
-                c.amount_paise !== undefined && c.amount_paise !== null
-                  ? hidden
-                    ? MASK
-                    : formatPaise(c.amount_paise)
-                  : null;
-              const label = `${c.label}${amount ? ` · ${amount}` : ''}`;
-              return (
+    <View style={styles.mayaRow} testID="maya-bubble">
+      <MayaAvatar />
+      <View style={[styles.bubble, item.error && styles.bubbleError]}>
+        <Text style={styles.answerHeading} accessibilityRole="header">
+          {item.error ? `⚠ ${t('maya.name')}` : t('maya.name')}
+        </Text>
+        <Text
+          style={[
+            type.body,
+            { color: item.error ? colors.warning : colors.text },
+          ]}
+          selectable
+        >
+          {maskAmounts(item.text, hidden)}
+        </Text>
+        {item.citations?.length ? (
+          <View style={styles.citeWrap}>
+            <Text style={[type.label, { color: colors.textMuted }]}>
+              {t('ask.evidence')}
+            </Text>
+            <View style={styles.chips}>
+              {item.citations.map((c, i) => {
+                const amount =
+                  c.amount_paise !== undefined && c.amount_paise !== null
+                    ? hidden
+                      ? MASK
+                      : formatPaise(c.amount_paise)
+                    : null;
+                const label = `${c.label}${amount ? ` · ${amount}` : ''}`;
+                return (
+                  <Pressable
+                    key={`${c.type}-${c.id ?? c.label}-${i}`}
+                    onPress={() => onCitation(c)}
+                    accessibilityRole="link"
+                    accessibilityLabel={t(
+                      c.type === 'person'
+                        ? 'ask.cite.person'
+                        : c.type === 'transaction'
+                        ? 'ask.cite.transaction'
+                        : 'ask.cite.other',
+                      { label: hidden ? c.label : label },
+                    )}
+                    style={({ pressed }) => [
+                      styles.cite,
+                      pressed && styles.pressed,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        type.caption,
+                        styles.flexShrink,
+                        { color: colors.text },
+                      ]}
+                      numberOfLines={2}
+                    >
+                      {label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+        ) : null}
+        {item.fallback?.length ? (
+          <View style={styles.citeWrap}>
+            <Text style={[type.label, { color: colors.textMuted }]}>
+              {t('maya.offlineTitle')}
+            </Text>
+            <View style={styles.chips}>
+              {item.fallback.map(s => (
                 <Pressable
-                  key={`${c.type}-${c.id ?? c.label}-${i}`}
-                  onPress={() => onCitation(c)}
-                  accessibilityRole="link"
-                  accessibilityLabel={t(
-                    c.type === 'person'
-                      ? 'ask.cite.person'
-                      : c.type === 'transaction'
-                      ? 'ask.cite.transaction'
-                      : 'ask.cite.other',
-                    { label: hidden ? c.label : label },
-                  )}
+                  key={s}
+                  onPress={() => onSuggestion(s)}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('maya.trySay', { q: s })}
                   style={({ pressed }) => [
-                    styles.cite,
+                    styles.suggestion,
                     pressed && styles.pressed,
                   ]}
                 >
-                  <Text
-                    style={[
-                      type.caption,
-                      styles.flexShrink,
-                      { color: colors.text },
-                    ]}
-                    numberOfLines={2}
-                  >
-                    {label}
+                  <Text style={[type.body, { color: colors.text }]}>
+                    💬 {s}
                   </Text>
                 </Pressable>
-              );
-            })}
+              ))}
+            </View>
           </View>
-        </View>
-      ) : null}
-      {item.fallback?.length ? (
-        <View style={styles.citeWrap}>
-          <Text style={[type.label, { color: colors.textMuted }]}>
-            {t('maya.offlineTitle')}
+        ) : null}
+        {item.retryText ? (
+          <BigActionButton
+            label={t('maya.err.retry')}
+            variant="secondary"
+            onPress={() => onRetry(item.retryText!)}
+            style={styles.mtS}
+            testID="maya-retry"
+          />
+        ) : null}
+        {item.openSettings ? (
+          <BigActionButton
+            label={t('maya.err.openSettings')}
+            variant="secondary"
+            onPress={onOpenSettings}
+            style={styles.mtS}
+          />
+        ) : null}
+        {item.undo && !undone ? (
+          <BigActionButton
+            label={t('maya.undo')}
+            variant="secondary"
+            onPress={async () => {
+              await item.undo?.();
+              setUndone(true);
+            }}
+            style={styles.mtS}
+            testID="maya-undo"
+          />
+        ) : null}
+        {undone ? (
+          <Text style={[type.body, styles.mtS, { color: colors.textMuted }]}>
+            {t('maya.undone')}
           </Text>
-          <View style={styles.chips}>
-            {item.fallback.map(s => (
-              <Pressable
-                key={s}
-                onPress={() => onSuggestion(s)}
-                accessibilityRole="button"
-                accessibilityLabel={t('maya.trySay', { q: s })}
-                style={({ pressed }) => [
-                  styles.suggestion,
-                  pressed && styles.pressed,
-                ]}
-              >
-                <Text style={[type.body, { color: colors.text }]}>💬 {s}</Text>
-              </Pressable>
-            ))}
-          </View>
-        </View>
-      ) : null}
-      {item.retryText ? (
-        <BigActionButton
-          label={t('maya.err.retry')}
-          variant="secondary"
-          onPress={() => onRetry(item.retryText!)}
-          style={styles.mtS}
-          testID="maya-retry"
-        />
-      ) : null}
-      {item.openSettings ? (
-        <BigActionButton
-          label={t('maya.err.openSettings')}
-          variant="secondary"
-          onPress={onOpenSettings}
-          style={styles.mtS}
-        />
-      ) : null}
-      {item.undo && !undone ? (
-        <BigActionButton
-          label={t('maya.undo')}
-          variant="secondary"
-          onPress={async () => {
-            await item.undo?.();
-            setUndone(true);
-          }}
-          style={styles.mtS}
-          testID="maya-undo"
-        />
-      ) : null}
-      {undone ? (
-        <Text style={[type.body, styles.mtS, { color: colors.textMuted }]}>
-          {t('maya.undone')}
-        </Text>
-      ) : null}
-    </Card>
+        ) : null}
+      </View>
+    </View>
   );
 }
 
@@ -334,8 +364,9 @@ export function ConfirmCard({
   };
 
   return (
-    <View testID="maya-confirm-card">
-      <Card variant="gold" style={styles.answer}>
+    <View testID="maya-confirm-card" style={styles.mayaRow}>
+      <MayaAvatar />
+      <View style={styles.bubble}>
         <Text style={styles.confirmQ} accessibilityRole="header">
           {maskAmounts(item.text, hidden)}
         </Text>
@@ -474,7 +505,7 @@ export function ConfirmCard({
             />
           </>
         ) : null}
-      </Card>
+      </View>
     </View>
   );
 }
@@ -556,26 +587,58 @@ const makeStyles = (c: Palette) =>
     center: { alignItems: 'center' },
     half: { flexGrow: 1, flexBasis: 140 },
     micWrap: { alignItems: 'center' },
+    statusRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      flexWrap: 'wrap',
+      gap: spacing.sm,
+      minHeight: 28,
+    },
     micOn: {
-      minHeight: 36,
       paddingHorizontal: spacing.md,
       justifyContent: 'center',
       borderRadius: radii.pill,
       borderWidth: 1,
       borderColor: c.moneyOut,
-      marginBottom: spacing.sm,
     },
+    mayaRow: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      marginTop: spacing.md,
+    },
+    avatar: {
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      backgroundColor: c.gold,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginRight: spacing.sm,
+      marginTop: 2,
+    },
+    avatarText: { ...type.caption, color: c.onGold, fontWeight: '700' },
+    bubble: {
+      flexShrink: 1,
+      maxWidth: '88%',
+      backgroundColor: c.surface3,
+      borderRadius: radii.lg,
+      borderTopLeftRadius: 4,
+      paddingHorizontal: spacing.lg,
+      paddingVertical: spacing.md,
+    },
+    bubbleError: { borderWidth: 1, borderColor: c.warning },
     mic: {
-      width: BIG_TOUCH + 32,
-      height: BIG_TOUCH + 32,
-      borderRadius: (BIG_TOUCH + 32) / 2,
+      width: MIN_TOUCH + 4,
+      height: MIN_TOUCH + 4,
+      borderRadius: (MIN_TOUCH + 4) / 2,
       backgroundColor: c.gold,
       alignItems: 'center',
       justifyContent: 'center',
     },
     micListening: { backgroundColor: c.moneyOut },
     micThinking: { opacity: 0.8 },
-    micGlyph: { fontSize: 38, color: c.onGold },
+    micGlyph: { fontSize: 26, color: c.onGold },
     micLabel: {
       ...type.bodyStrong,
       color: c.text,
@@ -585,8 +648,9 @@ const makeStyles = (c: Palette) =>
     userRow: { alignItems: 'flex-end', marginTop: spacing.lg },
     userBubble: {
       maxWidth: '86%',
-      backgroundColor: c.goldMuted,
+      backgroundColor: c.gold,
       borderRadius: radii.lg,
+      borderTopRightRadius: 4,
       paddingHorizontal: spacing.lg,
       paddingVertical: spacing.md,
     },
@@ -595,8 +659,8 @@ const makeStyles = (c: Palette) =>
       fontFamily: type.serif,
       fontSize: 18,
       lineHeight: 24,
-      color: c.gold,
-      marginBottom: spacing.sm,
+      color: c.textMuted,
+      marginBottom: spacing.xs,
     },
     confirmQ: { ...type.heading, color: c.text, marginBottom: spacing.sm },
     citeWrap: { marginTop: spacing.md },

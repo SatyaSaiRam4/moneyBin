@@ -12,6 +12,7 @@ import {
   type PeopleKey,
 } from './people';
 import { shopping } from './shopping';
+import { uiPeopleEn, uiPeopleHi, uiPeopleTe, type UiPeopleKey } from './ui-people';
 import { uiReports, type ReportsKey } from './ui-reports';
 import { uiShell, type UiShellKey } from './ui-shell';
 
@@ -21,9 +22,11 @@ export type PartKey =
   | PeopleKey
   | ShoppingKey
   | UiShellKey
-  | ReportsKey;
+  | ReportsKey
+  | UiPeopleKey;
 
 const people = { en: peopleEn, te: peopleTe, hi: peopleHi };
+const uiPeople = { en: uiPeopleEn, te: uiPeopleTe, hi: uiPeopleHi };
 
 export interface Part<K extends string> {
   en: Record<K, string>;
@@ -35,7 +38,7 @@ export const PARTS: {
   en: Record<string, string>;
   te: Record<string, string>;
   hi: Record<string, string>;
-}[] = [maya, people, shopping, uiShell, uiReports];
+}[] = [maya, people, shopping, uiShell, uiReports, uiPeople];
 
 /** Merged tables per language (used by the parity tests). */
 export const PART_TABLES = {

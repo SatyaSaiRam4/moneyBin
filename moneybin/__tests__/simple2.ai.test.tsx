@@ -13,11 +13,6 @@ jest.mock(
 );
 jest.useFakeTimers();
 
-const sendOff = (h: Harness) =>
-  h.tree.root
-    .findAllByProps({ testID: 'ai-send' })
-    .some(n => n.props.accessibilityState?.disabled === true);
-
 const db = (h: Harness) => (h.api as Api & { db: MockDb }).db;
 
 async function say(h: Harness, text: string) {
@@ -30,7 +25,9 @@ test('Maya: the old Ask route opens Maya; consent card, guide opens by itself on
   await h.go('home', 'Ask');
   expect(h.text()).toContain('Tap the big gold button and speak.');
   await h.press('guide-got-it');
-  expect(h.text()).toContain('Talk or type. These are sample answers — nothing leaves your phone.');
+  expect(h.text()).toContain(
+    'Talk or type. These are sample answers — nothing leaves your phone.',
+  );
   expect(h.text()).toContain('Let Maya answer questions');
   expect(h.text()).not.toContain('What we never send');
   await h.press('ask-facts');
@@ -42,13 +39,15 @@ test('Maya: the old Ask route opens Maya; consent card, guide opens by itself on
   expect(h.text()).toContain('Things we noticed');
   await h.press('ai-allow');
   expect(h.text()).not.toContain('Let Maya answer questions');
-  expect(sendOff(h)).toBe(true);
+  // messenger bar: the round mic shows while the box is empty; Send replaces it once you type
+  expect(h.has('ai-send')).toBe(false);
+  expect(h.has('maya-mic')).toBe(true);
   await say(h, 'How much does Sagar K owe me?');
   expect(h.text()).toContain('Sagar K owes you ₹2,000');
   expect(h.text()).toContain('Where this comes from (tap to open)');
   expect(h.has('ask-new')).toBe(true);
   await h.pressText('Open person: Sagar K · ₹2,000');
-  expect(h.text()).toContain('This difference is NOT money owed.');
+  expect(h.text()).toContain('Mark as paid back');
   await h.unmount();
 }, 30000);
 
@@ -64,7 +63,9 @@ test('Maya: simple commands work without the AI; a question asks for consent', a
   await say(h, 'privacy mode on');
   expect(h.text()).toContain('Privacy mode is on. Amounts are hidden.');
   await say(h, 'what did I pay Ravi for last month?');
-  expect(h.text()).toContain('To answer that I need your OK to use Google’s AI.');
+  expect(h.text()).toContain(
+    'To answer that I need your OK to use Google’s AI.',
+  );
   await say(h, 'change language to Telugu');
   expect(h.text()).toContain('సరే, ఇకపై తెలుగులో మాట్లాడతాను.');
   expect(h.text()).toContain('మాట్లాడటానికి నొక్కండి'); // the mic label follows the new language
@@ -82,7 +83,11 @@ test('Maya: a cash payment needs a Yes; No saves nothing; Change edits the amoun
   await h.press('maya-yes');
   expect(h.text()).toContain('✓ Saved');
   expect(db(h).transactions.length).toBe(before + 1);
-  expect(db(h).transactions.some(t => t.note === 'vegetables' && t.amount_paise === 20000)).toBe(true);
+  expect(
+    db(h).transactions.some(
+      t => t.note === 'vegetables' && t.amount_paise === 20000,
+    ),
+  ).toBe(true);
 
   await say(h, 'Sagar naku 500 pampinchadu');
   expect(h.text()).toContain('Should I record ₹500 as received from Sagar?');
@@ -95,7 +100,11 @@ test('Maya: a cash payment needs a Yes; No saves nothing; Change edits the amoun
   await h.press('maya-change');
   await h.type('maya-edit-amount', '350');
   await h.press('maya-save-changed');
-  expect(db(h).transactions.some(t => t.amount_paise === 35000 && t.direction === 'out')).toBe(true);
+  expect(
+    db(h).transactions.some(
+      t => t.amount_paise === 35000 && t.direction === 'out',
+    ),
+  ).toBe(true);
   await h.unmount();
 }, 30000);
 
@@ -116,10 +125,16 @@ test('Maya: review pending payments one at a time; answers land on the right pay
   expect(h.text()).toContain('Skipped.');
   await say(h, 'it was for school fees');
   const byId = (id: string) => db(h).transactions.find(t => t.id === id)!;
-  expect(byId(first.id)).toMatchObject({ note: 'groceries', needs_review: false });
+  expect(byId(first.id)).toMatchObject({
+    note: 'groceries',
+    needs_review: false,
+  });
   expect(byId(second.id).note).toBe(second.note); // skipped: untouched
   expect(byId(second.id).needs_review).toBe(true);
-  expect(byId(third.id)).toMatchObject({ note: 'school fees', needs_review: false });
+  expect(byId(third.id)).toMatchObject({
+    note: 'school fees',
+    needs_review: false,
+  });
   await h.press('maya-review-stop');
   expect(h.text()).toContain('Okay, stopped. The rest are still in Review.');
   await h.unmount();
@@ -127,7 +142,9 @@ test('Maya: review pending payments one at a time; answers land on the right pay
 
 test('Ask Maya about this payment (voice notes stay where they were)', async () => {
   const h = await renderApp({ seenGuides: ['home', 'maya'] });
-  const tx = db(h).transactions.find(t => !t.merged_into_id && t.amount_paise > 0)!;
+  const tx = db(h).transactions.find(
+    t => !t.merged_into_id && t.amount_paise > 0,
+  )!;
   await h.go('transactions', 'TransactionDetail', { id: tx.id });
   expect(h.has('detail-ask-maya')).toBe(true);
   expect(h.text()).toContain('Ask Maya about this payment');
@@ -140,7 +157,7 @@ test('AI settings: on / off in plain words, a big "Talk to Maya" button, delete 
   const h = await renderApp({ seenGuides: ['home', 'maya'] });
   await h.go('home', 'Maya');
   await h.press('ai-allow');
-  await h.pressText('Say: How much does Sagar K owe me?');
+  await say(h, 'How much does Sagar K owe me?');
   await h.go('settings', 'AiSettings');
   expect(h.text()).toContain('Maya (AI answers)');
   expect(h.text()).toContain('Questions are on');
@@ -152,5 +169,16 @@ test('AI settings: on / off in plain words, a big "Talk to Maya" button, delete 
   expect(h.text()).toContain('Your payments are not touched.');
   await h.pressText('Yes, delete them');
   expect(h.text()).toContain('Nothing saved');
+  await h.unmount();
+}, 30000);
+
+test('Maya looks like a chat: suggestion chips, status line, bubbles with avatar', async () => {
+  const h = await renderApp({ seenGuides: ['maya'] });
+  await h.go('home', 'Maya');
+  expect(h.text()).toContain('How much did I spend today?'); // suggestion chip above the bar
+  expect(h.text()).toContain('Tap to talk'); // status line
+  expect(h.has('maya-mic')).toBe(true); // round mic while the box is empty
+  await h.type('ai-input', 'hi');
+  expect(h.has('ai-send')).toBe(true); // Send replaces the mic once you type
   await h.unmount();
 }, 30000);

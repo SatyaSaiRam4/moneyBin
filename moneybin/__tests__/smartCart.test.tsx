@@ -38,7 +38,11 @@ function freshStore() {
 }
 
 /** A cart on the phone, pushed to the demo API, and completed there. */
-async function serverCart(api: ReturnType<typeof mock>, items: [string, number, number][], store = 'Test Mart') {
+async function serverCart(
+  api: ReturnType<typeof mock>,
+  items: [string, number, number][],
+  store = 'Test Mart',
+) {
   const { store: s } = freshStore();
   await s.use('u1');
   const c = s.createCart({ store_name: store });
@@ -59,14 +63,22 @@ describe('cart store (on the phone)', () => {
   test('offline create/scan/edit, persisted and recovered after a restart', async () => {
     const { storage, store } = freshStore();
     await store.use('user-1');
-    const c = store.createCart({ store_name: 'Ratnadeep', budget_paise: 50000 });
+    const c = store.createCart({
+      store_name: 'Ratnadeep',
+      budget_paise: 50000,
+    });
     const milk = store.addItem(c.id, {
       name: 'Milk',
       barcode: '8901262150019',
       barcode_format: 'ean_13',
       unit_price_paise: 3000,
     });
-    store.addItem(c.id, { name: 'Tomato', unit: 'kg', qty_milli: 750, unit_price_paise: 4000 });
+    store.addItem(c.id, {
+      name: 'Tomato',
+      unit: 'kg',
+      qty_milli: 750,
+      unit_price_paise: 4000,
+    });
     store.updateItem(c.id, milk.id, { qty_milli: 3000 });
     // the app is killed here — a new store instance reads the same encrypted storage
     await new Promise(r => setTimeout(() => r(null), 0));
@@ -93,7 +105,11 @@ describe('cart store (on the phone)', () => {
     const { store } = freshStore();
     await store.use('u');
     const c = store.createCart();
-    const a = store.addItem(c.id, { name: 'Butter', barcode: '8901262150019', unit_price_paise: 5600 });
+    const a = store.addItem(c.id, {
+      name: 'Butter',
+      barcode: '8901262150019',
+      unit_price_paise: 5600,
+    });
     const b = store.addItem(c.id, { name: 'Bread', unit_price_paise: 4500 });
     expect(store.findByBarcode(c.id, '8901262150019')?.id).toBe(a.id);
     expect(b.client_updated_at > a.client_updated_at).toBe(true);
@@ -111,9 +127,16 @@ describe('cart store (on the phone)', () => {
     const { store } = freshStore();
     await store.use('u');
     const c = store.createCart({ store_name: 'DMart' });
-    store.addItem(c.id, { name: 'Rice', unit_price_paise: 6000, qty_milli: 2000 });
+    store.addItem(c.id, {
+      name: 'Rice',
+      unit_price_paise: 6000,
+      qty_milli: 2000,
+    });
 
-    const down = { ...api, putCart: jest.fn().mockRejectedValue(offline()) } as unknown as Api;
+    const down = {
+      ...api,
+      putCart: jest.fn().mockRejectedValue(offline()),
+    } as unknown as Api;
     const r1 = await store.flush(down);
     expect(r1).toEqual({ synced: 0, failed: [], pending: 1 });
     expect(store.get(c.id)!.dirtyItems).toHaveLength(1);
@@ -123,7 +146,9 @@ describe('cart store (on the phone)', () => {
     expect(r2.synced).toBe(1);
     expect(store.pending).toBe(0);
     const server = await api.getCart(c.id);
-    expect(server.items!.map(i => [i.name, i.qty_milli])).toEqual([['Rice', 2000]]);
+    expect(server.items!.map(i => [i.name, i.qty_milli])).toEqual([
+      ['Rice', 2000],
+    ]);
     expect(server.estimated_total_paise).toBe(12000);
     // nothing new → no requests; replaying the same body is a no-op on the server
     await store.flush(api);
@@ -137,7 +162,11 @@ describe('cart store (on the phone)', () => {
     const { store } = freshStore();
     await store.use('u');
     const c = store.createCart();
-    const it = store.addItem(c.id, { name: 'Eggs', unit_price_paise: 700, qty_milli: 6000 });
+    const it = store.addItem(c.id, {
+      name: 'Eggs',
+      unit_price_paise: 700,
+      qty_milli: 6000,
+    });
     const real = api.putCart;
     const slow = {
       ...api,
@@ -198,7 +227,12 @@ describe('demo API rules', () => {
   test('sample carts: active, completed (linked), cancelled', async () => {
     const api = mock();
     const all = (await api.listCarts()).items;
-    expect(all.map(c => c.status).sort()).toEqual(['active', 'cancelled', 'completed', 'completed']);
+    expect(all.map(c => c.status).sort()).toEqual([
+      'active',
+      'cancelled',
+      'completed',
+      'completed',
+    ]);
     const done = all.filter(c => c.status === 'completed');
     expect(done.every(c => c.payment && c.transaction_id)).toBe(true);
     const active = all.find(c => c.status === 'active')!;
@@ -226,10 +260,18 @@ describe('demo API rules', () => {
     const api = mock();
     const before = (await api.listTransactions({ limit: 500 })).total;
     const a = await serverCart(api, [['Oil', 18500, 1000]], 'Ratnadeep');
-    const done = await api.completeCart(a, { mode: 'record', amount_paise: 18500, client_id: 'cid-1' });
+    const done = await api.completeCart(a, {
+      mode: 'record',
+      amount_paise: 18500,
+      client_id: 'cid-1',
+    });
     expect(done.payment!.amount_paise).toBe(18500);
     // replay of the same request (lost response) → same payment, no second expense
-    await api.completeCart(a, { mode: 'record', amount_paise: 18500, client_id: 'cid-1' });
+    await api.completeCart(a, {
+      mode: 'record',
+      amount_paise: 18500,
+      client_id: 'cid-1',
+    });
     expect((await api.listTransactions({ limit: 500 })).total).toBe(before + 1);
 
     // another cart paid "the same" amount minutes later → probably the same payment
@@ -246,11 +288,20 @@ describe('demo API rules', () => {
     expect(dups![0].transaction_id).toBe(done.transaction_id);
     expect(dups![0].linked_cart_id).toBe(a);
     // it is linked to the first cart, so it can't be linked again
-    await expect(api.completeCart(b, { mode: 'link', transaction_id: done.transaction_id! })).rejects.toMatchObject({
+    await expect(
+      api.completeCart(b, {
+        mode: 'link',
+        transaction_id: done.transaction_id!,
+      }),
+    ).rejects.toMatchObject({
       status: 409,
     });
     // the shopper says it really was a second purchase
-    await api.completeCart(b, { mode: 'record', amount_paise: 18600, force: true });
+    await api.completeCart(b, {
+      mode: 'record',
+      amount_paise: 18600,
+      force: true,
+    });
     expect((await api.listTransactions({ limit: 500 })).total).toBe(before + 2);
   });
 
@@ -266,13 +317,20 @@ describe('demo API rules', () => {
     });
     const cands = await api.getPaymentCandidates(id);
     expect(cands.items.map(c => c.transaction_id)).toContain(tx.id);
-    const done = await api.completeCart(id, { mode: 'link', transaction_id: tx.id });
+    const done = await api.completeCart(id, {
+      mode: 'link',
+      transaction_id: tx.id,
+    });
     expect(done.payment!.transaction_id).toBe(tx.id);
     const other = await serverCart(api, [['Groceries', 99900, 1000]]);
     const c2 = await api.getPaymentCandidates(other);
     expect(c2.items.map(c => c.transaction_id)).not.toContain(tx.id);
     // linking never creates an expense
-    expect((await api.listTransactions({ limit: 500 })).items.filter(t => t.id === tx.id)).toHaveLength(1);
+    expect(
+      (await api.listTransactions({ limit: 500 })).items.filter(
+        t => t.id === tx.id,
+      ),
+    ).toHaveLength(1);
   });
 
   test('product lookup: catalogue hit, unknown, invalid; your last price after a trip', async () => {
@@ -280,11 +338,15 @@ describe('demo API rules', () => {
     const hit = await api.lookupProduct('8901063010031', 'ean_13');
     expect(hit.found).toBe(true);
     expect(hit.name).toContain('Parle');
-    expect((hit as unknown as Record<string, unknown>).price_paise).toBeUndefined(); // never a price
+    expect(
+      (hit as unknown as Record<string, unknown>).price_paise,
+    ).toBeUndefined(); // never a price
     const miss = await api.lookupProduct('4006381333931', 'ean_13');
     expect(miss.found).toBe(false);
     expect(miss.lookup).toBe('ok');
-    await expect(api.lookupProduct('4006381333932', 'ean_13')).rejects.toMatchObject({ status: 422 });
+    await expect(
+      api.lookupProduct('4006381333932', 'ean_13'),
+    ).rejects.toMatchObject({ status: 422 });
     const id = await serverCart(api, [['Stabilo pen', 4500, 1000]]);
     await api.putCartItem(id, (await api.getCart(id)).items![0].id, {
       ...(await api.getCart(id)).items![0],
@@ -408,13 +470,28 @@ describe('screens (demo mode)', () => {
     await flush();
     const dash = allText(tree);
     expect(dash).toContain('Shopping now');
-    expect(dash).toContain('How do you want to shop today?');
-    for (const mode of ['Quick calculator', 'Speak your list', 'Scan products', 'Scan the full bill']) {
+    // four big tiles in a fixed order, then trips in progress, then past trips
+    const order = [
+      'Quick calculator',
+      'Speak your list',
+      'Scan products',
+      'Scan the full bill',
+      'Trips in progress',
+      'Past trips',
+    ].map(x => dash.indexOf(x));
+    expect(order.every(i => i >= 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    for (const mode of [
+      'Quick calculator',
+      'Speak your list',
+      'Scan products',
+      'Scan the full bill',
+    ]) {
       expect(dash).toContain(mode);
     }
     expect(dash).not.toContain('Prices I paid before'); // price history is no longer on the dashboard
     expect(dash).toContain('Ratnadeep Supermarket');
-    expect(dash).toContain('Past shopping trips');
+    expect(dash).toContain('Past trips');
     expect(dash).toContain('DMart');
     expect(dash).toContain('More Supermarket');
 
@@ -429,26 +506,36 @@ describe('screens (demo mode)', () => {
     // Smart Shopping samples: MRP-only estimate and a confirmed Buy 1 Get 1
     expect(text).toContain('Estimate from MRP');
     expect(text).toContain('Offer: Buy 1, get 1 free');
-    expect(tree.root.findAllByProps({ testID: 'cart-bar-estimate' }).length).toBeGreaterThan(0);
-    expect(tree.root.findAllByProps({ testID: 'cart-bar' }).length).toBeGreaterThan(0);
+    expect(
+      tree.root.findAllByProps({ testID: 'cart-bar-estimate' }).length,
+    ).toBeGreaterThan(0);
+    expect(
+      tree.root.findAllByProps({ testID: 'cart-bar' }).length,
+    ).toBeGreaterThan(0);
     expect(tree.root.findAllByProps({ testID: 'tab-home' })).toHaveLength(0); // tab bar hidden
-    expect(tree.root.findAllByProps({ testID: 'cart-budget-note' }).length).toBeGreaterThan(0);
+    expect(
+      tree.root.findAllByProps({ testID: 'cart-budget-note' }).length,
+    ).toBeGreaterThan(0);
 
     // quantity + and delete with Undo
     const first = cartStore.liveItems(active.id)[0];
     const totalBefore = allText(tree);
     await ReactTestRenderer.act(async () => {
-      tree.root.findAllByProps({ testID: `cart-inc-${first.id}` })[0].props.onPress();
+      tree.root
+        .findAllByProps({ testID: `cart-inc-${first.id}` })[0]
+        .props.onPress();
     });
     await flush();
-    expect(cartStore.get(active.id)!.items.find(i => i.id === first.id)!.qty_milli).toBe(
-      first.qty_milli + (first.unit === 'pc' ? 1000 : 50),
-    );
+    expect(
+      cartStore.get(active.id)!.items.find(i => i.id === first.id)!.qty_milli,
+    ).toBe(first.qty_milli + (first.unit === 'pc' ? 1000 : 50));
     expect(allText(tree)).not.toEqual(totalBefore);
     await ReactTestRenderer.act(async () => {
       cartStore.deleteItem(active.id, first.id)();
     });
-    expect(cartStore.liveItems(active.id).some(i => i.id === first.id)).toBe(true);
+    expect(cartStore.liveItems(active.id).some(i => i.id === first.id)).toBe(
+      true,
+    );
 
     // discounts on the whole bill: unconfirmed first (not counted), then confirmed (counted once)
     const press = async (id: string) =>
@@ -460,7 +547,9 @@ describe('screens (demo mode)', () => {
     await flush();
     expect(allText(tree)).toContain('Discounts on the whole bill');
     await ReactTestRenderer.act(async () => {
-      tree.root.findAllByProps({ testID: 'bill-offer-value' })[0].props.onChangeText('10');
+      tree.root
+        .findAllByProps({ testID: 'bill-offer-value' })[0]
+        .props.onChangeText('10');
     });
     await press('bill-offer-add');
     await flush();
@@ -468,7 +557,9 @@ describe('screens (demo mode)', () => {
     expect(allText(tree)).toContain('Needs your OK');
     await press('bill-offer-remove-0');
     await ReactTestRenderer.act(async () => {
-      tree.root.findAllByProps({ testID: 'bill-offer-value' })[0].props.onChangeText('10');
+      tree.root
+        .findAllByProps({ testID: 'bill-offer-value' })[0]
+        .props.onChangeText('10');
     });
     await press('bill-offer-confirm');
     await press('bill-offer-add');
@@ -477,10 +568,14 @@ describe('screens (demo mode)', () => {
     expect(allText(tree)).toMatch(/Used: −₹/);
     await press('sheet-close');
     await flush();
-    expect(tree.root.findAllByProps({ testID: 'cart-bar-savings' }).length).toBeGreaterThan(0);
+    expect(
+      tree.root.findAllByProps({ testID: 'cart-bar-savings' }).length,
+    ).toBeGreaterThan(0);
 
     // an item's sheet has MRP, shop price, an offer and the "Past prices" link
-    const butter = cartStore.liveItems(active.id).find(i => i.name === 'Amul Butter')!;
+    const butter = cartStore
+      .liveItems(active.id)
+      .find(i => i.name === 'Amul Butter')!;
     await press(`cart-row-${butter.id}`);
     await flush();
     expect(allText(tree)).toContain('MRP (printed price)');
@@ -495,10 +590,14 @@ describe('screens (demo mode)', () => {
 
     // manual entry sheet opens (no camera in tests)
     await ReactTestRenderer.act(async () => {
-      tree.root.findAllByProps({ testID: 'cart-add-manual' })[0].props.onPress();
+      tree.root
+        .findAllByProps({ testID: 'cart-add-manual' })[0]
+        .props.onPress();
     });
     await flush();
-    expect(tree.root.findAllByProps({ testID: 'cart-item-name' }).length).toBeGreaterThan(0);
+    expect(
+      tree.root.findAllByProps({ testID: 'cart-item-name' }).length,
+    ).toBeGreaterThan(0);
 
     // finish → record what was paid → the cart leaves the phone, one expense recorded
     let before = 0;
@@ -510,17 +609,23 @@ describe('screens (demo mode)', () => {
     expect(allText(tree)).toContain('Did you pay already?');
     expect(allText(tree)).toContain('Step 1 of 2');
     await ReactTestRenderer.act(async () => {
-      tree.root.findAllByProps({ testID: 'cart-finish-record' })[0].props.onPress();
+      tree.root
+        .findAllByProps({ testID: 'cart-finish-record' })[0]
+        .props.onPress();
     });
     await flush();
     expect(allText(tree)).toContain('How much did you pay?');
     await flush();
-    const amount = tree.root.findAllByProps({ testID: 'cart-finish-amount' })[0];
+    const amount = tree.root.findAllByProps({
+      testID: 'cart-finish-amount',
+    })[0];
     await ReactTestRenderer.act(async () => {
       amount.props.onChangeText('600');
     });
     await ReactTestRenderer.act(async () => {
-      tree.root.findAllByProps({ testID: 'cart-finish-confirm' })[0].props.onPress();
+      tree.root
+        .findAllByProps({ testID: 'cart-finish-confirm' })[0]
+        .props.onPress();
     });
     await flush();
     expect(cartStore.get(active.id)).toBeUndefined();
@@ -548,7 +653,9 @@ describe('screens (demo mode)', () => {
     expect(dash).not.toMatch(/₹\d/);
 
     let doneId = '';
-    apiRef!.listCarts({ status: 'completed' }).then(r => (doneId = r.items[0].id));
+    apiRef!
+      .listCarts({ status: 'completed' })
+      .then(r => (doneId = r.items[0].id));
     await flush();
     expect(doneId).not.toBe('');
     await ReactTestRenderer.act(async () => {

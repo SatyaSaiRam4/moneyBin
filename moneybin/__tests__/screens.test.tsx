@@ -114,7 +114,7 @@ test.each(['light', 'dark'] as const)(
       await flush();
     }
     const text = allText(tree!);
-    expect(text).toContain('This difference is NOT money owed.');
+    expect(text).toContain('Details');
     expect(text).toContain('Help and questions');
     expect(text).not.toContain("Couldn't load this");
 

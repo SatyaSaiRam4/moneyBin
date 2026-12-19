@@ -4,7 +4,6 @@ import type { Category, Transaction, TxnStatus } from '../../api/types';
 import {
   AmountText,
   Avatar,
-  Badge,
   BigActionButton,
   Button,
   Card,
@@ -192,17 +191,11 @@ function Detail({ t }: { t: Transaction }) {
             : `↑ ${tr('ui.sent')}`}{' '}
           · {formatDateTime(t.occurred_at)}
         </Text>
-        <View style={styles.badges}>
-          <StatusBadge status={t.status} />
-          <View style={styles.sp} />
-          {estimated ? (
-            <StatusBadge status={t.status} estimated />
-          ) : (
-            <Badge label={`✓ ${tr('detail.confirmed')}`} tone="in" />
-          )}
-          <View style={styles.sp} />
-          <Badge label={kindLabel} tone="gold" />
-        </View>
+        {estimated || t.status !== 'success' ? (
+          <View style={styles.badges}>
+            <StatusBadge status={t.status} estimated={estimated} />
+          </View>
+        ) : null}
         {t.status !== 'success' ? (
           <InfoNote
             tone="warning"
@@ -252,21 +245,6 @@ function Detail({ t }: { t: Transaction }) {
           })}
         />
         <CategorySuggestionChip t={t} />
-        <ListRow
-          title={kindLabel}
-          subtitle={tr('detail.kind')}
-          chevron
-          onPress={() => setSheet('kind')}
-          accessibilityLabel={tr('detail.kindA11y', { name: kindLabel })}
-        />
-        <ListRow
-          title={statusLabel}
-          subtitle={tr('detail.status')}
-          chevron
-          onPress={() => setSheet('status')}
-          divider={false}
-          accessibilityLabel={tr('detail.statusA11y', { name: statusLabel })}
-        />
       </Card>
 
       <SectionHeader title={tr('detail.purpose')} />
@@ -301,6 +279,18 @@ function Detail({ t }: { t: Transaction }) {
         testID="detail-ask-maya"
       />
 
+      <Button
+        label={
+          t.splits.length
+            ? tr('common.edit') + ' · ' + tr('detail.splits')
+            : tr('detail.split')
+        }
+        variant="outline"
+        onPress={() => setSheet('split')}
+        style={styles.mt}
+        testID="detail-split"
+      />
+
       <SourcesSection t={t} />
 
       <MoreOptions
@@ -309,6 +299,23 @@ function Detail({ t }: { t: Transaction }) {
         initiallyOpen={!!t.merged_into_id}
         testID="detail-more"
       >
+        <Card padded={false} style={styles.listCard}>
+          <ListRow
+            title={kindLabel}
+            subtitle={tr('detail.kind')}
+            chevron
+            onPress={() => setSheet('kind')}
+            accessibilityLabel={tr('detail.kindA11y', { name: kindLabel })}
+          />
+          <ListRow
+            title={statusLabel}
+            subtitle={tr('detail.status')}
+            chevron
+            onPress={() => setSheet('status')}
+            accessibilityLabel={tr('detail.statusA11y', { name: statusLabel })}
+          />
+        </Card>
+
         <SectionHeader
           title={tr('detail.splits')}
           actionLabel={t.splits.length ? tr('common.edit') : tr('detail.split')}

@@ -378,7 +378,7 @@ describe('accuracy screens render in demo mode', () => {
       ['home', 'Review', { tab: 'transfers' }, 'Between my accounts?'],
       ['home', 'Review', { tab: 'statements' }, 'Bank statement check'],
       ['home', 'StatementRecon', { importId }, 'On the statement, not in the app'],
-      ['people', 'PersonDetail', { id: personId }, 'Money lent or borrowed'],
+      ['people', 'PersonDetail', { id: personId }, 'Mark as paid back'],
     ];
     for (const [tab, name, params, expected] of visits) {
       await ReactTestRenderer.act(async () => {

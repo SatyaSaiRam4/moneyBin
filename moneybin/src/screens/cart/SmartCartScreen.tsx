@@ -4,7 +4,6 @@ import type { Cart } from '../../api/cartTypes';
 import {
   ActionTile,
   Badge,
-  BigActionButton,
   Card,
   Chip,
   ErrorState,
@@ -22,7 +21,11 @@ import {
   TileGrid,
 } from '../../components';
 import { useNav } from '../../navigation/NavContext';
-import { cartStore, cartTotals, type LocalCart } from '../../services/cartStore';
+import {
+  cartStore,
+  cartTotals,
+  type LocalCart,
+} from '../../services/cartStore';
 import { useLocalCarts } from '../../services/useCartSync';
 import { usePrefs } from '../../state/PrefsContext';
 import { useQuery } from '../../state/useQuery';
@@ -31,7 +34,7 @@ import type { Palette } from '../../theme';
 import { WARN_CHOICES } from '../../utils/cartMath';
 import { formatDate } from '../../utils/date';
 import { parseRupeesToPaise } from '../../utils/money';
-import { BudgetBar, CURRENCIES, CartAmount, useMoney } from './CartWidgets';
+import { CURRENCIES, CartAmount, useMoney } from './CartWidgets';
 
 function itemsLabel(t: ReturnType<typeof usePrefs>['t'], n: number): string {
   return n === 1 ? t('cart.items.one', { n }) : t('cart.items.other', { n });
@@ -47,7 +50,9 @@ export function SmartCartScreen() {
   const history = useQuery(a => a.listCarts({ limit: 50 }), []);
   const [creating, setCreating] = useState(false);
   const past = (history.data?.items ?? []).filter(
-    c => c.status !== 'active' && !carts.some(l => l.id === c.id && l.status === 'active'),
+    c =>
+      c.status !== 'active' &&
+      !carts.some(l => l.id === c.id && l.status === 'active'),
   );
 
   return (
@@ -69,15 +74,7 @@ export function SmartCartScreen() {
       refreshing={history.refreshing}
       onRefresh={history.refetch}
     >
-      <SectionHeader title={t('shop.modes.title')} />
       <TileGrid>
-        <ActionTile
-          glyph="📷"
-          title={t('shop.mode.scan')}
-          subtitle={t('shop.mode.scanSub')}
-          onPress={() => setCreating(true)}
-          testID="cart-start"
-        />
         <ActionTile
           glyph="🧮"
           title={t('shop.mode.calc')}
@@ -93,6 +90,13 @@ export function SmartCartScreen() {
           testID="shop-mode-voice"
         />
         <ActionTile
+          glyph="📷"
+          title={t('shop.mode.scan')}
+          subtitle={t('shop.mode.scanSub')}
+          onPress={() => setCreating(true)}
+          testID="cart-start"
+        />
+        <ActionTile
           glyph="🧾"
           title={t('shop.mode.bill')}
           subtitle={t('shop.mode.billSub')}
@@ -100,20 +104,26 @@ export function SmartCartScreen() {
           testID="shop-mode-bill"
         />
       </TileGrid>
-      <View style={styles.mb} />
-      <InfoNote text={t('cart.notSpending')} />
+      <Text style={[styles.muted, styles.mtSm]}>{t('cart.notSpending')}</Text>
 
       {active.length ? (
         <>
-          <SectionHeader title={t('cart.active')} />
-          {active.map(c => (
-            <ActiveCard key={c.id} cart={c} onOpen={() => nav.push('CartSession', { id: c.id })} />
-          ))}
+          <SectionHeader title={t('up.s.inProgress')} />
+          <Card padded={false}>
+            {active.map((c, i) => (
+              <ActiveCard
+                key={c.id}
+                cart={c}
+                divider={i < active.length - 1}
+                onOpen={() => nav.push('CartSession', { id: c.id })}
+              />
+            ))}
+          </Card>
         </>
       ) : null}
 
       {/* Price history is reached from an item's "Past prices" link (kept as a route, not in the main menu). */}
-      <SectionHeader title={t('cart.history')} />
+      <SectionHeader title={t('up.s.past')} />
       {history.loading ? (
         <LoadingSkeleton rows={3} />
       ) : history.error && !history.data ? (
@@ -149,47 +159,38 @@ export function SmartCartScreen() {
   );
 }
 
-function ActiveCard({ cart, onOpen }: { cart: LocalCart; onOpen: () => void }) {
-  const styles = useStyles(makeStyles);
+function ActiveCard({
+  cart,
+  divider,
+  onOpen,
+}: {
+  cart: LocalCart;
+  divider: boolean;
+  onOpen: () => void;
+}) {
   const { t } = usePrefs();
   const money = useMoney();
   const totals = cartTotals(cart);
   const items = itemsLabel(t, totals.line_count);
   const store = cart.store_name ?? t('cart.noStore');
+  const unsynced = cart.dirty || cart.dirtyItems.length;
   return (
-    <Card
-      variant="gold"
-      style={styles.mb}
+    <ListRow
+      title={store}
+      subtitle={`${items} · ${formatDate(cart.started_at)}${
+        unsynced ? ` · ${t('cart.unsynced')}` : ''
+      }`}
+      left={<Text style={type.heading}>🛒</Text>}
+      right={<CartAmount paise={totals.total_paise} currency={cart.currency} />}
+      chevron
+      divider={divider}
       onPress={onOpen}
       accessibilityLabel={t('cart.openA11y', {
         store,
         items,
         amount: money(totals.total_paise, cart.currency),
       })}
-    >
-      <View style={styles.rowBetween}>
-        <View style={styles.flex}>
-          <Text style={styles.cardTitle} numberOfLines={1}>
-            {store}
-          </Text>
-          <Text style={styles.muted}>
-            {items} · {formatDate(cart.started_at)}
-          </Text>
-        </View>
-        <CartAmount paise={totals.total_paise} currency={cart.currency} style={type.amount} />
-      </View>
-      <BudgetBar totals={totals} warnPercent={cart.warn_percent} currency={cart.currency} />
-      {cart.dirty || cart.dirtyItems.length ? (
-        <Text style={[styles.muted, styles.mtSm]}>{t('cart.unsynced')}</Text>
-      ) : null}
-      <BigActionButton
-        label={t('cart.resume')}
-        glyph="🛒"
-        onPress={onOpen}
-        style={styles.mtSm}
-        testID={`cart-resume-${cart.id}`}
-      />
-    </Card>
+    />
   );
 }
 
@@ -221,7 +222,10 @@ function HistoryRow({
         cart.status === 'cancelled' ? (
           <Badge label={t('cart.status.cancelled')} />
         ) : cart.payment ? (
-          <CartAmount paise={cart.payment.amount_paise} currency={cart.currency} />
+          <CartAmount
+            paise={cart.payment.amount_paise}
+            currency={cart.currency}
+          />
         ) : (
           <Badge tone="warning" label={t('cart.notLinked')} />
         )
@@ -378,9 +382,23 @@ const makeStyles = (c: Palette) =>
     flex: { flex: 1 },
     mb: { marginBottom: spacing.md },
     mtSm: { marginTop: spacing.sm },
-    rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+    rowBetween: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
     cardTitle: { ...type.bodyStrong, fontSize: 19, color: c.text },
     muted: { ...type.small, color: c.textMuted, marginTop: 2 },
-    label: { ...type.label, color: c.textMuted, marginTop: spacing.md, marginBottom: spacing.sm },
-    chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginBottom: spacing.sm },
+    label: {
+      ...type.label,
+      color: c.textMuted,
+      marginTop: spacing.md,
+      marginBottom: spacing.sm,
+    },
+    chips: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: spacing.sm,
+      marginBottom: spacing.sm,
+    },
   });
