@@ -173,4 +173,14 @@ class VoiceLogicTest {
         com.moneybin.voice.WakeModel.hex(md),
     )
   }
+
+  @Test
+  fun googleSpeechServiceTakingTransientFocusDoesNotCancelListening() {
+    // The speech service asks for transient focus as recognition starts: that must NOT stop Maya's mic.
+    org.junit.Assert.assertFalse(com.moneybin.media.SpeechToTextModule.interruptsListening(android.media.AudioManager.AUDIOFOCUS_LOSS_TRANSIENT))
+    org.junit.Assert.assertFalse(com.moneybin.media.SpeechToTextModule.interruptsListening(android.media.AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK))
+    org.junit.Assert.assertFalse(com.moneybin.media.SpeechToTextModule.interruptsListening(android.media.AudioManager.AUDIOFOCUS_GAIN))
+    // Another app taking the audio for good does.
+    org.junit.Assert.assertTrue(com.moneybin.media.SpeechToTextModule.interruptsListening(android.media.AudioManager.AUDIOFOCUS_LOSS))
+  }
 }

@@ -121,8 +121,11 @@ class SpeechToTextModule(private val ctx: ReactApplicationContext) : ReactContex
                       .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                       .build())
               .setOnAudioFocusChangeListener { change ->
-                // a call / alarm took the audio: stop listening, the app shows "paused"
-                if (change == AudioManager.AUDIOFOCUS_LOSS || change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
+                // Only a PERMANENT loss (another app took the audio for good) stops listening. A TRANSIENT loss
+                // is what Google's own speech service causes by asking for audio focus the moment recognition
+                // starts: treating that as an interruption cancelled every listen instantly (Maya's mic "did
+                // nothing"). A real call is refused up front (see above) and ends recognition by itself.
+                if (interruptsListening(change)) {
                   main.post { interrupt() }
                 }
               }
@@ -491,6 +494,9 @@ class SpeechToTextModule(private val ctx: ReactApplicationContext) : ReactContex
   }
 
   companion object {
+    /** Which audio-focus changes really end a listening session (see the listener in [requestFocus]). */
+    fun interruptsListening(change: Int): Boolean = change == AudioManager.AUDIOFOCUS_LOSS
+
     const val NAME = "SpeechToTextModule"
     private const val REQ_MIC = 0x4D58
   }
