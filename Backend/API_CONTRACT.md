@@ -1,5 +1,7 @@
 # MoneyTrack API contract (v1)
 
+Health for uptime monitors: `GET` or `HEAD` `/health` -> `{"status":"ok"}`; `/db-check` -> `{"database":"connected"}` (503 `{"database":"unavailable"}`).
+
 Base URL: `https://moneybin.onrender.com` (prod) and the identical standby `https://moneybin-d56a.onrender.com` (same database; the app fails over between them, see README "Running two servers"). All endpoints under `/v1` except `/`, `/health`, `/db-check`.
 
 ## Conventions

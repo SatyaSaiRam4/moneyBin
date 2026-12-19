@@ -2,7 +2,8 @@ import logging
 import os
 from contextlib import asynccontextmanager
 
-from fastapi import APIRouter, Depends, FastAPI, HTTPException
+from fastapi import APIRouter, Depends, FastAPI
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -44,23 +45,26 @@ install_error_handlers(app)
 install_security(app)
 
 
-@app.get("/")
+# GET and HEAD: uptime monitors (UptimeRobot's free plan only sends HEAD) must be able to use these.
+@app.api_route("/", methods=["GET", "HEAD"])
 def root():
     return {"message": "moneyBin backend is running"}
 
 
-@app.get("/health")
+@app.api_route("/health", methods=["GET", "HEAD"])
 def health():
     return {"status": "ok"}
 
 
-@app.get("/db-check")
+@app.api_route("/db-check", methods=["GET", "HEAD"])
 def db_check(db: Session = Depends(get_db)):
+    # Public endpoint: says only whether the database answers (no version, no error text).
     try:
-        version = db.execute(text("select version()")).scalar()
-        return {"database": "connected", "version": version}
-    except Exception as exc:
-        raise HTTPException(status_code=500, detail=f"database error: {exc}")
+        db.execute(text("select 1")).scalar()
+        return {"database": "connected"}
+    except Exception:
+        logging.getLogger("moneybin.health").warning("db-check failed", exc_info=True)
+        return JSONResponse(status_code=503, content={"database": "unavailable"})
 
 
 v1 = APIRouter(prefix="/v1")
