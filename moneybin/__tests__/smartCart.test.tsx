@@ -449,6 +449,49 @@ describe('screens (demo mode)', () => {
     });
     expect(cartStore.liveItems(active.id).some(i => i.id === first.id)).toBe(true);
 
+    // discounts on the whole bill: unconfirmed first (not counted), then confirmed (counted once)
+    const press = async (id: string) =>
+      ReactTestRenderer.act(async () => {
+        tree.root.findAllByProps({ testID: id })[0].props.onPress();
+      });
+    const totalNow = () => cartStore.list().find(c => c.id === active.id)!;
+    await press('cart-bill-offers');
+    await flush();
+    expect(allText(tree)).toContain('Discounts on the whole bill');
+    await ReactTestRenderer.act(async () => {
+      tree.root.findAllByProps({ testID: 'bill-offer-value' })[0].props.onChangeText('10');
+    });
+    await press('bill-offer-add');
+    await flush();
+    expect(totalNow().bill_offers).toHaveLength(1);
+    expect(allText(tree)).toContain('Needs your OK');
+    await press('bill-offer-remove-0');
+    await ReactTestRenderer.act(async () => {
+      tree.root.findAllByProps({ testID: 'bill-offer-value' })[0].props.onChangeText('10');
+    });
+    await press('bill-offer-confirm');
+    await press('bill-offer-add');
+    await flush();
+    expect(totalNow().bill_offers![0].confirmed).toBe(true);
+    expect(allText(tree)).toMatch(/Used: −₹/);
+    await press('sheet-close');
+    await flush();
+    expect(tree.root.findAllByProps({ testID: 'cart-bar-savings' }).length).toBeGreaterThan(0);
+
+    // an item's sheet has MRP, shop price, an offer and the "Past prices" link
+    const butter = cartStore.liveItems(active.id).find(i => i.name === 'Amul Butter')!;
+    await press(`cart-row-${butter.id}`);
+    await flush();
+    expect(allText(tree)).toContain('MRP (printed price)');
+    expect(allText(tree)).toContain('Offer on this item');
+    await press('cart-item-past-prices');
+    await flush();
+    expect(allText(tree)).toContain('Prices I paid before');
+    await ReactTestRenderer.act(async () => {
+      navRef!.pop();
+    });
+    await flush();
+
     // manual entry sheet opens (no camera in tests)
     await ReactTestRenderer.act(async () => {
       tree.root.findAllByProps({ testID: 'cart-add-manual' })[0].props.onPress();
