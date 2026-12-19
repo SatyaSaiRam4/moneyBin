@@ -1,6 +1,6 @@
 # MoneyTrack — Project Status (single source of truth)
 
-Last updated: **19 Dec 2026** · Repo: https://github.com/SatyaSaiRam4/moneyBin · Backend: https://moneybin.onrender.com
+Last updated: **19 Dec 2026 (UI v3)** · Repo: https://github.com/SatyaSaiRam4/moneyBin · Backend: https://moneybin.onrender.com
 
 Legend: ✅ Done · 🟡 Partly done · ⬜ Not started · 🔑 Needs a key/decision from you
 
@@ -367,6 +367,28 @@ Root causes of the missed Union Bank "A/c *8266 Credited for Rs:1.00 … Never S
 
 Migration: `bf87171b1f0f` (additive, revises Phase 1B `5e1f0b7c9a21`). Docs: `docs/CAPTURE.md`, `Backend/API_CONTRACT.md` › Phase 1A.
 
+## 8c. UI v3: simple white redesign (19 Dec 2026)
+
+Owner's request: simpler, remove unwanted things, a unique white theme, WhatsApp-style, and one place that turns everything on.
+
+| Area | Status |
+|---|---|
+| White "Pearl" theme (default; emerald accent; dark kept as "Night"; Playfair/gold removed), contrast tested | ✅ built · 🟡 not seen on a real phone |
+| Five tabs: Home · People · Shopping · Reports · Maya (old tab keys still map) | ✅ built · 🟡 device check |
+| Home: one summary card + 4 quick actions + needs-answer banner + recent payments + FAB | ✅ built · 🟡 device check |
+| Settings: profile + 7 rows (Set up tracking, Bank accounts, Sign-in & phones, Appearance, Privacy & lock, Alerts, Help) | ✅ built · 🟡 device check |
+| "Set up tracking": one "Turn everything on" wizard (alerts → bank SMS → notification access → battery); also after sign-up | ✅ built · 🟡 never run on a real phone (return-from-system-screen detection, "Restricted setting" on sideloaded APK) |
+| People as a chat list; person page with chat timeline; Money to receive / pay | ✅ built · 🟡 device check |
+| Payments list: grouped by day, totals, filters; Reports rows open the filtered list | ✅ built |
+| Shopping tab: 4 tiles + trips; Maya as a messenger-style chat | ✅ built · 🟡 device check |
+| Reports: Savings + Where my money went, budgets/goals merged, filters, PDF/CSV download (new `/v1/reports/*`) | ✅ built · 🟡 device check |
+| Hidden from menus (routes, code and data kept): emergency fund, net worth, "money lasts until", safe-to-spend, forecast compare, wealth/SIP tools, standalone price history | ✅ (reachable from Reports → More tools) |
+
+Automated results: app Jest 592 ✅ · backend 457 ✅ · Android JUnit 70 ✅ · tsc clean · eslint 0 errors. Before→after lists: `moneybin/FEATURE_INVENTORY_V3*.md`; design rules: `moneybin/DESIGN_WHITE.md`.
+Known gaps: Telugu/Hindi wording of the new screens needs a native speaker; Payments' bank-account filter works on loaded rows only; Reports budget bars always show the current month.
+
+---
+
 ## 9. Known issues / limitations
 
 1. Google consent screen uses the shared project branding (Memo/MyApp project) — consider a separate MoneyTrack project before public launch.
@@ -517,3 +539,4 @@ still work in `pushInTab`). The Reports tab is a temporary hub (`src/screens/rep
 for the Reports builder to replace. Light theme is the default; dark is "Night"; "Match phone" is
 `prefs.theme = 'system'`. Needs a real-device check: the 4-step "Turn everything on" sequence
 (system screens, return detection, "Restricted setting" help on sideloaded builds).
+| 19 Dec 2026 | UI v3: white Pearl theme, five tabs, simple Home/Settings, one-tap tracking setup, chat-style People/Maya, Reports (2 tabs). 592 app + 457 backend + 70 Android tests |
