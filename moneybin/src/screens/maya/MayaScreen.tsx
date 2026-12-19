@@ -192,6 +192,9 @@ export function MayaScreen({ params }: { params?: MayaParams }) {
             maya.say(
               t('maya.payment.hello', { amount: formatPaise(tx.amount_paise) }),
             );
+            if (params.listen && vp.enabled) {
+              maya.startListening('notification'); // "Ask Maya" on the payment notification
+            }
           }
         })
         .catch(() => undefined);

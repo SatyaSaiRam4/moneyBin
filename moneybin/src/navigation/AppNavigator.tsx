@@ -3,6 +3,7 @@ import { Animated, Dimensions, StyleSheet, View } from 'react-native';
 import { AddPaymentFlow } from '../screens/add/AddPaymentFlow';
 import { AiSettingsScreen } from '../screens/ai/AiSettingsScreen';
 import { MayaScreen } from '../screens/maya/MayaScreen';
+import { MayaSettingsScreen } from '../screens/maya/MayaSettingsScreen';
 import { HomeScreen } from '../screens/home/HomeScreen';
 import { GroupDetailScreen } from '../screens/groups/GroupDetailScreen';
 import { GroupJoinHandler } from '../screens/groups/JoinGroupSheet';
@@ -116,6 +117,7 @@ const SCREENS: ScreenMap = {
   ReportsClassic: ReportsClassicScreen,
   SetupTracking: SetupTrackingScreen,
   Appearance: AppearanceScreen,
+  MayaSettings: MayaSettingsScreen,
   PrivacyLock: PrivacyLockScreen,
   Alerts: AlertsScreen,
   SignInPhones: SignInPhonesScreen,

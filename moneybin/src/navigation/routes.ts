@@ -46,6 +46,8 @@ export interface RouteParams {
   SetupTracking: { auto?: boolean } | undefined;
   /** Settings → Appearance (theme + language). */
   Appearance: undefined;
+  /** Settings → Maya (voice). */
+  MayaSettings: undefined;
   /** Settings → Privacy & lock. */
   PrivacyLock: undefined;
   /** Settings → Alerts (types, reminders, quiet hours). */

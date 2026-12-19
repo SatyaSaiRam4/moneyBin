@@ -1,3 +1,4 @@
+import { WakeWordBridge } from './WakeWordBridge';
 import { useEffect, useRef } from 'react';
 import { AppState, Linking } from 'react-native';
 import { useNav } from '../navigation/NavContext';
@@ -137,7 +138,25 @@ export function NativeBridges() {
           c.nav.pushInTab('home', 'Money');
           break;
         case 'maya':
-          c.nav.pushInTab('home', 'Maya', { context: link.context });
+          if (link.paymentKey && c.api) {
+            const id = await resolvePaymentLink(c.api, {
+              type: 'payment',
+              eventKey: link.paymentKey,
+              amountPaise: link.amountPaise,
+              at: link.at,
+            });
+            c.nav.pushInTab('home', 'Maya', {
+              transactionId: id ?? undefined,
+              listen: link.listen,
+              source: link.source,
+            });
+            break;
+          }
+          c.nav.pushInTab('home', 'Maya', {
+            context: link.context,
+            listen: link.listen,
+            source: link.source,
+          });
           break;
         case 'payment': {
           if (!c.api) {
@@ -167,5 +186,5 @@ export function NativeBridges() {
     return () => sub.remove();
   }, []);
 
-  return null;
+  return <WakeWordBridge />;
 }

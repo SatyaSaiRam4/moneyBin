@@ -20,4 +20,5 @@
     <string name="shortcut_ask_maya">Ask Maya</string>
     <string name="shortcut_ask_maya_long">Ask Maya about your money</string>
     <string name="tile_ask_maya">Ask Maya</string>
+    <string name="notification_ask_maya">Ask Maya</string>
 </resources>
