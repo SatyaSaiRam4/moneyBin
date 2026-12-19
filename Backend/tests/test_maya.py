@@ -133,7 +133,9 @@ def test_registry_is_a_whitelist_with_strict_schemas():
     names = {d["name"] for d in maya_tools.declarations()}
     assert {"query_transactions", "person_summary", "who_owes", "propose_cash_transaction", "propose_money_due",
             "propose_link_person", "propose_correct_transaction", "propose_create_person", "split_amount",
-            "shopping_total", "spend_by_category", "spend_by_month", "compare_months", "open_screen"} <= names
+            "propose_delete_transaction", "propose_record_repayment", "spend_by_category", "spend_by_month",
+            "compare_months", "open_screen"} <= names
+    assert not any("shopping" in n or "cart" in n for n in names)  # Shopping was removed from the product
     assert not any("sql" in n or "exec" in n or "pay" == n for n in names)
     # declared properties match the validated model fields (no undeclared or unvalidated args)
     for spec in maya_tools.REGISTRY.values():
@@ -170,9 +172,6 @@ def test_split_tool_three_ways():
     out = maya_tools.run(ctx, "split_amount", {"total_rupees": 100, "people": ["Sagar", "Ravi", "Me"]})
     assert [s["share_paise"] for s in out["shares"]] == [3334, 3333, 3333]
     assert out["total"] == "₹100"
-    out = maya_tools.run(ctx, "shopping_total", {"items": [{"name": "milk", "price_rupees": 28.5, "quantity": 2},
-                                                           {"name": "bread", "price_rupees": 45}]})
-    assert out["total_paise"] == 10200
 
 
 # ---------------- read tools: totals computed in the backend ----------------
