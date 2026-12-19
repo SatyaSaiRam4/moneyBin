@@ -20,6 +20,29 @@ const ROWS = {
   'v4.appLock': ['App lock', 'యాప్ లాక్', 'ऐप लॉक'],
   'v4.off': ['Off', 'ఆఫ్', 'बंद'],
   'v4.export': ['Export data', 'డేటా ఎగుమతి', 'डेटा एक्सपोर्ट'],
+
+  // ---- Tracking
+  'v4.privacyLine': ['Only bank messages are read. Never chats.', 'బ్యాంక్ మెసేజ్‌లు మాత్రమే చదువుతాం. చాట్‌లు కాదు.', 'सिर्फ़ बैंक मैसेज पढ़े जाते हैं। चैट नहीं।'],
+  'v4.troubleshooting': ['Troubleshooting', 'సమస్య పరిష్కారం', 'समस्या सुधार'],
+  'v4.access': ['Notification access', 'నోటిఫికేషన్ యాక్సెస్', 'नोटिफ़िकेशन एक्सेस'],
+  'v4.smsPerm': ['Bank SMS', 'బ్యాంక్ SMS', 'बैंक SMS'],
+  'v4.background': ['Background', 'బ్యాక్‌గ్రౌండ్', 'बैकग्राउंड'],
+  'v4.reader': ['Reader', 'రీడర్', 'रीडर'],
+  'v4.lastRead': ['Last inbox read', 'చివరి ఇన్‌బాక్స్ చదివింది', 'आख़िरी इनबॉक्स पढ़ा'],
+  'v4.lastSms': ['Last bank SMS', 'చివరి బ్యాంక్ SMS', 'आख़िरी बैंक SMS'],
+  'v4.lastApp': ['Last app alert', 'చివరి యాప్ అలర్ట్', 'आख़िरी ऐप अलर्ट'],
+  'v4.lastPayment': ['Last payment', 'చివరి పేమెంట్', 'आख़िरी पेमेंट'],
+  'v4.waiting': ['Waiting', 'వేచి ఉన్నవి', 'इंतज़ार में'],
+  'v4.skipped': ['Skipped', 'వదిలేసినవి', 'छोड़े गए'],
+  'v4.smsApp': ['SMS app', 'SMS యాప్', 'SMS ऐप'],
+  'v4.never': ['Never', 'ఎప్పుడూ లేదు', 'कभी नहीं'],
+  'v4.allow': ['Allow', 'అనుమతించు', 'अनुमति दें'],
+  'v4.restart': ['Restart', 'రీస్టార్ట్', 'रीस्टार्ट'],
+  'v4.sendNow': ['Send now', 'ఇప్పుడే పంపు', 'अभी भेजें'],
+  'v4.phoneSettings': ['Phone settings', 'ఫోన్ సెట్టింగ్స్', 'फ़ोन सेटिंग'],
+  'v4.checkAgain': ['Check again', 'మళ్లీ చూడు', 'फिर देखें'],
+  'v4.notMine': ['Not mine', 'నావి కావు', 'मेरे नहीं'],
+  'v4.add': ['Add', 'జోడించు', 'जोड़ें'],
 } as const satisfies Record<string, Row>;
 
 export type UiV4Key = keyof typeof ROWS;

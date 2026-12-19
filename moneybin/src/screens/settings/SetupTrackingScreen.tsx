@@ -1,23 +1,28 @@
-import React from 'react';
-import { MoreOptions, Screen } from '../../components';
+import React, { useState } from 'react';
+import { Row, Screen, Section } from '../../components';
 import { usePrefs } from '../../state/PrefsContext';
 import { TrackingDetails } from './TrackingScreens';
 import { TrackingWizard } from './TrackingWizard';
 
-/** Settings → Set up tracking: one button turns everything on; "Details" has the checks. */
+/** Settings → Tracking: the hero, and "Troubleshooting" collapsed at the bottom. */
 export function SetupTrackingScreen(_: { params?: unknown }) {
   const { t } = usePrefs();
+  const [open, setOpen] = useState(false);
   return (
-    <Screen
-      back
-      title={t('setup.title')}
-      subtitle={t('setup.sub')}
-      guide={{ key: 'tracking' }}
-    >
+    <Screen back title={t('v4.tracking')}>
       <TrackingWizard />
-      <MoreOptions label={t('setup.details')} testID="setup-details">
-        <TrackingDetails />
-      </MoreOptions>
+      <Section>
+        <Row
+          compact
+          glyph="🛠"
+          title={t('v4.troubleshooting')}
+          value={open ? '−' : '+'}
+          chevron={false}
+          onPress={() => setOpen(o => !o)}
+          testID="setup-details"
+        />
+      </Section>
+      {open ? <TrackingDetails /> : null}
     </Screen>
   );
 }
