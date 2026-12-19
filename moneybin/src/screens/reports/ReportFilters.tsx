@@ -217,6 +217,6 @@ function DateSheet({
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  row: { flexDirection: 'row', gap: spacing.sm },
   form: { marginTop: spacing.md },
 });
