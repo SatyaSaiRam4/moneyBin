@@ -69,9 +69,9 @@ const makeStyles = (c: Palette) =>
     },
     itemSel: {
       backgroundColor: c.surface,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: c.hairlineGold,
+      borderWidth: 1,
+      borderColor: c.accent,
     },
     text: { ...type.small, color: c.textMuted },
-    textSel: { color: c.goldLight, fontWeight: '600' },
+    textSel: { color: c.accent, fontWeight: '700' },
   });

@@ -40,10 +40,10 @@ export function Button({
   const { colors } = useTheme();
   const fg =
     variant === 'primary'
-      ? colors.onGold
+      ? colors.onAccent
       : variant === 'danger'
       ? colors.moneyOut
-      : colors.gold;
+      : colors.accent;
   const inactive = disabled || loading;
   return (
     <Pressable
@@ -100,20 +100,13 @@ const makeStyles = (c: Palette) =>
       justifyContent: 'center',
     },
     sm: { minHeight: MIN_TOUCH, paddingHorizontal: spacing.lg },
-    primary: {
-      backgroundColor: c.gold,
-      shadowColor: c.gold,
-      shadowOpacity: 0.25,
-      shadowRadius: 12,
-      shadowOffset: { width: 0, height: 4 },
-      elevation: 3,
-    },
-    outline: { borderWidth: 1, borderColor: c.hairlineGold },
+    primary: { backgroundColor: c.accent },
+    outline: { borderWidth: 1, borderColor: c.borderStrong },
     danger: { borderWidth: 1, borderColor: c.moneyOut },
     pressed: { opacity: 0.8, transform: [{ scale: 0.985 }] },
     disabled: { opacity: 0.4 },
     row: { flexDirection: 'row', alignItems: 'center' },
     icon: { marginRight: spacing.sm },
-    label: { ...type.bodyStrong, fontSize: 18, letterSpacing: 0.2, textAlign: 'center' },
-    labelSm: { ...type.small, fontWeight: '600', letterSpacing: 0.2 },
+    label: { ...type.bodyStrong, fontSize: 18, textAlign: 'center' },
+    labelSm: { ...type.small, fontWeight: '600' },
   });

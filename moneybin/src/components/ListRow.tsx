@@ -1,6 +1,6 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { MIN_TOUCH, spacing, type, useStyles, useTheme } from '../theme';
+import { ROW_HEIGHT, spacing, type, useStyles, useTheme } from '../theme';
 import type { Palette } from '../theme';
 import { Icon } from './Icon';
 
@@ -86,8 +86,8 @@ const makeStyles = (c: Palette) =>
     row: {
       flexDirection: 'row',
       alignItems: 'center',
-      minHeight: MIN_TOUCH + 12,
-      paddingVertical: spacing.md,
+      minHeight: ROW_HEIGHT,
+      paddingVertical: spacing.sm,
     },
     divider: {
       borderBottomWidth: StyleSheet.hairlineWidth,

@@ -14,11 +14,23 @@ export const spacing = {
 
 export const radii = {
   sm: 10,
-  md: 14,
-  lg: 20,
-  xl: 24,
+  md: 12,
+  lg: 16,
+  /** Cards: 16 dp. */
+  xl: 16,
   pill: 999,
 };
+
+/** Very soft card shadow (use with the palette's `shadow` colour). */
+export const softShadow = {
+  shadowOpacity: 0.06,
+  shadowRadius: 10,
+  shadowOffset: { width: 0, height: 2 },
+  elevation: 1,
+} as const;
+
+/** Height of one list row (circular avatar + two lines). */
+export const ROW_HEIGHT = 64;
 
 /**
  * Smallest touch target (dp). Simple-UI rule: every tappable thing is at least 56 dp tall/wide so
@@ -26,8 +38,14 @@ export const radii = {
  */
 export const MIN_TOUCH = 56;
 export const BIG_TOUCH = 64;
+/** Height of the bottom tab bar, not counting the phone's safe-area inset. */
+export const TAB_BAR_HEIGHT = 64;
 
-const serif = Platform.select({ ios: 'Georgia', default: 'PlayfairDisplay' });
+/**
+ * Clean system sans-serif (no decorative serif). `type.serif` is kept as a name so older code
+ * still compiles, but it is now just the medium-weight system font.
+ */
+const serif = Platform.select({ ios: 'System', default: 'sans-serif-medium' });
 
 /**
  * Typography scale (Simple UI). Body text is 17 sp; nothing a user must read is below 15 sp.
@@ -36,28 +54,30 @@ const serif = Platform.select({ ios: 'Georgia', default: 'PlayfairDisplay' });
  */
 export const type = {
   display: {
-    fontFamily: serif,
-    fontSize: 34,
-    lineHeight: 42,
-    letterSpacing: 0.2,
+    fontSize: 32,
+    lineHeight: 40,
+    fontWeight: '700',
   } as TextStyle,
   title: {
-    fontFamily: serif,
-    fontSize: 28,
-    lineHeight: 36,
-    letterSpacing: 0.2,
+    fontSize: 24,
+    lineHeight: 32,
+    fontWeight: '700',
   } as TextStyle,
-  heading: { fontFamily: serif, fontSize: 22, lineHeight: 29 } as TextStyle,
+  heading: {
+    fontSize: 20,
+    lineHeight: 27,
+    fontWeight: '600',
+  } as TextStyle,
   amountHero: {
-    fontFamily: serif,
-    fontSize: 42,
-    lineHeight: 52,
+    fontSize: 38,
+    lineHeight: 46,
+    fontWeight: '700',
     fontVariant: ['tabular-nums'],
   } as TextStyle,
   amountLarge: {
-    fontFamily: serif,
-    fontSize: 30,
-    lineHeight: 38,
+    fontSize: 28,
+    lineHeight: 36,
+    fontWeight: '700',
     fontVariant: ['tabular-nums'],
   } as TextStyle,
   amount: {
@@ -78,7 +98,6 @@ export const type = {
   label: {
     fontSize: 15,
     lineHeight: 20,
-    letterSpacing: 0.2,
     fontWeight: '600',
   } as TextStyle,
   serif,

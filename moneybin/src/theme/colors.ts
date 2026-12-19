@@ -1,15 +1,39 @@
+/**
+ * "Pearl" — the MoneyTrack look: clean white, one deep-emerald accent, soft grey surfaces.
+ * Always use `useTheme().colors` / `useStyles`; never hard-code a colour (see DESIGN_WHITE.md).
+ *
+ * `gold*` / `onGold` / `hairlineGold` are the OLD names of the accent. They still exist so older
+ * screens keep working, but they now simply point at the single emerald accent. New code uses
+ * `accent`, `accentSoft`, `onAccent`, `accentLine`.
+ */
 export interface Palette {
-  name: 'noir' | 'ivory';
+  name: 'pearl' | 'night';
+  /** Page background. */
   bg: string;
+  /** Cards, sheets, list rows (sits on `bg`). */
   surface: string;
+  /** Soft grey wells: inputs, chips, search bar. */
   surface2: string;
   surface3: string;
   border: string;
   borderStrong: string;
+  /** THE accent: primary button, active tab, links, FAB. */
+  accent: string;
+  /** Pale tint of the accent (selected chip, soft banners). */
+  accentSoft: string;
+  /** Text / icon colour on top of `accent`. */
+  onAccent: string;
+  /** A visible hairline in the accent colour (focused field, selected card). */
+  accentLine: string;
+  /** @deprecated use `accentLine` */
   hairlineGold: string;
+  /** @deprecated use `accent` */
   gold: string;
+  /** @deprecated use `accent` */
   goldLight: string;
+  /** @deprecated use `accentSoft` */
   goldMuted: string;
+  /** @deprecated use `onAccent` */
   onGold: string;
   text: string;
   textMuted: string;
@@ -25,58 +49,66 @@ export interface Palette {
   statusBar: 'light-content' | 'dark-content';
 }
 
-/** "Noir & Champagne" — default dark theme. Every text colour meets WCAG AA (≥4.5:1) on all surfaces. */
-export const noir: Palette = {
-  name: 'noir',
-  bg: '#0B0B0D',
-  surface: '#141417',
-  surface2: '#1C1C21',
-  surface3: '#25252B',
-  border: 'rgba(255,255,255,0.06)',
-  borderStrong: 'rgba(255,255,255,0.12)',
-  hairlineGold: 'rgba(212,180,131,0.28)',
-  gold: '#D4B483',
-  goldLight: '#E8D3A9',
-  goldMuted: 'rgba(212,180,131,0.14)',
-  onGold: '#0B0B0D',
-  text: '#F4EFE6',
-  textMuted: '#B5AFA5', // 7.8–9:1 on noir surfaces (was #8E8A83)
-  textFaint: '#A29C92', // ≥5.5:1 on every noir surface (was #77736C)
-  moneyIn: '#7FC8A9',
-  moneyInBg: 'rgba(127,200,169,0.12)',
-  moneyOut: '#E58F8F',
-  moneyOutBg: 'rgba(229,143,143,0.12)',
-  warning: '#E3B26B',
-  warningBg: 'rgba(227,178,107,0.14)',
+/** Light theme (default). Every text colour is ≥4.5:1 on bg, surface, surface2, surface3. */
+export const pearl: Palette = {
+  name: 'pearl',
+  bg: '#FFFFFF',
+  surface: '#FFFFFF',
+  surface2: '#F5F6F8',
+  surface3: '#ECEEF2',
+  border: '#E6E8EC',
+  borderStrong: '#D3D7DE',
+  accent: '#0A7458',
+  accentSoft: '#E4F4EE',
+  onAccent: '#FFFFFF',
+  accentLine: '#0A7458',
+  hairlineGold: '#BFE0D4',
+  gold: '#0A7458',
+  goldLight: '#0A7458',
+  goldMuted: '#E4F4EE',
+  onGold: '#FFFFFF',
+  text: '#111827',
+  textMuted: '#5B6472',
+  textFaint: '#5B6472',
+  moneyIn: '#0A7458',
+  moneyInBg: '#E4F4EE',
+  moneyOut: '#C0262D',
+  moneyOutBg: '#FDECEC',
+  warning: '#8A5300',
+  warningBg: '#FFF3DC',
+  overlay: 'rgba(17,24,39,0.45)',
+  shadow: '#101828',
+  statusBar: 'dark-content',
+};
+
+/** Dark option, same layout and one accent. Every text colour is ≥4.5:1 on its surfaces. */
+export const night: Palette = {
+  name: 'night',
+  bg: '#0E1116',
+  surface: '#171B22',
+  surface2: '#1F242C',
+  surface3: '#2A303A',
+  border: '#262C35',
+  borderStrong: '#3A424E',
+  accent: '#3CCB9C',
+  accentSoft: '#12332A',
+  onAccent: '#04261C',
+  accentLine: '#3CCB9C',
+  hairlineGold: '#1F5A48',
+  gold: '#3CCB9C',
+  goldLight: '#3CCB9C',
+  goldMuted: '#12332A',
+  onGold: '#04261C',
+  text: '#F3F4F6',
+  textMuted: '#A8B0BD',
+  textFaint: '#A8B0BD',
+  moneyIn: '#3CCB9C',
+  moneyInBg: '#12332A',
+  moneyOut: '#FF8A8A',
+  moneyOutBg: '#3A1A1D',
+  warning: '#F0B45A',
+  warningBg: '#3A2C12',
   overlay: 'rgba(0,0,0,0.62)',
   shadow: '#000000',
   statusBar: 'light-content',
-};
-
-/** "Ivory" — light theme. Every text colour meets WCAG AA (≥4.5:1) on bg, surface, surface2 and surface3. */
-export const ivory: Palette = {
-  name: 'ivory',
-  bg: '#F7F4EE',
-  surface: '#FFFDF9',
-  surface2: '#F0EBE2',
-  surface3: '#E6DFD3',
-  border: 'rgba(26,24,20,0.08)',
-  borderStrong: 'rgba(26,24,20,0.16)',
-  hairlineGold: 'rgba(133,101,47,0.38)',
-  gold: '#76561F', // ≥5:1 on every ivory surface
-  goldLight: '#7A5A24', // used as text: ≥4.7:1 (was #B8925A, 2.6:1)
-  goldMuted: 'rgba(133,101,47,0.12)',
-  onGold: '#FFFDF9',
-  text: '#1A1814',
-  textMuted: '#55514A', // ≥5.9:1 on every ivory surface
-  textFaint: '#5C574F', // ≥5.4:1
-  moneyIn: '#1E6646',
-  moneyInBg: 'rgba(46,138,100,0.10)',
-  moneyOut: '#983A36',
-  moneyOutBg: 'rgba(185,80,77,0.10)',
-  warning: '#7A4E08',
-  warningBg: 'rgba(168,109,18,0.12)',
-  overlay: 'rgba(26,24,20,0.45)',
-  shadow: '#3A2E1C',
-  statusBar: 'dark-content',
 };

@@ -19,9 +19,17 @@ import { PlanScreen } from '../screens/plan/PlanScreen';
 import {
   RecurringScreen,
   RefundsScreen,
-  ReportsScreen,
+  ReportsScreen as ReportsClassicScreen,
   SafeToSpendScreen,
 } from '../screens/plan/PlanTools';
+import { ReportsScreen } from '../screens/reports/ReportsScreen';
+import { SetupTrackingScreen } from '../screens/settings/SetupTrackingScreen';
+import {
+  AlertsScreen,
+  AppearanceScreen,
+  PrivacyLockScreen,
+  SignInPhonesScreen,
+} from '../screens/settings/SettingsPages';
 import {
   AnnualSummaryScreen,
   CompareScreen,
@@ -85,7 +93,8 @@ import { useToast } from '../state/ToastContext';
 import { useTheme } from '../theme';
 import { FocusContext } from './focus';
 import { NavProvider, useNav } from './NavContext';
-import type { Route, RouteName, ScreenProps, TabKey } from './routes';
+import { RouteInfoContext } from './RouteInfo';
+import type { MainTab, Route, RouteName, ScreenProps } from './routes';
 import { TabBar } from './TabBar';
 
 type ScreenMap = { [N in RouteName]: React.ComponentType<ScreenProps<N>> };
@@ -104,6 +113,12 @@ const SCREENS: ScreenMap = {
   Recurring: RecurringScreen,
   Refunds: RefundsScreen,
   Reports: ReportsScreen,
+  ReportsClassic: ReportsClassicScreen,
+  SetupTracking: SetupTrackingScreen,
+  Appearance: AppearanceScreen,
+  PrivacyLock: PrivacyLockScreen,
+  Alerts: AlertsScreen,
+  SignInPhones: SignInPhonesScreen,
   Import: ImportScreen,
   Settings: SettingsScreen,
   Account: AccountScreen,
@@ -150,12 +165,12 @@ const SCREENS: ScreenMap = {
   ShopBill: BillScanScreen,
 };
 
-const TAB_ORDER: TabKey[] = [
+export const TAB_ORDER: MainTab[] = [
   'home',
-  'transactions',
   'people',
-  'plan',
-  'settings',
+  'shopping',
+  'reports',
+  'maya',
 ];
 
 export function MainApp({
@@ -233,7 +248,9 @@ function Main({ initialAction }: { initialAction?: StartAction | null }) {
               <FocusContext.Provider
                 value={nav.tab === t && i === arr.length - 1}
               >
-                <RouteView route={route} />
+                <RouteInfoContext.Provider value={{ tab: t, isRoot: i === 0 }}>
+                  <RouteView route={route} />
+                </RouteInfoContext.Provider>
               </FocusContext.Provider>
             </StackCard>
           ))}

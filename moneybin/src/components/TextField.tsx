@@ -84,7 +84,7 @@ export function TextField({
           onSubmitEditing={onSubmitEditing}
           accessibilityLabel={label ?? placeholder}
           maxLength={maxLength}
-          selectionColor={colors.gold}
+          selectionColor={colors.accent}
           textAlignVertical={multiline ? 'top' : 'center'}
         />
         {right}
@@ -115,7 +115,7 @@ const makeStyles = (c: Palette) =>
       paddingHorizontal: spacing.lg,
     },
     multi: { alignItems: 'flex-start', paddingVertical: spacing.md },
-    focused: { borderColor: c.hairlineGold },
+    focused: { borderColor: c.accent, backgroundColor: c.surface },
     errored: { borderColor: c.moneyOut },
     prefix: { ...type.body, color: c.textMuted, marginRight: spacing.xs },
     input: {

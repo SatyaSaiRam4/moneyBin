@@ -156,8 +156,10 @@ const makeStyles = (c: Palette) =>
       backgroundColor: c.surface,
       borderTopLeftRadius: radii.xl,
       borderTopRightRadius: radii.xl,
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderColor: c.hairlineGold,
+      shadowColor: c.shadow,
+      shadowOpacity: 0.12,
+      shadowRadius: 16,
+      elevation: 12,
     },
     tall: { height: '88%' },
     grabber: {

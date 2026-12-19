@@ -17,7 +17,6 @@ export function SectionHeader({
   return (
     <View style={[styles.row, style]}>
       <View style={styles.titleWrap}>
-        <View style={[styles.rule, { backgroundColor: colors.gold }]} />
         <Text
           style={[type.bodyStrong, styles.title, { color: colors.text }]}
           accessibilityRole="header"
@@ -33,7 +32,7 @@ export function SectionHeader({
           style={styles.action}
           hitSlop={6}
         >
-          <Text style={[type.bodyStrong, { color: colors.gold }]}>
+          <Text style={[type.bodyStrong, { color: colors.accent }]}>
             {actionLabel} ›
           </Text>
         </Pressable>
@@ -47,13 +46,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: spacing.xxl,
+    marginTop: spacing.xl,
     marginBottom: spacing.sm,
     minHeight: MIN_TOUCH - 8,
   },
   titleWrap: { flexDirection: 'row', alignItems: 'center', flexShrink: 1 },
   title: { fontSize: 18, flexShrink: 1 },
-  rule: { width: 14, height: 1, marginRight: spacing.sm },
   action: {
     minHeight: MIN_TOUCH,
     justifyContent: 'center',
