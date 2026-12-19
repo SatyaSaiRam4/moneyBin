@@ -11,6 +11,7 @@ import type {
   Recurring,
   Refund,
   Transaction,
+  UnsureEvent,
   UUID,
 } from '../types';
 import type { MockPlanningState } from './planning';
@@ -48,6 +49,10 @@ export interface MockDb {
   lastSyncAt: string | null;
   /** event_key -> transaction id, for idempotent /events/batch */
   eventKeys: Record<string, UUID>;
+  /** Bank accounts found from SMS that are not confirmed (pending / "not mine"). */
+  detectedAccounts?: Account[];
+  /** Bank messages whose direction we could not read. */
+  unsureEvents?: UnsureEvent[];
   /** Insights & planning demo state (lazily created by mock/planning.ts). */
   planning?: MockPlanningState;
 }

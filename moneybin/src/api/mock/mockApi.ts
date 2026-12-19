@@ -33,6 +33,13 @@ import { withMockPlanning, type BaseMockApi } from './planning';
 import { withAccuracyMock } from './mockAccuracy';
 import { createMockAttachments } from './mockAttachments';
 import { createMockCarts } from './mockCarts';
+import {
+  allAccounts,
+  createMockCapture,
+  isConfirmed,
+  routeEvent,
+} from './mockCapture';
+import { createMockDevices } from './mockDevices';
 
 export interface MockOptions {
   latencyMs?: number;
@@ -229,7 +236,10 @@ export function createMockApi(opts: MockOptions = {}): Api & { db: MockDb } {
       }),
     deleteMyAccount: () => respond(() => ({ status: 'scheduled' })),
 
-    listAccounts: () => respond(() => db.accounts),
+    listAccounts: opts =>
+      respond(() =>
+        opts?.include_all ? allAccounts(db) : db.accounts.filter(isConfirmed),
+      ),
     createAccount: body =>
       respond(() => {
         if (!body.label.trim()) {
@@ -243,13 +253,15 @@ export function createMockApi(opts: MockOptions = {}): Api & { db: MockDb } {
           currency: 'INR',
           opening_balance_paise: body.opening_balance_paise ?? 0,
           created_at: now().toISOString(),
+          confirmation_state: 'confirmed' as const,
+          tracking_enabled: true,
         };
         db.accounts.push(a);
         return a;
       }),
     updateAccount: (id, patch) =>
       respond(() => {
-        const a = db.accounts.find(x => x.id === id);
+        const a = allAccounts(db).find(x => x.id === id);
         if (!a) {
           throw notFound('Account');
         }
@@ -430,12 +442,29 @@ export function createMockApi(opts: MockOptions = {}): Api & { db: MockDb } {
       respond(() => {
         let accepted = 0;
         let duplicates = 0;
+        let needsReview = 0;
+        let skipped = 0;
+        let newAccounts = 0;
         const created: Transaction[] = [];
         for (const e of events) {
           if (db.eventKeys[e.event_key]) {
             duplicates += 1;
             continue;
           }
+          const route = routeEvent(db, e, now().toISOString());
+          if (route.newAccount) {
+            newAccounts += 1;
+          }
+          if (route.unsure || route.skip) {
+            db.eventKeys[e.event_key] = 'none';
+            if (route.unsure) {
+              needsReview += 1;
+            } else {
+              skipped += 1;
+            }
+            continue;
+          }
+          const direction = e.direction === 'unknown' ? 'out' : e.direction;
           const byRef = e.reference
             ? db.transactions.find(t => t.reference === e.reference)
             : undefined;
@@ -448,7 +477,7 @@ export function createMockApi(opts: MockOptions = {}): Api & { db: MockDb } {
           const near = db.transactions.find(
             t =>
               t.amount_paise === e.amount_paise &&
-              t.direction === e.direction &&
+              t.direction === direction &&
               (t.counterparty_raw ?? '') === (e.counterparty_raw ?? '') &&
               Math.abs(
                 new Date(t.occurred_at).getTime() -
@@ -460,24 +489,40 @@ export function createMockApi(opts: MockOptions = {}): Api & { db: MockDb } {
           );
           const t: Transaction = {
             id: uuid(),
-            account_id: null,
+            account_id: route.accountId,
             person_id: alias?.id ?? null,
             person_name: alias?.display_name ?? null,
             amount_paise: e.amount_paise,
             currency: 'INR',
-            direction: e.direction,
+            direction,
             kind: 'unclassified',
             status: e.status ?? 'success',
             occurred_at: e.occurred_at,
             reference: e.reference ?? null,
             counterparty_raw: e.counterparty_raw ?? null,
             note: null,
-            source_memo: e.package_name ?? null,
+            source_memo:
+              e.source === 'sms' && e.account_suffix
+                ? `${e.bank_name ?? e.bank_code ?? ''} ••${e.account_suffix}`
+                : e.package_name ?? null,
             category_id: null,
             category_name: null,
             tags: [],
-            source: 'notification',
+            source: e.source === 'sms' ? 'sms' : 'notification',
             app_source: e.app_source,
+            upi_id: e.upi_id ?? null,
+            channel: e.channel ?? null,
+            sources: [
+              {
+                id: uuid(),
+                source: e.source === 'sms' ? 'sms' : 'notification',
+                app_source: e.app_source,
+                reference: e.reference ?? null,
+                package_name: e.package_name ?? null,
+                sender_header: e.sender_header ?? null,
+                created_at: ts,
+              },
+            ],
             needs_review: true,
             merged_into_id: null,
             splits: [],
@@ -494,7 +539,14 @@ export function createMockApi(opts: MockOptions = {}): Api & { db: MockDb } {
         }
         db.lastSyncAt = now().toISOString();
         rebuildDerived(db);
-        return { accepted, duplicates, transactions: created };
+        return {
+          accepted,
+          duplicates,
+          transactions: created,
+          needs_review: needsReview,
+          skipped,
+          new_accounts: newAccounts,
+        };
       }),
 
     listPersons: q =>
@@ -936,11 +988,12 @@ export function createMockApi(opts: MockOptions = {}): Api & { db: MockDb } {
         db.consents = [...db.consents.filter(x => x.scope !== body.scope), c];
         return c;
       }),
-    registerDevice: () => respond(() => undefined),
     postSupport: () => respond(() => undefined),
     ...createMockAi(db, respond),
     ...createMockAttachments(db, now, respond),
     ...createMockCarts(db, now, respond),
+    ...createMockCapture(db, now, respond),
+    ...createMockDevices(now, respond),
     groups: createMockGroupsApi(db, now, latency),
   };
   return withAccuracyMock(withMockPlanning(api, latency), db, { now, latency });

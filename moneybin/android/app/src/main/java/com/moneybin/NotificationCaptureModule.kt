@@ -8,8 +8,17 @@ import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
 import com.facebook.react.bridge.ReadableArray
+import android.net.Uri
+import android.os.Build
+import android.os.PowerManager
+import android.provider.Telephony
+import com.moneybin.capture.BootReceiver
+import com.moneybin.capture.CaptureDiagnostics
+import com.moneybin.capture.CaptureEngine
 import com.moneybin.capture.CaptureQueue
+import com.moneybin.capture.CaptureSources
 import com.moneybin.capture.PaymentNotificationListener
+import org.json.JSONObject
 
 class NotificationCaptureModule(private val ctx: ReactApplicationContext) :
     ReactContextBaseJavaModule(ctx) {
@@ -56,6 +65,35 @@ class NotificationCaptureModule(private val ctx: ReactApplicationContext) :
     }
   }
 
+  /** Phase 1B: only the events captured for [ownerId] (the signed-in profile). */
+  @ReactMethod
+  fun drainQueueFor(ownerId: String?, promise: Promise) {
+    try {
+      promise.resolve(CaptureQueue.drainFor(ctx, ownerId))
+    } catch (e: Exception) {
+      promise.reject("E_CAPTURE", e)
+    }
+  }
+
+  @ReactMethod
+  fun setCaptureOwner(ownerId: String?, promise: Promise) {
+    try {
+      CaptureQueue.setOwner(ctx, ownerId)
+      promise.resolve(null)
+    } catch (e: Exception) {
+      promise.reject("E_CAPTURE", e)
+    }
+  }
+
+  @ReactMethod
+  fun getCaptureOwner(promise: Promise) {
+    try {
+      promise.resolve(CaptureQueue.owner(ctx))
+    } catch (e: Exception) {
+      promise.reject("E_CAPTURE", e)
+    }
+  }
+
   @ReactMethod
   fun ack(keys: ReadableArray, promise: Promise) {
     try {
@@ -72,6 +110,98 @@ class NotificationCaptureModule(private val ctx: ReactApplicationContext) :
   fun lastCaptureAt(promise: Promise) {
     try {
       promise.resolve(CaptureQueue.lastCaptureAt(ctx))
+    } catch (e: Exception) {
+      promise.reject("E_CAPTURE", e)
+    }
+  }
+
+  /** "Is tracking working?" facts as a JSON string (timestamps/counts only, never message text). */
+  @ReactMethod
+  fun getDiagnostics(promise: Promise) {
+    try {
+      val iso = { t: Long? -> t?.let { CaptureEngine.isoUtc(it) } ?: JSONObject.NULL }
+      val lastSeen = JSONObject()
+      for (k in CaptureDiagnostics.KINDS) lastSeen.put(k, iso(CaptureDiagnostics.lastSeen(ctx, k)))
+      val counts = JSONObject()
+      for (k in CaptureDiagnostics.OUTCOMES) counts.put(k, CaptureDiagnostics.count(ctx, k))
+      val defaultSms =
+          try {
+            Telephony.Sms.getDefaultSmsPackage(ctx)
+          } catch (_: Exception) {
+            null
+          }
+      val pm = ctx.getSystemService(android.content.Context.POWER_SERVICE) as? PowerManager
+      val exempt =
+          try {
+            pm?.isIgnoringBatteryOptimizations(ctx.packageName) ?: false
+          } catch (_: Exception) {
+            false
+          }
+      val access = BootReceiver.hasAccess(ctx)
+      val out =
+          JSONObject()
+              .put("notificationAccess", access)
+              .put("listenerConnected", access && CaptureDiagnostics.isConnected(ctx))
+              .put("listenerConnectedAt", iso(CaptureDiagnostics.connectedAt(ctx)))
+              .put("listenerDisconnectedAt", iso(CaptureDiagnostics.disconnectedAt(ctx)))
+              .put("lastSeen", lastSeen)
+              .put("lastCaptureAt", CaptureQueue.lastCaptureAt(ctx) ?: JSONObject.NULL)
+              .put("counts", counts)
+              .put("queued", CaptureQueue.size(ctx))
+              .put("batteryOptimizationExempt", exempt)
+              .put("defaultSmsPackage", defaultSms ?: JSONObject.NULL)
+              .put("defaultSmsAppSupported", defaultSms != null && CaptureSources.isSmsApp(defaultSms))
+              .put("manufacturer", Build.MANUFACTURER)
+              .put("model", Build.MODEL)
+              .put("sdkInt", Build.VERSION.SDK_INT)
+      promise.resolve(out.toString())
+    } catch (e: Exception) {
+      promise.reject("E_CAPTURE", e)
+    }
+  }
+
+  /** Ask Android to reconnect the listener (only when access is granted). Resolves true if asked. */
+  @ReactMethod
+  fun requestRebind(promise: Promise) {
+    try {
+      promise.resolve(BootReceiver.requestRebindIfGranted(ctx))
+    } catch (e: Exception) {
+      promise.reject("E_CAPTURE", e)
+    }
+  }
+
+  /** Offer the system "don't optimise battery" dialog; falls back to the list, then app details. */
+  @ReactMethod
+  fun openBatterySettings(promise: Promise) {
+    val attempts =
+        listOf(
+            {
+              Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
+                  .setData(Uri.parse("package:" + ctx.packageName))
+            },
+            { Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS) },
+            { Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).setData(Uri.parse("package:" + ctx.packageName)) },
+        )
+    for (make in attempts) {
+      try {
+        ctx.startActivity(make().addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        promise.resolve(null)
+        return
+      } catch (_: Exception) {
+        // try the next screen
+      }
+    }
+    promise.reject("E_CAPTURE", "No battery settings screen available")
+  }
+
+  @ReactMethod
+  fun openAppDetails(promise: Promise) {
+    try {
+      ctx.startActivity(
+          Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+              .setData(Uri.parse("package:" + ctx.packageName))
+              .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+      promise.resolve(null)
     } catch (e: Exception) {
       promise.reject("E_CAPTURE", e)
     }

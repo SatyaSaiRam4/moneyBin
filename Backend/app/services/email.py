@@ -130,6 +130,19 @@ _COPY = {
         "Reset your password",
         "Use this code to reset your MoneyTrack password.",
     ),
+    "link_email": (
+        "Add this email to your account",
+        "Use this code to add this email as a sign-in way for your MoneyTrack account.",
+    ),
+    "reauth": (
+        "Confirm it's you",
+        "Use this code to confirm it's you before a sensitive change in MoneyTrack.",
+    ),
+    "phone_second_factor": (
+        "Confirm it's you",
+        "Someone is signing in to your MoneyTrack account with your mobile number. "
+        "Use this code only if it is you.",
+    ),
 }
 
 

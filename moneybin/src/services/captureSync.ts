@@ -1,49 +1,167 @@
 import { AppState, type AppStateStatus } from 'react-native';
 import type { Api } from '../api/Api';
+import { ApiError } from '../api/client';
 import type { EventIn, EventBatchResult } from '../api/types';
 import {
   notificationCapture,
   type CapturedEvent,
 } from '../native/notificationCapture';
+import { getCaptureSession } from './captureBinding';
+
+/** Max events per POST /v1/events/batch (server allows 500; keep requests small). */
+export const CHUNK_SIZE = 100;
+
+const opt = <T>(v: T | undefined): T | null => (v === undefined ? null : v);
 
 export function toEventIn(e: CapturedEvent): EventIn {
   return {
     event_key: e.event_key,
-    source: 'notification',
+    source: e.source === 'sms' ? 'sms' : 'notification',
     app_source: e.app_source,
     package_name: e.package_name,
+    sender_header: opt(e.sender_header),
     amount_paise: e.amount_paise,
     direction: e.direction,
     counterparty_raw: e.counterparty_raw,
+    upi_id: opt(e.upi_id),
     reference: e.reference,
+    bank_code: opt(e.bank_code),
+    bank_name: opt(e.bank_name),
+    account_suffix: opt(e.account_suffix),
+    balance_paise: opt(e.balance_paise),
+    txn_at: opt(e.txn_at),
     occurred_at: e.occurred_at,
     status: e.status,
+    channel: opt(e.channel),
+    kind_hint: opt(e.kind_hint),
+    device: opt(e.device),
     parser_version: e.parser_version,
   };
 }
 
-let inFlight: Promise<EventBatchResult | null> | null = null;
+/** The server refused the data itself (not the network): retrying the same data won't help. */
+export function isRejection(e: unknown): boolean {
+  return (
+    e instanceof ApiError &&
+    (e.code === 'validation_error' ||
+      e.code === 'bad_request' ||
+      e.status === 400 ||
+      e.status === 422)
+  );
+}
+
+const emptyResult = (): EventBatchResult => ({
+  accepted: 0,
+  duplicates: 0,
+  transactions: [],
+  needs_review: 0,
+  skipped: 0,
+  new_accounts: 0,
+});
+
+function addResult(into: EventBatchResult, r: EventBatchResult): void {
+  into.accepted += r.accepted ?? 0;
+  into.duplicates += r.duplicates ?? 0;
+  into.transactions.push(...(r.transactions ?? []));
+  into.needs_review = (into.needs_review ?? 0) + (r.needs_review ?? 0);
+  into.skipped = (into.skipped ?? 0) + (r.skipped ?? 0);
+  into.new_accounts = (into.new_accounts ?? 0) + (r.new_accounts ?? 0);
+}
+
+/** Result of one upload run; `kept` = events left on the phone (refused or not sent). */
+export type CaptureUploadResult = EventBatchResult & {
+  sent: number;
+  kept: number;
+};
+
+/**
+ * Upload events in chunks of CHUNK_SIZE and ack each chunk as soon as the server has it.
+ * - A chunk the server refuses (400/422) is retried one event at a time: good events are
+ *   saved and acked, refused ones stay queued (they never block the rest of the queue).
+ * - A network / server error stops the run; everything not yet acked stays queued.
+ */
+export async function uploadEvents(
+  api: Pick<Api, 'postEvents'>,
+  events: CapturedEvent[],
+  ack: (keys: string[]) => Promise<void>,
+  meta?: Parameters<Api['postEvents']>[1],
+): Promise<CaptureUploadResult> {
+  const total = emptyResult();
+  let sent = 0;
+  let kept = 0;
+  for (let i = 0; i < events.length; i += CHUNK_SIZE) {
+    const chunk = events.slice(i, i + CHUNK_SIZE);
+    try {
+      addResult(total, await api.postEvents(chunk.map(toEventIn), meta));
+      await ack(chunk.map(e => e.event_key));
+      sent += chunk.length;
+      continue;
+    } catch (e) {
+      if (!isRejection(e)) {
+        kept += events.length - i;
+        return { ...total, sent, kept };
+      }
+    }
+    // The chunk was refused: find the bad event(s) one by one.
+    for (let j = 0; j < chunk.length; j += 1) {
+      const ev = chunk[j];
+      try {
+        addResult(total, await api.postEvents([toEventIn(ev)], meta));
+        await ack([ev.event_key]);
+        sent += 1;
+      } catch (e) {
+        if (!isRejection(e)) {
+          kept += events.length - (i + j);
+          return { ...total, sent, kept };
+        }
+        kept += 1; // refused: keep it on the phone, move on
+      }
+    }
+  }
+  return { ...total, sent, kept };
+}
+
+let inFlight: Promise<CaptureUploadResult | null> | null = null;
 
 /**
  * Drain the native capture queue, POST to /v1/events/batch (real mode only),
- * and ack on success. Unacked events stay queued and are retried next time.
+ * and ack what the server saved. Unacked events stay queued and are retried next time.
+ *
+ * Phase 1B: only the profile that owns payment reading on this phone uploads, and only events tagged
+ * for it. Signed out or another profile → nothing is uploaded (events stay queued for their owner).
  */
-export function syncCapturedEvents(api: Api): Promise<EventBatchResult | null> {
+export function syncCapturedEvents(
+  api: Api,
+): Promise<CaptureUploadResult | null> {
   if (api.mode !== 'real' || !notificationCapture.isSupported()) {
     return Promise.resolve(null);
   }
   if (inFlight) {
     return inFlight;
   }
+  // Checked before starting: an async body that returns before its first await would clear
+  // `inFlight` in `finally` before it is assigned, leaving a stale promise that blocks every later sync.
+  const session = getCaptureSession();
+  if (!session || !session.owner) {
+    return Promise.resolve(null);
+  }
   inFlight = (async () => {
     try {
-      const events = await notificationCapture.drainQueue();
+      const events = await notificationCapture.drainQueue(session.userId);
       if (!events.length) {
         return null;
       }
-      const result = await api.postEvents(events.map(toEventIn));
-      await notificationCapture.ack(events.map(e => e.event_key));
-      return result;
+      return await uploadEvents(
+        api,
+        events,
+        keys => notificationCapture.ack(keys),
+        {
+          capture_owner_id: session.userId,
+          ...(session.installId
+            ? { device_install_id: session.installId }
+            : {}),
+        },
+      );
     } catch {
       return null; // will retry on next foreground
     } finally {
@@ -56,11 +174,17 @@ export function syncCapturedEvents(api: Api): Promise<EventBatchResult | null> {
 /** Sync now and every time the app returns to the foreground. Returns an unsubscribe fn. */
 export function startCaptureSync(
   api: Api,
-  onSynced?: (r: EventBatchResult) => void,
+  onSynced?: (r: CaptureUploadResult) => void,
 ): () => void {
   const run = () =>
     syncCapturedEvents(api).then(r => {
-      if (r && (r.accepted > 0 || r.duplicates > 0)) {
+      if (
+        r &&
+        (r.accepted > 0 ||
+          r.duplicates > 0 ||
+          (r.needs_review ?? 0) > 0 ||
+          (r.new_accounts ?? 0) > 0)
+      ) {
         onSynced?.(r);
       }
     });

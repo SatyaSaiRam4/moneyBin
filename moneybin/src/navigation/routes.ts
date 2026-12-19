@@ -29,6 +29,9 @@ export interface RouteParams {
   Accounts: undefined;
   Categories: undefined;
   NotificationSettings: undefined;
+  // Phase 1A: capture diagnostics and accounts found from bank SMS
+  TrackingCheck: undefined;
+  BankAccounts: undefined;
   Consents: undefined;
   Help: { type?: 'missing_payment' | 'bug' | 'feedback' | 'other' } | undefined;
   About: undefined;
@@ -53,6 +56,10 @@ export interface RouteParams {
   AccountDetail: { id: string };
   DataPrivacy: undefined;
   Security: undefined;
+  // Phase 1B: sign-in ways, phones, recovery
+  SignInWays: undefined;
+  YourPhones: undefined;
+  AccountRecovery: undefined;
   // receipts & voice notes (A16 / C06 / F14)
   Vault: undefined;
   // Smart Cart — scan, track & save

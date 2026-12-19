@@ -65,6 +65,8 @@ def tx_out(tx: Transaction) -> schemas.TransactionOut:
         created_at=tx.created_at,
         updated_at=tx.updated_at,
         client_id=tx.client_id,
+        upi_id=tx.upi_id,
+        channel=tx.channel,
     )
 
 

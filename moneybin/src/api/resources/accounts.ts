@@ -8,10 +8,12 @@ export const accountsResource = (
   Api,
   'listAccounts' | 'createAccount' | 'updateAccount' | 'deleteAccount'
 > => ({
-  listAccounts: async () =>
+  listAccounts: async opts =>
     unwrapList(
       await http.request<Page<Account> | Account[]>('/v1/accounts', {
-        query: { limit: 200 },
+        query: opts?.include_all
+          ? { limit: 200, include_all: true }
+          : { limit: 200 },
       }),
     ),
   createAccount: body =>

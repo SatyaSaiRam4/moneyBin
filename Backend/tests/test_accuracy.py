@@ -372,11 +372,14 @@ def test_delete_now_removes_user_and_tokens(client):
         db.commit()
         db.refresh(user)
         uid = user.id
-        access = tokens.issue_access_token(user)
+        access = tokens.issue_access_token(user, recent_auth=True)
+        stale = tokens.issue_access_token(user)  # a refreshed token: no recent sign-in (Phase 1B gate)
     h = {"Authorization": f"Bearer {access}"}
     assert client.post("/v1/transactions", headers=h, json={"amount_paise": 100, "direction": "out",
                                                            "occurred_at": DEC(1)}).status_code == 201
     assert client.post("/v1/account/delete-now", headers=h, json={"confirm": "nope"}).status_code == 422
+    r = client.post("/v1/account/delete-now", headers={"Authorization": f"Bearer {stale}"}, json={"confirm": "DELETE"})
+    assert r.status_code == 403 and r.json()["error"]["code"] == "reauth_required"
     assert client.post("/v1/account/delete-now", headers=h, json={"confirm": "DELETE"}).json() == {"status": "deleted"}
     with engine.connect() as c:
         assert c.execute(text("SELECT count(*) FROM users WHERE id=:u"), {"u": uid}).scalar() == 0

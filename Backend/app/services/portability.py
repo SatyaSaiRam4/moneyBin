@@ -20,7 +20,7 @@ from sqlalchemy.types import Date, DateTime
 from connections import Base
 
 from ..errors import conflict, validation_error
-from ..models import AuthCode, Category, DeletionRequest, Profile, RefreshToken, User, UserIdentity
+from ..models import AuthCode, AuthIdentity, Category, DeletionRequest, Profile, RefreshToken, User, UserIdentity
 
 log = logging.getLogger("moneytrack.privacy")
 
@@ -68,7 +68,11 @@ def export_all(db: Session, owner: uuid.UUID) -> dict:
         account = {"id": str(user.id), "email": user.email, "name": user.name, "email_verified": user.email_verified,
                    "created_at": _json(user.created_at),
                    "sign_in_methods": (["password"] if user.password_hash else [])
-                   + sorted({i.provider for i in user.identities})}
+                   + sorted({i.provider for i in user.identities if i.verified_at and i.provider != "email"}),
+                   "sign_in_ways": [{"provider": i.provider,
+                                     "subject": (i.email or "Google account") if i.provider == "google" else i.subject,
+                                     "verified": i.verified_at is not None, "is_primary": i.is_primary}
+                                    for i in user.identities]}
     return {
         "format": EXPORT_FORMAT, "version": EXPORT_VERSION, "exported_at": _json(datetime.now(timezone.utc)),
         "owner_id": str(owner), "account": account,
@@ -198,12 +202,16 @@ def restore(db: Session, owner: uuid.UUID, payload: dict) -> dict:
 def purge_owner(db: Session, owner: uuid.UUID) -> None:
     """Delete every row belonging to ``owner``: all owned tables, the user, identities, tokens and codes."""
     email = db.execute(select(User.email).where(User.id == owner)).scalar()
+    subjects = list(db.execute(select(AuthIdentity.subject).where(
+        AuthIdentity.user_id == owner, AuthIdentity.provider.in_(("email", "phone")))).scalars())
     for t in reversed(_owned_tables()):
         db.execute(delete(t).where(t.c.owner_id == owner))
     db.execute(delete(RefreshToken).where(RefreshToken.user_id == owner))
     db.execute(delete(UserIdentity).where(UserIdentity.user_id == owner))
-    if email:
-        db.execute(delete(AuthCode).where(AuthCode.email == email))
+    db.execute(delete(AuthIdentity).where(AuthIdentity.user_id == owner))
+    targets = {*subjects, *([email] if email else [])}
+    if targets:
+        db.execute(delete(AuthCode).where(AuthCode.email.in_(targets)))
     db.execute(delete(User).where(User.id == owner))
 
 

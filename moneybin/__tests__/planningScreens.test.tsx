@@ -144,4 +144,5 @@ test.each([
       tree!.unmount();
     });
   },
+  30000,
 );

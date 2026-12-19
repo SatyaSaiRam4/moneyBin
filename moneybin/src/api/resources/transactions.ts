@@ -49,9 +49,9 @@ export const transactionsResource = (
     http.request<Transaction>(`/v1/transactions/${id}/unmerge`, {
       method: 'POST',
     }),
-  postEvents: events =>
+  postEvents: (events, meta) =>
     http.request<EventBatchResult>('/v1/events/batch', {
       method: 'POST',
-      body: { events },
+      body: { events, ...(meta ?? {}) },
     }),
 });

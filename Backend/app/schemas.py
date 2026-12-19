@@ -92,6 +92,19 @@ class AccountOut(Out):
     current_balance_paise: Optional[int] = None
     balance_as_of: Optional[date] = None
     created_at: UTCDateTime
+    # Phase 1A bank SMS fields
+    bank_code: Optional[str] = None
+    bank_name: Optional[str] = None
+    masked_suffix: Optional[str] = None
+    nickname: Optional[str] = None
+    tracking_enabled: bool = True
+    last_txn_at: Optional[UTCDateTime] = None
+    reported_balance_paise: Optional[int] = None
+    reported_balance_at: Optional[UTCDateTime] = None
+    confirmation_state: str = "confirmed"
+    prompt_state: Optional[str] = None
+    source_device: Optional[str] = None
+    detected_at: Optional[UTCDateTime] = None
 
 
 class AccountIn(In):
@@ -99,6 +112,9 @@ class AccountIn(In):
     label: str = Field(min_length=1, max_length=200)
     masked_number: Optional[str] = Field(None, max_length=50)
     opening_balance_paise: int = 0
+    bank_code: Optional[str] = Field(None, max_length=20)
+    masked_suffix: Optional[str] = Field(None, pattern=r"^\d{3,6}$")
+    nickname: Optional[str] = Field(None, max_length=100)
 
 
 class AccountPatch(In):
@@ -108,6 +124,15 @@ class AccountPatch(In):
     opening_balance_paise: Optional[int] = None
     current_balance_paise: Optional[int] = None
     balance_as_of: Optional[date] = None
+    bank_code: Optional[str] = Field(None, max_length=20)
+    masked_suffix: Optional[str] = Field(None, pattern=r"^\d{3,6}$")
+    nickname: Optional[str] = Field(None, max_length=100)
+    tracking_enabled: Optional[bool] = None
+
+
+class AccountDecisionIn(In):
+    decision: Literal["confirm", "reject", "later"]
+    nickname: Optional[str] = Field(None, max_length=100)
 
 
 class CategoryOut(Out):
@@ -178,6 +203,16 @@ class SplitIn(In):
     note: Optional[str] = None
 
 
+class TxSourceOut(Out):
+    id: uuid.UUID
+    source: str
+    app_source: Optional[str] = None
+    reference: Optional[str] = None
+    package_name: Optional[str] = None
+    sender_header: Optional[str] = None
+    created_at: UTCDateTime
+
+
 class TransactionOut(Out):
     id: uuid.UUID
     account_id: Optional[uuid.UUID]
@@ -204,6 +239,10 @@ class TransactionOut(Out):
     created_at: UTCDateTime
     updated_at: UTCDateTime
     client_id: Optional[str] = None
+    upi_id: Optional[str] = None
+    channel: Optional[str] = None
+    # capture sources (filled on GET /transactions/{id} only)
+    sources: list["TxSourceOut"] = []
     # non-fatal notes from the last edit (e.g. a manual settlement that had to be removed)
     warnings: list[str] = []
 
@@ -251,28 +290,78 @@ class MergeIn(In):
 
 
 # ---------------- events ----------------
+def _blank_none(v):
+    if isinstance(v, str):
+        v = v.strip()
+        return v or None
+    return v
+
+
+OptStr = Annotated[Optional[str], AfterValidator(_blank_none)]
+
+
 class EventIn(In):
     event_key: str = Field(min_length=1, max_length=300)
     source: Literal["notification", "sms"] = "notification"
     app_source: Optional[AppSource] = None
     package_name: Optional[str] = Field(None, max_length=200)
     amount_paise: Paise
-    direction: Direction
+    # "unknown": a bank SMS whose direction could not be read -> kept for the user to decide
+    direction: Literal["out", "in", "unknown"]
     counterparty_raw: Optional[str] = Field(None, max_length=500)
     reference: Optional[str] = Field(None, max_length=200)
     occurred_at: InDateTime
     status: Status = "success"
     parser_version: Optional[str] = Field(None, max_length=50)
+    # Phase 1A (all optional, never invented by the device)
+    sender_header: OptStr = Field(None, max_length=50)
+    upi_id: OptStr = Field(None, max_length=200)
+    bank_code: OptStr = Field(None, max_length=20)
+    bank_name: OptStr = Field(None, max_length=100)
+    account_suffix: Optional[str] = Field(None, pattern=r"^\d{3,6}$")
+    balance_paise: Optional[int] = None
+    txn_at: Optional[InDateTime] = None
+    channel: OptStr = Field(None, max_length=20)
+    kind_hint: OptStr = Field(None, max_length=30)
+    device: OptStr = Field(None, max_length=200)
 
 
 class EventsBatchIn(In):
     events: list[EventIn] = Field(max_length=500)
+    # Phase 1B capture ownership: the phone (also accepted as the X-Device-Install-Id header) and the
+    # profile the queued events were captured for. Both optional for older app versions.
+    device_install_id: Optional[str] = Field(None, max_length=64)
+    capture_owner_id: Optional[uuid.UUID] = None
 
 
 class EventsBatchOut(Out):
     accepted: int
     duplicates: int
     transactions: list[TransactionOut]
+    needs_review: int = 0
+    skipped: int = 0
+    new_accounts: int = 0
+
+
+class UnsureEventOut(Out):
+    id: uuid.UUID
+    occurred_at: Optional[str] = None
+    amount_paise: Optional[int] = None
+    bank_name: Optional[str] = None
+    account_suffix: Optional[str] = None
+    counterparty_raw: Optional[str] = None
+    reference: Optional[str] = None
+    sender_header: Optional[str] = None
+    created_at: UTCDateTime
+
+
+class UnsureResolveIn(In):
+    direction: Direction
+
+
+class SourceSplitOut(Out):
+    kept: TransactionOut
+    created: TransactionOut
 
 
 # ---------------- obligations ----------------
@@ -604,16 +693,46 @@ class ConsentOut(Out):
     created_at: UTCDateTime
 
 
+InstallId = Annotated[str, Field(min_length=8, max_length=64, pattern=r"^[A-Za-z0-9-]+$")]
+
+
 class DeviceIn(In):
-    token: str = Field(min_length=1, max_length=500)
+    """Register this phone. ``install_id`` (random UUID kept in the phone's secure store) is the 1B way;
+    a bare push ``token`` (pre-1B clients) still works."""
+
+    token: Optional[str] = Field(None, min_length=1, max_length=500)
     platform: str = Field(min_length=1, max_length=20)
+    install_id: Optional[InstallId] = None
+    model: Optional[str] = Field(None, max_length=120)
+    name: Optional[str] = Field(None, max_length=80)
 
 
 class DeviceOut(Out):
     id: uuid.UUID
-    token: str
+    token: Optional[str] = None
     platform: str
+    install_id: Optional[str] = None
+    model: Optional[str] = None
+    name: Optional[str] = None
+    first_seen_at: Optional[UTCDateTime] = None
+    last_seen_at: Optional[UTCDateTime] = None
+    authorized: bool = True
+    capture_enabled: bool = False
+    revoked_at: Optional[UTCDateTime] = None
     created_at: UTCDateTime
+    this_device: bool = False
+    # who owns payment capture on this phone: "this_profile", "other_profile" or "none"
+    capture_owner: str = "none"
+
+
+class DevicePatch(In):
+    name: Optional[str] = Field(None, max_length=80)
+
+
+class DeviceCaptureIn(In):
+    enabled: bool
+    # moving capture away from another profile on this phone needs an explicit yes (and a fresh re-check)
+    confirm_switch: bool = False
 
 
 class SupportIn(In):
@@ -653,6 +772,8 @@ class AuthConfigOut(BaseModel):
     google_web_client_id: Optional[str]
     email_enabled: bool
     password_min_length: int
+    phone_enabled: bool = False
+    phone_default_country: str = "+91"
 
 
 class SignupIn(In):
@@ -674,6 +795,95 @@ class EmailCodeIn(In):
 class ResendCodeIn(In):
     email: Email
     purpose: Literal["verify_email", "reset_password"]
+
+
+Phone = Annotated[str, Field(min_length=3, max_length=32)]
+
+
+class PhoneStartIn(In):
+    phone: Phone
+
+
+class PhoneVerifyIn(In):
+    phone: Phone
+    code: Code
+
+
+class PhoneCodeSentOut(BaseModel):
+    status: str
+    phone: str
+    phone_masked: str
+
+
+class SecondFactorIn(In):
+    """Finish a phone sign-in on a profile that also has a Google account / email: prove one of them."""
+
+    challenge: str = Field(min_length=10, max_length=2048)
+    password: Optional[Password] = None
+    code: Optional[Code] = None  # the code emailed by /phone/second-factor/send-code
+    google_id_token: Optional[str] = Field(None, min_length=10, max_length=8192)
+
+
+class ChallengeIn(In):
+    challenge: str = Field(min_length=10, max_length=2048)
+
+
+class RecoveryOut(BaseModel):
+    status: str
+    available_at: UTCDateTime
+
+
+class CodeSentOut(BaseModel):
+    status: str
+    channel: str  # "email" | "sms"
+    hint: str
+
+
+class ReauthSendIn(In):
+    identity_id: Optional[uuid.UUID] = None
+
+
+class ReauthIn(In):
+    password: Optional[Password] = None
+    code: Optional[Code] = None
+    identity_id: Optional[uuid.UUID] = None  # which email/phone the code went to (default: as sent)
+    google_id_token: Optional[str] = Field(None, min_length=10, max_length=8192)
+
+
+class ReauthOut(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    expires_in: int
+    recent_auth_expires_in: int
+
+
+class IdentityOut(BaseModel):
+    id: uuid.UUID
+    provider: str  # google | email | phone
+    display: str
+    email: Optional[str]
+    phone: Optional[str]
+    verified: bool
+    verified_at: Optional[UTCDateTime]
+    is_primary: bool
+    added_at: UTCDateTime
+    last_used_at: Optional[UTCDateTime]
+    can_remove: bool
+
+
+class IdentitiesOut(BaseModel):
+    items: list[IdentityOut]
+    has_password: bool
+    phone_enabled: bool
+
+
+class LinkEmailStartIn(In):
+    email: Email
+
+
+class LinkEmailVerifyIn(In):
+    email: Email
+    code: Code
 
 
 class LoginIn(In):
@@ -714,11 +924,12 @@ class StatusOut(BaseModel):
 
 class AuthUserOut(BaseModel):
     id: uuid.UUID
-    email: str
+    email: Optional[str]  # NULL for a phone-only profile
     name: Optional[str]
     email_verified: bool
     providers: list[str]
     avatar_url: Optional[str]
+    phone: Optional[str] = None
 
 
 class TokenPairOut(BaseModel):
@@ -727,3 +938,4 @@ class TokenPairOut(BaseModel):
     token_type: str = "bearer"
     expires_in: int
     user: AuthUserOut
+    new_profile: bool = False
