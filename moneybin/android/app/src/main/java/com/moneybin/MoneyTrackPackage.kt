@@ -9,6 +9,7 @@ import com.moneybin.lock.AppLockModule
 import com.moneybin.media.MediaCaptureModule
 import com.moneybin.media.ReceiptOcrModule
 import com.moneybin.media.SpeechToTextModule
+import com.moneybin.media.TextToSpeechModule
 import com.moneybin.notify.LocalNotifyModule
 import com.moneybin.pickers.ContactPickerModule
 import com.moneybin.pickers.DocumentPickerModule
@@ -28,6 +29,7 @@ class MoneyTrackPackage : BaseReactPackage() {
         LocalNotifyModule.NAME -> LocalNotifyModule(reactContext)
         MediaCaptureModule.NAME -> MediaCaptureModule(reactContext)
         SpeechToTextModule.NAME -> SpeechToTextModule(reactContext)
+        TextToSpeechModule.NAME -> TextToSpeechModule(reactContext)
         ReceiptOcrModule.NAME -> ReceiptOcrModule(reactContext)
         SmartScanModule.NAME -> SmartScanModule(reactContext)
         else -> null
@@ -44,6 +46,7 @@ class MoneyTrackPackage : BaseReactPackage() {
             LocalNotifyModule.NAME to LocalNotifyModule::class.java.name,
             MediaCaptureModule.NAME to MediaCaptureModule::class.java.name,
             SpeechToTextModule.NAME to SpeechToTextModule::class.java.name,
+            TextToSpeechModule.NAME to TextToSpeechModule::class.java.name,
             ReceiptOcrModule.NAME to ReceiptOcrModule::class.java.name,
             SmartScanModule.NAME to SmartScanModule::class.java.name,
         )

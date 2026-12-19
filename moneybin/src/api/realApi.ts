@@ -18,6 +18,7 @@ import { attachmentsResource } from './resources/attachments';
 import { cartsResource } from './resources/carts';
 import { captureResource } from './resources/capture';
 import { devicesResource } from './resources/devices';
+import { mayaResource } from './resources/maya';
 
 /** HTTP implementation of the Api interface against Backend/API_CONTRACT.md. */
 export function createRealApi(deps: ClientDeps): Api {
@@ -43,5 +44,6 @@ export function createRealApi(deps: ClientDeps): Api {
     ...cartsResource(http),
     ...captureResource(http),
     ...devicesResource(http),
+    ...mayaResource(http),
   };
 }

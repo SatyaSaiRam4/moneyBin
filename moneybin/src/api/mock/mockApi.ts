@@ -28,6 +28,7 @@ import {
 } from './rules';
 import { createSeedDb } from './seed';
 import { createMockAi } from './mockAi';
+import { createMockMaya } from './mockMaya';
 import { createMockGroupsApi } from '../groups/mockGroups';
 import { withMockPlanning, type BaseMockApi } from './planning';
 import { withAccuracyMock } from './mockAccuracy';
@@ -994,7 +995,12 @@ export function createMockApi(opts: MockOptions = {}): Api & { db: MockDb } {
     ...createMockCarts(db, now, respond),
     ...createMockCapture(db, now, respond),
     ...createMockDevices(now, respond),
+    ...createMockMaya(db, respond, () => full),
     groups: createMockGroupsApi(db, now, latency),
   };
-  return withAccuracyMock(withMockPlanning(api, latency), db, { now, latency });
+  const full = withAccuracyMock(withMockPlanning(api, latency), db, {
+    now,
+    latency,
+  });
+  return full;
 }

@@ -1,9 +1,10 @@
-import { en, type StringKey } from './en';
-import { hi } from './hi';
-import { te } from './te';
+import { en as baseEn, type StringKey as BaseKey } from './en';
+import { hi as baseHi } from './hi';
+import { te as baseTe } from './te';
+import { PARTS, type PartKey } from './parts';
 
 export type Lang = 'en' | 'te' | 'hi';
-export type { StringKey };
+export type StringKey = BaseKey | PartKey;
 
 export const LANGUAGES: { code: Lang; label: string; native: string }[] = [
   { code: 'en', label: 'English', native: 'English' },
@@ -13,7 +14,18 @@ export const LANGUAGES: { code: Lang; label: string; native: string }[] = [
 
 export type Vars = Record<string, string | number>;
 
-const TABLES: Record<Lang, Record<StringKey, string>> = { en, te, hi };
+const merge = (base: Record<string, string>, lang: Lang) =>
+  Object.assign({}, base, ...PARTS.map(p => p[lang])) as Record<
+    StringKey,
+    string
+  >;
+
+const en = merge(baseEn, 'en');
+const TABLES: Record<Lang, Record<StringKey, string>> = {
+  en,
+  te: merge(baseTe, 'te'),
+  hi: merge(baseHi, 'hi'),
+};
 
 /** Replace `{name}` placeholders. Unknown placeholders are left as-is. */
 export function interpolate(s: string, vars?: Vars): string {

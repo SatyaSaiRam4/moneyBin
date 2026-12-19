@@ -1,3 +1,4 @@
+import type { MayaApi } from './mayaTypes';
 import type {
   Account,
   AiAnswer,
@@ -227,3 +228,7 @@ export interface Api extends CaptureApi {}
 /** Your phones (src/api/deviceTypes.ts) are part of Api. */
  
 export interface Api extends DevicesApi {}
+
+/** Maya, the voice assistant (src/api/mayaTypes.ts), is part of Api. */
+ 
+export interface Api extends MayaApi {}

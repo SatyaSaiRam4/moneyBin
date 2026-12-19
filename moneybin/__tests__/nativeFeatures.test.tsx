@@ -9,7 +9,8 @@ import type { Budget, Obligation } from '../src/api/types';
 import { en } from '../src/i18n/en';
 import { hi } from '../src/i18n/hi';
 import { te } from '../src/i18n/te';
-import { translate, type StringKey } from '../src/i18n';
+import { translate, type StringKey as AnyKey } from '../src/i18n';
+import type { StringKey } from '../src/i18n/en';
 import { appLock, lockoutMs } from '../src/native/appLock';
 import { normalizePhone } from '../src/native/contactPicker';
 import { needsPdfPassword } from '../src/screens/import/ImportScreen';
@@ -26,7 +27,7 @@ jest.mock(
 );
 jest.useFakeTimers();
 
-const t = (k: StringKey, v?: Record<string, string | number>) =>
+const t = (k: AnyKey, v?: Record<string, string | number>) =>
   translate('en', k, v);
 
 describe('translations', () => {
