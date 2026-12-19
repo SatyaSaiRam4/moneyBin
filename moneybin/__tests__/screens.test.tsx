@@ -115,7 +115,6 @@ test.each(['light', 'dark'] as const)(
     }
     const text = allText(tree!);
     expect(text).toContain('Details');
-    expect(text).toContain('Help and questions');
     expect(text).not.toContain("Couldn't load this");
 
     // add payment flow opens

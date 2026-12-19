@@ -13,7 +13,6 @@ jest.useFakeTimers();
 test('People has a small ⓘ (not an auto-open guide) and one big "Add a person" button', async () => {
   const h = await renderApp();
   await h.go('people', 'People');
-  expect(h.text()).toContain('Who owes you, and whom you owe.');
   expect(h.text()).not.toContain('How does this work?');
   expect(h.text()).toContain('They owe me');
   expect(h.text()).toContain('Money to receive and pay');
@@ -53,7 +52,6 @@ test('Person page: plain "who owes whom", big main action, rare options behind M
   const h = await renderApp({ seenGuides: ['people'] });
   const p = (await h.settle(h.api.listPersons('Sagar K')))[0];
   await h.go('people', 'PersonDetail', { id: p.id });
-  expect(h.text()).toContain('Everything between you and Sagar K.');
   expect(h.has('person-main-action')).toBe(true);
   expect(h.text()).toContain('Mark as paid back');
   expect(h.text()).not.toContain('Send a “paid back” page');

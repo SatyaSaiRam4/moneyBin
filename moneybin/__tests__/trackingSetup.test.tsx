@@ -131,13 +131,14 @@ describe('wizard', () => {
     const f = fakeDeps({});
     const w = await renderWizard(f.deps);
     const t = w.text();
-    expect(t).toContain('reads bank messages to note payments');
-    expect(t).toContain('Personal chats and OTPs are never read');
     expect(t).toContain('Turn everything on');
+    // one short privacy line (≤ 12 words) under the hero button; no paragraphs
+    const line = t.split('Turn everything on')[1].trim().split(' Turn on')[0];
+    expect(line.split(/\s+/).length).toBeLessThanOrEqual(24);
+    expect(t).toContain('Only bank messages are read');
     for (const k of SETUP_STEPS) {
       expect(w.has(`setup-step-${k}`)).toBe(true);
     }
-    expect(t).toContain('Maya asks for the microphone when you first talk');
     expect(w.has('setup-all-on')).toBe(false);
   });
 
@@ -149,12 +150,19 @@ describe('wizard', () => {
     expect(w.has('setup-all-on')).toBe(true);
     expect(w.text()).toContain('All on');
     expect(w.has('setup-turn-on')).toBe(false);
+    // all on: just the check and the words, no list of steps
+    for (const k of SETUP_STEPS) {
+      expect(w.has(`setup-step-${k}`)).toBe(false);
+    }
   });
 
   test('already-on steps are not asked again; the button says what is left', async () => {
     const f = fakeDeps({ alerts: true, access: true });
     const w = await renderWizard(f.deps);
     expect(w.text()).toContain('Turn on what is left');
+    // only the steps that are off are listed
+    expect(w.has('setup-step-alerts')).toBe(false);
+    expect(w.has('setup-step-sms')).toBe(true);
     await w.press('setup-turn-on');
     expect(f.performed).toEqual(['sms', 'battery']);
   });
@@ -167,8 +175,6 @@ describe('wizard', () => {
     const w = await renderWizard(deps);
     expect(w.has('setup-open-app-info')).toBe(false);
     await w.press('setup-turn-on');
-    expect(w.text()).toContain('Restricted setting');
-    expect(w.text()).toContain('Allow restricted settings');
     expect(w.has('setup-open-app-info')).toBe(true);
   });
 

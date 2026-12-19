@@ -78,7 +78,6 @@ describe('demo flows', () => {
     expect(h.has('header-settings')).toBe(true);
     expect(await h.settle(h.api.getUnreadCount())).toBeGreaterThan(0);
     await h.press('header-bell');
-    expect(h.text()).toContain('Everything MoneyTrack noticed for you');
     expect(h.text()).toContain('Is this a repayment?');
     await h.press('nc-mark-all');
     const n = await h.settle(h.api.getUnreadCount());

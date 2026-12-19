@@ -61,14 +61,13 @@ test('shows each check in plain words with fix-it buttons', async () => {
   const h = await renderApp({ seenGuides: ['trackingCheck'] });
   await h.go('settings', 'TrackingCheck');
   const txt = h.text();
-  expect(txt).toContain('Is tracking working?');
-  expect(txt).toContain('Allowed. MoneyTrack can see payment and bank messages.');
-  expect(txt).toContain('Not running. Tap “Restart tracking”.');
-  expect(txt).toContain('Seen 5 min ago.');
-  expect(txt).toContain('3 payments waiting to be saved to your account.');
-  expect(txt).toContain('Skipped for your safety: 4 personal messages, 2 OTP messages.');
-  expect(txt).toContain('Your phone may stop MoneyTrack to save battery');
-  expect(txt).toContain('Your SMS app is Google Messages.');
+  expect(txt).toContain('Troubleshooting');
+  // a compact table: label ↔ value, no sentences
+  expect(txt).toContain('Notification access');
+  expect(txt).toContain('5 min ago');
+  expect(txt).toContain('Skipped');
+  expect(txt).toContain('Google Messages');
+  expect(txt).not.toContain('Your phone may stop MoneyTrack');
   expect(txt).toContain('Messages we could not fully read');
   // access is fine, so no "open access" button; battery and restart are offered
   expect(h.has('track-open-access')).toBe(false);
@@ -91,7 +90,7 @@ test('missing permission shows the big "open notification access" button', async
   );
   const h = await renderApp({ seenGuides: ['trackingCheck'] });
   await h.go('settings', 'TrackingCheck');
-  expect(h.text()).toContain('Not allowed yet.');
+  expect(h.has('track-open-access')).toBe(true);
   await h.press('track-open-access');
   expect(mockNative.openPermissionSettings).toHaveBeenCalled();
   await h.unmount();

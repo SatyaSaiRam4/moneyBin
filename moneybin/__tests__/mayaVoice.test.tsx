@@ -36,22 +36,23 @@ test('avatar renders every state', async () => {
 test('Settings has one Maya (voice) row that opens the voice settings', async () => {
   const h = await renderApp();
   await h.go('settings', 'Settings');
-  expect(h.text()).toContain('Maya voice');
+  expect(h.has('settings-maya')).toBe(true);
   await h.press('settings-maya');
   const t = h.text();
   for (const s of [
     'Use Maya',
     'Speak the answers',
     'Keep listening after each answer',
-    'Best voice (automatic)',
-    'Speed',
-    'Voice tone',
     'Microphone permission',
     'Say “Hey Maya” anytime',
-    'Test Maya',
     'Restore defaults',
   ]) {
     expect(t).toContain(s);
+  }
+  // the voice part lives on its own tab (nothing needs long scrolling)
+  await h.press('maya-tab-voice');
+  for (const s of ['Best voice (automatic)', 'Speed', 'Voice tone', 'Test Maya']) {
+    expect(h.text()).toContain(s);
   }
   await h.press('maya-restore');
   expect(h.text()).toContain('Maya settings restored');

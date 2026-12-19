@@ -55,9 +55,9 @@ test('Settings rows open one clear screen each; the old features are still insid
     ['settings-appearance', ['Phone', 'Language']],
     ['settings-privacy', ['App lock', 'Hide amounts', 'Delete my account', 'Export data']],
     ['settings-alerts', ['Quiet time', 'Kinds of alerts']],
-    ['settings-account', ['Your phones', 'Account recovery']],
+    ['settings-account', ['Sample data']],
     ['settings-help', ['FAQ', 'About this app']],
-    ['settings-bank', ['My bank accounts']],
+    ['settings-bank', ['Bank accounts']],
   ];
   for (const [id, words] of opens) {
     await h.press(id);

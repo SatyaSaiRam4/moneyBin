@@ -23,9 +23,6 @@ async function say(h: Harness, text: string) {
 test('Maya: the old Ask route opens Maya; consent card', async () => {
   const h = await renderApp({ seenGuides: ['home'] });
   await h.go('home', 'Ask');
-  expect(h.text()).toContain(
-    'Talk or type. These are sample answers — nothing leaves your phone.',
-  );
   expect(h.text()).toContain('Let Maya answer questions');
   expect(h.text()).not.toContain('What we never send');
   await h.press('ask-facts');
