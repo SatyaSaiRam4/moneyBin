@@ -1,0 +1,981 @@
+{
+ "today": "2026-12-19",
+ "people": [
+  "Sagar",
+  "Ravi",
+  "Priya",
+  "Ramesh Kumar",
+  "Ramesh Naidu",
+  "Anil",
+  "Lakshmi",
+  "Suresh",
+  "Kiran"
+ ],
+ "rows": [
+  {
+   "lang": "en",
+   "text": "tell me my expenses for today",
+   "expect": {
+    "intent": "spend_total",
+    "tool": "get_totals",
+    "args": {
+     "from": "2026-12-19",
+     "to": "2026-12-19"
+    }
+   },
+   "id": "h001"
+  },
+  {
+   "lang": "en",
+   "text": "how much money did I use this month",
+   "expect": {
+    "intent": "spend_total",
+    "tool": "get_totals",
+    "args": {
+     "from": "2026-12-01",
+     "to": "2026-12-19"
+    }
+   },
+   "id": "h002"
+  },
+  {
+   "lang": "en",
+   "text": "what's the total I spent last week",
+   "expect": {
+    "intent": "spend_total",
+    "tool": "get_totals",
+    "args": {
+     "from": "2026-12-07",
+     "to": "2026-12-13"
+    }
+   },
+   "id": "h003"
+  },
+  {
+   "lang": "hi",
+   "text": "aaj ka kharcha kitna hua batao",
+   "expect": {
+    "intent": "spend_total",
+    "tool": "get_totals",
+    "args": {
+     "from": "2026-12-19",
+     "to": "2026-12-19"
+    }
+   },
+   "id": "h004"
+  },
+  {
+   "lang": "hi",
+   "text": "is mahine ka total kharcha",
+   "expect": {
+    "intent": "spend_total",
+    "tool": "get_totals",
+    "args": {
+     "from": "2026-12-01",
+     "to": "2026-12-19"
+    }
+   },
+   "id": "h005"
+  },
+  {
+   "lang": "hi",
+   "text": "kal kitne rupaye kharch hue",
+   "expect": {
+    "intent": "spend_total",
+    "tool": "get_totals",
+    "args": {
+     "from": "2026-12-18",
+     "to": "2026-12-18"
+    }
+   },
+   "id": "h006"
+  },
+  {
+   "lang": "te",
+   "text": "ee roju kharchu entha ayindi",
+   "expect": {
+    "intent": "spend_total",
+    "tool": "get_totals",
+    "args": {
+     "from": "2026-12-19",
+     "to": "2026-12-19"
+    }
+   },
+   "id": "h007"
+  },
+  {
+   "lang": "te",
+   "text": "ee nela mothham entha kharchu",
+   "expect": {
+    "intent": "spend_total",
+    "tool": "get_totals",
+    "args": {
+     "from": "2026-12-01",
+     "to": "2026-12-19"
+    }
+   },
+   "id": "h008"
+  },
+  {
+   "lang": "te",
+   "text": "ninna kharchu entha",
+   "expect": {
+    "intent": "spend_total",
+    "tool": "get_totals",
+    "args": {
+     "from": "2026-12-18",
+     "to": "2026-12-18"
+    }
+   },
+   "id": "h009"
+  },
+  {
+   "lang": "mix",
+   "text": "aaj kitna spend kiya",
+   "expect": {
+    "intent": "spend_total",
+    "tool": "get_totals",
+    "args": {
+     "from": "2026-12-19",
+     "to": "2026-12-19"
+    }
+   },
+   "id": "h010"
+  },
+  {
+   "lang": "en",
+   "text": "how much did I get today",
+   "expect": {
+    "intent": "received_total",
+    "tool": "get_totals",
+    "args": {
+     "from": "2026-12-19",
+     "to": "2026-12-19"
+    }
+   },
+   "id": "h011"
+  },
+  {
+   "lang": "en",
+   "text": "what came in yesterday",
+   "expect": {
+    "intent": "received_total",
+    "tool": "get_totals",
+    "args": {
+     "from": "2026-12-18",
+     "to": "2026-12-18"
+    }
+   },
+   "id": "h012"
+  },
+  {
+   "lang": "hi",
+   "text": "kal kitne paise aaye",
+   "expect": {
+    "intent": "received_total",
+    "tool": "get_totals",
+    "args": {
+     "from": "2026-12-18",
+     "to": "2026-12-18"
+    }
+   },
+   "id": "h013"
+  },
+  {
+   "lang": "hi",
+   "text": "is hafte kitna mila",
+   "expect": {
+    "intent": "received_total",
+    "tool": "get_totals",
+    "args": {
+     "from": "2026-12-14",
+     "to": "2026-12-19"
+    }
+   },
+   "id": "h014"
+  },
+  {
+   "lang": "te",
+   "text": "ee nela entha vachayi",
+   "expect": {
+    "intent": "received_total",
+    "tool": "get_totals",
+    "args": {
+     "from": "2026-12-01",
+     "to": "2026-12-19"
+    }
+   },
+   "id": "h015"
+  },
+  {
+   "lang": "te",
+   "text": "ninna entha vachindi",
+   "expect": {
+    "intent": "received_total",
+    "tool": "get_totals",
+    "args": {
+     "from": "2026-12-18",
+     "to": "2026-12-18"
+    }
+   },
+   "id": "h016"
+  },
+  {
+   "lang": "en",
+   "text": "how much did I spend on travel last month",
+   "expect": {
+    "intent": "category_spend",
+    "tool": "query_transactions",
+    "args": {
+     "category": "Travel",
+     "direction": "out",
+     "from": "2026-11-01",
+     "to": "2026-11-30"
+    }
+   },
+   "id": "h017"
+  },
+  {
+   "lang": "hi",
+   "text": "is mahine kiraya kitna gaya",
+   "expect": {
+    "intent": "category_spend",
+    "tool": "query_transactions",
+    "args": {
+     "category": "Rent",
+     "direction": "out",
+     "from": "2026-12-01",
+     "to": "2026-12-19"
+    }
+   },
+   "id": "h018"
+  },
+  {
+   "lang": "te",
+   "text": "ee nela rent entha ayyindi",
+   "expect": {
+    "intent": "category_spend",
+    "tool": "query_transactions",
+    "args": {
+     "category": "Rent",
+     "direction": "out",
+     "from": "2026-12-01",
+     "to": "2026-12-19"
+    }
+   },
+   "id": "h019"
+  },
+  {
+   "lang": "en",
+   "text": "food expenses today",
+   "expect": {
+    "intent": "category_spend",
+    "tool": "query_transactions",
+    "args": {
+     "category": "Food",
+     "direction": "out",
+     "from": "2026-12-19",
+     "to": "2026-12-19"
+    }
+   },
+   "id": "h020"
+  },
+  {
+   "lang": "en",
+   "text": "how much did I send Kiran",
+   "expect": {
+    "intent": "person_total",
+    "tool": "person_summary",
+    "args": {
+     "name": "Kiran"
+    }
+   },
+   "id": "h021"
+  },
+  {
+   "lang": "en",
+   "text": "how much did Lakshmi give me",
+   "expect": {
+    "intent": "person_total",
+    "tool": "person_summary",
+    "args": {
+     "name": "Lakshmi"
+    }
+   },
+   "id": "h022"
+  },
+  {
+   "lang": "hi",
+   "text": "Anil ko kitna bheja",
+   "expect": {
+    "intent": "person_total",
+    "tool": "person_summary",
+    "args": {
+     "name": "Anil"
+    }
+   },
+   "id": "h023"
+  },
+  {
+   "lang": "hi",
+   "text": "Suresh ne kitna diya",
+   "expect": {
+    "intent": "person_total",
+    "tool": "person_summary",
+    "args": {
+     "name": "Suresh"
+    }
+   },
+   "id": "h024"
+  },
+  {
+   "lang": "te",
+   "text": "Priya ki entha ichanu",
+   "expect": {
+    "intent": "person_total",
+    "tool": "person_summary",
+    "args": {
+     "name": "Priya"
+    }
+   },
+   "id": "h025"
+  },
+  {
+   "lang": "te",
+   "text": "Kiran naku entha ichadu",
+   "expect": {
+    "intent": "person_total",
+    "tool": "person_summary",
+    "args": {
+     "name": "Kiran"
+    }
+   },
+   "id": "h026"
+  },
+  {
+   "lang": "en",
+   "text": "who has to pay me",
+   "expect": {
+    "intent": "who_owes",
+    "tool": "who_owes",
+    "args": {
+     "state": "open",
+     "direction": "receivable"
+    }
+   },
+   "id": "h027"
+  },
+  {
+   "lang": "en",
+   "text": "show my pending dues",
+   "expect": {
+    "intent": "who_owes",
+    "tool": "who_owes",
+    "args": {
+     "state": "open"
+    }
+   },
+   "id": "h028"
+  },
+  {
+   "lang": "hi",
+   "text": "mujhe kis kis se paise lene hain",
+   "expect": {
+    "intent": "who_owes",
+    "tool": "who_owes",
+    "args": {
+     "state": "open",
+     "direction": "receivable"
+    }
+   },
+   "id": "h029"
+  },
+  {
+   "lang": "te",
+   "text": "naku evaru ivvali",
+   "expect": {
+    "intent": "who_owes",
+    "tool": "who_owes",
+    "args": {
+     "state": "open",
+     "direction": "receivable"
+    }
+   },
+   "id": "h030"
+  },
+  {
+   "lang": "en",
+   "text": "who all owe me money this week",
+   "expect": {
+    "intent": "who_owes",
+    "tool": "who_owes",
+    "args": {
+     "state": "open",
+     "due": "this_week",
+     "direction": "receivable"
+    }
+   },
+   "id": "h031"
+  },
+  {
+   "lang": "en",
+   "text": "I bought vegetables for 250 cash",
+   "expect": {
+    "intent": "add_cash",
+    "tool": "propose_cash_transaction",
+    "args": {
+     "amount_rupees": 250,
+     "direction": "out",
+     "purpose": "vegetables"
+    }
+   },
+   "id": "h032"
+  },
+  {
+   "lang": "en",
+   "text": "Anil paid me 400",
+   "expect": {
+    "intent": "add_cash",
+    "tool": "propose_cash_transaction",
+    "args": {
+     "amount_rupees": 400,
+     "direction": "in",
+     "person_name": "Anil"
+    }
+   },
+   "id": "h033"
+  },
+  {
+   "lang": "en",
+   "text": "give 600 to Suresh",
+   "expect": {
+    "intent": "add_cash",
+    "tool": "propose_cash_transaction",
+    "args": {
+     "amount_rupees": 600,
+     "direction": "out",
+     "person_name": "Suresh"
+    }
+   },
+   "id": "h034"
+  },
+  {
+   "lang": "en",
+   "text": "I received 3000 from Lakshmi today",
+   "expect": {
+    "intent": "add_cash",
+    "tool": "propose_cash_transaction",
+    "args": {
+     "amount_rupees": 3000,
+     "direction": "in",
+     "person_name": "Lakshmi",
+     "date": "2026-12-19"
+    }
+   },
+   "id": "h035"
+  },
+  {
+   "lang": "hi",
+   "text": "Lakshmi ne mujhe teen hazaar bheje",
+   "expect": {
+    "intent": "add_cash",
+    "tool": "propose_cash_transaction",
+    "args": {
+     "amount_rupees": 3000,
+     "direction": "in",
+     "person_name": "Lakshmi"
+    }
+   },
+   "id": "h036"
+  },
+  {
+   "lang": "hi",
+   "text": "maine Kiran ko 450 diye",
+   "expect": {
+    "intent": "add_cash",
+    "tool": "propose_cash_transaction",
+    "args": {
+     "amount_rupees": 450,
+     "direction": "out",
+     "person_name": "Kiran"
+    }
+   },
+   "id": "h037"
+  },
+  {
+   "lang": "hi",
+   "text": "petrol ke liye 500 kharch kiye",
+   "expect": {
+    "intent": "add_cash",
+    "tool": "propose_cash_transaction",
+    "args": {
+     "amount_rupees": 500,
+     "direction": "out",
+     "purpose": "petrol"
+    }
+   },
+   "id": "h038"
+  },
+  {
+   "lang": "te",
+   "text": "Anil naku 700 ichadu",
+   "expect": {
+    "intent": "add_cash",
+    "tool": "propose_cash_transaction",
+    "args": {
+     "amount_rupees": 700,
+     "direction": "in",
+     "person_name": "Anil"
+    }
+   },
+   "id": "h039"
+  },
+  {
+   "lang": "te",
+   "text": "nenu Suresh ki 250 pampanu",
+   "expect": {
+    "intent": "add_cash",
+    "tool": "propose_cash_transaction",
+    "args": {
+     "amount_rupees": 250,
+     "direction": "out",
+     "person_name": "Suresh"
+    }
+   },
+   "id": "h040"
+  },
+  {
+   "lang": "te",
+   "text": "అనిల్ నాకు 700 ఇచ్చాడు",
+   "expect": {
+    "intent": "add_cash",
+    "tool": "propose_cash_transaction",
+    "args": {
+     "amount_rupees": 700,
+     "direction": "in",
+     "person_name": "Anil"
+    }
+   },
+   "id": "h041"
+  },
+  {
+   "lang": "mix",
+   "text": "Priya ko 1k bheje",
+   "expect": {
+    "intent": "add_cash",
+    "tool": "propose_cash_transaction",
+    "args": {
+     "amount_rupees": 1000,
+     "direction": "out",
+     "person_name": "Priya"
+    }
+   },
+   "id": "h042"
+  },
+  {
+   "lang": "en",
+   "text": "Lakshmi owes me 1500",
+   "expect": {
+    "intent": "add_due",
+    "tool": "propose_money_due",
+    "args": {
+     "person_name": "Lakshmi",
+     "direction": "receivable",
+     "amount_rupees": 1500
+    }
+   },
+   "id": "h043"
+  },
+  {
+   "lang": "en",
+   "text": "I owe Kiran 900",
+   "expect": {
+    "intent": "add_due",
+    "tool": "propose_money_due",
+    "args": {
+     "person_name": "Kiran",
+     "direction": "payable",
+     "amount_rupees": 900
+    }
+   },
+   "id": "h044"
+  },
+  {
+   "lang": "hi",
+   "text": "Anil ko 1000 dena hai",
+   "expect": {
+    "intent": "add_due",
+    "tool": "propose_money_due",
+    "args": {
+     "person_name": "Anil",
+     "direction": "payable",
+     "amount_rupees": 1000
+    }
+   },
+   "id": "h045"
+  },
+  {
+   "lang": "te",
+   "text": "Kiran naku 1200 ivvali",
+   "expect": {
+    "intent": "add_due",
+    "tool": "propose_money_due",
+    "args": {
+     "person_name": "Kiran",
+     "direction": "receivable",
+     "amount_rupees": 1200
+    }
+   },
+   "id": "h046"
+  },
+  {
+   "lang": "en",
+   "text": "Lakshmi paid back 500",
+   "expect": {
+    "intent": "record_repayment",
+    "tool": "propose_record_repayment",
+    "args": {
+     "person_name": "Lakshmi",
+     "amount_rupees": 500,
+     "direction": "in"
+    }
+   },
+   "id": "h047"
+  },
+  {
+   "lang": "hi",
+   "text": "Kiran ne 400 wapas diye",
+   "expect": {
+    "intent": "record_repayment",
+    "tool": "propose_record_repayment",
+    "args": {
+     "person_name": "Kiran",
+     "amount_rupees": 400,
+     "direction": "in"
+    }
+   },
+   "id": "h048"
+  },
+  {
+   "lang": "en",
+   "text": "payments that need checking",
+   "expect": {
+    "intent": "needs_review",
+    "tool": "query_transactions",
+    "args": {
+     "needs_review": true,
+     "limit": 5
+    }
+   },
+   "id": "h049"
+  },
+  {
+   "lang": "hi",
+   "text": "review wale payments kaun se hain",
+   "expect": {
+    "intent": "needs_review",
+    "tool": "query_transactions",
+    "args": {
+     "needs_review": true,
+     "limit": 5
+    }
+   },
+   "id": "h050"
+  },
+  {
+   "lang": "te",
+   "text": "review cheyyalsina payments",
+   "expect": {
+    "intent": "needs_review",
+    "tool": "query_transactions",
+    "args": {
+     "needs_review": true,
+     "limit": 5
+    }
+   },
+   "id": "h051"
+  },
+  {
+   "lang": "en",
+   "text": "remove the last transaction",
+   "expect": {
+    "intent": "delete_tx",
+    "tool": "propose_delete_transaction",
+    "args": {
+     "ref": "last"
+    }
+   },
+   "id": "h052"
+  },
+  {
+   "lang": "en",
+   "text": "set the last payment to 800",
+   "expect": {
+    "intent": "correct_tx",
+    "tool": "propose_correct_transaction",
+    "args": {
+     "ref": "last",
+     "amount_rupees": 800
+    }
+   },
+   "id": "h053"
+  },
+  {
+   "lang": "en",
+   "text": "show Lakshmi payments",
+   "expect": {
+    "intent": "person_history",
+    "tool": "query_transactions",
+    "args": {
+     "person": "Lakshmi"
+    }
+   },
+   "id": "h054"
+  },
+  {
+   "lang": "hi",
+   "text": "Anil ki history dikhao",
+   "expect": {
+    "intent": "person_history",
+    "tool": "query_transactions",
+    "args": {
+     "person": "Anil"
+    }
+   },
+   "id": "h055"
+  },
+  {
+   "lang": "en",
+   "text": "show gpay payments this month",
+   "expect": {
+    "intent": "list_payments",
+    "tool": "query_transactions",
+    "args": {
+     "app": "gpay",
+     "from": "2026-12-01",
+     "to": "2026-12-19"
+    }
+   },
+   "id": "h056"
+  },
+  {
+   "lang": "en",
+   "text": "how much spent from sbi this month",
+   "expect": {
+    "intent": "filtered_total",
+    "tool": "query_transactions",
+    "args": {
+     "account": "sbi",
+     "direction": "out",
+     "from": "2026-12-01",
+     "to": "2026-12-19"
+    }
+   },
+   "id": "h057"
+  },
+  {
+   "lang": "hi",
+   "text": "union bank ka is mahine ka kharcha",
+   "expect": {
+    "intent": "filtered_total",
+    "tool": "query_transactions",
+    "args": {
+     "account": "union",
+     "direction": "out",
+     "from": "2026-12-01",
+     "to": "2026-12-19"
+    }
+   },
+   "id": "h058"
+  },
+  {
+   "lang": "te",
+   "text": "phonepe payments ee nela chupinchu",
+   "expect": {
+    "intent": "list_payments",
+    "tool": "query_transactions",
+    "args": {
+     "app": "phonepe",
+     "from": "2026-12-01",
+     "to": "2026-12-19"
+    }
+   },
+   "id": "h059"
+  },
+  {
+   "lang": "en",
+   "text": "open my budgets",
+   "expect": {
+    "intent": "navigate",
+    "tool": "open_screen",
+    "args": {
+     "screen": "Budgets"
+    }
+   },
+   "id": "h060"
+  },
+  {
+   "lang": "en",
+   "text": "go to settings",
+   "expect": {
+    "intent": "navigate",
+    "tool": "open_screen",
+    "args": {
+     "screen": "Settings"
+    }
+   },
+   "id": "h061"
+  },
+  {
+   "lang": "hi",
+   "text": "goals kholo",
+   "expect": {
+    "intent": "navigate",
+    "tool": "open_screen",
+    "args": {
+     "screen": "Goals"
+    }
+   },
+   "id": "h062"
+  },
+  {
+   "lang": "te",
+   "text": "reports teruvu",
+   "expect": {
+    "intent": "open_report",
+    "tool": "open_screen",
+    "args": {
+     "screen": "Reports"
+    }
+   },
+   "id": "h063"
+  },
+  {
+   "lang": "en",
+   "text": "show the people screen",
+   "expect": {
+    "intent": "navigate",
+    "tool": "open_screen",
+    "args": {
+     "screen": "People"
+    }
+   },
+   "id": "h064"
+  },
+  {
+   "lang": "en",
+   "text": "turn on privacy mode",
+   "expect": {
+    "intent": "privacy",
+    "tool": null,
+    "args": {
+     "on": true
+    }
+   },
+   "id": "h065"
+  },
+  {
+   "lang": "hi",
+   "text": "privacy band karo",
+   "expect": {
+    "intent": "privacy",
+    "tool": null,
+    "args": {
+     "on": false
+    }
+   },
+   "id": "h066"
+  },
+  {
+   "lang": "en",
+   "text": "speak telugu",
+   "expect": {
+    "intent": "language",
+    "tool": null,
+    "args": {
+     "lang": "te"
+    }
+   },
+   "id": "h067"
+  },
+  {
+   "lang": "en",
+   "text": "compare this month and last month",
+   "expect": {
+    "intent": "compare_months",
+    "tool": "compare_months",
+    "args": {
+     "month_a": "2026-11",
+     "month_b": "2026-12"
+    }
+   },
+   "id": "h068"
+  },
+  {
+   "lang": "en",
+   "text": "where is my money going",
+   "expect": {
+    "intent": "spend_by_category",
+    "tool": "spend_by_category",
+    "args": {
+     "from": "2026-12-01",
+     "to": "2026-12-19"
+    }
+   },
+   "id": "h069"
+  },
+  {
+   "lang": "hi",
+   "text": "is mahine kitna bacha",
+   "expect": {
+    "intent": "savings",
+    "tool": "get_totals",
+    "args": {
+     "from": "2026-12-01",
+     "to": "2026-12-19"
+    }
+   },
+   "id": "h070"
+  },
+  {
+   "lang": "en",
+   "text": "what is the weather",
+   "expect": {
+    "intent": "general",
+    "tool": null,
+    "args": {}
+   },
+   "id": "h071"
+  },
+  {
+   "lang": "en",
+   "text": "transfer 500 to Ravi",
+   "expect": {
+    "intent": "general",
+    "tool": null,
+    "args": {}
+   },
+   "id": "h072"
+  },
+  {
+   "lang": "hi",
+   "text": "mujhe loan chahiye",
+   "expect": {
+    "intent": "general",
+    "tool": null,
+    "args": {}
+   },
+   "id": "h073"
+  },
+  {
+   "lang": "te",
+   "text": "ela unnav",
+   "expect": {
+    "intent": "general",
+    "tool": null,
+    "args": {}
+   },
+   "id": "h074"
+  }
+ ]
+}
