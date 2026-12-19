@@ -21,6 +21,7 @@ import {
   menuCardStyle,
   Screen,
   SectionHeader,
+  SegmentedTabs,
   Sheet,
   SwitchRow,
 } from '../../components';
@@ -223,210 +224,234 @@ export function MayaSettingsScreen() {
 
   const test = () => speakWith(t('mv.set.previewText'), chosen);
 
+  const [tab, setTab] = useState<'listen' | 'voice'>('listen');
   const wakeOn = v.wakeSystem && !!wake?.enabled;
 
   return (
-    <Screen
-      back
-      title={t('mv.set.title')}
-      subtitle={t('mv.set.sub')}
-    >
+    <Screen back title={t('mv.set.title')}>
       <View style={styles.hero}>
         <MayaAvatar state={previewing ? 'speaking' : 'idle'} size={84} />
       </View>
 
-      <Card padded={false} style={card}>
-        <View style={styles.pad}>
-          <SwitchRow
-            title={t('mv.set.enable')}
-            value={v.enabled}
-            onValueChange={x => set({ enabled: x })}
-          />
-          <SwitchRow
-            title={t('mv.set.speak')}
-            value={v.speak}
-            onValueChange={x => set({ speak: x })}
-          />
-          <SwitchRow
-            title={t('mv.set.conv')}
-            subtitle={t('mv.set.convSub')}
-            value={v.conversation}
-            onValueChange={x => set({ conversation: x })}
-          />
-          <SwitchRow
-            title={t('mv.set.langAuto')}
-            value={v.autoLanguage}
-            onValueChange={x => set({ autoLanguage: x })}
-          />
-        </View>
-      </Card>
-
-      <SectionHeader title={t('mv.set.voice')} />
-      <Card padded={false} style={card}>
-        <ListRow
-          title={t('mv.set.voiceAuto')}
-          right={
-            !chosen ? <Text style={{ color: colors.accent }}>✓</Text> : undefined
-          }
-          onPress={() => pickVoice(undefined)}
-          testID="voice-auto"
+      <View style={styles.tabs}>
+        <SegmentedTabs
+          value={tab}
+          onChange={setTab}
+          testIDPrefix="maya-tab"
+          options={[
+            { value: 'listen', label: t('v4.listen') },
+            { value: 'voice', label: t('v4.voice') },
+          ]}
         />
-        {(voices ?? []).slice(0, 8).map((o, i) => (
-          <ListRow
-            key={o.name}
-            title={t('mv.set.voiceN', { n: i + 1 })}
-            subtitle={o.network ? t('mv.set.voiceNet') : undefined}
-            right={
-              <View style={styles.rowRight}>
-                {chosen === o.name ? (
-                  <Text style={{ color: colors.accent }}>✓</Text>
-                ) : null}
-                <Pressable
-                  onPress={() => preview(o.name)}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${t('mv.set.preview')} ${i + 1}`}
-                  style={[styles.preview, { borderColor: colors.accent }]}
-                  testID={`voice-preview-${i}`}
-                >
-                  <Text style={[type.label, { color: colors.accent }]}>
-                    {previewing === o.name ? '…' : '▶'}
-                  </Text>
-                </Pressable>
-              </View>
-            }
-            onPress={() => pickVoice(o.name)}
-            testID={`voice-${i}`}
-          />
-        ))}
-      </Card>
-      {voices && voices.length === 0 ? (
-        <InfoNote tone="warning" text={t('mv.set.noVoices')} />
-      ) : null}
-      <BigActionButton
-        label={t('mv.set.installVoice')}
-        variant="secondary"
-        onPress={() => engine.installVoiceData()}
-        style={styles.gap}
-        testID="voice-install"
-      />
+      </View>
 
-      <Card style={card}>
-        <Stepper
-          label={t('mv.set.speed')}
-          value={v.rate}
-          min={0.6}
-          max={1.4}
-          step={0.05}
-          low={t('mv.set.slower')}
-          high={t('mv.set.faster')}
-          onChange={x => set({ rate: x })}
-          testID="rate"
-        />
-        <Stepper
-          label={t('mv.set.pitch')}
-          value={v.pitch}
-          min={0.8}
-          max={1.3}
-          step={0.05}
-          low={t('mv.set.lower')}
-          high={t('mv.set.higher')}
-          onChange={x => set({ pitch: x })}
-          testID="pitch"
-        />
-      </Card>
+      {tab === 'listen' ? (
+        <>
+          <Card padded={false} style={card}>
+            <View style={styles.pad}>
+              <SwitchRow
+                title={t('mv.set.enable')}
+                value={v.enabled}
+                onValueChange={x => set({ enabled: x })}
+              />
+              <SwitchRow
+                title={t('mv.set.speak')}
+                value={v.speak}
+                onValueChange={x => set({ speak: x })}
+              />
+              <SwitchRow
+                title={t('mv.set.conv')}
+                value={v.conversation}
+                onValueChange={x => set({ conversation: x })}
+              />
+              <SwitchRow
+                title={t('mv.set.langAuto')}
+                value={v.autoLanguage}
+                onValueChange={x => set({ autoLanguage: x })}
+              />
+            </View>
+          </Card>
 
-      <Card padded={false} style={card}>
-        <View style={styles.pad}>
-          <SwitchRow
-            title={t('mv.set.offlineVoice')}
-            subtitle={t('mv.set.offlineVoiceSub')}
-            value={v.offlineVoiceOnly}
-            onValueChange={x => set({ offlineVoiceOnly: x })}
-          />
-          <SwitchRow
-            title={t('mv.set.online')}
-            subtitle={t('mv.set.onlineSub')}
-            value={v.onlineListening}
-            onValueChange={x => set({ onlineListening: x })}
-          />
-        </View>
-      </Card>
-
-      <Card padded={false} style={card}>
-        <ListRow
-          title={t('mv.set.mic')}
-          subtitle={
-            mic === null ? undefined : mic ? t('mv.set.micOn') : t('mv.set.micOff')
-          }
-          right={
-            mic ? undefined : (
-              <Pressable
-                onPress={allowMic}
-                accessibilityRole="button"
-                style={[styles.preview, { borderColor: colors.accent }]}
-                testID="mic-allow"
-              >
-                <Text style={[type.label, { color: colors.accent }]}>
-                  {t('mv.set.micAllow')}
-                </Text>
-              </Pressable>
-            )
-          }
-          divider={false}
-        />
-      </Card>
-
-      <SectionHeader title={t('mv.set.wake')} />
-      <Card padded={false} style={card}>
-        <View style={styles.pad}>
-          {wake && !wake.supported ? (
-            <Text style={[type.body, { color: colors.textMuted }]}>
-              {t('mv.set.wakeUnavailable')}
-            </Text>
-          ) : (
-            <SwitchRow
-              title={t('mv.set.wake')}
-              subtitle={t('mv.set.wakeSub')}
-              value={wakeOn}
-              disabled={!wake?.supported || pct !== null}
-              onValueChange={on => (on ? setDisclosure(true) : turnOffWake())}
+          <Card padded={false} style={card}>
+            <ListRow
+              title={t('mv.set.mic')}
+              subtitle={
+                mic === null
+                  ? undefined
+                  : mic
+                  ? t('mv.set.micOn')
+                  : t('mv.set.micOff')
+              }
+              right={
+                mic ? undefined : (
+                  <Pressable
+                    onPress={allowMic}
+                    accessibilityRole="button"
+                    style={[styles.preview, { borderColor: colors.accent }]}
+                    testID="mic-allow"
+                  >
+                    <Text style={[type.label, { color: colors.accent }]}>
+                      {t('mv.set.micAllow')}
+                    </Text>
+                  </Pressable>
+                )
+              }
+              divider={false}
             />
-          )}
-        </View>
-        {wake?.supported && wake.quietEnabled ? (
-          <Text style={[type.caption, styles.note, { color: colors.textMuted }]}>
-            {t('mv.set.quiet', { from: wake.quietStart, to: wake.quietEnd })}
-          </Text>
-        ) : null}
-      </Card>
+          </Card>
 
-      {assistant.supported() ? (
-        <Card padded={false} style={card}>
-          <ListRow
-            title={isAssistant ? t('mv.set.assistantOn') : t('mv.set.assistant')}
-            subtitle={t('mv.set.assistantSub')}
-            right={
-              isAssistant ? undefined : (
-                <Text style={[type.label, { color: colors.accent }]}>
-                  {t('mv.set.assistantOpen')}
+          <SectionHeader title={t('mv.set.wake')} />
+          <Card padded={false} style={card}>
+            <View style={styles.pad}>
+              {wake && !wake.supported ? (
+                <Text style={[type.body, { color: colors.textMuted }]}>
+                  {t('mv.set.wakeUnavailable')}
                 </Text>
-              )
-            }
-            onPress={() => assistant.openSettings()}
-            divider={false}
-            testID="assistant-open"
-          />
-        </Card>
-      ) : null}
+              ) : (
+                <SwitchRow
+                  title={t('mv.set.wake')}
+                  value={wakeOn}
+                  disabled={!wake?.supported || pct !== null}
+                  onValueChange={on =>
+                    on ? setDisclosure(true) : turnOffWake()
+                  }
+                />
+              )}
+            </View>
+            {wake?.supported && wake.quietEnabled ? (
+              <Text
+                style={[type.caption, styles.note, { color: colors.textMuted }]}
+              >
+                {t('mv.set.quiet', {
+                  from: wake.quietStart,
+                  to: wake.quietEnd,
+                })}
+              </Text>
+            ) : null}
+          </Card>
 
-      <BigActionButton
-        glyph="▶"
-        label={t('mv.set.test')}
-        hint={t('mv.set.testSub')}
-        onPress={test}
-        style={styles.gap}
-        testID="maya-test"
-      />
+          {assistant.supported() ? (
+            <Card padded={false} style={card}>
+              <ListRow
+                title={
+                  isAssistant ? t('mv.set.assistantOn') : t('mv.set.assistant')
+                }
+                right={
+                  isAssistant ? undefined : (
+                    <Text style={[type.label, { color: colors.accent }]}>
+                      {t('mv.set.assistantOpen')}
+                    </Text>
+                  )
+                }
+                onPress={() => assistant.openSettings()}
+                divider={false}
+                testID="assistant-open"
+              />
+            </Card>
+          ) : null}
+        </>
+      ) : (
+        <>
+          <SectionHeader title={t('mv.set.voice')} />
+          <Card padded={false} style={card}>
+            <ListRow
+              title={t('mv.set.voiceAuto')}
+              right={
+                !chosen ? (
+                  <Text style={{ color: colors.accent }}>✓</Text>
+                ) : undefined
+              }
+              onPress={() => pickVoice(undefined)}
+              testID="voice-auto"
+            />
+            {(voices ?? []).slice(0, 8).map((o, i) => (
+              <ListRow
+                key={o.name}
+                title={t('mv.set.voiceN', { n: i + 1 })}
+                subtitle={o.network ? t('mv.set.voiceNet') : undefined}
+                right={
+                  <View style={styles.rowRight}>
+                    {chosen === o.name ? (
+                      <Text style={{ color: colors.accent }}>✓</Text>
+                    ) : null}
+                    <Pressable
+                      onPress={() => preview(o.name)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${t('mv.set.preview')} ${i + 1}`}
+                      style={[styles.preview, { borderColor: colors.accent }]}
+                      testID={`voice-preview-${i}`}
+                    >
+                      <Text style={[type.label, { color: colors.accent }]}>
+                        {previewing === o.name ? '…' : '▶'}
+                      </Text>
+                    </Pressable>
+                  </View>
+                }
+                onPress={() => pickVoice(o.name)}
+                testID={`voice-${i}`}
+              />
+            ))}
+          </Card>
+          {voices && voices.length === 0 ? (
+            <InfoNote tone="warning" text={t('mv.set.noVoices')} />
+          ) : null}
+          <BigActionButton
+            label={t('mv.set.installVoice')}
+            variant="secondary"
+            onPress={() => engine.installVoiceData()}
+            style={styles.gap}
+            testID="voice-install"
+          />
+
+          <Card style={card}>
+            <Stepper
+              label={t('mv.set.speed')}
+              value={v.rate}
+              min={0.6}
+              max={1.4}
+              step={0.05}
+              low={t('mv.set.slower')}
+              high={t('mv.set.faster')}
+              onChange={x => set({ rate: x })}
+              testID="rate"
+            />
+            <Stepper
+              label={t('mv.set.pitch')}
+              value={v.pitch}
+              min={0.8}
+              max={1.3}
+              step={0.05}
+              low={t('mv.set.lower')}
+              high={t('mv.set.higher')}
+              onChange={x => set({ pitch: x })}
+              testID="pitch"
+            />
+          </Card>
+
+          <Card padded={false} style={card}>
+            <View style={styles.pad}>
+              <SwitchRow
+                title={t('mv.set.offlineVoice')}
+                value={v.offlineVoiceOnly}
+                onValueChange={x => set({ offlineVoiceOnly: x })}
+              />
+              <SwitchRow
+                title={t('mv.set.online')}
+                value={v.onlineListening}
+                onValueChange={x => set({ onlineListening: x })}
+              />
+            </View>
+          </Card>
+
+          <BigActionButton
+            glyph="▶"
+            label={t('mv.set.test')}
+            onPress={test}
+            style={styles.gap}
+            testID="maya-test"
+          />
+        </>
+      )}
       <BigActionButton
         label={t('mv.set.restore')}
         variant="secondary"
@@ -472,6 +497,7 @@ export function MayaSettingsScreen() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   hero: { alignItems: 'center', marginTop: spacing.md },
+  tabs: { marginTop: spacing.lg },
   pad: { paddingHorizontal: spacing.lg },
   gap: { marginTop: spacing.lg },
   note: { paddingHorizontal: spacing.lg, paddingBottom: spacing.md },

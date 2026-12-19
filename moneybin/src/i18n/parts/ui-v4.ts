@@ -44,6 +44,8 @@ const ROWS = {
   'v4.notMine': ['Not mine', 'నావి కావు', 'मेरे नहीं'],
   'v4.add': ['Add', 'జోడించు', 'जोड़ें'],
   'v4.faq': ['FAQ', 'తరచు ప్రశ్నలు', 'सवाल-जवाब'],
+  'v4.listen': ['Listening', 'వినడం', 'सुनना'],
+  'v4.voice': ['Voice', 'గొంతు', 'आवाज़'],
 } as const satisfies Record<string, Row>;
 
 export type UiV4Key = keyof typeof ROWS;
