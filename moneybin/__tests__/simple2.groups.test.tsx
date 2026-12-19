@@ -40,8 +40,6 @@ test('Groups has a small ⓘ and has one big "Start a new group" button', async 
   const h = await renderApp({ seenGuides: ['people'] });
   await openGroups(h);
   expect(h.text()).not.toContain('How do groups work?');
-  await h.press('guide-open-groups');
-  expect(h.text()).toContain('A group shares costs, like a trip or flat.');
   expect(h.text()).toContain('You will get back');
   expect(h.text()).toContain('You need to pay');
   expect(h.text()).toContain('1 to check');
@@ -126,8 +124,6 @@ test('Group page: small ⓘ; a cost to check asks "Is that right?"', async () =>
   const h = await renderApp({ seenGuides: ['people', 'groups'] });
   const g = await goa(h);
   await h.go('people', 'GroupDetail', { id: g.id });
-  await h.press('guide-open-group');
-  expect(h.text()).toContain('Add a shared cost each time someone pays.');
   expect(h.text()).toContain('needs your OK');
   await h.pressText('Check this');
   expect(h.text()).toContain('Is that right?');

@@ -23,8 +23,6 @@ test('Import starts at step 1 with one big button; its ⓘ explains the file', a
   const h = await renderApp();
   await h.go('plan', 'Import');
   expect(h.text()).not.toContain('Download the statement from your bank');
-  await h.press('guide-open-import');
-  expect(h.text()).toContain('Download your bank statement');
   expect(h.text()).toContain('Step 1 of 3');
   expect(h.text()).toContain('Pick your bank statement file');
   expect(h.has('import-choose-file')).toBe(true);

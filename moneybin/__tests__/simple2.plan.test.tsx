@@ -13,8 +13,6 @@ jest.useFakeTimers();
 test('Plan has a small ⓘ, with plain tiles and rare tools behind More options', async () => {
   const h = await renderApp();
   await h.go('plan', 'Plan');
-  await h.press('guide-open-plan');
-  expect(h.text()).toContain('Set limits, make savings goals, check bills.');
   expect(h.has('plan-safe')).toBe(true);
   expect(h.text()).toContain('Where did my money go?');
   expect(h.has('plan-tile-worth')).toBe(false);

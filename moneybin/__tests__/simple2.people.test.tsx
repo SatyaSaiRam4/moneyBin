@@ -15,8 +15,6 @@ test('People has a small ⓘ (not an auto-open guide) and one big "Add a person"
   await h.go('people', 'People');
   expect(h.text()).toContain('Who owes you, and whom you owe.');
   expect(h.text()).not.toContain('How does this work?');
-  await h.press('guide-open-people');
-  expect(h.text()).toContain('Tap a name to see what you gave and got.');
   expect(h.text()).toContain('They owe me');
   expect(h.text()).toContain('Money to receive and pay');
   expect(h.has('people-add')).toBe(true);

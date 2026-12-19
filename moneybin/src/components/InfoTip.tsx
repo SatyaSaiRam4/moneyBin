@@ -56,7 +56,7 @@ interface Anchor {
  * Use it beside any label: `<Text>Left over</Text><InfoTip tipKeys={['tip.leftOver']} />`.
  * (Screen's `guide` prop puts one next to the title.)
  */
-export function InfoTip({
+function InfoTipImpl({
   tipKeys,
   lines,
   about,
@@ -242,7 +242,7 @@ const makeStyles = (c: Palette) =>
   });
 
 /** The ⓘ for a screen-level guide (see `guideLines`); used where `<Screen guide>` is not available. */
-export function GuideTip({
+function GuideTipImpl({
   guide,
   about,
   style,
@@ -261,3 +261,19 @@ export function GuideTip({
     />
   );
 }
+
+/**
+ * The ⓘ tooltip was removed from the product on the owner's request (19 Dec 2026): it draws nothing.
+ * The call sites are being deleted screen by screen; until then they are harmless no-ops.
+ */
+export function InfoTip(_props: InfoTipProps): null {
+  return null;
+}
+
+export function GuideTip(_props: Record<string, unknown>): null {
+  return null;
+}
+
+// keep the old implementations referenced so the file still compiles; they are deleted with the call sites
+void InfoTipImpl;
+void GuideTipImpl;
