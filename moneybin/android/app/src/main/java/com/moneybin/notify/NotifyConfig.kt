@@ -26,6 +26,10 @@ object NotifyConfig {
       val publicText: String = "MoneyTrack: you have an update",
       val snoozeLabel: String = "Snooze 1 day",
       val disableLabel: String = "Don't remind",
+      /** App's "Hide amounts" setting: amounts never appear in a notification while on. */
+      val hideAmounts: Boolean = false,
+      /** Localised strings for the quick payment notification, mirrored from the app (key -> text). */
+      val qp: Map<String, String> = emptyMap(),
   )
 
   private fun prefs(context: Context): SharedPreferences =
@@ -49,6 +53,9 @@ object NotifyConfig {
           publicText = j.optString("publicText", d.publicText),
           snoozeLabel = j.optString("snoozeLabel", d.snoozeLabel),
           disableLabel = j.optString("disableLabel", d.disableLabel),
+          hideAmounts = j.optBoolean("hideAmounts", d.hideAmounts),
+          qp = j.optJSONObject("qp")?.let { o -> o.keys().asSequence().associateWith { k -> o.optString(k) } }
+              ?: emptyMap(),
       )
     } catch (_: Exception) {
       Config()

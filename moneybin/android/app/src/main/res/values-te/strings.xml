@@ -1,0 +1,16 @@
+<resources>
+    <string name="qp_paid">చెల్లించారు</string>
+    <string name="qp_got">వచ్చింది</string>
+    <string name="qp_to">గ్రహీత:</string>
+    <string name="qp_from">పంపినవారు:</string>
+    <string name="qp_ask">దేనికి?</string>
+    <string name="qp_public">చెల్లింపు నమోదైంది</string>
+    <string name="qp_add_note">నోట్ రాయండి</string>
+    <string name="qp_maya">🎙 Maya</string>
+    <string name="qp_hint">దేనికి?</string>
+    <string name="qp_noted">నోట్ అయింది: {label} ✓</string>
+    <string name="qp_saved">ఈ ఫోన్‌లో సేవ్ అయింది</string>
+    <string name="qp_summary">{n} చెల్లింపులు చూడాలి</string>
+    <string name="channel_payment_questions">చెల్లింపు ప్రశ్నలు</string>
+    <string name="channel_payment_questions_desc">కొత్త చెల్లింపు దేనికో అడిగే నిశ్శబ్ద ప్రశ్నలు</string>
+</resources>

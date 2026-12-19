@@ -102,6 +102,27 @@ object CaptureQueue {
     }
   }
 
+  /**
+   * "What was it for?" typed on the notification before the event was uploaded: it travels with the event
+   * (EventIn.purpose). False when the event is no longer queued (already uploaded).
+   */
+  fun setPurpose(context: Context, eventKey: String, purpose: String): Boolean {
+    val p = prefs(context)
+    synchronized(lock) {
+      val queue = readArray(p, KEY_QUEUE)
+      var hit = false
+      for (i in 0 until queue.length()) {
+        val e = queue.optJSONObject(i) ?: continue
+        if (e.optString("event_key") == eventKey) {
+          e.put("purpose", purpose.take(100))
+          hit = true
+        }
+      }
+      if (hit) p.edit().putString(KEY_QUEUE, queue.toString()).apply()
+      return hit
+    }
+  }
+
   fun lastCaptureAt(context: Context): String? = prefs(context).getString(KEY_LAST, null)
 
   /** Number of captured events waiting to be uploaded. */

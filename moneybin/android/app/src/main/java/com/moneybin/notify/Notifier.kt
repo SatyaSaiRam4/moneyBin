@@ -155,22 +155,6 @@ object Notifier {
             .setCategory(
                 if (note.channel == CH_PAYMENTS) NotificationCompat.CATEGORY_STATUS
                 else NotificationCompat.CATEGORY_REMINDER)
-    // "Ask Maya": a captured payment with no purpose yet can be answered by voice. Opens Maya listening,
-    // with that payment as context (moneytrack://maya?payment=<key>&a=..&t=..).
-    val link = note.link
-    if (note.channel == CH_PAYMENTS && link != null && link.startsWith("moneytrack://payment/")) {
-      val mayaLink =
-          "moneytrack://maya?payment=" + link.removePrefix("moneytrack://payment/").replaceFirst("?", "&") +
-              "&listen=1&src=notification"
-      val ask =
-          Intent(context, MainActivity::class.java).apply {
-            action = Intent.ACTION_VIEW
-            data = Uri.parse(mayaLink)
-            addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
-          }
-      b.addAction(0, context.getString(R.string.notification_ask_maya),
-          PendingIntent.getActivity(context, NotifyLogic.intId(note.id + "maya"), ask, flags))
-    }
     if (note.snoozable) {
       b.addAction(0, cfg.snoozeLabel, actionIntent(context, note, NotifyActionReceiver.ACTION_SNOOZE))
       b.addAction(0, cfg.disableLabel, actionIntent(context, note, NotifyActionReceiver.ACTION_DISABLE))
