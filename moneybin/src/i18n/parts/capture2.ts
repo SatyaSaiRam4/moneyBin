@@ -79,6 +79,19 @@ const ROWS = {
     'మీ SMS యాప్ పేరు తెలియలేదు, అయినా బ్యాంక్ SMS చదువుతాం.',
     'आपके SMS ऐप का नाम नहीं मिला, फिर भी बैंक SMS पढ़े जाते हैं।',
   ],
+  // account added from a bank SMS without asking
+  'notif.account_added.title': ['Added {label}', '{label} చేర్చాము', '{label} जोड़ा गया'],
+  'notif.account_added.body': [
+    'Your bank sent a message about this account, so we added it. Not yours? Tap “Not mine”.',
+    'మీ బ్యాంక్ ఈ ఖాతా గురించి మెసేజ్ పంపింది, అందుకే చేర్చాము. మీది కాకపోతే “నాది కాదు” నొక్కండి.',
+    'आपके बैंक ने इस खाते के बारे में मैसेज भेजा, इसलिए जोड़ दिया। आपका नहीं है? “मेरा नहीं” दबाइए।',
+  ],
+  'nc.notMine': ['Not mine', 'నాది కాదు', 'मेरा नहीं'],
+  'nc.notMineDone': [
+    'OK. We removed it from your accounts.',
+    'సరే. మీ ఖాతాల నుండి తీసేశాము.',
+    'ठीक है। आपके खातों से हटा दिया।',
+  ],
 } as const satisfies Record<string, Row>;
 
 export type Capture2Key = keyof typeof ROWS;

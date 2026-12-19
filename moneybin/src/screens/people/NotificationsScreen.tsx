@@ -226,6 +226,21 @@ function NotificationCard({
           />
         </>
       ) : null}
+      {needs && n.entity_type === 'account' && n.entity_id ? (
+        <BigActionButton
+          glyph="🚫"
+          label={t('nc.notMine')}
+          variant="secondary"
+          onPress={async () => {
+            const r = await mutate(api => api.decideAccount(n.entity_id!, 'reject'));
+            if (r) {
+              show({ message: t('nc.notMineDone') });
+            }
+          }}
+          style={styles.mtSm}
+          testID={`nc-notmine-${n.id}`}
+        />
+      ) : null}
       {!needs && n.action_state === 'done' ? (
         <Badge label={isMatch ? t('nc.matched') : t('nc.done')} tone="in" />
       ) : null}
