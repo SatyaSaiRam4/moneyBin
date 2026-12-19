@@ -18,7 +18,7 @@ from ..models import (
     Account, Category, Consent, DeletionRequest, Goal, Profile, RecurringItem, Refund,
     SupportTicket, Transaction, User,
 )
-from ..services import capture
+from ..services import capture, notifications
 from ..services.banks import normalize_code
 from ..services.common import audit, check_owned, get_owned, paginate
 
@@ -119,10 +119,13 @@ def account_decision(aid: uuid.UUID, body: schemas.AccountDecisionIn, user: Curr
             acc.prompt_state = "later"
     elif body.decision == "reject":
         acc.confirmation_state, acc.prompt_state = "rejected", None
+        capture.detach_account(db, acc)  # "Not mine": its payments stay, but no longer belong to it
+        notifications.resolve_for_entity(db, user.user_id, "account", acc.id, "rejected")
     else:
         acc.confirmation_state, acc.prompt_state = "confirmed", None
         db.flush()
         capture.assign_past(db, acc)
+        notifications.resolve_for_entity(db, user.user_id, "account", acc.id, "done")
         if acc.tracking_enabled and acc.bank_code and acc.masked_suffix:
             capture.replay_skipped(db, user.user_id, acc.bank_code, acc.masked_suffix)
     audit(db, user.user_id, "account", acc.id, f"decision_{body.decision}", before,

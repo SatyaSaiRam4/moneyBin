@@ -36,6 +36,7 @@ def ingest_batch(body: schemas.EventsBatchIn, request: Request, user: CurrentUse
     seen: set = set()
     created_txs: list[Transaction] = []
     unsure_events: list[SourceEvent] = []
+    auto_accounts: list = []
 
     def emit(tx):
         if tx is not None and tx.id not in seen:
@@ -57,6 +58,8 @@ def ingest_batch(body: schemas.EventsBatchIn, request: Request, user: CurrentUse
         db.flush()
         res = capture.ingest(db, owner, ev, se)
         counts["new_accounts"] += int(res.new_account)
+        if res.auto_account is not None:
+            auto_accounts.append(res.auto_account)
         if res.skipped:
             counts["skipped"] += 1
         elif res.unsure:
@@ -73,7 +76,7 @@ def ingest_batch(body: schemas.EventsBatchIn, request: Request, user: CurrentUse
             emit(extra)
 
     # Phase 2: alerts + "who was this?" questions + repayment suggestions (best effort, deduplicated)
-    notifications.on_ingest(db, owner, created_txs, unsure_events, counts["new_accounts"])
+    notifications.on_ingest(db, owner, created_txs, unsure_events, counts["new_accounts"], auto_accounts)
     db.commit()
     for tx in out:
         db.refresh(tx)
