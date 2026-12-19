@@ -32,7 +32,8 @@ export interface RunnerPorts {
   process(text: string, meta: HeardMeta): Promise<{ confirm: boolean; spoke: boolean }>;
   replayLast(): Promise<void>;
   say(what: 'reprompt' | 'ack' | 'requireTap'): Promise<void>;
-  confirm(yes: boolean): Promise<void>;
+  /** `meta` = how the spoken "yes"/"no" was heard (confidence): the server may ask for a tap instead */
+  confirm(yes: boolean, meta?: HeardMeta): Promise<void>;
   cancelProposal(): void;
   chime(): void;
   showError(code: string): void;
@@ -165,7 +166,7 @@ export class ConversationRunner {
       case 'CONFIRM_YES':
       case 'CONFIRM_NO': {
         const id = ++this.turnId;
-        p.confirm(fx.type === 'CONFIRM_YES')
+        p.confirm(fx.type === 'CONFIRM_YES', this.meta)
           .catch(() => undefined)
           .then(() => {
             if (id === this.turnId) {

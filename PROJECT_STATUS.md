@@ -393,6 +393,30 @@ Notes: older app versions keep working (no install id → events still accepted)
 
 ---
 
+## Maya 2.0 brain (understanding, safety, speed) — 19 Dec 2026
+
+Owner constraints: voice stays ₹0 (phone STT + phone TTS only); Gemini **text** only, server-side; no Gemini Live / TTS / third-party speech; Shopping removed. Migration **e5b81c9a3d44** (after c7a3e9d5b210). Details: docs/MAYA.md §0 and §8–13, docs/MAYA_CAPABILITIES.md, docs/MAYA_DEVICE_TESTS.md, "Maya" in Backend/API_CONTRACT.md.
+
+| Item | Status |
+|---|---|
+| Deterministic understanding in en / te / hi / mixed (native script + English letters, noisy spellings): spend, received, savings, categories, bank / app / person filters, add cash, correct / delete / link, review, people totals and history, dues, repayment, compare, split, navigation, reports, tracking, language, privacy | **Implemented + tested** (fake model, real DB). Corpus 421 rows 421/421; **held-out 74 rows 67/74 = 90.5 % on first run** (honest estimate); real Gemini and real voices **unmeasured** |
+| No-model fast path for confident commands (template answers in 3 languages, exact paise from tools, evidence check, no quota); kill switch `MAYA_FAST_PATH` | **Implemented + tested** |
+| Ambiguity: one short question with tappable choices (two people, sound-alike amounts, missing amount / direction, two matching payments, low STT confidence); never guesses a person or amount | **Implemented + tested** (server). App chips / `choice` re-send: **awaiting voice-builder integration** |
+| Follow-ups ("and last month?", "only Union Bank", "change it to 600", "cancel that", "show me those") | **Implemented + tested** (server) |
+| Confirmation safety: `source` + `client_turn_id` required, voice "yes" within 1.5 s of Maya's speech / same turn / low confidence → 409 `needs_tap`; 10-min expiry; newer card cancels older ones; sensitive requests only open Settings; payment requests refused | **Implemented + tested** (server). App must send the voice fields: **awaiting integration** |
+| Model routing (`MAYA_MODEL` `gemini-3.8-flash` / `MAYA_MODEL_FAST` `gemini-3.5-flash-lite`), other tier tried on failure, retired ids rejected | **Implemented + tested**; real quality **unmeasured** |
+| New tools: delete payment, record repayment, dues filters, `last` / `match` payment refs, cross-script person match, ambiguity guards | **Implemented + tested** |
+| Rewritten system prompt and answer templates (calm, short, respectful, en / te / hi) | Implemented; **native-speaker review needed** for Telugu and Hindi wording |
+| `src/maya/speech.ts` (₹ amounts, lakh / crore, paise, negatives, percent, dates, times, UPI / EMI / bank / app names; en / te / hi); display text untouched | **Implemented + tested** (round-trip of every amount 0..20,000, every paise, 20,000 random amounts × 3 languages). Wiring into the TTS call: `toSpeakable` now delegates to it. Real voices: **awaiting device test** |
+| Local router made safer (person or amount-in-words → server; ambiguous phrases → server); greeting; report / dues / accounts / help / tracking screens; shopping removed | **Implemented + tested** (jest against the shared corpus) |
+| Offline policy + strings (`src/maya/offline.ts`) | Policy tested; **wiring into the screen / queue: awaiting voice builder** |
+| Plan field `users.plan` + per-plan limits + `GET /v1/maya/usage` (plan, remaining) | **Implemented + tested**. Billing: **blocked** (needs a Play Console account; nothing sets `premium` yet) |
+| Per-stage timings: `nlu_ms`, `tool_ms`, `llm_ms`, `total_ms` in every response + content-free structured log line (route, intent, tool, model, fallback, flags) | Implemented. Server-side fast path: **≈ 6 ms parser (p95 13 ms), 25–50 ms end to end in pytest**; model turns, STT and TTS **unmeasured** |
+| Sentence-level streaming | **Not built.** Possible over SSE with each sentence passing the amount check first; the app has no streaming client yet |
+| `Backend/scripts/maya_eval.py` (owner runs it with their own key) | Implemented; **not run** |
+| `docs/MAYA_DEVICE_TESTS.md` (114 commands, blank result columns) | Written; **no results exist** |
+| Gemini Live / Gemini TTS / "premium voice" | **Dropped by the owner's cost rule.** Not scaffolded |
+
 ## Maya core (voice assistant) — spec §13, §15 (in-app), §16, §17, §18
 
 Migration **d7e3a91c5b20** (after bf87171b1f0f). Endpoints: "Maya" section of `Backend/API_CONTRACT.md`. Diagnosis, architecture, timings, Gemini Live evaluation and cost table: `docs/MAYA.md`.
@@ -403,7 +427,7 @@ Migration **d7e3a91c5b20** (after bf87171b1f0f). Endpoints: "Maya" section of `B
 | Speech-to-text fixes: fresh recognizer per session, online retry when te-IN/hi-IN offline pack missing, ready/speech-start/speech-end events, silence hints, PERMISSION_BLOCKED + "Open phone settings" | Implemented; Kotlin compiles; **awaiting real-device test** |
 | Text-to-speech: Kotlin `TextToSpeechModule` (en-IN/te-IN/hi-IN, speaking state, stop/barge-in), JS wrapper with text-only fallback, rupees spoken as words | Implemented + tested (jest fallback); **awaiting real-device test** (installed voices) |
 | Local intent router (no network): open screens, language, privacy on/off, stop, today/yesterday/month spend, needs review, review walkthrough, record cash (en/te/hi + Telugu-English / Hindi-English), shopping via bridge | Implemented + tested (jest, 60+ phrases) |
-| Smart Cart voice | Placeholder interface `src/maya/shoppingBridge.ts` (`registerShoppingVoice`) — `src/utils/shoppingVoice.ts` not on main yet; until then cart phrases open Smart Cart |
+| Smart Cart voice | **Removed** with the Shopping feature (`shoppingBridge.ts` deleted) |
 | Backend tool registry: whitelisted, pydantic-validated tools (queries with filters + totals, person summary, who owes, reports by category/month, compare months, split with exact paise, shopping total, open screen, propose cash/correct/link/person/due). No SQL/code, no payment tool | Implemented + tested (pytest) |
 | Confirm-before-mutate: proposals → Yes/No/Change card → confirm with idempotency key (row lock, single transaction, 30-min expiry) | Implemented + tested (pytest + jest demo) |
 | Cross-user protection, prompt-injection wrapping (`⟦data: …⟧`), amount post-check | Implemented + tested |

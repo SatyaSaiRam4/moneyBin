@@ -73,7 +73,6 @@ export const mayaEn = {
   'maya.privacy.on': 'Privacy mode is on. Amounts are hidden.',
   'maya.privacy.off': 'Privacy mode is off. Amounts are shown.',
   'maya.opening': 'Opening it now.',
-  'maya.shop.opening': 'Opening Smart Cart.',
   'maya.undo': '↶ Undo',
   'maya.undone': 'Undone.',
 
@@ -143,6 +142,11 @@ export const mayaEn = {
     'Voice typing for this language needs internet right now.',
   'maya.err.noVoice':
     'This phone has no voice for this language, so Maya will show answers as text.',
+  'maya.offline.notice': "You're offline. I can still help with some actions.",
+  'maya.offline.stale':
+    'Saved on your phone, as of {time}. It may be out of date.',
+  'maya.offline.later':
+    'That needs internet. I will not guess. Please try again when you are online.',
   'maya.offlineTitle': 'Things I can do without the AI',
 
   // consent (AI answers)
@@ -239,7 +243,6 @@ export const mayaTe: Record<MayaKey, string> = {
   'maya.privacy.on': 'ప్రైవసీ మోడ్ ఆన్. మొత్తాలు దాచబడ్డాయి.',
   'maya.privacy.off': 'ప్రైవసీ మోడ్ ఆఫ్. మొత్తాలు కనిపిస్తాయి.',
   'maya.opening': 'ఇప్పుడే తెరుస్తున్నాను.',
-  'maya.shop.opening': 'స్మార్ట్ కార్ట్ తెరుస్తున్నాను.',
   'maya.undo': '↶ వెనక్కి',
   'maya.undone': 'వెనక్కి తీసుకున్నాను.',
 
@@ -303,6 +306,12 @@ export const mayaTe: Record<MayaKey, string> = {
   'maya.err.network': 'ఈ భాషలో వాయిస్ టైపింగ్‌కు ఇప్పుడు ఇంటర్నెట్ కావాలి.',
   'maya.err.noVoice':
     'ఈ ఫోన్‌లో ఈ భాష గొంతు లేదు, అందుకే మాయా జవాబులు అక్షరాల్లో చూపిస్తుంది.',
+  'maya.offline.notice':
+    'మీరు ఆఫ్‌లైన్‌లో ఉన్నారు. కొన్ని పనులకు ఇంకా సహాయం చేయగలను.',
+  'maya.offline.stale':
+    'ఇది మీ ఫోన్‌లో {time} వరకు సేవ్ అయింది. పాతది కావచ్చు.',
+  'maya.offline.later':
+    'దీనికి ఇంటర్నెట్ కావాలి. నేను ఊహించి చెప్పను. ఆన్‌లైన్‌లో ఉన్నప్పుడు మళ్ళీ అడగండి.',
   'maya.offlineTitle': 'AI లేకుండా నేను చేయగలిగేవి',
 
   'maya.consent.head': 'ప్రశ్నలకు జవాబులు ఇవ్వడానికి మాయాకు అనుమతి ఇవ్వండి',
@@ -392,7 +401,6 @@ export const mayaHi: Record<MayaKey, string> = {
   'maya.privacy.on': 'प्राइवेसी मोड चालू है। रकम छिपी हुई है।',
   'maya.privacy.off': 'प्राइवेसी मोड बंद है। रकम दिख रही है।',
   'maya.opening': 'अभी खोल रही हूँ।',
-  'maya.shop.opening': 'स्मार्ट कार्ट खोल रही हूँ।',
   'maya.undo': '↶ वापस लें',
   'maya.undone': 'वापस ले लिया।',
 
@@ -454,6 +462,10 @@ export const mayaHi: Record<MayaKey, string> = {
   'maya.err.network': 'इस भाषा में वॉइस टाइपिंग के लिए अभी इंटरनेट चाहिए।',
   'maya.err.noVoice':
     'इस फ़ोन पर इस भाषा की आवाज़ नहीं है, इसलिए माया जवाब लिखकर दिखाएगी।',
+  'maya.offline.notice': 'आप ऑफ़लाइन हैं. कुछ काम मैं अभी भी कर सकती हूँ.',
+  'maya.offline.stale': 'यह आपके फ़ोन में {time} तक सेव था. पुराना हो सकता है.',
+  'maya.offline.later':
+    'इसके लिए इंटरनेट चाहिए. मैं अंदाज़ा नहीं लगाऊँगी. ऑनलाइन होने पर फिर पूछिए.',
   'maya.offlineTitle': 'AI के बिना मैं ये कर सकती हूँ',
 
   'maya.consent.head': 'माया को सवालों के जवाब देने दें',

@@ -608,11 +608,13 @@ class User(Base):
     """
 
     __tablename__ = "users"
-    __table_args__ = (CheckConstraint("email = lower(email)", name="ck_users_email_lower"),)
+    __table_args__ = (CheckConstraint("email = lower(email)", name="ck_users_email_lower"),
+                      CheckConstraint("plan IN ('free', 'premium')", name="ck_users_plan"))
     id: Mapped[uuid.UUID] = _pk()
     email: Mapped[Optional[str]] = mapped_column(String(320), unique=True)
     name: Mapped[Optional[str]] = mapped_column(String(200))
     password_hash: Mapped[Optional[str]] = mapped_column(String(255))
+    plan: Mapped[str] = mapped_column(String(20), nullable=False, default="free", server_default=text("'free'"))
     email_verified: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
     avatar_url: Mapped[Optional[str]] = mapped_column(String(1000))
     failed_login_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default=text("0"))
@@ -723,6 +725,8 @@ class AiMessage(Base):
     citations: Mapped[list[Any]] = mapped_column(JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb"))
     tools_used: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=False, default=list,
                                                   server_default=text("'{}'::text[]"))
+    meta: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict,
+                                                 server_default=text("'{}'::jsonb"))
     created_at: Mapped[datetime] = _created()
 
 

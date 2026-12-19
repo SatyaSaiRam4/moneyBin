@@ -470,6 +470,7 @@ export function MayaScreen({ params }: { params?: MayaParams }) {
                 onCitation={openCitation}
                 onRetry={q => maya.handleUtterance(q)}
                 onSuggestion={q => maya.handleUtterance(q)}
+                onChoice={maya.pickChoice}
                 onOpenSettings={maya.openSettings}
                 onInstallVoice={() => getVoiceEngine().installVoiceData()}
               />

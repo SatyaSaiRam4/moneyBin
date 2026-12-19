@@ -118,6 +118,7 @@ const KNOWN_CODES: ErrorCode[] = [
   'payload_too_large',
   'gone',
   'quota_exceeded',
+  'needs_tap',
   'file_too_large',
   'unsupported_media_type',
 ];

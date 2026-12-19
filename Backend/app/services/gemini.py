@@ -30,6 +30,10 @@ log = logging.getLogger("moneytrack.gemini")
 API_BASE = "https://generativelanguage.googleapis.com/v1beta"
 # Google's recommended fast, cost-effective stable model (Dec 2026). Override with GEMINI_MODEL.
 DEFAULT_MODEL = "gemini-3.5-flash-lite"
+# Maya's two tiers (checked against Google's model list on 19 Dec 2026, see docs/MAYA.md). Both are stable ids,
+# both can be changed with env vars without a deploy of code: MAYA_MODEL (tool-heavy turns) and MAYA_MODEL_FAST.
+DEFAULT_MAYA_MODEL = "gemini-3.8-flash"
+DEFAULT_MAYA_FAST_MODEL = "gemini-3.5-flash-lite"
 DEFAULT_TIMEOUT = 20.0
 DEFAULT_MAX_OUTPUT = 2048
 # Ids Google has shut down; if GEMINI_MODEL still names one we fall back to DEFAULT_MODEL instead of
@@ -69,6 +73,27 @@ def model_name() -> str:
         log.warning("GEMINI_MODEL=%s is retired by Google; using %s", m, DEFAULT_MODEL)
         return DEFAULT_MODEL
     return m
+
+
+def _pick(env_names: tuple[str, ...], default: str) -> str:
+    for n in env_names:
+        m = _env(n)
+        if m:
+            if m in RETIRED_MODELS:
+                log.warning("%s=%s is retired by Google; using %s", n, m, default)
+                return default
+            return m
+    return default
+
+
+def maya_model_name() -> str:
+    """Model for tool-heavy Maya turns. ``MAYA_MODEL`` (``GEMINI_MODEL`` is the older name and still works)."""
+    return _pick(("MAYA_MODEL", "GEMINI_MODEL"), DEFAULT_MAYA_MODEL)
+
+
+def maya_fast_model_name() -> str:
+    """Cheaper model for simple turns. ``MAYA_MODEL_FAST``."""
+    return _pick(("MAYA_MODEL_FAST",), DEFAULT_MAYA_FAST_MODEL)
 
 
 def _int_env(name: str, default: int) -> int:
@@ -143,8 +168,8 @@ class GeminiClient:
         return content
 
 
-def get_client() -> Optional[GeminiClient]:
-    """A client from env, or None when ``GEMINI_API_KEY`` is not set."""
+def get_client(model: Optional[str] = None) -> Optional[GeminiClient]:
+    """A client from env, or None when ``GEMINI_API_KEY`` is not set. ``model`` overrides the Ask default."""
     key = _env("GEMINI_API_KEY")
     if not key:
         return None
@@ -152,4 +177,4 @@ def get_client() -> Optional[GeminiClient]:
         timeout = float(_env("GEMINI_TIMEOUT") or DEFAULT_TIMEOUT)
     except ValueError:
         timeout = DEFAULT_TIMEOUT
-    return GeminiClient(key, model_name(), transport=_transport, timeout=timeout)
+    return GeminiClient(key, model or model_name(), transport=_transport, timeout=timeout)

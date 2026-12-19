@@ -148,6 +148,7 @@ export function MayaBubble({
   onCitation,
   onRetry,
   onSuggestion,
+  onChoice,
   onOpenSettings,
   onInstallVoice,
 }: {
@@ -156,6 +157,7 @@ export function MayaBubble({
   onCitation: (c: AiCitation) => void;
   onRetry: (text: string) => void;
   onSuggestion: (text: string) => void;
+  onChoice?: (item: MayaItem, choice: { label: string; value: unknown }) => void;
   onOpenSettings: () => void;
   onInstallVoice?: () => void;
 }) {
@@ -250,6 +252,21 @@ export function MayaBubble({
                 </Pressable>
               ))}
             </View>
+          </View>
+        ) : null}
+        {item.choices?.length ? (
+          <View style={styles.chips} testID="maya-choices">
+            {item.choices.map(c => (
+              <Pressable
+                key={c.label}
+                onPress={() => onChoice?.(item, c)}
+                accessibilityRole="button"
+                accessibilityLabel={c.label}
+                style={({ pressed }) => [styles.suggestion, pressed && styles.pressed]}
+              >
+                <Text style={[type.body, { color: colors.text }]}>{c.label}</Text>
+              </Pressable>
+            ))}
           </View>
         ) : null}
         {item.retryText ? (

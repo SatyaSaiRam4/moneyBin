@@ -22,9 +22,12 @@ import {
   type ReviewItem,
 } from '../src/maya/reviewSession';
 import { routeIntent } from '../src/maya/router';
-import { registerShoppingVoice } from '../src/maya/shoppingBridge';
 import { StageTimer, formatTimings } from '../src/maya/timings';
-import { initialUtterance, mayaParams, stripWakeWord } from '../src/maya/trigger';
+import {
+  initialUtterance,
+  mayaParams,
+  stripWakeWord,
+} from '../src/maya/trigger';
 import { textToSpeech } from '../src/native/textToSpeech';
 
 // ---------------- router ----------------
@@ -45,7 +48,7 @@ describe('local intent router', () => {
     ['settings kholo', { type: 'navigate', screen: 'Settings' }],
     ['మనుషులు చూపించు', { type: 'navigate', screen: 'People' }],
     ['लेनदेन दिखाओ', { type: 'navigate', screen: 'Transactions' }],
-    ['open smart cart', { type: 'navigate', screen: 'SmartCart' }],
+    ['open dues', { type: 'navigate', screen: 'Money' }],
     // language
     ['change language to Telugu', { type: 'language', lang: 'te' }],
     ['telugu lo matladu', { type: 'language', lang: 'te' }],
@@ -68,23 +71,19 @@ describe('local intent router', () => {
     expect(routeIntent(text)).toEqual(expected);
   });
 
+  // Without a person the phone records it itself (works offline); with a person, or with the amount in words, the
+  // backend does it (it knows the user's people and asks "which Ramesh?" instead of guessing).
   test.each([
-    // Telugu-English: "Sagar sent me 500"
-    ['Sagar naku 500 pampinchadu', 'in', 50000, 'Sagar', undefined],
-    ['సాగర్ నాకు 500 పంపించాడు', 'in', 50000, 'సాగర్', undefined],
-    ['Ravi naku 2k ichadu', 'in', 200000, 'Ravi', undefined],
-    // Hindi-English
-    ['Sagar ne mujhe 500 bheje', 'in', 50000, 'Sagar', undefined],
-    ['राम ने मुझे ₹1,500 दिए', 'in', 150000, 'राम', undefined],
-    ['maine Ravi ko 300 diye', 'out', 30000, 'Ravi', undefined],
-    // English
-    ['I received 750 from Lakshmi', 'in', 75000, 'Lakshmi', undefined],
     ['I paid 200 cash for vegetables', 'out', 20000, undefined, 'vegetables'],
-    ['gave 1200 to Suresh for rent', 'out', 120000, 'Suresh', 'rent'],
-    ['spent five hundred rupees on medicines', 'out', 50000, undefined, 'medicines'],
-    ['nenu Ravi ki 300 ichanu', 'out', 30000, 'Ravi', undefined],
-    ['kooragayala kosam 200 nagadu ichanu', 'out', 20000, undefined, 'kooragayala'],
+    [
+      'kooragayala kosam 200 nagadu ichanu',
+      'out',
+      20000,
+      undefined,
+      'kooragayala',
+    ],
     ['sabzi ke liye 200 nakad diye', 'out', 20000, undefined, 'sabzi'],
+    ['paid 1,500 cash for rent', 'out', 150000, undefined, 'rent'],
   ])('money: %s', (text, direction, paise, person, purpose) => {
     const r = routeIntent(text);
     expect(r).toMatchObject({ type: 'addCash', direction, amountPaise: paise });
@@ -92,6 +91,23 @@ describe('local intent router', () => {
       expect(r.person).toBe(person);
       expect(r.purpose).toBe(purpose);
     }
+  });
+
+  test.each([
+    'Sagar naku 500 pampinchadu',
+    'సాగర్ నాకు 500 పంపించాడు',
+    'Sagar ne mujhe 500 bheje',
+    'maine Ravi ko 300 diye',
+    'I received 750 from Lakshmi',
+    'gave 1200 to Suresh for rent',
+    'nenu Ravi ki 300 ichanu',
+    'paid 300 to Ramesh',
+    'spent five hundred rupees on medicines',
+    'Kiran ko ek hazaar do sau diye',
+    'Lakshmi ki rendu veelu pampanu',
+    'Ravi paid me back 1000',
+  ])('goes to the backend (person or amount in words): %s', text => {
+    expect(routeIntent(text)).toBeNull();
   });
 
   test.each([
@@ -105,23 +121,6 @@ describe('local intent router', () => {
     '',
   ])('goes to the AI (not a simple command): %s', text => {
     expect(routeIntent(text)).toBeNull();
-  });
-
-  test('shopping: fallback parser, then the registered Smart Cart parser', () => {
-    expect(routeIntent('add 2 milk to cart')).toEqual({
-      type: 'shopping',
-      command: { op: 'add', item: 'milk', quantity: 2, text: 'add 2 milk to cart' },
-    });
-    expect(routeIntent('cart total')).toMatchObject({ type: 'shopping', command: { op: 'total' } });
-    registerShoppingVoice({
-      parse: t => (t.includes('paalu') ? { op: 'add', item: 'paalu', text: t } : null),
-      run: async () => ({ reply: 'ok' }),
-    });
-    expect(routeIntent('cart lo paalu veyyi')).toMatchObject({
-      type: 'shopping',
-      command: { op: 'add', item: 'paalu' },
-    });
-    registerShoppingVoice(null);
   });
 });
 
@@ -148,12 +147,16 @@ describe('amounts and speaking', () => {
   });
 
   test('rupees are spoken naturally', () => {
-    expect(numberToWordsEn(123456)).toBe('one lakh twenty three thousand four hundred fifty six');
+    expect(numberToWordsEn(123456)).toBe(
+      'one lakh twenty three thousand four hundred fifty six',
+    );
     expect(speakRupees(50000, 'en')).toBe('five hundred rupees');
     expect(speakRupees(100, 'en')).toBe('one rupee');
-    expect(speakRupees(150050, 'en')).toBe('one thousand five hundred rupees and fifty paise');
-    expect(speakRupees(50000, 'te')).toBe('500 రూపాయలు');
-    expect(speakRupees(50000, 'hi')).toBe('500 रुपये');
+    expect(speakRupees(150050, 'en')).toBe(
+      'one thousand five hundred rupees and fifty paise',
+    );
+    expect(speakRupees(50000, 'te')).toBe('ఐదు వందలు రూపాయలు');
+    expect(speakRupees(50000, 'hi')).toBe('पाँच सौ रुपये');
     expect(toSpeakable('You spent ₹1,500 today. 🎉', 'en')).toBe(
       'You spent one thousand five hundred rupees today.',
     );
@@ -165,9 +168,27 @@ describe('amounts and speaking', () => {
 
 // ---------------- pending review sequence ----------------
 const ITEMS: ReviewItem[] = [
-  { id: 'tx-c', amount_paise: 30000, direction: 'out', who: 'C', date: '2026-12-03' },
-  { id: 'tx-a', amount_paise: 10000, direction: 'out', who: 'A', date: '2026-12-01' },
-  { id: 'tx-b', amount_paise: 20000, direction: 'in', who: 'B', date: '2026-12-02' },
+  {
+    id: 'tx-c',
+    amount_paise: 30000,
+    direction: 'out',
+    who: 'C',
+    date: '2026-12-03',
+  },
+  {
+    id: 'tx-a',
+    amount_paise: 10000,
+    direction: 'out',
+    who: 'A',
+    date: '2026-12-01',
+  },
+  {
+    id: 'tx-b',
+    amount_paise: 20000,
+    direction: 'in',
+    who: 'B',
+    date: '2026-12-02',
+  },
 ];
 
 describe('review pending payments, one at a time', () => {
@@ -175,14 +196,22 @@ describe('review pending payments, one at a time', () => {
     let s = startReview(ITEMS);
     expect(currentItem(s)?.id).toBe('tx-a');
     let r = answerReview(s, 'tx-a', 'it was for groceries');
-    expect(r.action).toEqual({ type: 'purpose', txId: 'tx-a', purpose: 'groceries' });
+    expect(r.action).toEqual({
+      type: 'purpose',
+      txId: 'tx-a',
+      purpose: 'groceries',
+    });
     s = r.state;
     expect(currentItem(s)?.id).toBe('tx-b');
     r = answerReview(s, 'tx-b', 'skip');
     expect(r.action).toEqual({ type: 'skip', txId: 'tx-b' });
     s = r.state;
     r = answerReview(s, 'tx-c', 'sabzi ke liye');
-    expect(r.action).toEqual({ type: 'purpose', txId: 'tx-c', purpose: 'sabzi' });
+    expect(r.action).toEqual({
+      type: 'purpose',
+      txId: 'tx-c',
+      purpose: 'sabzi',
+    });
     expect(isFinished(r.state)).toBe(true);
   });
 
@@ -194,13 +223,20 @@ describe('review pending payments, one at a time', () => {
     expect(late.action).toEqual({ type: 'ignored', reason: 'already-handled' });
     expect(currentItem(late.state)?.id).toBe('tx-b'); // tx-b is untouched and still asked
     // an answer for a payment that isn't in this review is ignored too
-    expect(answerReview(s, 'tx-zzz', 'rent').action).toEqual({ type: 'ignored', reason: 'unknown-id' });
+    expect(answerReview(s, 'tx-zzz', 'rent').action).toEqual({
+      type: 'ignored',
+      reason: 'unknown-id',
+    });
   });
 
   test('answering a later payment out of order does not skip the current one', () => {
     let s = startReview(ITEMS);
     const r = answerReview(s, 'tx-c', 'medicine');
-    expect(r.action).toEqual({ type: 'purpose', txId: 'tx-c', purpose: 'medicine' });
+    expect(r.action).toEqual({
+      type: 'purpose',
+      txId: 'tx-c',
+      purpose: 'medicine',
+    });
     s = r.state;
     expect(currentItem(s)?.id).toBe('tx-a');
     s = answerReview(s, 'tx-a', 'milk').state;
@@ -211,12 +247,21 @@ describe('review pending payments, one at a time', () => {
 
   test('stop ends the walk; telugu / hindi skip words work', () => {
     let s = startReview(ITEMS);
-    expect(answerReview(s, 'tx-a', 'తర్వాత').action).toEqual({ type: 'skip', txId: 'tx-a' });
-    expect(answerReview(s, 'tx-a', 'छोड़ो').action).toEqual({ type: 'skip', txId: 'tx-a' });
+    expect(answerReview(s, 'tx-a', 'తర్వాత').action).toEqual({
+      type: 'skip',
+      txId: 'tx-a',
+    });
+    expect(answerReview(s, 'tx-a', 'छोड़ो').action).toEqual({
+      type: 'skip',
+      txId: 'tx-a',
+    });
     const r = answerReview(s, 'tx-a', 'stop');
     expect(r.action).toEqual({ type: 'stop' });
     expect(isFinished(r.state)).toBe(true);
-    expect(answerReview(r.state, 'tx-b', 'rent').action).toEqual({ type: 'ignored', reason: 'finished' });
+    expect(answerReview(r.state, 'tx-b', 'rent').action).toEqual({
+      type: 'ignored',
+      reason: 'finished',
+    });
     expect(cleanPurpose('It was for school fees.')).toBe('school fees');
     expect(cleanPurpose('kirana kosam')).toBe('kirana');
     s = startReview([]);
@@ -226,7 +271,9 @@ describe('review pending payments, one at a time', () => {
 
 // ---------------- triggers, timings ----------------
 test('wake trigger: with an utterance it runs directly, without one it listens', () => {
-  expect(stripWakeWord('Maya, how much did I spend today?')).toBe('how much did I spend today?');
+  expect(stripWakeWord('Maya, how much did I spend today?')).toBe(
+    'how much did I spend today?',
+  );
   expect(mayaParams('Hey Maya how much did I spend today')).toEqual({
     utterance: 'how much did I spend today',
     source: 'wake',
@@ -256,9 +303,16 @@ describe('text-to-speech wrapper', () => {
 
   test('missing module: nothing breaks, the text is just shown', async () => {
     Platform.OS = 'android';
-    expect(await textToSpeech.speak('₹500', 'en')).toEqual({ spoken: false, reason: 'unavailable' });
+    expect(await textToSpeech.speak('₹500', 'en')).toEqual({
+      spoken: false,
+      reason: 'unavailable',
+    });
     expect(await textToSpeech.isAvailable()).toBe(false);
-    expect(await textToSpeech.voices()).toEqual({ en: false, te: false, hi: false });
+    expect(await textToSpeech.voices()).toEqual({
+      en: false,
+      te: false,
+      hi: false,
+    });
     await expect(textToSpeech.stop()).resolves.toBeUndefined();
   });
 
@@ -269,7 +323,9 @@ describe('text-to-speech wrapper', () => {
       speak,
       stop: jest.fn().mockResolvedValue(null),
       isAvailable: jest.fn().mockResolvedValue(true),
-      voices: jest.fn().mockResolvedValue({ 'en-IN': true, 'te-IN': false, 'hi-IN': true }),
+      voices: jest
+        .fn()
+        .mockResolvedValue({ 'en-IN': true, 'te-IN': false, 'hi-IN': true }),
     };
     expect(await textToSpeech.speak('You spent ₹500.', 'en')).toEqual({ spoken: true, completed: true });
     expect(speak).toHaveBeenCalledWith('You spent five hundred rupees.', {
@@ -314,15 +370,25 @@ test('demo Maya: proposals change nothing until confirmed; a repeated Yes is ide
   const again = await api.mayaConfirm(a.id, 'key-1');
   expect(again.result).toEqual(done.result);
   expect(api.db.transactions.length).toBe(before + 1);
-  await expect(api.mayaConfirm(a.id, 'key-2')).rejects.toMatchObject({ status: 409 });
-  const tx = api.db.transactions.find(x => x.id === done.result?.transaction_id)!;
-  expect(tx).toMatchObject({ amount_paise: 20000, direction: 'out', note: 'vegetables' });
+  await expect(api.mayaConfirm(a.id, 'key-2')).rejects.toMatchObject({
+    status: 409,
+  });
+  const tx = api.db.transactions.find(
+    x => x.id === done.result?.transaction_id,
+  )!;
+  expect(tx).toMatchObject({
+    amount_paise: 20000,
+    direction: 'out',
+    note: 'vegetables',
+  });
 
   const b = await api.mayaPropose({
     kind: 'create_cash_transaction',
     args: { amount_rupees: 1, direction: 'in' },
   });
   await api.mayaCancel(b.id);
-  await expect(api.mayaConfirm(b.id, 'key-3')).rejects.toMatchObject({ status: 409 });
+  await expect(api.mayaConfirm(b.id, 'key-3')).rejects.toMatchObject({
+    status: 409,
+  });
   expect(api.db.transactions.length).toBe(before + 1);
 });

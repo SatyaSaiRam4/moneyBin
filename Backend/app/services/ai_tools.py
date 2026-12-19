@@ -28,7 +28,7 @@ from sqlalchemy.orm import Session
 
 from ..errors import AppError
 from ..models import Budget, Category, Obligation, Person, RecurringItem, Transaction
-from . import analytics, finance
+from . import analytics, maya_lex, finance
 from .common import obligation_outstanding, parse_bound
 
 MAX_SEARCH_LIMIT = 20
@@ -267,6 +267,9 @@ def _score_name(query: str, candidate: str) -> float:
     q, c = query.lower().strip(), candidate.lower().strip()
     if q == c:
         return 1.0
+    cross = maya_lex.name_score(q, c)  # Sagar / సాగర్ / सागर / "sagar bhai" are the same person
+    if cross >= 0.9:
+        return cross
     tokens = c.split()
     if q in tokens:
         return 0.95

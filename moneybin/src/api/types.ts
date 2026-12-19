@@ -85,6 +85,7 @@ export type ErrorCode =
   | 'pdf_password_required'
   // receipts & voice notes
   | 'quota_exceeded'
+  | 'needs_tap'
   | 'file_too_large'
   | 'unsupported_media_type';
 

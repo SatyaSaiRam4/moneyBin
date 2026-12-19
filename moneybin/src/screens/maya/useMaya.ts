@@ -12,8 +12,11 @@ import type { Api } from '../../api/Api';
 import { ApiError } from '../../api/client';
 import type {
   MayaChanges,
+  MayaChoice,
+  MayaConfirmMeta,
   MayaFallbackReason,
   MayaProposal,
+  MayaStt,
 } from '../../api/mayaTypes';
 import type { AiCitation, UUID } from '../../api/types';
 import { translate, type Lang, type StringKey, type Vars } from '../../i18n';
@@ -25,7 +28,6 @@ import {
   type ReviewState,
 } from '../../maya/reviewSession';
 import { routeIntent, type MayaIntent } from '../../maya/router';
-import { runShoppingCommand } from '../../maya/shoppingBridge';
 import { StageTimer, formatTimings, type Timings } from '../../maya/timings';
 import { speechToText } from '../../native/speechToText';
 import { wakeWord } from '../../native/wakeWord';
@@ -66,6 +68,11 @@ export interface MayaItem {
   proposalKey?: string;
   savedTxId?: string;
   fallback?: string[];
+  /** tappable answers to a question Maya asked (two people with that name, which amount...) */
+  choices?: { label: string; value: unknown }[];
+  choiceSlot?: MayaChoice['slot'];
+  /** the original words, sent again with the chosen answer */
+  choiceText?: string;
   /** error with an optional retry of the same text */
   error?: boolean;
   retryText?: string;
@@ -74,6 +81,19 @@ export interface MayaItem {
   /** offer "Install voice" (no voice for this language on the phone) */
   installVoice?: boolean;
   undo?: () => Promise<void> | void;
+}
+
+/** How sure the phone's recogniser was, in the shape the server expects (it also sends other guesses). */
+function toMayaStt(h?: HeardMeta): MayaStt | undefined {
+  if (!h || (h.confidence === undefined && !h.alternatives?.length)) {
+    return undefined;
+  }
+  return {
+    confidence: h.confidence,
+    alternatives: (h.alternatives ?? []).map(a =>
+      typeof a === 'string' ? { text: a } : (a as { text: string; confidence?: number }),
+    ),
+  };
 }
 
 const TAB_FOR: Partial<Record<RouteName, TabKey>> = {
@@ -165,6 +185,11 @@ export function useMaya(deps: MayaDeps) {
   const speechEpochRef = useRef(0);
   const turnEpochRef = useRef(0);
   const lastReplyRef = useRef('');
+  /** when Maya last finished speaking: a spoken "yes" right after it may be her own voice */
+  const speechEndedAtRef = useRef(0);
+  /** ms since Maya last stopped speaking (undefined if she has not spoken yet / long ago) */
+  const speechEndedAgo = () =>
+    speechEndedAtRef.current ? Date.now() - speechEndedAtRef.current : undefined;
   const noVoiceShownRef = useRef(false);
   const runnerRef = useRef<ConversationRunner | null>(null);
   const latest = useRef<Record<string, (...a: never[]) => unknown>>({});
@@ -222,6 +247,7 @@ export function useMaya(deps: MayaDeps) {
       allowNetwork: !v.offlineVoiceOnly,
     });
     timer?.end('tts_ms');
+    speechEndedAtRef.current = Date.now();
     if (timer) {
       setTimings({ ...timer.values });
     }
@@ -427,14 +453,8 @@ export function useMaya(deps: MayaDeps) {
         }
         case 'reviewWalkthrough':
           return startReviewWalk(timer);
-        case 'shopping': {
-          const res = await runShoppingCommand(intent.command);
-          if (res) {
-            return say(res.reply, { undo: res.undo }, timer);
-          }
-          await say(t('maya.shop.opening'), {}, timer);
-          return;
-        }
+        case 'greeting':
+          return say(t('maya.greeting'), {}, timer);
         case 'addCash': {
           timer.start('backend_ms');
           const action = await d.api!.mayaPropose({
@@ -494,7 +514,13 @@ export function useMaya(deps: MayaDeps) {
   );
 
   const runBackend = useCallback(
-    async (text: string, timer: StageTimer, turn: number, stt?: HeardMeta) => {
+    async (
+      text: string,
+      timer: StageTimer,
+      turn: number,
+      stt?: HeardMeta,
+      choice?: MayaChoice,
+    ) => {
       const d = depsRef.current;
       if (!d.aiAllowed) {
         push({
@@ -528,7 +554,9 @@ export function useMaya(deps: MayaDeps) {
           conversation_id: conversationId,
           lang: d.lang,
           context: contextTxId ? { transaction_id: contextTxId } : undefined,
-          stt: stt && (stt.confidence !== undefined || stt.alternatives?.length) ? stt : undefined,
+          client_turn_id: uuid(),
+          stt: toMayaStt(stt),
+          choice,
         });
         timer.end('backend_ms');
         timer.set('tool_ms', r.timings?.tool_ms);
@@ -560,7 +588,29 @@ export function useMaya(deps: MayaDeps) {
             });
           }
         }
-        await say(r.reply, { citations: r.citations }, timer);
+        await say(
+          r.reply,
+          {
+            citations: r.citations,
+            ...(r.clarification?.choices?.length
+              ? {
+                  choices: r.clarification.choices,
+                  choiceSlot: r.clarification.slot as MayaChoice['slot'],
+                  choiceText: text,
+                }
+              : {}),
+          },
+          timer,
+        );
+        // an action for the app itself that the server understood (language, privacy, stop)
+        if (r.command?.type === 'language') {
+          d.updatePrefs({ language: r.command.lang });
+          depsRef.current = { ...depsRef.current, lang: r.command.lang };
+        } else if (r.command?.type === 'privacy') {
+          d.updatePrefs({ privacyMode: r.command.on });
+        } else if (r.command?.type === 'stop') {
+          runnerRef.current?.dispatch({ type: 'STOP' });
+        }
         if (r.navigate?.screen) {
           const screen = r.navigate.screen as RouteName;
           const tab = TAB_FOR[screen];
@@ -684,7 +734,7 @@ export function useMaya(deps: MayaDeps) {
 
   // ---------------- confirmation cards ----------------
   const confirm = useCallback(
-    async (itemId: string, changes?: MayaChanges) => {
+    async (itemId: string, changes?: MayaChanges, meta?: MayaConfirmMeta) => {
       const item = itemsRef.current.find(i => i.id === itemId);
       const api = depsRef.current.api;
       if (!item?.proposal || !api) {
@@ -694,7 +744,7 @@ export function useMaya(deps: MayaDeps) {
       runnerRef.current?.dispatch({ type: 'CONFIRM_RESOLVED' });
       patchItem(itemId, { proposalState: 'saving', proposalKey: key });
       try {
-        const done = await api.mayaConfirm(item.proposal.id, key, changes);
+        const done = await api.mayaConfirm(item.proposal.id, key, changes, meta);
         patchItem(itemId, {
           proposalState: 'saved',
           savedTxId: done.result?.transaction_id,
@@ -704,10 +754,39 @@ export function useMaya(deps: MayaDeps) {
         await speak(t('maya.confirm.savedSay'));
       } catch (e) {
         const gone = e instanceof ApiError && e.status === 410;
+        if (e instanceof ApiError && e.status === 409 && e.code === 'needs_tap') {
+          // the server was not sure the spoken "yes" was the person: ask for a tap on the card
+          patchItem(itemId, { proposalState: 'open' });
+          push({ role: 'maya', text: t('mv.say.requireTap') });
+          return;
+        }
         patchItem(itemId, { proposalState: gone ? 'expired' : 'failed' });
       }
     },
-    [patchItem, speak, t],
+    [patchItem, push, speak, t],
+  );
+
+  /** The user tapped one of Maya's answer buttons: ask again with the original words + that answer. */
+  const pickChoice = useCallback(
+    async (item: MayaItem, choice: { label: string; value: unknown }) => {
+      if (!item.choiceText || !item.choiceSlot || busyRef.current) {
+        return;
+      }
+      busyRef.current = true;
+      const turn = ++turnRef.current;
+      voiceTurnRef.current = false;
+      const timer = new StageTimer();
+      push({ role: 'user', text: choice.label });
+      try {
+        await runBackend(item.choiceText, timer, turn, undefined, {
+          slot: item.choiceSlot,
+          value: choice.value,
+        });
+      } finally {
+        busyRef.current = false;
+      }
+    },
+    [push, runBackend],
   );
 
   const decline = useCallback(
@@ -846,10 +925,18 @@ export function useMaya(deps: MayaDeps) {
             ? 'mv.say.reprompt'
             : 'mv.say.requireTap',
         ),
-      confirm: async yes => {
+      confirm: async (yes, heard) => {
         const c = openCard();
         if (c) {
-          await (yes ? L().confirm(c.id) : L().decline(c.id));
+          await (yes
+            ? L().confirm(c.id, undefined, {
+                source: 'voice',
+                // always a different turn than the one that made the card
+                clientTurnId: `v-${uuid()}`,
+                mayaSpeechEndedMsAgo: speechEndedAgo(),
+                sttConfidence: heard?.confidence,
+              })
+            : L().decline(c.id));
         }
       },
       cancelProposal: () => {
@@ -973,6 +1060,7 @@ export function useMaya(deps: MayaDeps) {
     stopReview,
     confirm,
     decline,
+    pickChoice,
     reset,
     warmup,
     say,

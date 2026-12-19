@@ -22,28 +22,32 @@ from datetime import date, datetime, timedelta, timezone
 from typing import Any, Callable, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..errors import AppError
-from ..models import Account, Category, MayaAction, Obligation, Person, Transaction
+from ..models import Account, Category, MayaAction, Obligation, Person, SettlementAllocation, Transaction
 from . import ai_tools, analytics, finance, ledger
 from .ai_tools import ToolContext, ToolError, inr, match_category, match_persons, nice_date, tx_view
 from .common import audit, find_or_create_person, get_owned, parse_bound, tx_snapshot
 from .planning_db import learn_category
 from .transactions import create_transaction
 
-PROPOSAL_TTL = timedelta(minutes=30)
+PROPOSAL_TTL = timedelta(minutes=10)  # short: a stale "yes" must not apply an old suggestion
 MAX_PEOPLE_IN_SPLIT = 50
 MAX_RUPEES = 10_000_000  # ₹1 crore: anything bigger is almost certainly a mis-hearing
 
 # Screens the app can open (must match moneybin/src/navigation/routes.ts).
 SCREENS = ("Home", "Transactions", "People", "Plan", "Budgets", "Goals", "SafeToSpend", "Recurring", "Reports",
-           "Review", "Settings", "SmartCart", "Vault", "Import", "Health", "AiSettings", "UpcomingDues")
+           "Review", "Settings", "Vault", "Import", "Health", "AiSettings", "UpcomingDues", "Money", "Accounts",
+           "Categories", "Help", "TrackingCheck", "Forecast", "Subscriptions", "Notifications")
 Screen = Literal["Home", "Transactions", "People", "Plan", "Budgets", "Goals", "SafeToSpend", "Recurring",
-                 "Reports", "Review", "Settings", "SmartCart", "Vault", "Import", "Health", "AiSettings",
-                 "UpcomingDues"]
-ACTION_KINDS = ("create_cash_transaction", "correct_transaction", "link_person", "create_person", "add_due")
+                 "Reports", "Review", "Settings", "Vault", "Import", "Health", "AiSettings", "UpcomingDues",
+                 "Money", "Accounts", "Categories", "Help", "TrackingCheck", "Forecast", "Subscriptions",
+                 "Notifications"]
+ACTION_KINDS = ("create_cash_transaction", "correct_transaction", "link_person", "create_person", "add_due",
+                "delete_transaction", "record_repayment")
+LAST_REF = "last"
 
 
 # ---------------- context ----------------
@@ -107,6 +111,8 @@ class PersonArgs(RangeArgs):
 
 class DuesArgs(Args):
     state: Literal["open", "settled", "written_off", "disputed", "all"] = "open"
+    direction: Optional[Literal["receivable", "payable"]] = None  # receivable = they owe me, payable = I owe them
+    due: Optional[Literal["this_week", "overdue"]] = None
 
 
 class NoArgs(Args):
@@ -139,7 +145,8 @@ class CashTxArgs(Args):
 
 
 class CorrectTxArgs(Args):
-    ref: str = Field(pattern=r"^T\d{1,3}$")
+    ref: str = Field(pattern=r"^(T\d{1,3}|last|match)$")
+    match_amount_rupees: Optional[float] = Field(None, gt=0, le=MAX_RUPEES)  # with ref="match": find by amount
     amount_rupees: Optional[float] = Field(None, gt=0, le=MAX_RUPEES)
     direction: Optional[Literal["in", "out"]] = None
     purpose: Optional[str] = Field(None, max_length=200)
@@ -153,7 +160,7 @@ class CorrectTxArgs(Args):
 
 
 class LinkPersonArgs(Args):
-    ref: str = Field(pattern=r"^T\d{1,3}$")
+    ref: str = Field(pattern=r"^(T\d{1,3}|last)$")
     person_name: str = Field(min_length=1, max_length=100)
 
 
@@ -181,14 +188,22 @@ class SplitArgs(Args):
     weights: Optional[list[float]] = Field(None, max_length=MAX_PEOPLE_IN_SPLIT)
 
 
-class ShopItem(Args):
-    name: str = Field(min_length=1, max_length=100)
-    price_rupees: float = Field(ge=0, le=MAX_RUPEES)
-    quantity: float = Field(1, gt=0, le=1000)
+class DeleteTxArgs(Args):
+    ref: str = Field(pattern=r"^(T\d{1,3}|last|match)$")
+    amount_rupees: Optional[float] = Field(None, gt=0, le=MAX_RUPEES)  # with ref="match"
+    person: Optional[str] = Field(None, max_length=100)
 
 
-class ShoppingArgs(Args):
-    items: list[ShopItem] = Field(min_length=1, max_length=100)
+class RepaymentArgs(Args):
+    person_name: str = Field(min_length=1, max_length=100)
+    amount_rupees: float = Field(gt=0, le=MAX_RUPEES)
+    direction: Literal["in", "out"]  # in: they paid me back; out: I paid them back
+    date: DateStr = None
+
+    @field_validator("date")
+    @classmethod
+    def _valid_dates(cls, v: Optional[str]) -> Optional[str]:
+        return _check_date(v)
 
 
 class NavArgs(Args):
@@ -300,7 +315,28 @@ def person_summary(ctx: MayaContext, a: PersonArgs) -> dict:
 
 
 def who_owes(ctx: MayaContext, a: DuesArgs) -> dict:
-    return ai_tools.get_obligations(ctx, {"state": a.state})
+    res = ai_tools.get_obligations(ctx, {"state": a.state})
+    items = res["obligations"]
+    if a.direction:
+        want = "they owe you" if a.direction == "receivable" else "you owe them"
+        items = [i for i in items if i["direction"] == want]
+    if a.due:
+        today = ctx.today
+        end = today + timedelta(days=7 - today.weekday() - 1)  # Sunday of this week
+        keep = []
+        for i in items:
+            d = i.get("due_date")
+            if not d:
+                continue
+            dd = date.fromisoformat(d)
+            if (a.due == "overdue" and dd < today) or (a.due == "this_week" and today <= dd <= end):
+                keep.append(i)
+        items = keep
+    recv = sum(i["outstanding_paise"] for i in items if i["direction"] == "they owe you")
+    pay = sum(i["outstanding_paise"] for i in items if i["direction"] == "you owe them")
+    res = {**res, "obligations": items, "total_owed_to_you_paise": recv, "total_owed_to_you": inr(recv),
+           "total_you_owe_paise": pay, "total_you_owe": inr(pay), "filter": {"direction": a.direction, "due": a.due}}
+    return res
 
 
 def budgets(ctx: MayaContext, a: NoArgs) -> dict:
@@ -391,24 +427,39 @@ def split_amount(ctx: MayaContext, a: SplitArgs) -> dict:
             "check": "shares add up exactly to the total"}
 
 
-def shopping_total(ctx: MayaContext, a: ShoppingArgs) -> dict:
-    lines = []
-    total = 0
-    for it in a.items:
-        line = int(round(rupees_to_paise(it.price_rupees) * it.quantity))
-        total += line
-        lines.append({"name": it.name, "quantity": it.quantity, "line_total_paise": line, "line_total": inr(line)})
-    return {"items": lines, "total_paise": total, "total": inr(total),
-            "note": "An estimate only; nothing is recorded as an expense."}
-
-
 def open_screen(ctx: MayaContext, a: NavArgs) -> dict:
     ctx.navigate = {"screen": a.screen}
     return {"ok": True, "opening": a.screen}
 
 
 # ---------------- proposals (confirm-before-mutate) ----------------
-def _resolve_ref(ctx: MayaContext, ref: str) -> Transaction:
+class AmbiguousTx(ToolError):
+    """Several payments match: the caller asks the user which one (never guesses)."""
+
+    def __init__(self, choices: list[dict]):
+        super().__init__("several payments match; ask which one")
+        self.choices = choices
+
+
+def _resolve_ref(ctx: MayaContext, ref: str, *, amount_rupees: Optional[float] = None,
+                 person: Optional[str] = None) -> Transaction:
+    if ref in (LAST_REF, "match"):
+        stmt = select(Transaction).where(Transaction.owner_id == ctx.owner_id, Transaction.merged_into_id.is_(None))
+        if ref == "match":
+            if amount_rupees is None:
+                raise ToolError("which payment? give the amount")
+            stmt = stmt.where(Transaction.amount_paise == rupees_to_paise(amount_rupees))
+            if person:
+                m = match_persons(ctx, person)
+                if m:
+                    stmt = stmt.where(Transaction.person_id == m[0][1].id)
+        rows = list(ctx.db.execute(stmt.order_by(Transaction.occurred_at.desc()).limit(4)).unique().scalars())
+        if not rows:
+            raise ToolError("no matching payment found")
+        if ref == "match" and len(rows) > 1:
+            raise AmbiguousTx([{"label": f"{inr(t.amount_paise)} · {nice_date(finance.ist_date(t.occurred_at))}",
+                                "ref": ctx.evidence.tx_ref(t.id)} for t in rows[:3]])
+        ref = ctx.evidence.tx_ref(rows[0].id)
     tid = ctx.evidence.refs.get(ref)
     if tid is None:
         raise ToolError(f"unknown transaction ref {ref}: find it with query_transactions first")
@@ -418,10 +469,21 @@ def _resolve_ref(ctx: MayaContext, ref: str) -> Transaction:
     return tx
 
 
+class AmbiguousPerson(ToolError):
+    """Two or more people match the name equally well: ask which one, never pick."""
+
+    def __init__(self, names: list[str]):
+        super().__init__("several people match; ask which one")
+        self.names = names
+
+
 def _person_hint(ctx: MayaContext, name: str) -> dict:
     """Existing person (owner-scoped, fuzzy) or a new one to be created on confirm."""
     matches = match_persons(ctx, name)
     if matches and matches[0][0] >= 0.9:
+        close = [p for sc, p in matches if matches[0][0] - sc < 0.05]
+        if len(close) > 1:
+            raise AmbiguousPerson([p.display_name for p in close[:4]])
         p = matches[0][1]
         return {"person_id": str(p.id), "person_name": p.display_name, "new_person": False}
     return {"person_id": None, "person_name": name.strip()[:100], "new_person": True}
@@ -457,7 +519,7 @@ def propose_cash_transaction(ctx: MayaContext, a: CashTxArgs) -> dict:
 
 
 def propose_correct_transaction(ctx: MayaContext, a: CorrectTxArgs) -> dict:
-    tx = _resolve_ref(ctx, a.ref)
+    tx = _resolve_ref(ctx, a.ref, amount_rupees=a.match_amount_rupees)
     changes: dict[str, Any] = {}
     if a.amount_rupees is not None:
         changes["amount_paise"] = rupees_to_paise(a.amount_rupees)
@@ -519,6 +581,27 @@ def propose_money_due(ctx: MayaContext, a: DueArgs) -> dict:
     return _propose(ctx, "add_due", payload, summary + "?")
 
 
+def propose_delete_transaction(ctx: MayaContext, a: DeleteTxArgs) -> dict:
+    tx = _resolve_ref(ctx, a.ref, amount_rupees=a.amount_rupees, person=a.person)
+    d = nice_date(finance.ist_date(tx.occurred_at))
+    payload = {"transaction_id": str(tx.id), "amount_paise": tx.amount_paise, "direction": tx.direction,
+               "date": finance.ist_date(tx.occurred_at).isoformat()}
+    return _propose(ctx, "delete_transaction", payload, f"Delete the {inr(tx.amount_paise)} payment on {d}?")
+
+
+def propose_record_repayment(ctx: MayaContext, a: RepaymentArgs) -> dict:
+    paise = rupees_to_paise(a.amount_rupees)
+    hint = _person_hint(ctx, a.person_name)
+    if hint["new_person"]:
+        raise ToolError(f"{a.person_name} is not in your people, so there is nothing to settle. "
+                        "Record it as a normal payment instead.")
+    payload = {"amount_paise": paise, "direction": a.direction, "date": a.date or ctx.today.isoformat(), **hint}
+    who = payload["person_name"]
+    summary = (f"Record that {who} paid you back {inr(paise)}" if a.direction == "in"
+               else f"Record that you paid {who} back {inr(paise)}")
+    return _propose(ctx, "record_repayment", payload, summary + "?")
+
+
 # ---------------- registry ----------------
 @dataclass(frozen=True)
 class ToolSpec:
@@ -561,7 +644,10 @@ REGISTRY: dict[str, ToolSpec] = {s.name: s for s in [
              _obj({"name": {"type": "string"}, **_RANGE}, ["name"])),
     ToolSpec("who_owes", "read", DuesArgs, who_owes,
              "Money to receive and money to pay (who owes me, whom I owe) with outstanding totals.",
-             _obj({"state": {"type": "string", "enum": ["open", "settled", "written_off", "disputed", "all"]}})),
+             _obj({"state": {"type": "string", "enum": ["open", "settled", "written_off", "disputed", "all"]},
+                   "direction": {"type": "string", "enum": ["receivable", "payable"],
+                                 "description": "receivable = who owes ME; payable = whom I owe"},
+                   "due": {"type": "string", "enum": ["this_week", "overdue"]}})),
     ToolSpec("budgets", "read", NoArgs, budgets, "Budgets with limit, spent and remaining.", _obj({})),
     ToolSpec("safe_to_spend", "read", NoArgs, safe_to_spend, "Safe amount to spend per day this month.", _obj({})),
     ToolSpec("recurring", "read", NoArgs, recurring, "Recurring bills and subscriptions.", _obj({})),
@@ -578,11 +664,6 @@ REGISTRY: dict[str, ToolSpec] = {s.name: s for s in [
              _obj({"total_rupees": {"type": "number"}, "people": {"type": "array", "items": {"type": "string"}},
                    "count": {"type": "integer"}, "weights": {"type": "array", "items": {"type": "number"}}},
                   ["total_rupees"])),
-    ToolSpec("shopping_total", "calc", ShoppingArgs, shopping_total,
-             "Add up a shopping list (price x quantity). Estimate only.",
-             _obj({"items": {"type": "array", "items": _obj(
-                 {"name": {"type": "string"}, "price_rupees": {"type": "number"}, "quantity": {"type": "number"}},
-                 ["name", "price_rupees"])}}, ["items"])),
     ToolSpec("open_screen", "nav", NavArgs, open_screen, "Open a screen of the app for the user.",
              _obj({"screen": {"type": "string", "enum": list(SCREENS)}}, ["screen"])),
     ToolSpec("propose_cash_transaction", "propose", CashTxArgs, propose_cash_transaction,
@@ -595,14 +676,27 @@ REGISTRY: dict[str, ToolSpec] = {s.name: s for s in [
                                                        "gift_received", "purchase", "refund"]},
                    "app": _APP}, ["amount_rupees", "direction"])),
     ToolSpec("propose_correct_transaction", "propose", CorrectTxArgs, propose_correct_transaction,
-             "PROPOSE correcting a payment found earlier (ref like T1): amount, direction, purpose note, "
-             "category or date. The user confirms on a card.",
-             _obj({"ref": {"type": "string"}, "amount_rupees": {"type": "number"},
+             "PROPOSE correcting a payment (ref like T1 from a search, or 'last' for the newest payment): amount, "
+             "direction, purpose note, category or date. The user confirms on a card.",
+             _obj({"ref": {"type": "string"}, "match_amount_rupees": {"type": "number",
+                   "description": "with ref='match': the CURRENT amount of the payment to find"},
+                   "amount_rupees": {"type": "number", "description": "the NEW amount"},
                    "direction": {"type": "string", "enum": ["in", "out"]}, "purpose": {"type": "string"},
                    "category": {"type": "string"}, "date": _D}, ["ref"])),
     ToolSpec("propose_link_person", "propose", LinkPersonArgs, propose_link_person,
              "PROPOSE linking a payment (ref like T1) to a person (new or existing).",
              _obj({"ref": {"type": "string"}, "person_name": {"type": "string"}}, ["ref", "person_name"])),
+    ToolSpec("propose_delete_transaction", "propose", DeleteTxArgs, propose_delete_transaction,
+             "PROPOSE deleting one payment: ref T1.. from a search, 'last' for the newest payment, or 'match' with "
+             "amount_rupees (and optionally person). The user confirms on a card.",
+             _obj({"ref": {"type": "string"}, "amount_rupees": {"type": "number"}, "person": {"type": "string"}},
+                  ["ref"])),
+    ToolSpec("propose_record_repayment", "propose", RepaymentArgs, propose_record_repayment,
+             "PROPOSE recording a repayment of money to receive / money to pay for a person already in the user's "
+             "people. direction 'in' = they paid the user back, 'out' = the user paid them back.",
+             _obj({"person_name": {"type": "string"}, "amount_rupees": {"type": "number"},
+                   "direction": {"type": "string", "enum": ["in", "out"]}, "date": _D},
+                  ["person_name", "amount_rupees", "direction"])),
     ToolSpec("propose_create_person", "propose", CreatePersonArgs, propose_create_person,
              "PROPOSE adding a new person.", _obj({"name": {"type": "string"}}, ["name"])),
     ToolSpec("propose_money_due", "propose", DueArgs, propose_money_due,
@@ -649,6 +743,10 @@ def run(ctx: MayaContext, name: str, args: Optional[dict]) -> dict:
             ctx.evidence.tools_used.append(name)
         try:
             result = spec.fn(ctx, parsed)  # type: ignore[union-attr]
+        except AmbiguousPerson as exc:
+            result = {"error": str(exc), "ambiguous": True, "candidates": [{"name": n} for n in exc.names]}
+        except AmbiguousTx as exc:
+            result = {"error": str(exc), "ambiguous_choices": exc.choices}
         except ToolError as exc:
             result = {"error": str(exc)}
         ctx.evidence.absorb(result)
@@ -690,7 +788,8 @@ def apply_changes(action: MayaAction, changes: Optional[dict]) -> dict:
     allowed = {"create_cash_transaction": {"amount_paise", "direction", "person_name", "purpose", "date"},
                "add_due": {"amount_paise", "direction", "person_name", "due_date"},
                "correct_transaction": {"amount_paise", "purpose", "date", "direction"},
-               "link_person": {"person_name"}, "create_person": {"person_name"}}[action.kind]
+               "link_person": {"person_name"}, "create_person": {"person_name"},
+               "delete_transaction": set(), "record_repayment": {"amount_paise"}}[action.kind]
     bad = set(c) - allowed
     if bad:
         raise AppError(422, "validation_error", f"cannot change {', '.join(sorted(bad))} here")
@@ -776,6 +875,41 @@ def execute_action(db: Session, owner: uuid.UUID, action: MayaAction, payload: d
         db.add(ob)
         db.flush()
         return {"obligation_id": str(ob.id), "person_id": str(person.id)}  # type: ignore[union-attr]
+    if action.kind == "delete_transaction":
+        tx = get_owned(db, Transaction, uuid.UUID(payload["transaction_id"]), owner, "transaction")
+        before = tx_snapshot(tx)
+        for child in db.execute(select(Transaction).where(Transaction.owner_id == owner,
+                                                          Transaction.merged_into_id == tx.id)).scalars():
+            child.merged_into_id = None
+            db.flush()
+            ledger.sync_transaction(db, child)
+        ledger.detach_transaction(db, tx)
+        db.delete(tx)
+        audit(db, owner, "transaction", tx.id, "delete", before, None)
+        return {"transaction_id": str(tx.id), "deleted": True}
+    if action.kind == "record_repayment":
+        person = _person_for(db, owner, payload)
+        if person is None:
+            raise AppError(422, "validation_error", "person not found")
+        want = "receivable" if payload["direction"] == "in" else "payable"
+        obs = list(db.execute(select(Obligation).where(Obligation.owner_id == owner, Obligation.person_id == person.id,
+                                                       Obligation.direction == want,
+                                                       Obligation.state.in_(finance.ACTIVE_OBLIGATION_STATES))
+                              .order_by(Obligation.opened_at)).unique().scalars())
+        if not obs:
+            raise AppError(409, "conflict", "there is no open money to settle with this person")
+        paise = int(payload["amount_paise"])
+        tx = create_transaction(db, owner, amount_paise=paise, direction=payload["direction"],
+                                occurred_at=_occurred(payload.get("date"), today), source="manual",
+                                kind="repayment_received" if payload["direction"] == "in" else "repayment_made",
+                                person_id=person.id, note=None, app_source="cash")
+        tx.client_id = f"maya:{action.id}"
+        db.flush()
+        ledger.sync_transaction(db, tx)  # FIFO against the person's oldest open obligation, excess stays unallocated
+        settled = db.execute(select(func.coalesce(func.sum(SettlementAllocation.amount_paise), 0)).where(
+            SettlementAllocation.owner_id == owner, SettlementAllocation.transaction_id == tx.id)).scalar_one()
+        audit(db, owner, "transaction", tx.id, "create", None, tx_snapshot(tx))
+        return {"transaction_id": str(tx.id), "person_id": str(person.id), "settled_paise": int(settled)}
     raise AppError(422, "validation_error", f"unknown action kind {action.kind}")
 
 
