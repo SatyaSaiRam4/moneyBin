@@ -78,16 +78,12 @@ async function renderLogin(auth: AuthClient) {
   return tree;
 }
 
-test('Sign in: plain subtitle, a guide, one big sign-in button and "Try with sample data"', async () => {
+test('Sign in: plain subtitle, one big sign-in button and "Try with sample data"', async () => {
   const tree = await renderLogin(fakeAuth());
   const t = text(tree);
   expect(t).toContain('Sign in to see all your money in one place.');
   expect(t).toContain('Try with sample data');
-  expect(byId(tree, 'guide-open-signin')).toBeTruthy();
-  await press(tree, 'guide-open-signin');
-  expect(text(tree)).toContain(
-    'Type the email and password you used when you made your account.',
-  );
+  expect(byId(tree, 'explore-demo')).toBeTruthy();
   expect(byId(tree, 'signin-submit')).toBeTruthy();
   ReactTestRenderer.act(() => tree.unmount());
 });
@@ -145,4 +141,34 @@ test('Lock screen: plain words, wrong PIN message, "Forgot your PIN?" asks first
   await ReactTestRenderer.act(async () => {
     tree.unmount();
   });
+});
+
+test('Onboarding is short: Welcome (3 points) → sign in; sample data goes straight to Home', async () => {
+  resetAuthConfigCache();
+  const onFinish = jest.fn();
+  let tree!: R;
+  await ReactTestRenderer.act(async () => {
+    tree = ReactTestRenderer.create(
+      <PrefsProvider initial={{ onboarded: false }}>
+        <SessionProvider initialSession={null} authClient={fakeAuth()}>
+          <ThemeProvider name="light">
+            <Onboarding initialStep="welcome" onFinish={onFinish} />
+          </ThemeProvider>
+        </SessionProvider>
+      </PrefsProvider>,
+    );
+  });
+  const t = text(tree);
+  expect(t).toContain('Your payments are noted for you.');
+  expect(t).toContain('See who owes you and whom you owe.');
+  expect(t).toContain('Private. Your messages stay on your phone.');
+  expect(t).not.toContain('Step 1 of');
+  await press(tree, 'welcome-begin');
+  expect(byId(tree, 'signin-submit')).toBeTruthy();
+  await press(tree, 'explore-demo');
+  await ReactTestRenderer.act(async () => {
+    jest.advanceTimersByTime(500);
+  });
+  expect(onFinish).toHaveBeenCalledWith(null);
+  ReactTestRenderer.act(() => tree.unmount());
 });

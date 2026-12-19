@@ -398,8 +398,9 @@ describe('screens (demo mode)', () => {
     const tree = await mount();
     expect(apiRef).not.toBeNull();
     const home = allText(tree);
-    expect(home).toContain('Shopping cart');
-    expect(home).toContain('Shopping now ·');
+    // Smart Cart moved off Home: it is the Shopping tab, plus a "Scan & shop" quick action
+    expect(home).toContain('Scan & shop');
+    expect(home).toContain('Shopping');
 
     await ReactTestRenderer.act(async () => {
       navRef!.push('SmartCart');

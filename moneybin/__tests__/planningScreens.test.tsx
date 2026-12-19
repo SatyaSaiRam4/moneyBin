@@ -81,14 +81,8 @@ test.each([
       );
     });
     await flush();
-    // charts, dues and record checks sit behind "See more" on Home
-    await ReactTestRenderer.act(async () => {
-      tree!.root
-        .findAllByProps({ testID: 'home-see-more' })
-        .find(n => typeof n.props.onPress === 'function')!
-        .props.onPress();
-    });
-    expect(allText(tree!)).toContain('Bills coming up');
+    // dues moved to Reports → UpcomingDues (visited below); Home stays light
+    expect(allText(tree!)).toContain('Recent payments');
     const txns = await resolve(apiRef!.listTransactions({ limit: 50 }));
     const uncategorised = txns.items.find(t => !t.category_id)!;
     const visits: [TabKey, RouteName, unknown][] = [

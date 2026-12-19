@@ -36,9 +36,15 @@ test('renders the app in demo mode (home dashboard)', async () => {
     .flat(Infinity)
     .filter((c: unknown) => typeof c === 'string')
     .join(' | ');
-  expect(texts).toContain('You spent');
-  expect(texts).toContain('Who owes me / I owe');
-  expect(texts).toContain('What do you want to do?');
+  expect(texts).toContain('Got');
+  expect(texts).toContain('Paid');
+  expect(texts).toContain('Left');
+  expect(texts).toContain('Add payment');
+  expect(texts).toContain('Who owes');
+  expect(texts).toContain('Recent payments');
+  for (const tab of ['Home', 'People', 'Shopping', 'Reports', 'Maya']) {
+    expect(texts).toContain(tab);
+  }
   await ReactTestRenderer.act(async () => {
     tree!.unmount();
   });
@@ -54,7 +60,7 @@ test('renders onboarding when signed out', async () => {
   const texts = JSON.stringify(tree!.toJSON());
   expect(texts).toContain('MoneyTrack');
   expect(texts).toContain('Know where every rupee goes.');
-  expect(texts).toContain('Step 1 of 6');
+  expect(texts).toContain('Get started');
   await ReactTestRenderer.act(async () => {
     tree!.unmount();
   });

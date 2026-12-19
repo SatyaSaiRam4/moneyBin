@@ -14,7 +14,9 @@ const LINKS: { glyph: string; label: StringKey; route: RouteName }[] = [
   { glyph: '📊', label: 'shell.rep.where', route: 'ReportsClassic' },
   { glyph: '🎯', label: 'shell.rep.plan', route: 'Plan' },
   { glyph: '🔮', label: 'shell.rep.forecast', route: 'Forecast' },
+  { glyph: '🗓', label: 'home.dues', route: 'UpcomingDues' },
   { glyph: '✅', label: 'shell.rep.health', route: 'Health' },
+  { glyph: '🧐', label: 'settings.reviewInbox', route: 'Review' },
 ];
 
 export function ReportsScreen() {

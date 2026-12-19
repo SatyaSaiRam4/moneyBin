@@ -240,7 +240,7 @@ describe('auth screens', () => {
     expect(auth.login).not.toHaveBeenCalled();
   });
 
-  test('successful sign in continues onboarding to privacy', async () => {
+  test('successful sign in continues onboarding to Set up tracking', async () => {
     const auth = fakeAuth();
     const tree = await renderLogin(auth);
     await type(tree, 'signin-email', 'asha@example.com');
@@ -248,7 +248,7 @@ describe('auth screens', () => {
     await press(tree, 'signin-submit');
     expect(auth.login).toHaveBeenCalledWith('asha@example.com', 'secret123');
     expect(sessionRef?.mode).toBe('real');
-    expect(text(tree)).toContain('I understand');
+    expect(text(tree)).toContain('Set up tracking');
   });
 
   test('wrong password shows a server error', async () => {

@@ -337,14 +337,8 @@ describe('accuracy screens render in demo mode', () => {
       );
     });
     await flush();
-    // charts, dues and record checks sit behind "See more" on Home
-    await ReactTestRenderer.act(async () => {
-      tree!.root
-        .findAllByProps({ testID: 'home-see-more' })
-        .find(n => typeof n.props.onPress === 'function')!
-        .props.onPress();
-    });
-    expect(allText(tree!)).toMatch(/Records \d+\/100 complete/);
+    // the record checks live on the Health screen (visited below), not on Home any more
+    expect(allText(tree!)).toContain('Recent payments');
 
     let accountId = '';
     let personId = '';
