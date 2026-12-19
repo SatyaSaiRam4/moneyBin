@@ -1,5 +1,6 @@
 import type { ReportsApi } from './reportsApi';
 import type { MayaApi } from './mayaTypes';
+import type { QuickPayApi } from './quickpayTypes';
 import type {
   Account,
   AiAnswer,
@@ -229,6 +230,9 @@ export interface Api extends CaptureApi {}
  
 export interface Api extends DevicesApi {}
 
+/** "What was it for?" notes from the phone's notification / Maya card (src/api/quickpayTypes.ts). */
+ 
+export interface Api extends QuickPayApi {}
 /** Maya, the voice assistant (src/api/mayaTypes.ts), is part of Api. */
  
 export interface Api extends MayaApi {}

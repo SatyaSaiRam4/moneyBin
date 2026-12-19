@@ -1,0 +1,16 @@
+<resources>
+    <string name="qp_paid">भुगतान</string>
+    <string name="qp_got">मिले</string>
+    <string name="qp_to">किसे:</string>
+    <string name="qp_from">किससे:</string>
+    <string name="qp_ask">किसलिए था?</string>
+    <string name="qp_public">भुगतान दर्ज हुआ</string>
+    <string name="qp_add_note">नोट जोड़ें</string>
+    <string name="qp_maya">🎙 Maya</string>
+    <string name="qp_hint">किसलिए था?</string>
+    <string name="qp_noted">नोट हुआ: {label} ✓</string>
+    <string name="qp_saved">इस फ़ोन में सेव हो गया</string>
+    <string name="qp_summary">{n} भुगतान देखने हैं</string>
+    <string name="channel_payment_questions">भुगतान के सवाल</string>
+    <string name="channel_payment_questions_desc">नए भुगतान के बारे में शांत सवाल</string>
+</resources>

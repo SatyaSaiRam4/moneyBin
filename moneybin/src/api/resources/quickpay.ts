@@ -1,0 +1,13 @@
+import type { HttpClient } from '../client';
+import type { QuickPayApi } from '../quickpayTypes';
+
+export const quickpayResource = (http: HttpClient): QuickPayApi => ({
+  postPaymentNote: body =>
+    http.request('/v1/events/note', { method: 'POST', body, retries: 1 }),
+  mayaPaymentNote: body =>
+    http.request('/v1/maya/payment-note', {
+      method: 'POST',
+      body,
+      timeoutMs: 30000,
+    }),
+});

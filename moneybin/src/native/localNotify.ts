@@ -31,6 +31,10 @@ export interface NotifyNativeConfig {
   publicText: string;
   snoozeLabel: string;
   disableLabel: string;
+  /** App's "Hide amounts": no amounts in any notification. */
+  hideAmounts?: boolean;
+  /** Localised words of the payment question notification (see src/quickpay/words.ts). */
+  qp?: Record<string, string>;
 }
 
 type NativeLocalNotify = {

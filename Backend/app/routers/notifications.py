@@ -15,7 +15,7 @@ from ..auth import CurrentUser, current_user
 from ..errors import not_found, validation_error
 from ..models import NOTIFICATION_TYPES, Notification
 from ..schemas_people import NotificationActionIn, PrefsIn
-from ..services import notifications, questions, repayments
+from ..services import notifications, payment_notes, questions, repayments
 from .questions import to_answer
 
 router = APIRouter(prefix="/notifications", tags=["notifications"])
@@ -44,6 +44,8 @@ def _get(db: Session, owner: uuid.UUID, nid: uuid.UUID) -> Notification:
 def list_notifications(unread: bool = False, type: Optional[str] = None, limit: int = Query(50, ge=1, le=200),
                        offset: int = Query(0, ge=0), user: CurrentUser = Depends(current_user),
                        db: Session = Depends(get_db)):
+    if payment_notes.sweep_missing_purpose(db, user.user_id):
+        db.commit()  # answered from the phone's notification, Maya or the payment screen: close the item
     stmt = select(Notification).where(Notification.owner_id == user.user_id)
     if unread:
         stmt = stmt.where(Notification.read_at.is_(None))
@@ -59,6 +61,8 @@ def list_notifications(unread: bool = False, type: Optional[str] = None, limit: 
 
 @router.get("/unread-count")
 def unread_count(user: CurrentUser = Depends(current_user), db: Session = Depends(get_db)):
+    if payment_notes.sweep_missing_purpose(db, user.user_id):
+        db.commit()
     return {"unread_count": notifications.unread_count(db, user.user_id)}
 
 

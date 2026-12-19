@@ -18,6 +18,7 @@ import { attachmentsResource } from './resources/attachments';
 import { captureResource } from './resources/capture';
 import { devicesResource } from './resources/devices';
 import { mayaResource } from './resources/maya';
+import { quickpayResource } from './resources/quickpay';
 import { peopleResource } from './resources/people';
 import { reportsResource } from './resources/reports';
 
@@ -45,6 +46,7 @@ export function createRealApi(deps: ClientDeps): Api {
     ...captureResource(http),
     ...devicesResource(http),
     ...mayaResource(http),
+    ...quickpayResource(http),
     ...peopleResource(http),
     ...reportsResource(http),
   };

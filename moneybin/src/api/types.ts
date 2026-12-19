@@ -456,6 +456,8 @@ export interface EventIn {
   kind_hint?: string | null;
   device?: string | null;
   parser_version: string;
+  /** typed/spoken on the notification before upload (max 100 chars) */
+  purpose?: string;
 }
 
 export interface EventBatchResult {

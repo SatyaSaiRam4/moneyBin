@@ -550,3 +550,4 @@ Cost stays ₹0 (Android SpeechRecognizer + Google TTS + Vosk, all free). Detail
 
 ## Maya first open (branch worktree-agent-a8941adcfddda6e9f)
 Done in code + jest (509 pass): listening starts at once, one-tap consent sheet only on model turns, app-open warm-up (server, recogniser, TTS), premium Maya screen. Awaiting device measurement of open-to-listening time (see docs/MAYA.md "First-open diagnosis").
+| 20 Dec 2026 | "What was it for?" notification without opening the app: compact quiet notification (Add note inline reply + 🎙 Maya card), headless note sender, `EventIn.purpose`, `/events/note`, `/maya/payment-note`, centre item closes from anywhere. Tests: backend 406, app 515, Android +14 (PromptLogic). 🟡 awaiting real-device test (notification look, inline reply, headless start from the reply, Maya card open time, lock screen, Android 12+ background-start rules). |

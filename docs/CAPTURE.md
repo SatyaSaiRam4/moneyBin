@@ -79,3 +79,21 @@ A bank SMS that passed the phone's sender gate went to the user's own number, so
 - Still asked / held: same (bank, suffix) on two confirmed accounts (ambiguous → unassigned + review); events with no suffix; UPI-app notifications (no bank account on them, never create accounts).
 - Migration `e5b1c4d8a7f3` (data only, idempotent) confirms existing pending accounts and attaches their payments; `capture.release_pending_accounts` is the same logic at runtime.
 - PhonePe/GPay alert + bank SMS for the same payment still merge (same reference, or amount + window on different channels), so nothing is double counted.
+
+## "What was it for?" notification (no app screen)
+
+When a payment is captured on its own (`CaptureSink.handle` → `PaymentPrompt.onCaptured` → `quickpay/PaymentAsk`), the phone posts ONE small, quiet notification:
+
+```
+Paid ₹1 · Union ••8266                 (Got ₹500 · … for money in)
+To BOSET · What was it for?            [Add note]  [🎙 Maya]
+```
+
+- **Rules** (pure Kotlin, `quickpay/PromptLogic`, JVM-tested): only confirmed `in`/`out` events (never unsure/pending/failed), never older than 1 hour (inbox catch-up stays silent), nothing when the event already has a purpose. Once per payment: ledger in encrypted prefs, key = event key, else reference, else (direction, amount) within 3 minutes — so the bank SMS + the PhonePe alert for one payment ask once. Several waiting → one summary "N payments to sort".
+- **Look:** own channel "Payment questions" (low importance: no sound, no heads-up banner, user can raise it), `ic_stat_moneytrack`, brand accent, standard style, max two actions. Lock screen shows only "Payment noted" (`setPublicVersion`); "Hide amounts" replaces the amount with `₹•••`. Quiet hours hold it until they end (WorkManager, key only — no payment data in WorkManager). Switch: Settings → Alerts → "Payment noted: ask what it was for" (default on). No notification permission → silently skipped. Words follow the app language (`qp.n.*` strings mirrored to native with the other notify config; `values-te`/`values-hi` are the fallback).
+- **Add note** = inline reply (`RemoteInput`, mutable broadcast PendingIntent) → `PaymentNoteReceiver`: the words are stored on the phone at once (encrypted `QuickPayStore`; also put on the still-queued event as `purpose`, so `POST /events/batch` carries it), the notification says "Saved on this phone", then `PaymentNoteTaskService` (Headless JS task `PaymentNote`) sends it with the app's own API client (`quickpay/liveApi.ts`: reuses the running app's client, else builds one from the secure-store session, same failover) to `POST /v1/events/note`, and the notification becomes "Noted: Food ✓" and disappears after 4 s. 404 (not uploaded yet) or offline → stays on the phone and is retried when the app syncs. If Android refuses the background start, the next app open sends it.
+- **🎙 Maya** = `QuickMayaActivity` (translucent, own task, singleInstance, not in Recents, never over the lock screen) hosting the `QuickMaya` React root in the same JS runtime: listens at once (SpeechRecognizer via the existing module, language from the app), shows partial text, then "Record this as Food? Yes / No" from `POST /v1/maya/payment-note` (a normal Maya card; nothing is saved before Yes). A spoken yes goes through the existing voice-confirm guards (`source:'voice'`, confidence, speech-end gap, server may demand a tap); a tap always works. "Type instead" is one link. Payment not on the server yet → Yes keeps the words on the phone like a note.
+- **Privacy:** parsed fields only, never message text; no audio stored; nothing logged but class names.
+- **Not done:** the notification is not withdrawn automatically when the purpose is set from another screen of the app (it goes away on tap/swipe/answer); a cached "confirmed identities" list to pre-fill names was not built (the name line comes from the parsed text).
+
+Backend: `EventIn.purpose`, `POST /v1/events/note`, `POST /v1/maya/payment-note`; the Notification Centre keeps one item per payment (`txn:<id>:missing_purpose`) and closes it from any place (see `Backend/API_CONTRACT.md` → Payment notes).

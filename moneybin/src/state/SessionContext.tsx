@@ -15,6 +15,7 @@ import { googleSignIn } from '../native/googleSignIn';
 import { secureStore } from '../native/secureStore';
 import { registerThisPhone, setCaptureSession } from '../services/captureBinding';
 import { requestReauth } from '../services/reauthBridge';
+import { setLiveApi } from '../quickpay/liveApi';
 import {
   createAuthClient,
   isAuthTokens,
@@ -210,6 +211,12 @@ export function SessionProvider({
     }
     return null;
   }, [mode, manager]);
+
+  // background pieces (notification note sender, small Maya card) reuse this client while the app runs
+  useEffect(() => {
+    setLiveApi(api);
+    return () => setLiveApi(null);
+  }, [api]);
 
   // Phase 1B: register this phone and settle payment-reading ownership once per signed-in launch.
   const userId = session?.mode === 'real' ? session.user.id : null;

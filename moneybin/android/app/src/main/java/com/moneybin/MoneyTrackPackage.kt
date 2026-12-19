@@ -15,6 +15,7 @@ import com.moneybin.media.TextToSpeechModule
 import com.moneybin.notify.LocalNotifyModule
 import com.moneybin.pickers.ContactPickerModule
 import com.moneybin.pickers.DocumentPickerModule
+import com.moneybin.quickpay.QuickPayModule
 
 /** Registers MoneyTrack's legacy (interop-layer) native modules. */
 class MoneyTrackPackage : BaseReactPackage() {
@@ -34,6 +35,7 @@ class MoneyTrackPackage : BaseReactPackage() {
         ReceiptOcrModule.NAME -> ReceiptOcrModule(reactContext)
         WakeWordModule.NAME -> WakeWordModule(reactContext)
         AssistantModule.NAME -> AssistantModule(reactContext)
+        QuickPayModule.NAME -> QuickPayModule(reactContext)
         else -> null
       }
 
@@ -52,6 +54,7 @@ class MoneyTrackPackage : BaseReactPackage() {
             ReceiptOcrModule.NAME to ReceiptOcrModule::class.java.name,
             WakeWordModule.NAME to WakeWordModule::class.java.name,
             AssistantModule.NAME to AssistantModule::class.java.name,
+            QuickPayModule.NAME to QuickPayModule::class.java.name,
         )
         .associate { (name, cls) ->
           name to

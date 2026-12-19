@@ -21,4 +21,19 @@
     <string name="shortcut_ask_maya_long">Ask Maya about your money</string>
     <string name="tile_ask_maya">Ask Maya</string>
     <string name="notification_ask_maya">Ask Maya</string>
+    <!-- Quick payment question (notification) -->
+    <string name="qp_paid">Paid</string>
+    <string name="qp_got">Got</string>
+    <string name="qp_to">To</string>
+    <string name="qp_from">From</string>
+    <string name="qp_ask">What was it for?</string>
+    <string name="qp_public">Payment noted</string>
+    <string name="qp_add_note">Add note</string>
+    <string name="qp_maya">🎙 Maya</string>
+    <string name="qp_hint">What was it for?</string>
+    <string name="qp_noted">Noted: {label} ✓</string>
+    <string name="qp_saved">Saved on this phone</string>
+    <string name="qp_summary">{n} payments to sort</string>
+    <string name="channel_payment_questions">Payment questions</string>
+    <string name="channel_payment_questions_desc">Quiet questions: what a new payment was for</string>
 </resources>
