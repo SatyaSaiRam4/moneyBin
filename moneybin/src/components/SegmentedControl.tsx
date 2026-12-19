@@ -8,6 +8,8 @@ interface Props<T extends string> {
   value: T;
   onChange: (v: T) => void;
   accessibilityLabel?: string;
+  /** Each tab gets testID `${testIDPrefix}-${value}`. */
+  testIDPrefix?: string;
 }
 
 export function SegmentedControl<T extends string>({
@@ -15,6 +17,7 @@ export function SegmentedControl<T extends string>({
   value,
   onChange,
   accessibilityLabel,
+  testIDPrefix,
 }: Props<T>) {
   const styles = useStyles(makeStyles);
   return (
@@ -28,6 +31,7 @@ export function SegmentedControl<T extends string>({
         return (
           <Pressable
             key={o.value}
+            testID={testIDPrefix ? `${testIDPrefix}-${o.value}` : undefined}
             onPress={() => onChange(o.value)}
             accessibilityRole="tab"
             accessibilityLabel={o.label}

@@ -1,76 +1,63 @@
 import React, { useState } from 'react';
 import { Share, StyleSheet, View } from 'react-native';
 import {
-  Button,
-  Card,
-  Icon,
-  InfoNote,
-  ListRow,
-  MenuRow,
-  menuCardStyle,
+  PrimaryButton,
+  Row,
   Screen,
-  SectionHeader,
+  Section,
+  SegmentedTabs,
   SwitchRow,
   TextField,
 } from '../../components';
-import { LANGUAGES } from '../../i18n';
+import { LANGUAGES, type Lang } from '../../i18n';
 import { useNav } from '../../navigation/NavContext';
 import { usePrefs } from '../../state/PrefsContext';
 import { useSession } from '../../state/SessionContext';
 import { useToast } from '../../state/ToastContext';
 import { errorMessage } from '../../state/useQuery';
-import { spacing, useTheme } from '../../theme';
+import { spacing } from '../../theme';
+import { AccountScreen } from './AccountScreen';
 
-const card = [menuCardStyle, { marginTop: spacing.sm }];
-
-/** Settings → Appearance: Light / Dark / Match phone, and the language. */
+/** Settings → Appearance: two segmented controls (theme, language). */
 export function AppearanceScreen() {
   const { prefs, update, t } = usePrefs();
   const { api } = useSession();
-  const { colors } = useTheme();
-  const check = <Icon name="check" size={18} color={colors.accent} />;
-  const themes = [
-    { v: 'light', label: t('set3.light') },
-    { v: 'dark', label: t('set3.dark') },
-    { v: 'system', label: t('set3.system') },
-  ] as const;
   return (
-    <Screen back title={t('set3.row.appearance')} subtitle={t('set3.row.appearanceSub')}>
-      <SectionHeader title={t('set3.look')} />
-      <Card padded={false} style={card}>
-        {themes.map((o, i) => (
-          <ListRow
-            key={o.v}
-            title={o.label}
-            right={prefs.theme === o.v ? check : undefined}
-            onPress={() => update({ theme: o.v })}
-            divider={i < themes.length - 1}
-            testID={`theme-${o.v}`}
+    <Screen back title={t('set3.row.appearance')}>
+      <Section title={t('v4.theme')}>
+        <View style={styles.pad}>
+          <SegmentedTabs
+            accessibilityLabel={t('v4.theme')}
+            testIDPrefix="theme"
+            value={prefs.theme}
+            onChange={v => update({ theme: v })}
+            options={[
+              { value: 'light', label: t('v4.light') },
+              { value: 'dark', label: t('v4.dark') },
+              { value: 'system', label: t('v4.phone') },
+            ]}
           />
-        ))}
-      </Card>
-      <SectionHeader title={t('settings.language')} />
-      <Card padded={false} style={card}>
-        {LANGUAGES.map((l, i) => (
-          <ListRow
-            key={l.code}
-            title={l.native}
-            subtitle={l.label}
-            right={prefs.language === l.code ? check : undefined}
-            onPress={() => {
-              update({ language: l.code });
-              api?.updateMe({ locale: `${l.code}-IN` }).catch(() => undefined);
+        </View>
+      </Section>
+      <Section title={t('settings.language')}>
+        <View style={styles.pad}>
+          <SegmentedTabs<Lang>
+            accessibilityLabel={t('settings.language')}
+            testIDPrefix="lang"
+            value={prefs.language}
+            onChange={code => {
+              update({ language: code });
+              api?.updateMe({ locale: `${code}-IN` }).catch(() => undefined);
             }}
-            divider={i < LANGUAGES.length - 1}
-            testID={`lang-${l.code}`}
+            options={LANGUAGES.map(l => ({ value: l.code, label: l.native }))}
           />
-        ))}
-      </Card>
+        </View>
+      </Section>
     </Screen>
   );
 }
 
-/** Settings → Privacy & lock: lock, hide amounts, Maya / AI, what we collect, export, delete. */
+/** Settings → Privacy & security: lock, hide amounts, export, delete; the rest under "More". */
 export function PrivacyLockScreen() {
   const nav = useNav();
   const { prefs, update, t } = usePrefs();
@@ -94,242 +81,177 @@ export function PrivacyLockScreen() {
   };
 
   return (
-    <Screen back title={t('set3.row.privacy')} subtitle={t('set3.row.privacySub')}>
-      <SectionHeader title={t('set3.sec.lock')} />
-      <Card padded={false} style={card}>
-        <MenuRow
+    <Screen back title={t('v4.privacy')}>
+      <Section>
+        <Row
           glyph="🔐"
-          title={t('security.title')}
-          subtitle={
-            prefs.appLock ? t('settings.lockOnSub') : t('settings.lockOffSub')
-          }
+          title={t('v4.appLock')}
+          value={prefs.appLock ? t('setup.isOn') : t('v4.off')}
           onPress={() => nav.push('Security')}
           testID="privacy-lock"
         />
-        <View style={styles.switchPad}>
-          <SwitchRow
-            title={t('settings.privacyMode')}
-            subtitle={t('settings.privacyModeSub')}
-            value={prefs.privacyMode}
-            onValueChange={v => update({ privacyMode: v })}
-          />
-        </View>
-      </Card>
-
-      <SectionHeader title={t('set3.sec.ai')} />
-      <Card padded={false} style={card}>
-        <MenuRow
-          glyph="✨"
-          title={t('set.ai')}
-          subtitle={t('set.aiSub')}
-          onPress={() => nav.push('AiSettings')}
-          testID="privacy-ai"
+        <SwitchRow
+          glyph="🙈"
+          title={t('settings.privacyMode')}
+          value={prefs.privacyMode}
+          onValueChange={v => update({ privacyMode: v })}
         />
-        <MenuRow
-          glyph="📋"
-          title={t('consents.title')}
-          subtitle={t('settings.consentsSub')}
-          onPress={() => nav.push('Consents')}
-          testID="privacy-consents"
-        />
-        <MenuRow
+        <Row
           glyph="📤"
-          title={exporting ? t('settings.exporting') : t('settings.export')}
-          subtitle={t('settings.upiMasked')}
+          title={t('v4.export')}
+          value={exporting ? '…' : undefined}
           onPress={exporting ? undefined : exportAll}
           testID="privacy-export"
         />
-        <MenuRow
+      </Section>
+
+      <Section title={t('set3.more')}>
+        <Row
+          compact
+          glyph="✨"
+          title={t('set.ai')}
+          onPress={() => nav.push('AiSettings')}
+          testID="privacy-ai"
+        />
+        <Row
+          compact
+          glyph="📋"
+          title={t('consents.title')}
+          onPress={() => nav.push('Consents')}
+          testID="privacy-consents"
+        />
+        <Row
+          compact
           glyph="🧾"
           title={t('vault.title')}
-          subtitle={t('vault.settingsSub')}
           onPress={() => nav.push('Vault')}
         />
-        <MenuRow
+        <Row
+          compact
           glyph="🗂"
           title={t('set.yourData')}
-          subtitle={t('set.yourDataSub')}
           onPress={() => nav.push('DataPrivacy')}
           testID="privacy-data"
         />
-        <MenuRow
+      </Section>
+
+      <Section>
+        <Row
           glyph="🗑"
           title={t('settings.deleteAccount')}
           danger
           onPress={() => nav.push('DataPrivacy')}
-          divider={false}
           testID="privacy-delete"
         />
-      </Card>
+      </Section>
     </Screen>
   );
 }
 
 const validTime = (s: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(s);
 
-/** Settings → Alerts: what we tell you, reminders and quiet hours, all as simple switches. */
+/** Settings → Alerts: a short list of switches (titles only), quiet hours, and two "more" rows. */
 export function AlertsScreen() {
   const nav = useNav();
   const { prefs, update, t } = usePrefs();
   const { show } = useToast();
   const [qh, setQh] = useState(prefs.quietHours);
-  const dirty = qh.start !== prefs.quietHours.start || qh.end !== prefs.quietHours.end;
+  const dirty =
+    qh.start !== prefs.quietHours.start || qh.end !== prefs.quietHours.end;
   return (
-    <Screen back title={t('set3.row.alerts')} subtitle={t('set3.row.alertsSub')}>
-      <SectionHeader title={t('set3.alerts.phone')} />
-      <Card padded={false} style={card}>
-        <View style={styles.switchPad}>
-          <SwitchRow
-            title={t('notifSettings.paymentPrompt')}
-            subtitle={t('notifSettings.paymentPromptSub')}
-            value={prefs.notifyPaymentPrompts}
-            onValueChange={v => update({ notifyPaymentPrompts: v })}
-          />
-          <SwitchRow
-            title={t('notifSettings.budget')}
-            subtitle={t('notifSettings.budgetSub')}
-            value={prefs.notifyBudgetAlerts}
-            onValueChange={v => update({ notifyBudgetAlerts: v })}
-          />
-          <SwitchRow
-            title={t('notifSettings.due')}
-            subtitle={t('notifSettings.dueSub')}
-            value={prefs.notifyDueReminders}
-            onValueChange={v => update({ notifyDueReminders: v })}
-          />
-          <SwitchRow
-            title={t('notifSettings.digest')}
-            subtitle={t('notifSettings.digestSub')}
-            value={prefs.notifyReviewDigest}
-            onValueChange={v => update({ notifyReviewDigest: v })}
-          />
-        </View>
-      </Card>
-
-      <SectionHeader title={t('notifSettings.quietIst')} />
-      <Card style={card}>
+    <Screen back title={t('set3.row.alerts')}>
+      <Section>
+        <SwitchRow
+          title={t('notifSettings.paymentPrompt')}
+          value={prefs.notifyPaymentPrompts}
+          onValueChange={v => update({ notifyPaymentPrompts: v })}
+        />
+        <SwitchRow
+          title={t('notifSettings.budget')}
+          value={prefs.notifyBudgetAlerts}
+          onValueChange={v => update({ notifyBudgetAlerts: v })}
+        />
+        <SwitchRow
+          title={t('notifSettings.due')}
+          value={prefs.notifyDueReminders}
+          onValueChange={v => update({ notifyDueReminders: v })}
+        />
+        <SwitchRow
+          title={t('notifSettings.digest')}
+          value={prefs.notifyReviewDigest}
+          onValueChange={v => update({ notifyReviewDigest: v })}
+        />
         <SwitchRow
           title={t('notifSettings.quiet')}
-          subtitle={
-            prefs.quietHours.enabled
-              ? t('set3.alerts.quietTimes', {
-                  from: prefs.quietHours.start,
-                  to: prefs.quietHours.end,
-                })
-              : t('notifSettings.quietSub')
-          }
           value={prefs.quietHours.enabled}
           onValueChange={v => {
             setQh({ ...qh, enabled: v });
             update({ quietHours: { ...prefs.quietHours, enabled: v } });
           }}
         />
-        {prefs.quietHours.enabled ? (
-          <>
-            <View style={styles.times}>
-              <TextField
-                label={t('notifSettings.from')}
-                value={qh.start}
-                onChangeText={v => setQh({ ...qh, start: v })}
-                placeholder="22:00"
-                style={styles.timeField}
-                error={validTime(qh.start) ? null : t('notif.badTime')}
-                keyboardType="numbers-and-punctuation"
-              />
-              <TextField
-                label={t('notifSettings.to')}
-                value={qh.end}
-                onChangeText={v => setQh({ ...qh, end: v })}
-                placeholder="07:00"
-                style={styles.timeField}
-                error={validTime(qh.end) ? null : t('notif.badTime')}
-                keyboardType="numbers-and-punctuation"
-              />
-            </View>
-            {dirty ? (
-              <Button
-                label={t('notifSettings.saveQuiet')}
-                testID="alerts-quiet-save"
-                disabled={!validTime(qh.start) || !validTime(qh.end)}
-                onPress={() => {
-                  update({ quietHours: qh });
-                  show({ message: t('notifSettings.quietSaved') });
-                }}
-              />
-            ) : null}
-          </>
-        ) : null}
-      </Card>
+      </Section>
 
-      <SectionHeader title={t('set3.more')} />
-      <Card padded={false} style={card}>
-        <MenuRow
+      {prefs.quietHours.enabled ? (
+        <View style={styles.times}>
+          <TextField
+            label={t('notifSettings.from')}
+            value={qh.start}
+            onChangeText={v => setQh({ ...qh, start: v })}
+            placeholder="22:00"
+            style={styles.timeField}
+            error={validTime(qh.start) ? null : t('notif.badTime')}
+            keyboardType="numbers-and-punctuation"
+          />
+          <TextField
+            label={t('notifSettings.to')}
+            value={qh.end}
+            onChangeText={v => setQh({ ...qh, end: v })}
+            placeholder="07:00"
+            style={styles.timeField}
+            error={validTime(qh.end) ? null : t('notif.badTime')}
+            keyboardType="numbers-and-punctuation"
+          />
+        </View>
+      ) : null}
+      {prefs.quietHours.enabled && dirty ? (
+        <PrimaryButton
+          label={t('notifSettings.saveQuiet')}
+          testID="alerts-quiet-save"
+          disabled={!validTime(qh.start) || !validTime(qh.end)}
+          onPress={() => {
+            update({ quietHours: qh });
+            show({ message: t('notifSettings.quietSaved') });
+          }}
+        />
+      ) : null}
+
+      <Section title={t('set3.more')}>
+        <Row
+          compact
           glyph="🔔"
           title={t('set3.alerts.types')}
-          subtitle={t('set3.alerts.typesSub')}
           onPress={() => nav.push('NotificationTypes')}
           testID="alerts-types"
         />
-        <MenuRow
+        <Row
+          compact
           glyph="⚙️"
           title={t('set3.alerts.all')}
-          subtitle={t('notifSettings.title')}
           onPress={() => nav.push('NotificationSettings')}
-          divider={false}
           testID="alerts-all"
         />
-      </Card>
+      </Section>
     </Screen>
   );
 }
 
-/** Settings → Sign-in & phones: one place for how you sign in, your password and your phones. */
+/** Old route "Sign-in & phones": now the one Account screen. */
 export function SignInPhonesScreen() {
-  const nav = useNav();
-  const { t } = usePrefs();
-  const { session } = useSession();
-  const demo = session?.mode === 'demo';
-  return (
-    <Screen back title={t('set3.row.signin')} subtitle={t('set3.row.signinSub')}>
-      {demo ? <InfoNote text={t('login.demoSub')} /> : null}
-      <Card padded={false} style={card}>
-        <MenuRow
-          glyph="👤"
-          title={t('set3.password')}
-          subtitle={t('settings.accountSub')}
-          onPress={() => nav.push('Account')}
-          testID="signin-account"
-        />
-        <MenuRow
-          glyph="🔑"
-          title={t('ways.title')}
-          subtitle={t('ways.sub')}
-          onPress={() => nav.push('SignInWays')}
-          testID="signin-ways"
-        />
-        <MenuRow
-          glyph="📱"
-          title={t('phones.title')}
-          subtitle={t('phones.sub')}
-          onPress={() => nav.push('YourPhones')}
-          testID="signin-phones"
-        />
-        <MenuRow
-          glyph="🛟"
-          title={t('recovery.title')}
-          subtitle={t('recovery.sub')}
-          onPress={() => nav.push('AccountRecovery')}
-          divider={false}
-          testID="signin-recovery"
-        />
-      </Card>
-    </Screen>
-  );
+  return <AccountScreen />;
 }
 
 const styles = StyleSheet.create({
-  switchPad: { paddingHorizontal: 0 },
-  times: { flexDirection: 'row', gap: spacing.md, marginTop: spacing.md },
+  pad: { padding: spacing.md },
+  times: { flexDirection: 'row', gap: spacing.md, marginTop: spacing.lg },
   timeField: { flex: 1 },
 });
-
