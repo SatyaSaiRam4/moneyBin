@@ -152,8 +152,8 @@ describe('amounts and speaking', () => {
     expect(speakRupees(50000, 'en')).toBe('five hundred rupees');
     expect(speakRupees(100, 'en')).toBe('one rupee');
     expect(speakRupees(150050, 'en')).toBe('one thousand five hundred rupees and fifty paise');
-    expect(speakRupees(50000, 'te')).toBe('500 రూపాయలు');
-    expect(speakRupees(50000, 'hi')).toBe('500 रुपये');
+    expect(speakRupees(50000, 'te')).toBe('ఐదు వందలు రూపాయలు');
+    expect(speakRupees(50000, 'hi')).toBe('पाँच सौ रुपये');
     expect(toSpeakable('You spent ₹1,500 today. 🎉', 'en')).toBe(
       'You spent one thousand five hundred rupees today.',
     );

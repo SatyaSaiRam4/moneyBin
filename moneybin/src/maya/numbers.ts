@@ -4,6 +4,8 @@
  * Pure functions, no network.
  */
 
+import { toSpeech } from './speech';
+
 const DIGIT_MAP: Record<string, string> = {};
 '०१२३४५६७८९'.split('').forEach((d, i) => (DIGIT_MAP[d] = String(i)));
 '౦౧౨౩౪౫౬౭౮౯'.split('').forEach((d, i) => (DIGIT_MAP[d] = String(i)));
@@ -274,37 +276,10 @@ export function numberToWordsEn(n: number): string {
     .join(' ');
 }
 
-/** "₹1,500.50" spoken naturally. English: words; Telugu/Hindi: the TTS voice reads the digits in its language. */
-export function speakRupees(paise: number, lang: 'en' | 'te' | 'hi'): string {
-  const neg = paise < 0;
-  const abs = Math.abs(Math.round(paise));
-  const rupees = Math.floor(abs / 100);
-  const p = abs % 100;
-  let out: string;
-  if (lang === 'te') {
-    out = `${rupees} రూపాయలు${p ? ` ${p} పైసలు` : ''}`;
-  } else if (lang === 'hi') {
-    out = `${rupees} रुपये${p ? ` ${p} पैसे` : ''}`;
-  } else {
-    out = `${numberToWordsEn(rupees)} ${rupees === 1 ? 'rupee' : 'rupees'}${
-      p ? ` and ${numberToWordsEn(p)} paise` : ''
-    }`;
-  }
-  return neg ? `minus ${out}` : out;
-}
+/** Spoken forms live in ./speech (separate from display text). These re-exports keep old imports working. */
+export { speakRupees } from './speech';
 
-/** Make a reply sound natural: ₹ amounts as words, no emoji or symbols the voice would spell out. */
+/** Make a reply sound natural: ₹ amounts as words, dates, times, percentages, abbreviations. See ./speech. */
 export function toSpeakable(text: string, lang: 'en' | 'te' | 'hi'): string {
-  return text
-    .replace(
-      /(-?)₹\s?(\d[\d,]*(?:\.\d{1,2})?)/g,
-      (_m, sign: string, num: string) =>
-        speakRupees(
-          Math.round(parseFloat(num.replace(/,/g, '')) * 100) * (sign ? -1 : 1),
-          lang,
-        ),
-    )
-    .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}✓✕⚠•▤◉]/gu, '')
-    .replace(/\s{2,}/g, ' ')
-    .trim();
+  return toSpeech(text, lang);
 }
