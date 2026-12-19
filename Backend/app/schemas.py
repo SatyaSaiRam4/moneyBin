@@ -6,7 +6,7 @@ import uuid
 from datetime import date, datetime, timezone
 from typing import Annotated, Any, Generic, Literal, Optional, TypeVar
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, PlainSerializer
+from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, PlainSerializer
 
 
 def _to_utc(d: datetime) -> datetime:
@@ -306,6 +306,13 @@ def _blank_none(v):
 OptStr = Annotated[Optional[str], AfterValidator(_blank_none)]
 
 
+def _last4(v):
+    """Last 4 digits of an account suffix (None / non-digits pass through unchanged for the pattern check)."""
+    if isinstance(v, str) and v.isdigit() and len(v) > 4:
+        return v[-4:]
+    return v
+
+
 class EventIn(In):
     event_key: str = Field(min_length=1, max_length=300)
     source: Literal["notification", "sms"] = "notification"
@@ -324,7 +331,9 @@ class EventIn(In):
     upi_id: OptStr = Field(None, max_length=200)
     bank_code: OptStr = Field(None, max_length=20)
     bank_name: OptStr = Field(None, max_length=100)
-    account_suffix: Optional[str] = Field(None, pattern=r"^\d{3,6}$")
+    # banks print the account number with different padding ("8266", "08266", "XXXXXXX8266"): the last 4
+    # digits are the matching key, so one account is never created twice
+    account_suffix: Annotated[Optional[str], BeforeValidator(_last4)] = Field(None, pattern=r"^\d{3,6}$")
     balance_paise: Optional[int] = None
     txn_at: Optional[InDateTime] = None
     channel: OptStr = Field(None, max_length=20)

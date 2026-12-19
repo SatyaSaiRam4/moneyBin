@@ -415,3 +415,56 @@ def test_migration_confirms_pending_accounts_and_attaches_payments(user):
     accs = user.get("/v1/accounts").json()["items"]
     assert len(accs) == 1
     assert all(t["account_id"] == accs[0]["id"] for t in user.get("/v1/transactions").json()["items"])
+
+
+def test_account_suffix_padding_never_creates_a_second_account(user):
+    """'8266' and '08266' are the same bank account: one account, all payments on it."""
+    post(user, sms("pad1", amount_paise=100, direction="out", occurred_at=DEC(1)))
+    odd = sms("pad2", amount_paise=200, direction="out", occurred_at=DEC(2))
+    odd["account_suffix"] = "08266"
+    post(user, odd)
+    accs = user.get("/v1/accounts").json()["items"]
+    assert len(accs) == 1
+    txns = user.get("/v1/transactions").json()["items"]
+    assert len(txns) == 2 and {t["account_id"] for t in txns} == {accs[0]["id"]}
+
+
+def test_migration_merges_accounts_that_differ_only_in_padding(user):
+    """The Alembic step b7d2f4a9c613 merges ••08266 into ••8266 without deleting anything."""
+    import importlib.util
+    import pathlib
+    import uuid as _uuid
+    from sqlalchemy import select, text, update
+    from connections import SessionLocal
+    from app.models import Account, Transaction
+    post(user, sms("mp1", occurred_at=DEC(1)), sms("mp2", amount_paise=300, direction="out", occurred_at=DEC(2)))
+    owner = _uuid.UUID(str(user.owner))
+    db = SessionLocal()
+    try:
+        keep = db.execute(select(Account).where(Account.owner_id == owner)).scalars().one()
+        # the old situation: a second account for the same bank account, with a padded suffix and 1 payment
+        dup = Account(owner_id=owner, type="bank", label="Union Bank of India ••08266", bank_code=keep.bank_code,
+                      masked_suffix="08266", confirmation_state="confirmed")
+        db.add(dup)
+        db.flush()
+        t = db.execute(select(Transaction).where(Transaction.owner_id == owner)).scalars().first()
+        t.account_id = dup.id
+        db.commit()
+        dup_id, keep_id, tx_id = dup.id, keep.id, t.id
+        path = pathlib.Path(__file__).resolve().parents[1] / "alembic" / "versions" / "b7d2f4a9c613_merge_duplicate_bank_accounts.py"
+        spec = importlib.util.spec_from_file_location("mig2", path)
+        mig = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mig)
+        mig.op = type("Op", (), {"execute": staticmethod(lambda sql: db.execute(text(sql)))})
+        mig.upgrade()
+        mig.upgrade()  # idempotent
+        db.commit()
+        db.expire_all()
+        assert db.get(Transaction, tx_id).account_id == keep_id
+        d = db.get(Account, dup_id)
+        assert d is not None and d.confirmation_state == "rejected"  # hidden, not deleted
+        assert db.get(Account, keep_id).confirmation_state == "confirmed"
+        assert db.get(Account, dup_id).masked_suffix == "8266"
+    finally:
+        db.close()
+    assert len(user.get("/v1/accounts").json()["items"]) == 1

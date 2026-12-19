@@ -310,7 +310,8 @@ object TxnParser {
   fun findAccountSuffix(text: String): String? {
     val m = ACCOUNT.find(text) ?: CARD.find(text) ?: return null
     val d = m.groupValues[1]
-    return if (d.length > 6) d.takeLast(4) else d
+    // banks pad the number differently ("8266", "08266", "XXXXXXX8266"): the last 4 digits are the key
+    return if (d.length > 4) d.takeLast(4) else d
   }
 
   private fun findReference(text: String, bank: BankDef?): String? {
