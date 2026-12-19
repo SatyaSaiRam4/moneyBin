@@ -1,7 +1,7 @@
 from logging.config import fileConfig
 
 from sqlalchemy import engine_from_config
-from sqlalchemy import pool
+from sqlalchemy import pool, text
 
 from alembic import context
 
@@ -18,6 +18,9 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from config import DATABASE_URL  # noqa: E402
 from connections import Base  # noqa: E402
 import app.models  # noqa: E402,F401  (register models on Base.metadata)
+
+# Arbitrary app-wide key for the Postgres advisory lock that serialises concurrent migration runs.
+MIGRATION_LOCK_KEY = 727274001
 
 # escape % so percent-encoded passwords survive configparser interpolation
 config.set_main_option("sqlalchemy.url", DATABASE_URL.replace("%", "%%"))
@@ -76,13 +79,25 @@ def run_migrations_online() -> None:
         poolclass=pool.NullPool,
     )
 
-    with connectable.connect() as connection:
-        context.configure(
-            connection=connection, target_metadata=target_metadata
-        )
+    # Two servers share one database and both run `alembic upgrade head` when they start. A Postgres
+    # advisory lock (held on its own connection for the whole run) makes the second one wait, then find
+    # nothing left to do, instead of both migrating at once.
+    with connectable.connect() as lock_conn:
+        locked = lock_conn.dialect.name == "postgresql"
+        if locked:
+            lock_conn = lock_conn.execution_options(isolation_level="AUTOCOMMIT")
+            lock_conn.execute(text("select pg_advisory_lock(:k)"), {"k": MIGRATION_LOCK_KEY})
+        try:
+            with connectable.connect() as connection:
+                context.configure(
+                    connection=connection, target_metadata=target_metadata
+                )
 
-        with context.begin_transaction():
-            context.run_migrations()
+                with context.begin_transaction():
+                    context.run_migrations()
+        finally:
+            if locked:
+                lock_conn.execute(text("select pg_advisory_unlock(:k)"), {"k": MIGRATION_LOCK_KEY})
 
 
 if context.is_offline_mode():

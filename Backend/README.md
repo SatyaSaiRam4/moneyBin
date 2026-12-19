@@ -96,6 +96,32 @@ The initial migration also enables Row Level Security on every table and creates
 
 The Render start command is `alembic upgrade head && uvicorn main:app --host 0.0.0.0 --port $PORT`.
 
+## Running two servers (failover)
+
+The app talks to two identical Render services that share ONE database:
+`https://moneybin.onrender.com` (usual) and `https://moneybin-d56a.onrender.com` (standby). The app tries the
+one that worked last and switches to the other when it is down (`moneybin/src/api/serverPool.ts`); either
+one alone is enough. To keep them interchangeable:
+
+1. **Same environment variables on both services** (copy them all, byte for byte):
+   `DATABASE_URL`, `JWT_SECRET`, `ATTACHMENTS_KEY`, `GOOGLE_CLIENT_IDS`, `BREVO_API_KEY`, `EMAIL_FROM`,
+   `GEMINI_API_KEY` (+ `GEMINI_MODEL`, `AI_DAILY_LIMIT`), `PUBLIC_BASE_URL`, and anything else you set.
+   - A different `JWT_SECRET` makes tokens from one server fail on the other (people get signed out).
+   - A different `ATTACHMENTS_KEY` makes receipts / voice notes unreadable from the other server.
+2. **Same start command** on both: `alembic upgrade head && uvicorn main:app --host 0.0.0.0 --port $PORT`.
+   Migrations take a Postgres advisory lock (`alembic/env.py`), so if both start together one migrates and
+   the other waits, then finds nothing to do.
+3. **Database connections:** each server keeps up to 10 connections (`pool_size=5` + `max_overflow=5`), so two
+   use up to 20 of the Supabase pooler's limit.
+4. Some things are per server, not shared: the in-memory rate limiter (each server counts separately, so the
+   effective limit is doubled) and the startup clean-up job (it only deletes expired rows, so running it on
+   both is harmless).
+5. Group invite links use `PUBLIC_BASE_URL` (keep it the same on both). The Android app opens invite links
+   from either host.
+6. Render's free plan sleeps idle services (~50 s to wake). The app pings both when it opens so the standby is
+   warm. Fail-over happens on a connection failure or the hosting layer's 502/503/504 (a stopped or waking
+   service); never on the API's own errors, so a request is not run twice.
+
 ## Tests
 
 ```bash

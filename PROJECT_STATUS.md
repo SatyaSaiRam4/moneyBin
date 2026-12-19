@@ -1,6 +1,6 @@
 # MoneyTrack — Project Status (single source of truth)
 
-Last updated: **12 Dec 2026** · Repo: https://github.com/SatyaSaiRam4/moneyBin · Backend: https://moneybin.onrender.com
+Last updated: **19 Dec 2026** · Repo: https://github.com/SatyaSaiRam4/moneyBin · Backend: https://moneybin.onrender.com
 
 Legend: ✅ Done · 🟡 Partly done · ⬜ Not started · 🔑 Needs a key/decision from you
 
@@ -507,3 +507,4 @@ Migration `c2a9d4e7f101` (after `bf87171b1f0f`). Details: `Backend/API_CONTRACT.
 | 14 Dec 2026 | Phase 1B: linked sign-in ways (several Google accounts / emails / phones per profile, never merged), mobile codes (MSG91 / Twilio / dev console; off until keys), recent-auth re-check, Your phones, capture ownership with owner-tagged queue; migration 5e1f0b7c9a21 backfills every existing user. 247 backend + 280 app + 45 Android tests. Pending: SMS keys, release-SHA-1 OAuth client, real-device test |
 | 19 Dec 2026 | Phase 2: confirmed identities, Needs-your-answer, Money to receive / pay with repayment matching, Notification Centre (push blocked on Firebase). Migration c2a9d4e7f101 |
 | 19 Dec 2026 | Smart Shopping upgrade: four modes (Quick calculator, Speak your list, continuous product scanning, full bill scan), MRP vs shop price with price priority, item and bill offers (no double discounts), apply-bill + planned vs actual; migration c7a3e9d5b210. 398 backend + 408 app + 70 Android tests (real-device testing pending) |
+| 19 Dec 2026 | Two-server failover: app tries the last working server and switches to the other on a connection failure / hosting 502-503-504 (never on the API's own errors); migrations take an advisory lock so both servers can start together; invite links open from both hosts. 22 new app tests; both servers need identical env vars (README "Running two servers"). Not yet tried with the real second server. |

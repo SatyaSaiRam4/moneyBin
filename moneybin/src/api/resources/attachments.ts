@@ -1,4 +1,4 @@
-import { API_BASE_URL } from '../../config';
+import { resolveBase, type BaseUrlSource } from '../serverPool';
 import type {
   Attachment,
   AttachmentLink,
@@ -11,7 +11,7 @@ import type { Transaction } from '../types';
 /** HTTP implementation of the receipts & voice-notes endpoints (multipart upload, signed links). */
 export const attachmentsResource = (
   http: HttpClient,
-  baseUrl: string = API_BASE_URL,
+  baseUrl?: BaseUrlSource,
 ): AttachmentsApi => ({
   uploadAttachment: body => {
     const form = new FormData();
@@ -53,7 +53,7 @@ export const attachmentsResource = (
     );
     return {
       ...link,
-      url: /^https?:/.test(link.url) ? link.url : `${baseUrl}${link.url}`,
+      url: /^https?:/.test(link.url) ? link.url : `${resolveBase(baseUrl)}${link.url}`,
     };
   },
   updateAttachment: (id, patch) =>

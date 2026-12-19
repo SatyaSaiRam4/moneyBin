@@ -1,4 +1,4 @@
-import { API_BASE_URL } from '../../config';
+import { resolveBase, type BaseUrlSource } from '../serverPool';
 import type {
   AccuracyApi,
   BalanceHistory,
@@ -19,7 +19,7 @@ import type { ImportJob, Transaction } from '../types';
 /** HTTP implementation of the accuracy / privacy endpoints. */
 export const accuracyResource = (
   http: HttpClient,
-  baseUrl: string = API_BASE_URL,
+  baseUrl?: BaseUrlSource,
 ): AccuracyApi => ({
   getStatementReconciliation: id =>
     http.request<StatementReconciliation>(`/v1/reconciliation/statement/${id}`),
@@ -93,7 +93,7 @@ export const accuracyResource = (
       rawBody: { contentType: 'application/json', body: exportJson },
       timeoutMs: 120000,
     }),
-  absoluteUrl: path => `${baseUrl}${path}`,
+  absoluteUrl: path => `${resolveBase(baseUrl)}${path}`,
 
   getDeletionStatus: () => http.request<DeletionStatus>('/v1/account/deletion'),
   cancelDeletion: () =>

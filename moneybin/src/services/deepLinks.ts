@@ -1,4 +1,5 @@
 import type { Api } from '../api/Api';
+import { isOurHost } from '../api/serverPool';
 import type { Transaction } from '../api/types';
 import { syncCapturedEvents } from './captureSync';
 
@@ -16,7 +17,6 @@ export type DeepLink =
   | { type: 'join'; token: string }
   | { type: 'unknown'; url: string };
 
-const WEB_HOST = 'moneybin.onrender.com';
 
 function queryParams(q: string): Record<string, string> {
   const out: Record<string, string> = {};
@@ -54,7 +54,7 @@ export function parseDeepLink(url: string): DeepLink {
     }
   };
   if (scheme === 'https' || scheme === 'http') {
-    if (host === WEB_HOST && path[0] === 'j' && path[1]) {
+    if (isOurHost(host) && path[0] === 'j' && path[1]) {
       return { type: 'join', token: safe(path[1]) };
     }
     return { type: 'unknown', url };

@@ -1,6 +1,6 @@
 # MoneyTrack API contract (v1)
 
-Base URL: `https://moneybin.onrender.com` (prod). All endpoints under `/v1` except `/`, `/health`, `/db-check`.
+Base URL: `https://moneybin.onrender.com` (prod) and the identical standby `https://moneybin-d56a.onrender.com` (same database; the app fails over between them, see README "Running two servers"). All endpoints under `/v1` except `/`, `/health`, `/db-check`.
 
 ## Conventions
 - JSON, snake_case keys.

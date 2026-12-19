@@ -59,6 +59,7 @@ import {
 } from '../screens/settings/SettingsSubScreens';
 import { TransactionDetailScreen } from '../screens/transactions/TransactionDetailScreen';
 import { TransactionsScreen } from '../screens/transactions/TransactionsScreen';
+import { warmServers } from '../api/serverPool';
 import { startCaptureSync } from '../services/captureSync';
 import { useOfflineSync } from '../services/useOfflineSync';
 import {
@@ -181,6 +182,12 @@ function Main({ initialAction }: { initialAction?: StartAction | null }) {
   const { colors } = useTheme();
   useOfflineSync(); // replay offline transaction writes (A13)
   useCartSync(); // Smart Cart: restore unfinished carts, push offline edits
+  // Two identical servers: wake both once so the standby is warm if the main one fails.
+  useEffect(() => {
+    if (api?.mode === 'real') {
+      warmServers();
+    }
+  }, [api?.mode]);
 
   // One-shot action chosen at the end of onboarding.
   const actionDone = useRef(false);

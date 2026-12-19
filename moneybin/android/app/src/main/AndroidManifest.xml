@@ -91,6 +91,7 @@
             <category android:name="android.intent.category.DEFAULT" />
             <category android:name="android.intent.category.BROWSABLE" />
             <data android:scheme="https" android:host="moneybin.onrender.com" android:pathPrefix="/j/" />
+            <data android:scheme="https" android:host="moneybin-d56a.onrender.com" android:pathPrefix="/j/" />
         </intent-filter>
       </activity>
       <!-- Smart Cart full-screen scanner (not exported; launched only by SmartScanModule). -->

@@ -1,4 +1,5 @@
-import { API_BASE_URL, REQUEST_TIMEOUT_MS } from '../config';
+import { REQUEST_TIMEOUT_MS } from '../config';
+import { serverPool, type ServerPool } from './serverPool';
 import { DEVICE_HEADER, getInstallId } from '../native/deviceId';
 import type { ErrorCode } from './types';
 
@@ -50,7 +51,10 @@ export interface RequestOptions {
 }
 
 export interface ClientDeps {
+  /** One fixed server (tests / dev). Without it the app uses the shared two-server pool and fails over. */
   baseUrl?: string;
+  /** Override the server pool (tests). */
+  pool?: ServerPool;
   /** Bearer token for the request. May be async (e.g. proactively refreshing a token about to expire). */
   getToken: () => string | null | Promise<string | null>;
   /** Called on 401; return true if the token was refreshed and the request should retry once. */
@@ -163,10 +167,34 @@ export function parseErrorBody(status: number, text: string): ApiError {
       ? 'The server had a problem. Please try again.'
       : `Request failed (${status})`,
     status,
+    // Not in our error format: the hosting layer answered (server stopped / waking up / bad gateway).
+    status === 502 || status === 503 || status === 504
+      ? { infra: true }
+      : undefined,
   );
 }
 
 const sleep = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
+
+/**
+ * Can this failure be retried on the other server without risking a double action?
+ * Only for "the server could not be reached or is stopped": the connection failed, or the hosting layer
+ * (not our API, whose errors always use the `{error:{code}}` format) answered 502/503/504. Reads (GET)
+ * also fail over on a timeout. The API's own 503s (e.g. "AI not available") are real answers, never retried.
+ */
+export function canFailOver(method: string, err: ApiError): boolean {
+  if (err.code === 'network') {
+    return true;
+  }
+  const infra = (err.details as { infra?: boolean } | undefined)?.infra === true;
+  if (infra && err.status === 503) {
+    return true;
+  }
+  if (method === 'GET') {
+    return err.code === 'timeout' || (infra && (err.status === 502 || err.status === 504));
+  }
+  return false;
+}
 
 export class HttpClient {
   private deps: ClientDeps;
@@ -219,12 +247,58 @@ export class HttpClient {
     }
   }
 
+  /**
+   * Tries the server that worked last, then the other one. Fails over only when the request cannot
+   * have been handled: the connection failed, or the server answered 502/503/504 (stopped / waking up).
+   * Reads (GET) also fail over on a timeout. Real answers (2xx, 4xx, 500, 429) never fail over.
+   */
   private async once<T>(
     path: string,
     method: string,
     opts: RequestOptions,
   ): Promise<T> {
-    const base = this.deps.baseUrl ?? API_BASE_URL;
+    const pool = this.deps.pool ?? serverPool;
+    const bases = this.deps.baseUrl ? [this.deps.baseUrl] : pool.order();
+    let last: unknown;
+    for (let i = 0; i < bases.length; i += 1) {
+      const base = bases[i];
+      try {
+        const out = await this.onceAt<T>(base, path, method, opts);
+        if (!this.deps.baseUrl) {
+          pool.ok(base);
+        }
+        return out;
+      } catch (e) {
+        last = e;
+        const err = e instanceof ApiError ? e : null;
+        if (!this.deps.baseUrl && err && canFailOver(method, err)) {
+          pool.fail(base);
+          continue;
+        }
+        if (!this.deps.baseUrl && err && !err.isOffline) {
+          pool.ok(base); // it answered (an application error): it is up
+        }
+        this.reportIfOffline(e);
+        throw e;
+      }
+    }
+    this.reportIfOffline(last);
+    throw last;
+  }
+
+  /** "Offline" is reported only when no server could be reached (not on a single failed server). */
+  private reportIfOffline(e: unknown): void {
+    if (e instanceof ApiError && e.isOffline) {
+      this.deps.onConnectivity?.(false);
+    }
+  }
+
+  private async onceAt<T>(
+    base: string,
+    path: string,
+    method: string,
+    opts: RequestOptions,
+  ): Promise<T> {
     const url = `${base}${path}${buildQuery(opts.query)}`;
     const headers: Record<string, string> = {
       Accept: opts.rawText ? 'text/csv' : 'application/json',
@@ -271,7 +345,6 @@ export class HttpClient {
       });
     } catch {
       clearTimeout(timer);
-      this.deps.onConnectivity?.(false);
       if (timedOut) {
         throw new ApiError(
           'timeout',
