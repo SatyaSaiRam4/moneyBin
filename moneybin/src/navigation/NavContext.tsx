@@ -64,7 +64,6 @@ const Ctx = createContext<NavValue | null>(null);
 const initialStacks = (): Stacks => ({
   home: [makeRoute('Home', undefined)],
   people: [makeRoute('People', undefined)],
-  shopping: [makeRoute('SmartCart', undefined)],
   reports: [makeRoute('Reports', undefined)],
   maya: [makeRoute('Maya', undefined)],
 });

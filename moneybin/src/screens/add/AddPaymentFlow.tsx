@@ -19,7 +19,7 @@ import {
   Button,
   Card,
   Chip,
-  HowItWorks,
+  GuideTip,
   Icon,
   InfoNote,
   ListRow,
@@ -494,7 +494,13 @@ function Flow({
     >
       <View style={styles.top}>
         <View style={styles.flex}>
-          {saved ? null : <HowItWorks guide={guide} />}
+          {saved ? null : (
+            <GuideTip
+              guide={guide}
+              about={t('add.guide.title')}
+              style={styles.tipLeft}
+            />
+          )}
         </View>
         <Pressable
           onPress={onClose}
@@ -1057,6 +1063,7 @@ const makeStyles = (c: Palette) =>
   StyleSheet.create({
     root: { flex: 1, backgroundColor: c.bg, paddingHorizontal: spacing.xl },
     flex: { flex: 1 },
+    tipLeft: { marginLeft: 0, alignSelf: 'flex-start' },
     grow: { flexGrow: 1 },
     center: { textAlign: 'center', marginTop: spacing.sm },
     draftWrap: { marginTop: spacing.md },

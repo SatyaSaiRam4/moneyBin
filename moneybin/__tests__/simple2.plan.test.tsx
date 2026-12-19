@@ -10,12 +10,11 @@ jest.mock(
 );
 jest.useFakeTimers();
 
-test('Plan opens its guide on the first visit, with plain tiles and rare tools behind More options', async () => {
+test('Plan has a small ⓘ, with plain tiles and rare tools behind More options', async () => {
   const h = await renderApp();
   await h.go('plan', 'Plan');
-  expect(h.text()).toContain(
-    'Set a spending limit so we can warn you before you spend too much.',
-  );
+  await h.press('guide-open-plan');
+  expect(h.text()).toContain('Set limits, make savings goals, check bills.');
   expect(h.has('plan-safe')).toBe(true);
   expect(h.text()).toContain('Where did my money go?');
   expect(h.has('plan-tile-worth')).toBe(false);

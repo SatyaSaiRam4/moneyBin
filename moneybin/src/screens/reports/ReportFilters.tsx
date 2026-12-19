@@ -12,6 +12,7 @@ import {
 import type { TFunction } from '../../i18n';
 import { useT } from '../../state/PrefsContext';
 import { spacing } from '../../theme';
+import { showAccountChip } from '../../utils/accountChip';
 import { formatDayKey, isDayKey, monthLabel } from '../../utils/date';
 import {
   RANGE_KEYS,
@@ -94,11 +95,13 @@ export function FilterBar({
           onPress={() => setOpen('date')}
           accessibilityLabel={t('rep.f.dateA11y', { label: dLabel })}
         />
-        <Chip
-          label={`🏦 ${aLabel} ▾`}
-          onPress={() => setOpen('account')}
-          accessibilityLabel={t('rep.f.accountA11y', { label: aLabel })}
-        />
+        {showAccountChip(accounts) ? (
+          <Chip
+            label={`🏦 ${aLabel} ▾`}
+            onPress={() => setOpen('account')}
+            accessibilityLabel={t('rep.f.accountA11y', { label: aLabel })}
+          />
+        ) : null}
       </View>
       <DateSheet
         visible={open === 'date'}
@@ -160,8 +163,7 @@ function DateSheet({
       setTo(value.to ?? '');
     }
   }, [visible, value.from, value.to]);
-  const ok =
-    mode === 'day' ? isDayKey(from) : isDayKey(from) && isDayKey(to);
+  const ok = mode === 'day' ? isDayKey(from) : isDayKey(from) && isDayKey(to);
   const bad = mode !== null && from !== '' && !ok;
   return (
     <Sheet visible={visible} onClose={onClose} title={t('rep.d.title')} tall>
@@ -202,7 +204,9 @@ function DateSheet({
               glyph="✓"
               label={t('rep.d.use')}
               disabled={!ok}
-              onPress={() => onPick({ key: mode, from, to: mode === 'day' ? from : to })}
+              onPress={() =>
+                onPick({ key: mode, from, to: mode === 'day' ? from : to })
+              }
               testID="rep-date-use"
             />
           </View>

@@ -1074,7 +1074,7 @@ class Attachment(Base):
     created_at: Mapped[datetime] = _created()
 
 
-# ---------------- Smart Cart: scan, track & save ----------------
+# ---------------- Smart Cart (feature REMOVED 19 Dec 2026; these tables/models are kept so old rows survive) ----------------
 # A cart is an ESTIMATE, never an expense: carts/items live in their own tables and are never read by any
 # spending total. Only the payment a completed cart is linked to (a normal transaction) counts.
 CART_STATUSES = ("active", "completed", "cancelled")
@@ -1110,7 +1110,7 @@ class Cart(Base):
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
     completed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
     cancelled_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
-    # server-computed from the live items (see services/cart_math.py)
+    # server-computed from the live items (the Smart Cart code was removed 19 Dec 2026; these tables are kept)
     estimated_total_paise: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0, server_default="0")
     item_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     transaction_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("transactions.id", ondelete="SET NULL"))

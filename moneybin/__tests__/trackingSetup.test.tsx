@@ -131,13 +131,13 @@ describe('wizard', () => {
     const f = fakeDeps({});
     const w = await renderWizard(f.deps);
     const t = w.text();
-    expect(t).toContain('reads bank messages and payment alerts');
-    expect(t).toContain('never reads personal chats or OTP');
+    expect(t).toContain('reads bank messages to note payments');
+    expect(t).toContain('Personal chats and OTPs are never read');
     expect(t).toContain('Turn everything on');
     for (const k of SETUP_STEPS) {
       expect(w.has(`setup-step-${k}`)).toBe(true);
     }
-    expect(t).toContain('microphone for Maya is asked the first time');
+    expect(t).toContain('Maya asks for the microphone when you first talk');
     expect(w.has('setup-all-on')).toBe(false);
   });
 

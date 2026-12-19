@@ -67,7 +67,6 @@ export function ReportsScreen() {
   return (
     <Screen
       title={t('rep.title')}
-      subtitle={t('rep.sub')}
       guide={guide}
       refreshing={accounts.refreshing}
       onRefresh={accounts.refetch}

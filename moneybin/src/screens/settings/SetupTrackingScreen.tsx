@@ -8,7 +8,12 @@ import { TrackingWizard } from './TrackingWizard';
 export function SetupTrackingScreen(_: { params?: unknown }) {
   const { t } = usePrefs();
   return (
-    <Screen back title={t('setup.title')} subtitle={t('setup.sub')}>
+    <Screen
+      back
+      title={t('setup.title')}
+      subtitle={t('setup.sub')}
+      guide={{ key: 'tracking' }}
+    >
       <TrackingWizard />
       <MoreOptions label={t('setup.details')} testID="setup-details">
         <TrackingDetails />

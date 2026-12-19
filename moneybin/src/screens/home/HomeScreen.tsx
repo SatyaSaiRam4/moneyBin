@@ -1,7 +1,9 @@
+import { showAccountChip } from '../../utils/accountChip';
 import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Account, Dashboard, Transaction } from '../../api/types';
 import {
+  InfoTip,
   AmountText,
   Card,
   DateGroupHeader,
@@ -192,13 +194,6 @@ function HomeBody({
       testID: 'home-add',
     },
     {
-      key: 'shop',
-      icon: 'cart',
-      label: t('h3.act.shop'),
-      onPress: () => nav.switchTab('shopping'),
-      testID: 'home-act-shop',
-    },
-    {
       key: 'owes',
       icon: 'swap',
       label: t('h3.act.owes'),
@@ -273,7 +268,10 @@ function HomeBody({
             />
           </View>
           <View style={styles.col}>
-            <Text style={styles.colLabel}>{t('h3.left')}</Text>
+            <View style={styles.labelRow}>
+              <Text style={styles.colLabel}>{t('h3.left')}</Text>
+              <InfoTip tipKeys={['tip.homeSummary']} about={t('h3.left')} />
+            </View>
             <AmountText
               paise={left}
               size="md"
@@ -285,20 +283,22 @@ function HomeBody({
           </View>
         </View>
 
-        <Pressable
-          onPress={() => setPicking(true)}
-          accessibilityRole="button"
-          accessibilityLabel={`${t('h3.pickAccount')}: ${
-            chosen ? bankTitle(chosen) : t('h3.allAccounts')
-          }`}
-          style={styles.chip}
-          testID="home-account-chip"
-        >
-          <Text style={styles.chipText} numberOfLines={1}>
-            {chosen ? bankTitle(chosen) : t('h3.allAccounts')}
-          </Text>
-          <Icon name="chevronDown" size={12} color={colors.textMuted} />
-        </Pressable>
+        {showAccountChip(accounts.data) ? (
+          <Pressable
+            onPress={() => setPicking(true)}
+            accessibilityRole="button"
+            accessibilityLabel={`${t('h3.pickAccount')}: ${
+              chosen ? bankTitle(chosen) : t('h3.allAccounts')
+            }`}
+            style={styles.chip}
+            testID="home-account-chip"
+          >
+            <Text style={styles.chipText} numberOfLines={1}>
+              {chosen ? bankTitle(chosen) : t('h3.allAccounts')}
+            </Text>
+            <Icon name="chevronDown" size={12} color={colors.textMuted} />
+          </Pressable>
+        ) : null}
       </Card>
 
       <View style={styles.actions}>
@@ -447,6 +447,7 @@ const makeStyles = (c: Palette) =>
     eyeText: { ...type.caption, color: c.accent, fontWeight: '600' },
     cols: { flexDirection: 'row', marginTop: spacing.md },
     col: { flex: 1, paddingRight: spacing.sm },
+    labelRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 2 },
     colLabel: { ...type.caption, color: c.textMuted, marginBottom: 2 },
     chip: {
       flexDirection: 'row',

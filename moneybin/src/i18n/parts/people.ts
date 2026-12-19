@@ -49,11 +49,7 @@ const ROWS = {
   ],
   'nc.markRead': ['Mark as read', 'చదివినట్టు గుర్తించండి', 'पढ़ा हुआ करें'],
   'nc.empty.title': ['No alerts yet', 'ఇంకా అలర్ట్‌లు లేవు', 'अभी कोई अलर्ट नहीं'],
-  'nc.empty.body': [
-    'When a payment comes in or something needs you, it shows here.',
-    'పేమెంట్ వచ్చినప్పుడు లేదా మీరు ఏదైనా చేయాల్సి వచ్చినప్పుడు ఇక్కడ కనిపిస్తుంది.',
-    'पेमेंट आने पर या आपको कुछ करना हो तो यहाँ दिखेगा।',
-  ],
+  'nc.empty.body': ["New payments show up here.", "కొత్త పేమెంట్లు ఇక్కడ కనిపిస్తాయి.", "नए पेमेंट यहाँ दिखेंगे।"],
   'nc.new': ['New', 'కొత్త', 'नया'],
   'nc.open': ['Open', 'తెరవండి', 'खोलें'],
   'nc.askMaya': ['Ask Maya', 'Mayaని అడగండి', 'Maya से पूछें'],
@@ -335,11 +331,7 @@ const ROWS = {
     'अगली बार {name} अपने आप मिल जाएँगे।',
   ],
   'na.entry': ['Needs your answer', 'మీ జవాబు కావాలి', 'आपका जवाब चाहिए'],
-  'na.entrySub': [
-    'Say who a payment was with, or what it was for',
-    'పేమెంట్ ఎవరితోనో లేదా దేనికో చెప్పండి',
-    'बताएँ कि पेमेंट किससे था या किसलिए',
-  ],
+  'na.entrySub': ["Say who it was with, or why", "ఎవరితో, ఎందుకో చెప్పండి", "किसके साथ, या क्यों बताइए"],
   'na.error': [
     'Could not save that answer.',
     'ఆ జవాబు సేవ్ కాలేదు.',
@@ -368,11 +360,7 @@ const ROWS = {
 
   // ---- Money to receive / pay
   'mn.title': ['Money', 'డబ్బు', 'पैसे'],
-  'mn.sub': [
-    'Money people owe you, money you owe, and your regular payments.',
-    'మీకు ఇవ్వాల్సిన డబ్బు, మీరు ఇవ్వాల్సిన డబ్బు, మీ రెగ్యులర్ పేమెంట్లు.',
-    'लोगों से आपको मिलने वाले पैसे, आपको देने वाले पैसे और नियमित पेमेंट।',
-  ],
+  'mn.sub': ["Money to receive, to pay, and regular bills.", "రావాల్సినవి, ఇవ్వాల్సినవి, క్రమం తప్పని బిల్లులు.", "लेना, देना और नियमित बिल।"],
   'mn.guide.1': [
     '"To receive" is money others owe you.',
     '"రావాల్సినవి" అంటే ఇతరులు మీకు ఇవ్వాల్సిన డబ్బు.',

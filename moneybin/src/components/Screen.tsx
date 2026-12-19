@@ -24,7 +24,8 @@ import {
 import type { Palette } from '../theme';
 import { Icon } from './Icon';
 import { AppBar } from './AppBar';
-import { HowItWorks, type GuideSpec } from './HowItWorks';
+import { guideLines, type GuideSpec } from './guide';
+import { InfoTip } from './InfoTip';
 
 /** Bottom room for the tab bar (bar height + a little air); the phone's inset is added on top. */
 export const TAB_BAR_SPACE = TAB_BAR_HEIGHT + 16;
@@ -37,7 +38,7 @@ interface Props {
   eyebrow?: string;
   /** One plain sentence that says what this screen is for ("Here you see every payment"). */
   subtitle?: string;
-  /** "How does this work?" button + 3-step guide under the title (optionally shown on first visit). */
+  /** A small ⓘ next to the title; tap it for 1–2 short lines of plain help (never opens by itself). */
   guide?: GuideSpec;
   /** Show back button (pops the current stack) — or pass a handler. */
   back?: boolean | (() => void);
@@ -100,11 +101,18 @@ export function Screen({
     (fabSpace ? FAB_SPACE : 0) +
     insets.bottom;
 
+  const tip = guide ? (
+    <InfoTip
+      lines={guideLines(guide, t)}
+      about={title}
+      testID={`guide-open-${guide.key}`}
+    />
+  ) : null;
   const header =
-    isTabRoot || title || onBack || right || guide ? (
+    isTabRoot || title || onBack || right ? (
       <View style={styles.header}>
         {isTabRoot ? (
-          <AppBar title={title ?? ''} onSearch={onSearch} />
+          <AppBar title={title ?? ''} onSearch={onSearch} tip={tip} />
         ) : (
           topBar
         )}
@@ -127,16 +135,18 @@ export function Screen({
         </View>
         {eyebrow ? <Text style={styles.eyebrow}>{eyebrow}</Text> : null}
         {title && !isTabRoot ? (
-          <Text
-            style={styles.title}
-            accessibilityRole="header"
-            numberOfLines={3}
-          >
-            {title}
-          </Text>
+          <View style={styles.titleRow}>
+            <Text
+              style={[styles.title, styles.titleText]}
+              accessibilityRole="header"
+              numberOfLines={3}
+            >
+              {title}
+            </Text>
+            {tip}
+          </View>
         ) : null}
         {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
-        {guide ? <HowItWorks guide={guide} /> : null}
       </View>
     ) : null;
 
@@ -242,5 +252,7 @@ const makeStyles = (c: Palette) =>
     pressed: { opacity: 0.7 },
     eyebrow: { ...type.label, color: c.accent, marginTop: spacing.sm },
     title: { ...type.title, color: c.text, marginTop: spacing.xs },
+    titleRow: { flexDirection: 'row', alignItems: 'center' },
+    titleText: { flexShrink: 1 },
     subtitle: { ...type.body, color: c.textMuted, marginTop: spacing.xs },
   });

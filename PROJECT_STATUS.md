@@ -158,54 +158,11 @@ Legend: ✅ Done · 🟡 Partly done · ⬜ Not started · 🔑 Needs a key/deci
 | F13 | Personalization, onboarding examples | P1 | 🟡 | Demo data; no personalization settings |
 | F14 | Encrypted receipt/document vault | P2 | ✅ | AES-256-GCM at rest, 5-min signed links, 200 MB quota, auto-delete 3/6/12/24 months. Set `ATTACHMENTS_KEY` (base64 32 bytes) in Render 🔑 |
 
-### G. Smart Cart — scan, track & save
+### G. Shopping / Smart Cart — ❌ removed on the owner's request, 19 Dec 2026 (data tables kept)
 
-| ID | Feature | Status | Notes |
-|---|---|---|---|
-| G01 | Home entry + Smart Cart dashboard (carts in progress, start, history, item price history) | ✅ built · 🟡 not device-tested | Home card resumes the trip in progress |
-| G02 | Shopping sessions: optional store, currency (INR/USD/EUR/GBP/AED), budget, warn at 80/90/100 % | ✅ built · 🟡 not device-tested | |
-| G03 | Full-screen camera scanner (CameraX + ML Kit): EAN-13, EAN-8, UPC-A, UPC-E, Code 128, QR | ✅ built · 🟡 not device-tested | Check digits verified on phone and server; UPC-E expanded |
-| G04 | MRP / shelf-price photo → on-device OCR → price suggestions (never auto-applied) | ✅ built · 🟡 not device-tested | Uses the existing ML Kit text recogniser |
-| G05 | Product lookup via Open Food Facts (backend proxy, cached, rate-limited) + "your last price" | ✅ | Name/brand/size only — never a price. Lookup failure → manual entry |
-| G06 | Manual entry, edit price/qty, weighted items (g/kg/ml/L), discounts (₹ or %), GST incl./excl. | ✅ | Integer paise, per-line half-up rounding, inclusive GST never added twice |
-| G07 | Delete with Undo, duplicate-scan guard (3 s) + "add another / separate line" | ✅ | |
-| G08 | Sticky total bar (qty, estimated total, budget left) + budget bar with text cues at thresholds | ✅ | |
-| G09 | Offline: create / scan / edit / calculate; unfinished carts saved encrypted on the phone and synced idempotently | ✅ built · 🟡 not device-tested | Last-writer-wins on `client_updated_at`; restart recovery |
-| G10 | Finish: link a captured/manual payment, record the amount paid, or finish without a payment | ✅ | An unpaid cart is never an expense |
-| G11 | Duplicate-expense prevention (409 `possible_duplicate`, one cart per payment) | ✅ | Checks captured, imported, receipt and other carts' payments |
-| G12 | Bill photo → receipt OCR → compare estimate vs bill, item by item | ✅ built · 🟡 not device-tested | Bill photo stored in the encrypted vault |
-| G13 | Shopping history + item-wise purchase/price history | ✅ | |
-| G14 | QR safety: UPI QRs never paid, URLs never opened | ✅ | |
-| G15 | Dark/light, privacy mode, English/Telugu/Hindi, demo-mode sample carts | ✅ | 221 new strings in each language |
-
-**Implemented:** backend (migration `35c291ee41ce`, `/v1/carts*`, `/v1/products*`), app (dashboard, session, scanner bridge, item/finish/bill sheets, price history, offline store), Android (`ScannerActivity`, `SmartScanModule`; APK 59.07 MB, +1.12 MB).
-
-**Automated test results (12 Dec 2026):** Backend pytest 230 passed (73 new: 42 shared money vectors + 31 cart/API) · App Jest 220 passed (99 new: cart math vectors, barcodes/QR, MRP parsing, store/offline/restart/undo/sync, demo API rules, screens) · Android JUnit 41 passed (7 new scan-logic tests) · `tsc` clean · ESLint 0 errors · `alembic upgrade → downgrade -1 → upgrade` and `alembic check` clean.
-
-**Real-device testing pending:** live camera scanning (focus, low light, torch, damaged/curved barcodes), the first-use ML Kit barcode model download via Play services, MRP OCR on real packs, camera permission denial path, killing the app mid-trip and resuming, flaky-network sync, Open Food Facts coverage for Indian products, performance with hundreds of items, TalkBack.
+The whole Shopping feature (Shopping tab, carts, quick calculator, voice list, bill scan, price history, barcode scanner, Open Food Facts lookup) was removed from the app and the server. **Data tables kept:** `carts`, `cart_items`, `products`, `user_products`, `price_history` and their Alembic migrations stay, so earlier rows are not lost; account export / restore / purge still cover them. No destructive migration was written. Removed: app `src/screens/cart/*`, `cartStore`, `useCartSync`, `calcParse`, `shoppingVoice`, `billParse`, `mrpParse`, `offerParse`, `barcode`, `smartScan`, `shopping*.ts` strings; Android `ScannerActivity`, `SmartScanModule`, CameraX + ML Kit barcode dependencies, the CAMERA permission (receipt photos use the camera-app intent and need no permission; OCR stays); backend `/v1/carts*`, `/v1/products*`, `cart_math`, `product_lookup`, `barcodes`, their env vars and tests. Release APK 59.90 MB → 58.56 MB. Maya's `src/maya/shoppingBridge.ts` and the cart voice phrases are left for the Maya work to remove.
 
 ---
-
-### G+. Smart Shopping upgrade (spec §10, §11, §33.5)
-
-Migration `c7a3e9d5b210` (revises `bf87171b1f0f`, cart tables only). Gates (19 Dec 2026): Backend pytest 398 ✅ · alembic upgrade → downgrade -1 → upgrade + `alembic check` clean · App Jest 408 ✅ (42 suites) · `tsc` clean · ESLint 0 errors · Android JUnit 70 ✅ · `assembleRelease` ✅ (57.07 MB; the worktree build is debug-signed: no keystore in the worktree).
-
-| Item | Status | Notes |
-|---|---|---|
-| Four mode tiles on Smart Cart (Quick calculator, Speak your list, Scan products, Scan the full bill) | ✅ implemented + tested | `SmartCartScreen` tiles; "Scan products" opens the continuous scanner right after the trip is created |
-| Quick Calculator: keypad, running total, +, ×qty, −discount, %, bill discount, undo, edit/remove line, typed expression, save calculations, turn into cart items | ✅ implemented + tested | `utils/calcParse.ts` (recursive-descent, no eval; exact paise), `QuickCalcScreen`; offline (saved on the phone) |
-| Voice shopping parser `parseShoppingUtterance(text, lang)` (en / te / hi numbers, ₹/rupees/rs, each/x/wala, remove, % discount, total, undo) | ✅ implemented + tested | `utils/shoppingVoice.ts`; ₹620 → ₹600 → ₹880 and Scenario 5 (₹560) tested; unclear prices are asked, never guessed |
-| Speak your list screen (on-device dictation, typed fallback, low-risk ops apply with Undo) | ✅ implemented + tested · 🟡 awaiting device test | Real dictation in Telugu / Hindi needs a phone |
-| MRP vs shop price; price priority receipt > store > offer > manual > MRP (estimate); savings only for confirmed prices | ✅ implemented + tested | Both `cart_math` twins + shared vectors; item sheet shows MRP and shop price, row tags "Estimate from MRP" / "From the bill" |
-| Offers: %, flat, BOGO, Buy 2 for ₹X, Buy 3 Get 1, quantity price, bill %, bill ₹, coupon (one per bill), membership (only when confirmed); never twice; incomplete → asks | ✅ implemented + tested | Item offers in the item sheet; "Discounts on the whole bill" sheet in the trip |
-| Continuous scanning (camera stays open, debounce, on-camera tray, Done returns batch; shelf-price / offer label OCR → `mrpParse` / `offerParse`) | ✅ implemented + tested (JVM + jest) · 🟡 awaiting device test | `BatchDebouncer` 2.5 s; a barcode never sets the shop price; label offers stay unconfirmed; review sheet before adding. Single-scan API unchanged |
-| Full bill scanner: store, date, lines (qty, unit price, MRP, amount), discounts, taxes, total; uncertain lines for review; create/complete a cart; payment linking via existing candidates + duplicate check | ✅ implemented + tested · 🟡 awaiting device test | `utils/billParse.ts`, `BillScanScreen`, `POST /v1/carts/{id}/apply-bill` (never creates a payment) |
-| Estimated vs actual: "saved" only when bill lines or a confirmed offer back it | ✅ implemented + tested | `bill_check.kind` saved / less / more / same |
-| Price history hidden from main navigation, reached from an item's "Past prices" | ✅ implemented + tested | Route `CartPrices` and data kept |
-| Strings in `src/i18n/parts/shopping*.ts` (en / te / hi), parts merged in `i18n/index.ts`, parity test covers parts | ✅ | Telugu / Hindi need a native-speaker read |
-| Demo mode samples (BOGO item, MRP-only estimate, a cart made from a bill) | ✅ | |
-
-**Real-device testing pending:** continuous scanning in a real aisle (debounce window, tray at large fonts, torch, TalkBack), label OCR from the live camera, real printed bills (DMart / Ratnadeep / kirana layouts) through ML Kit OCR, Telugu / Hindi dictation accuracy for shopping phrases, bill photo upload + payment linking with real captured payments.
 
 ## 4. Screens (blueprint §11)
 
@@ -221,7 +178,7 @@ Migration `c7a3e9d5b210` (revises `bf87171b1f0f`, cart tables only). Gates (19 D
 | Import CSV (paste → map → preview → confirm) | ✅ (no file picker) |
 | Settings (profile, capture, accounts, categories, language, theme, privacy, lock, notifications, export, consents, help, delete, sign out) | ✅ |
 | Groups, subscriptions centre, AI assistant, family | ✅ |
-| Smart Cart (dashboard, cart session with sticky total, scanner, item/finish/bill sheets, price history) | ✅ built · 🟡 not device-tested |
+| Smart Cart | ❌ removed 19 Dec 2026 (owner's request; data tables kept) |
 | Loading / empty / error / offline states on every screen | ✅ |
 
 Design: Noir & Champagne (dark) + Ivory (light), Playfair Display serif bundled (Motorola font issue fixed), floating tab bar.
@@ -374,13 +331,13 @@ Owner's request: simpler, remove unwanted things, a unique white theme, WhatsApp
 | Area | Status |
 |---|---|
 | White "Pearl" theme (default; emerald accent; dark kept as "Night"; Playfair/gold removed), contrast tested | ✅ built · 🟡 not seen on a real phone |
-| Five tabs: Home · People · Shopping · Reports · Maya (old tab keys still map) | ✅ built · 🟡 device check |
-| Home: one summary card + 4 quick actions + needs-answer banner + recent payments + FAB | ✅ built · 🟡 device check |
+| Four tabs: Home · People · Reports · Maya (old tab keys still map; Shopping removed) | ✅ built · 🟡 device check |
+| Home: one summary card + 3 quick actions + needs-answer banner + recent payments + FAB | ✅ built · 🟡 device check |
 | Settings: profile + 7 rows (Set up tracking, Bank accounts, Sign-in & phones, Appearance, Privacy & lock, Alerts, Help) | ✅ built · 🟡 device check |
 | "Set up tracking": one "Turn everything on" wizard (alerts → bank SMS → notification access → battery); also after sign-up | ✅ built · 🟡 never run on a real phone (return-from-system-screen detection, "Restricted setting" on sideloaded APK) |
 | People as a chat list; person page with chat timeline; Money to receive / pay | ✅ built · 🟡 device check |
 | Payments list: grouped by day, totals, filters; Reports rows open the filtered list | ✅ built |
-| Shopping tab: 4 tiles + trips; Maya as a messenger-style chat | ✅ built · 🟡 device check |
+| Maya as a messenger-style chat | ✅ built · 🟡 device check |
 | Reports: Savings + Where my money went, budgets/goals merged, filters, PDF/CSV download (new `/v1/reports/*`) | ✅ built · 🟡 device check |
 | Hidden from menus (routes, code and data kept): emergency fund, net worth, "money lasts until", safe-to-spend, forecast compare, wealth/SIP tools, standalone price history | ✅ (reachable from Reports → More tools) |
 
@@ -406,11 +363,6 @@ Known gaps: Telugu/Hindi wording of the new screens needs a native speaker; Paym
 13. Receipts & voice notes not yet tested on a real phone. OCR models come from Google Play services: the first scan needs internet if Play services hasn't downloaded them yet.
 14. Voice dictation is a separate button (Android can't transcribe a saved recording).
 15. If the app is killed after an offline payment syncs but before its photo uploads, the photo lands in the vault unlinked.
-16. Smart Cart: the scanner returns one code per launch; "Save & scan next" relaunches it.
-17. Smart Cart: the ML Kit barcode model is downloaded by Play services on first use (needs internet once).
-18. Smart Cart: Open Food Facts has patchy coverage of Indian products — unknown barcodes fall back to manual entry (the name is remembered next time).
-19. Smart Cart: restoring a backup re-creates carts and price history but not the bill-photo link.
-20. The receipt camera now asks for the CAMERA permission first (required once the app declares CAMERA for the scanner).
 
 ---
 
@@ -555,3 +507,9 @@ Root causes: (1) bank SMS were never seen: Android 15+ redacts OTP-looking notif
 | Backend: SMS account auto-confirmed, transaction attached at once, "Added …" notification + "Not mine" (detach) | ✅ implemented + pytest |
 | Migration `e5b1c4d8a7f3` confirms existing pending accounts, attaches held payments | ✅ tested on a scratch Postgres (up/down/up, `alembic check` clean) · 🟡 not yet run on production |
 | Real Union Bank SMS end to end on the Motorola Edge 60 Fusion | 🟡 awaiting a real SMS (no phone was connected during this work) |
+### 19 Dec 2026 — owner's review changes (UI v3.1)
+- Shopping removed completely (see section G). Tabs are now Home · People · Reports · Maya.
+- "How does this work?" button and auto-opening guides replaced by a small round ⓘ (`InfoTip`: tap, long-press or hover → 1–2 plain lines; closes on tap elsewhere or after ~6 s; en/te/hi). `<Screen guide>` puts one next to the title; inline ⓘ beside Left over, savings %, limits, Money to receive / pay, bank balances, tracking set-up.
+- Text cut screen by screen (−54% English words on the 143 strings changed); simple examples added in Reports. Before → after list: `moneybin/FEATURE_INVENTORY_V3_TEXT.md`.
+- "All accounts ▾" chip shown only with 2+ accounts (Home, Reports, Payments filters).
+- Future (not built): a character for Maya and a first-run tour for new users. Both can attach to `InfoTip` / `Screen guide` keys (`tip.<key>`) without new screens.

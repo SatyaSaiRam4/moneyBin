@@ -139,7 +139,7 @@ function Detail({ t }: { t: Transaction }) {
     nav.pop();
     show({
       message: tr('detail.deleted'),
-      actionLabel: tr('cart.undo'),
+      actionLabel: tr('shell.undo'),
       onAction: () => unhide(t.id),
       onTimeout: () => {
         api
@@ -727,7 +727,7 @@ function MergeSheet({
                       onClose();
                       show({
                         message: tr('detail.merged'),
-                        actionLabel: tr('cart.undo'),
+                        actionLabel: tr('shell.undo'),
                         onAction: () => {
                           api
                             .unmergeTransaction(x.id)

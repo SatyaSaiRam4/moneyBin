@@ -7,13 +7,11 @@ import {
   Button,
   Card,
   ErrorState,
-  HelpButton,
-  HowItWorksSheet,
+  GuideTip,
   ListRow,
   LoadingSkeleton,
   PlainEmptyState,
   SegmentedControl,
-  useGuide,
 } from '../../components';
 import { useNav } from '../../navigation/NavContext';
 import { useT } from '../../state/PrefsContext';
@@ -61,7 +59,6 @@ export function GroupsSection() {
   const [showArchived, setShowArchived] = useState(false);
   const [creating, setCreating] = useState(false);
   const [joining, setJoining] = useState(false);
-  const guide = useGuide('groups', true);
   const groups = useQuery(
     api => api.groups.list({ include_archived: showArchived }),
     [showArchived],
@@ -86,20 +83,17 @@ export function GroupsSection() {
 
   return (
     <View>
-      <HelpButton
-        label={t('grp.list.guideBtn')}
-        onPress={guide.open}
-        testID="guide-open-groups"
-      />
-      <HowItWorksSheet
-        visible={guide.visible}
-        onClose={guide.close}
-        title={t('grp.list.guideBtn')}
-        steps={[
-          { glyph: '👨‍👩‍👧', text: t('grp.list.guide.1') },
-          { glyph: '🧾', text: t('grp.list.guide.2') },
-          { glyph: '🤝', text: t('grp.list.guide.3') },
-        ]}
+      <GuideTip
+        about={t('grp.list.guideBtn')}
+        style={styles.tipLeft}
+        guide={{
+          key: 'groups',
+          steps: [
+            { glyph: '👨‍👩‍👧', text: t('grp.list.guide.1') },
+            { glyph: '🧾', text: t('grp.list.guide.2') },
+            { glyph: '🤝', text: t('grp.list.guide.3') },
+          ],
+        }}
       />
       <View style={[styles.summary, styles.mt]}>
         <Card
@@ -280,6 +274,7 @@ function GroupRow({
 
 const styles = StyleSheet.create({
   segment: { marginBottom: spacing.lg },
+  tipLeft: { marginLeft: 0, alignSelf: 'flex-start' },
   flex: { flex: 1 },
   summary: { flexDirection: 'row' },
   gap: { width: spacing.md },

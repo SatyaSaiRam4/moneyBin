@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { ApiError } from '../../api/client';
 import {
   BigActionButton,
-  HowItWorks,
+  GuideTip,
   InfoNote,
   StepButtons,
   StepHeader,
@@ -573,12 +573,12 @@ function SignUp({
 
   return (
     <>
-      <Text style={styles.h1} accessibilityRole="header">
-        {t('auth.createTitle')}
-      </Text>
-      <Text style={styles.p}>{t('auth.createSub')}</Text>
-      <View style={styles.guide}>
-        <HowItWorks
+      <View style={styles.titleRow}>
+        <Text style={[styles.h1, styles.titleText]} accessibilityRole="header">
+          {t('auth.createTitle')}
+        </Text>
+        <GuideTip
+          about={t('auth.createTitle')}
           guide={{
             key: 'signup',
             steps: [
@@ -589,6 +589,7 @@ function SignUp({
           }}
         />
       </View>
+      <Text style={styles.p}>{t('auth.createSub')}</Text>
       {config && !config.email_enabled ? (
         <InfoNote tone="warning" text={t('auth.emailOff')} />
       ) : null}
@@ -1062,7 +1063,8 @@ const makeStyles = (c: Palette) =>
       marginVertical: spacing.lg,
     },
     demoCard: { marginTop: spacing.xxxl },
-    guide: { marginTop: -spacing.md, marginBottom: spacing.lg },
+    titleRow: { flexDirection: 'row', alignItems: 'center' },
+    titleText: { flexShrink: 1 },
     mtL: { marginTop: spacing.lg },
     mbL: { marginBottom: spacing.lg },
     mb0: { marginBottom: 0 },

@@ -9,6 +9,7 @@ import {
   type ObligationCategory,
 } from '../../api/peopleTypes';
 import {
+  InfoTip,
   Badge,
   BigActionButton,
   Card,
@@ -33,6 +34,7 @@ type Tab = 'receive' | 'pay' | 'regular';
 
 export function MoneyScreen({ params }: ScreenProps<'Money'>) {
   const t = useT();
+  const { colors } = useTheme();
   const [tab, setTab] = useState<Tab>(params?.tab ?? 'receive');
   return (
     <Screen
@@ -58,6 +60,17 @@ export function MoneyScreen({ params }: ScreenProps<'Money'>) {
           { value: 'regular', label: t('mn.tab.regular') },
         ]}
       />
+      {tab !== 'regular' ? (
+        <View style={styles.tipRow}>
+          <Text style={[type.bodyStrong, { color: colors.text }]}>
+            {t(tab === 'receive' ? 'mn.tab.receive' : 'mn.tab.pay')}
+          </Text>
+          <InfoTip
+            tipKeys={[tab === 'receive' ? 'tip.toReceive' : 'tip.toPay']}
+            about={t(tab === 'receive' ? 'mn.tab.receive' : 'mn.tab.pay')}
+          />
+        </View>
+      ) : null}
       {tab === 'regular' ? <RegularTab /> : <MoneyTab key={tab} side={tab} />}
     </Screen>
   );
@@ -509,6 +522,7 @@ function RegularTab() {
 
 const styles = StyleSheet.create({
   mt: { marginTop: spacing.lg },
+  tipRow: { flexDirection: 'row', alignItems: 'center', marginTop: spacing.md },
   mtSm: { marginTop: spacing.sm },
   row: { flexDirection: 'row', alignItems: 'center' },
   flex: { flex: 1 },

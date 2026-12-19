@@ -15,7 +15,6 @@ import { groupsResource } from './groups/realGroups';
 import { planningPlusResource } from './resources/planningPlus';
 import { accuracyResource } from './resources/accuracy';
 import { attachmentsResource } from './resources/attachments';
-import { cartsResource } from './resources/carts';
 import { captureResource } from './resources/capture';
 import { devicesResource } from './resources/devices';
 import { mayaResource } from './resources/maya';
@@ -43,7 +42,6 @@ export function createRealApi(deps: ClientDeps): Api {
     ...planningPlusResource(http),
     ...accuracyResource(http, deps.baseUrl),
     ...attachmentsResource(http, deps.baseUrl),
-    ...cartsResource(http),
     ...captureResource(http),
     ...devicesResource(http),
     ...mayaResource(http),

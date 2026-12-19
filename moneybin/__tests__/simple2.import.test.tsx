@@ -19,10 +19,12 @@ const CSV = `Date,Narration,Ref No,Debit,Credit
 
 afterEach(() => jest.restoreAllMocks());
 
-test('Import opens its guide on the first visit and starts at step 1 with one big button', async () => {
+test('Import starts at step 1 with one big button; its ⓘ explains the file', async () => {
   const h = await renderApp();
   await h.go('plan', 'Import');
-  expect(h.text()).toContain('Download the statement from your bank');
+  expect(h.text()).not.toContain('Download the statement from your bank');
+  await h.press('guide-open-import');
+  expect(h.text()).toContain('Download your bank statement');
   expect(h.text()).toContain('Step 1 of 3');
   expect(h.text()).toContain('Pick your bank statement file');
   expect(h.has('import-choose-file')).toBe(true);

@@ -34,7 +34,6 @@ import { createMockGroupsApi } from '../groups/mockGroups';
 import { withMockPlanning, type BaseMockApi } from './planning';
 import { withAccuracyMock } from './mockAccuracy';
 import { createMockAttachments } from './mockAttachments';
-import { createMockCarts } from './mockCarts';
 import {
   allAccounts,
   createMockCapture,
@@ -994,7 +993,6 @@ export function createMockApi(opts: MockOptions = {}): Api & { db: MockDb } {
     postSupport: () => respond(() => undefined),
     ...createMockAi(db, respond),
     ...createMockAttachments(db, now, respond),
-    ...createMockCarts(db, now, respond),
     ...createMockCapture(db, now, respond),
     ...createMockDevices(now, respond),
     ...createMockMaya(db, respond, () => full),

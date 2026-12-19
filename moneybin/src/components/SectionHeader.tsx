@@ -1,17 +1,22 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import type { StringKey } from '../i18n';
 import { MIN_TOUCH, spacing, type, useTheme } from '../theme';
+import { InfoTip } from './InfoTip';
 
 export function SectionHeader({
   title,
   actionLabel,
   onAction,
   style,
+  tipKeys,
 }: {
   title: string;
   actionLabel?: string;
   onAction?: () => void;
   style?: object;
+  /** Small ⓘ after the title (translation keys of 1–2 short lines). */
+  tipKeys?: StringKey[];
 }) {
   const { colors } = useTheme();
   return (
@@ -23,6 +28,7 @@ export function SectionHeader({
         >
           {title}
         </Text>
+        {tipKeys ? <InfoTip tipKeys={tipKeys} about={title} /> : null}
       </View>
       {actionLabel && onAction ? (
         <Pressable

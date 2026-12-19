@@ -50,7 +50,7 @@ test('Settings rows open one clear screen each; the old features are still insid
   const h = await renderApp();
   await h.go('settings', 'Settings');
   const opens: [string, string[]][] = [
-    ['settings-tracking', ['Turn on 4 things once']],
+    ['settings-tracking', ['One tap turns on tracking']],
     ['settings-appearance', ['Match phone', 'Language']],
     ['settings-privacy', ['Lock the app', 'Hide amounts', 'Delete my account', 'Save my payments as a file (CSV)', 'What you allowed']],
     ['settings-alerts', ['Quiet time', 'Kinds of alerts']],
@@ -113,9 +113,7 @@ test('Add a bank or cash: kind → name → last 4 → start money → check →
 test('Lock the app: a big "turn on" button opens a plain step-by-step PIN set-up', async () => {
   const h = await renderApp({ seenGuides: ['security'] });
   await h.go('settings', 'Security');
-  expect(h.text()).toContain(
-    'Ask for a PIN or fingerprint so only you can open the app.',
-  );
+  expect(h.text()).toContain('Lock the app with a PIN or fingerprint.');
   await h.press('security-turn-on');
   expect(h.text()).toContain('Step 1 of 2');
   expect(h.text()).toContain('Make a new PIN');

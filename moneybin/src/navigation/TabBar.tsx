@@ -12,13 +12,12 @@ import type { MainTab } from './routes';
 export const TABS: { key: MainTab; icon: IconName; label: StringKey }[] = [
   { key: 'home', icon: 'home', label: 'tab.home' },
   { key: 'people', icon: 'people', label: 'tab.people' },
-  { key: 'shopping', icon: 'cart', label: 'tab.shopping' },
   { key: 'reports', icon: 'plan', label: 'tab.reports' },
   { key: 'maya', icon: 'mic', label: 'tab.maya' },
 ];
 
 /**
- * WhatsApp-style bottom bar: five tabs, each a drawn icon **and** a word. The active tab is
+ * WhatsApp-style bottom bar: four tabs, each a drawn icon **and** a word. The active tab is
  * shown in the accent colour with a bold word; no pill, no gold.
  */
 export function TabBar() {
@@ -27,11 +26,6 @@ export function TabBar() {
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);
   const insets = useSafeAreaInsets();
-  const stack = nav.stacks[nav.tab];
-  const top = stack[stack.length - 1]?.name;
-  if (top === 'CartSession' || top === 'ShopCalc') {
-    return null; // the cart / calculator has its own sticky total bar
-  }
   return (
     <View
       style={[styles.bar, { paddingBottom: insets.bottom }]}

@@ -23,8 +23,7 @@ export type IconName =
   | 'swap'
   | 'inbox'
   | 'bell'
-  | 'mic'
-  | 'cart';
+  | 'mic';
 
 interface Props {
   name: IconName;
@@ -506,53 +505,6 @@ export function Icon({ name, size = 22, color, style }: Props) {
               height: sw,
               left: s * 0.33,
               top: s * 0.86,
-            })}
-          />
-        </>
-      );
-      break;
-    case 'cart':
-      content = (
-        <>
-          <View
-            style={bar({
-              width: s * 0.2,
-              height: sw,
-              left: s * 0.04,
-              top: s * 0.14,
-            })}
-          />
-          <View
-            style={abs({
-              width: s * 0.66,
-              height: s * 0.4,
-              left: s * 0.2,
-              top: s * 0.24,
-              borderWidth: sw,
-              borderTopWidth: sw,
-              borderColor: c,
-              borderBottomLeftRadius: sw * 2,
-              borderBottomRightRadius: sw * 2,
-            })}
-          />
-          <View
-            style={abs({
-              width: s * 0.17,
-              height: s * 0.17,
-              borderRadius: s,
-              backgroundColor: c,
-              left: s * 0.3,
-              top: s * 0.74,
-            })}
-          />
-          <View
-            style={abs({
-              width: s * 0.17,
-              height: s * 0.17,
-              borderRadius: s,
-              backgroundColor: c,
-              left: s * 0.62,
-              top: s * 0.74,
             })}
           />
         </>

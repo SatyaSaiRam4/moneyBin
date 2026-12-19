@@ -292,7 +292,7 @@ describe('screens', () => {
     expect(txt).toContain('Union Bank of India ••8266');
     expect(txt).toContain('HDFC Bank ••4821');
     expect(txt).toContain('as reported in the SMS on');
-    expect(txt).toContain('It is not a live balance.');
+    expect(txt).toContain('Not live');
     const union = (await h.settle(h.api.listAccounts({ include_all: true }))).find(
       a => a.bank_code === 'UNION',
     )!;

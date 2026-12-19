@@ -52,8 +52,8 @@ Touch ≥ `MIN_TOUCH` 56; main action `BIG_TOUCH` 64. Tab bar `TAB_BAR_HEIGHT` 6
 - Money: `AmountText direction="in|out"` always adds ↓ / ↑; rows also say "Got" / "Paid".
 
 ## Navigation (`src/navigation`)
-Five tabs: `home · people · shopping · reports · maya` (`MainTab`). Roots: `Home`, `People`,
-`SmartCart`, `Reports`, `Maya`. The old tab names `transactions`, `plan`, `settings` still work in
+Four tabs: `home · people · reports · maya` (`MainTab`). Roots: `Home`, `People`,
+`Reports`, `Maya`. The old tab names `transactions`, `plan`, `settings` still work in
 `pushInTab` / `switchTab` (mapped: Payments and Settings become screens on top of Home, Plan lives
 under Reports). Opening a root route (`push('Maya')`, `pushInTab('home','People')`) jumps to its tab.
 Settings is `nav.push('Settings')`; the bell is `nav.push('Notifications')`.
