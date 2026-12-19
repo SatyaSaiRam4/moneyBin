@@ -59,7 +59,7 @@ export const DEFAULT_PREFS: Prefs = {
   notifyBudgetAlerts: true,
   notifyDueReminders: true,
   notifyReviewDigest: false,
-  quietHours: { enabled: true, start: '22:00', end: '07:00' },
+  quietHours: { enabled: false, start: '22:00', end: '07:00' },
   safeToSpend: null,
   seenGuides: [],
 };

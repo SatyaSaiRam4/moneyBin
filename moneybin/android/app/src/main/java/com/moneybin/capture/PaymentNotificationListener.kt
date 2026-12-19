@@ -20,6 +20,8 @@ class PaymentNotificationListener : NotificationListenerService() {
   override fun onListenerConnected() {
     super.onListenerConnected()
     CaptureDiagnostics.listenerConnected(applicationContext)
+    // a payment question held back earlier (old quiet-hours rule) is posted now
+    com.moneybin.quickpay.PaymentAsk.releaseHeld(applicationContext)
   }
 
   override fun onListenerDisconnected() {

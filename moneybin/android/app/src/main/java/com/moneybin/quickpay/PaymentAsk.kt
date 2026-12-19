@@ -38,10 +38,12 @@ import org.json.JSONObject
  */
 object PaymentAsk {
   private const val TAG = "MoneyTrackQuickPay"
-  const val CHANNEL = "payment_questions"
+  const val CHANNEL = "payment_questions_v2"
+  private const val OLD_CHANNEL = "payment_questions"
   const val GROUP = "mt_payment_questions"
   private const val SUMMARY_ID = 0x51504d
   const val TIMEOUT_DONE_MS = 4000L
+  private const val WORK_TAG = "qp"
 
   /** Entry point from the capture pipeline. Never throws. */
   fun onCaptured(ctx: Context, event: JSONObject, nowMs: Long = System.currentTimeMillis()) {
@@ -56,8 +58,9 @@ object PaymentAsk {
         QuickPayStore.saveSeen(ctx, PromptLogic.remember(seen, e, nowMs))
         QuickPayStore.putEvent(ctx, event, e.occurredAtMs)
       }
-      val quiet = quietEnd(cfg, Calendar.getInstance())
-      if (quiet != null) schedule(ctx, e.eventKey, quiet) else post(ctx, e.eventKey)
+      // Never held back: this notification is already silent (own low-importance channel: no sound, no pop-up),
+      // so quiet hours have nothing to protect. (It used to wait until 7 am, so a night payment got no question.)
+      post(ctx, e.eventKey)
     } catch (ex: Exception) {
       Log.w(TAG, "prompt failed: ${ex.javaClass.simpleName}")
     }
@@ -72,6 +75,23 @@ object PaymentAsk {
         fallback
       }
 
+  /**
+   * Posts the question for payments captured earlier that were held for quiet hours (older builds), and
+   * cancels the pending delayed jobs. Safe to call often: posting the same payment again just updates it.
+   */
+  fun releaseHeld(ctx: Context, nowMs: Long = System.currentTimeMillis()) {
+    try {
+      WorkManager.getInstance(ctx).cancelAllWorkByTag(WORK_TAG)
+      val notes = QuickPayStore.notes(ctx)
+      for (key in QuickPayStore.recentKeys(ctx, nowMs, PromptLogic.MAX_AGE_MS)) {
+        if (notes.containsKey(key)) continue // already answered
+        post(ctx, key)
+      }
+    } catch (ex: Exception) {
+      Log.w(TAG, "release failed: ${ex.javaClass.simpleName}")
+    }
+  }
+
   private fun quietEnd(cfg: NotifyConfig.Config, now: Calendar): Long? {
     if (!cfg.quietEnabled) return null
     val start = NotifyLogic.parseHm(cfg.quietStart) ?: return null
@@ -85,6 +105,7 @@ object PaymentAsk {
         OneTimeWorkRequestBuilder<QuickPayWorker>()
             .setInitialDelay((at - System.currentTimeMillis()).coerceAtLeast(0), TimeUnit.MILLISECONDS)
             .setInputData(workDataOf("key" to key))
+            .addTag(WORK_TAG)
             .build()
     WorkManager.getInstance(ctx).enqueueUniqueWork("qp:$key", ExistingWorkPolicy.REPLACE, req)
   }
@@ -108,15 +129,16 @@ object PaymentAsk {
   fun ensureChannel(ctx: Context) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
     val nm = ctx.getSystemService(NotificationManager::class.java) ?: return
+    // The first version of this channel was LOW (folded into the "Silent" section, no sound): payment
+    // questions were easy to miss. Android keeps a channel's importance, so it is replaced by a new one.
+    if (nm.getNotificationChannel(OLD_CHANNEL) != null) nm.deleteNotificationChannel(OLD_CHANNEL)
     if (nm.getNotificationChannel(CHANNEL) != null) return
     nm.createNotificationChannel(
         NotificationChannel(CHANNEL, ctx.getString(R.string.channel_payment_questions),
-            NotificationManager.IMPORTANCE_LOW).apply {
+            NotificationManager.IMPORTANCE_DEFAULT).apply {
           description = ctx.getString(R.string.channel_payment_questions_desc)
           lockscreenVisibility = Notification.VISIBILITY_PRIVATE
-          setSound(null, null)
-          enableVibration(false)
-          setShowBadge(false)
+          setShowBadge(true)
         })
   }
 
@@ -133,11 +155,10 @@ object PaymentAsk {
         .setSmallIcon(R.drawable.ic_stat_moneytrack)
         .setColor(accent)
         .setCategory(NotificationCompat.CATEGORY_STATUS)
-        .setPriority(NotificationCompat.PRIORITY_LOW)
+        .setPriority(NotificationCompat.PRIORITY_DEFAULT)
         .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
         .setPublicVersion(public)
         .setOnlyAlertOnce(true)
-        .setSilent(true)
         .setGroup(GROUP)
         .setAutoCancel(true)
   }

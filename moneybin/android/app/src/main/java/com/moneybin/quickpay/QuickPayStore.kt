@@ -50,6 +50,13 @@ object QuickPayStore {
     }
   }
 
+  /** Keys of the stored events not older than [maxAgeMs] (used to release held notifications). */
+  fun recentKeys(ctx: Context, nowMs: Long, maxAgeMs: Long): List<String> =
+      synchronized(lock) {
+        val all = obj(ctx, KEY_EVENTS)
+        all.keys().asSequence().filter { nowMs - all.getJSONObject(it).optLong("_at") <= maxAgeMs }.toList()
+      }
+
   fun event(ctx: Context, key: String): PromptLogic.Evt? {
     val o = synchronized(lock) { obj(ctx, KEY_EVENTS).optJSONObject(key) } ?: return null
     return PromptLogic.Evt.from(o, o.optLong("_at"))

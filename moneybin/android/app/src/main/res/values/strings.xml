@@ -35,5 +35,5 @@
     <string name="qp_saved">Saved on this phone</string>
     <string name="qp_summary">{n} payments to sort</string>
     <string name="channel_payment_questions">Payment questions</string>
-    <string name="channel_payment_questions_desc">Quiet questions: what a new payment was for</string>
+    <string name="channel_payment_questions_desc">Asks what a new payment was for</string>
 </resources>
