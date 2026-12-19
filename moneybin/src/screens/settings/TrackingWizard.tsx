@@ -15,7 +15,7 @@ import type { Palette } from '../../theme';
 
 const COPY: Record<SetupStep, { title: StringKey; sub: StringKey; glyph: string }> = {
   alerts: { title: 'setup.step.alerts', sub: 'setup.step.alertsSub', glyph: '🔔' },
-  sms: { title: 'setup.step.sms', sub: 'setup.step.smsSub', glyph: '✉️' },
+  sms: { title: 'setup.step.sms', sub: 'setup.step.smsSub2', glyph: '✉️' },
   access: { title: 'setup.step.access', sub: 'setup.step.accessSub', glyph: '📲' },
   battery: { title: 'setup.step.battery', sub: 'setup.step.batterySub', glyph: '🔋' },
 };
@@ -106,7 +106,7 @@ export function TrackingWizard({
       {smsStuck ? (
         <Card style={styles.restricted}>
           <Text style={styles.restrictedTitle}>{t('setup.restrictedTitle')}</Text>
-          <Text style={styles.restrictedBody}>{t('setup.restrictedBody')}</Text>
+          <Text style={styles.restrictedBody}>{t('setup.restrictedBody2')}</Text>
           <Button
             label={t('setup.openAppInfo')}
             variant="outline"
@@ -114,6 +114,15 @@ export function TrackingWizard({
             testID="setup-open-app-info"
           />
         </Card>
+      ) : null}
+
+      <Text style={styles.mic}>{t('setup.smsWhy')}</Text>
+      {s.status.sms && s.smsFound != null ? (
+        <Text style={styles.found} testID="setup-found">
+          {s.smsFound > 0
+            ? t('setup.found', { n: s.smsFound })
+            : t('setup.foundNone')}
+        </Text>
       ) : null}
 
       <Text style={styles.mic}>{t('setup.mic')}</Text>
@@ -237,6 +246,7 @@ const makeStyles = (c: Palette) =>
       color: c.text,
       marginVertical: spacing.sm,
     },
+    found: { ...type.bodyStrong, color: c.moneyIn, marginTop: spacing.md },
     mic: { ...type.caption, color: c.textMuted, marginTop: spacing.lg },
     mtL: { marginTop: spacing.lg },
   });

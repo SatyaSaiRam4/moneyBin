@@ -72,6 +72,11 @@ export type TrackingDiagnostics = {
   batteryOptimizationExempt: boolean | null;
   defaultSmsPackage: string | null;
   defaultSmsAppSupported: boolean | null;
+  /** RECEIVE_SMS / READ_SMS granted (null = unknown, older native build). */
+  smsReceivePermission: boolean | null;
+  smsReadPermission: boolean | null;
+  lastInboxReadAt: string | null;
+  lastInboxFound: number | null;
   manufacturer: string | null;
   model: string | null;
   sdkInt: number | null;
@@ -143,6 +148,10 @@ export const EMPTY_DIAGNOSTICS: TrackingDiagnostics = {
   batteryOptimizationExempt: null,
   defaultSmsPackage: null,
   defaultSmsAppSupported: null,
+  smsReceivePermission: null,
+  smsReadPermission: null,
+  lastInboxReadAt: null,
+  lastInboxFound: null,
   manufacturer: null,
   model: null,
   sdkInt: null,
@@ -189,6 +198,10 @@ export function parseDiagnostics(
     batteryOptimizationExempt: bool(raw.batteryOptimizationExempt),
     defaultSmsPackage: str(raw.defaultSmsPackage),
     defaultSmsAppSupported: bool(raw.defaultSmsAppSupported),
+    smsReceivePermission: bool(raw.smsReceivePermission),
+    smsReadPermission: bool(raw.smsReadPermission),
+    lastInboxReadAt: str(raw.lastInboxReadAt),
+    lastInboxFound: num(raw.lastInboxFound),
     manufacturer: str(raw.manufacturer),
     model: str(raw.model),
     sdkInt: num(raw.sdkInt),

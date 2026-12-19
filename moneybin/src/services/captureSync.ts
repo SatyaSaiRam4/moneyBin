@@ -6,6 +6,7 @@ import {
   notificationCapture,
   type CapturedEvent,
 } from '../native/notificationCapture';
+import { smsInbox } from '../native/smsInbox';
 import { getCaptureSession } from './captureBinding';
 
 /** Max events per POST /v1/events/batch (server allows 500; keep requests small). */
@@ -171,13 +172,31 @@ export function syncCapturedEvents(
   return inFlight;
 }
 
+/** Inbox catch-up first (new bank SMS become queued events), then the normal upload. */
+export async function catchUpThenSync(
+  api: Api,
+): Promise<CaptureUploadResult | null> {
+  if (api.mode === 'real') {
+    await smsInbox.catchUp().catch(() => null);
+  }
+  return syncCapturedEvents(api);
+}
+
+let kick: (() => void) | null = null;
+
+/** Upload right now (e.g. after "Set up tracking" finished). No-op when sync is not running. */
+export function kickCaptureSync(): void {
+  kick?.();
+}
+
 /** Sync now and every time the app returns to the foreground. Returns an unsubscribe fn. */
 export function startCaptureSync(
   api: Api,
   onSynced?: (r: CaptureUploadResult) => void,
 ): () => void {
+  // Read bank SMS the live receiver may have missed (app closed, permission just granted), then upload.
   const run = () =>
-    syncCapturedEvents(api).then(r => {
+    catchUpThenSync(api).then(r => {
       if (
         r &&
         (r.accepted > 0 ||
@@ -189,6 +208,9 @@ export function startCaptureSync(
       }
     });
   run();
+  kick = () => {
+    run().catch(() => undefined);
+  };
   let last: AppStateStatus | string | null | undefined = AppState.currentState;
   const sub = AppState.addEventListener('change', next => {
     if (next === 'active' && last !== 'active') {
@@ -196,5 +218,8 @@ export function startCaptureSync(
     }
     last = next;
   });
-  return () => sub.remove();
+  return () => {
+    kick = null;
+    sub.remove();
+  };
 }
