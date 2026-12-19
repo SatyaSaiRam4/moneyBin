@@ -118,7 +118,7 @@ function Welcome({ onNext }: { onNext: () => void }) {
       <Text style={styles.brand} accessibilityRole="header">
         MoneyTrack
       </Text>
-      <Text style={styles.tagline}>{t('welcome3.p1')}</Text>
+      <Text style={styles.tagline}>{t('brand.tagline')}</Text>
       <View style={styles.langs}>
         {LANGUAGES.map(l => (
           <Chip

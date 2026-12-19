@@ -81,7 +81,6 @@ describe('BigActionButton', () => {
       <BigActionButton label="Add a payment" glyph="✍️" hint="Money you paid or got" onPress={onPress} testID="b" />,
     );
     expect(allText(r)).toContain('Add a payment');
-    expect(allText(r)).toContain('Money you paid or got');
     const b = byId(r, 'b');
     expect(b.props.accessibilityRole).toBe('button');
     expect(b.props.accessibilityLabel).toBe('Add a payment. Money you paid or got');

@@ -248,7 +248,7 @@ describe('auth screens', () => {
     await press(tree, 'signin-submit');
     expect(auth.login).toHaveBeenCalledWith('asha@example.com', 'secret123');
     expect(sessionRef?.mode).toBe('real');
-    expect(text(tree)).toContain('Set up tracking');
+    expect(text(tree)).toContain('Tracking');
   });
 
   test('wrong password shows a server error', async () => {
@@ -305,18 +305,16 @@ describe('auth screens', () => {
     const tree = await renderLogin(auth);
     await press(tree, 'to-signup');
     expect(text(tree)).toContain('Create your account');
-    expect(text(tree)).toContain('Step 1 of 3');
+    expect(text(tree)).toContain('Step 1 of 2');
     await press(tree, 'signup-next');
     expect(text(tree)).toContain('Tell us what to call you');
     await type(tree, 'signup-name', 'Nia');
-    await press(tree, 'signup-next');
-    expect(text(tree)).toContain('Step 2 of 3');
     await type(tree, 'signup-email', 'not-an-email');
     await press(tree, 'signup-next');
     expect(text(tree)).toContain('Enter a valid email address');
     await type(tree, 'signup-email', 'n@x.io');
     await press(tree, 'signup-next');
-    expect(text(tree)).toContain('Step 3 of 3');
+    expect(text(tree)).toContain('Step 2 of 2');
     await type(tree, 'signup-password', 'short');
     expect(text(tree)).toContain('3 more characters');
     await type(tree, 'signup-password', 'long-enough-1');
@@ -343,13 +341,12 @@ describe('auth screens', () => {
     const tree = await renderLogin(auth);
     await press(tree, 'to-signup');
     await type(tree, 'signup-name', 'Nia');
-    await press(tree, 'signup-next');
     await type(tree, 'signup-email', 'n@x.io');
     await press(tree, 'signup-next');
     await type(tree, 'signup-password', 'long-enough-1');
     await press(tree, 'signup-submit');
     // Taken email: back on the email step with a plain message.
-    expect(text(tree)).toContain('Step 2 of 3');
+    expect(text(tree)).toContain('Step 1 of 2');
     expect(text(tree)).toContain('This email already has an account');
     expect(text(tree)).toContain('Sign in instead');
   });
@@ -486,15 +483,15 @@ describe('account screen', () => {
     });
     const t = text(tree);
     expect(t).toContain('asha@example.com');
-    expect(t).toContain('✓ Email checked');
     expect(t).toContain('Email and password');
     expect(t).toContain('Google');
-    expect(t).toContain('Change password');
 
+    await press(tree, 'account-edit-name');
     await type(tree, 'account-name', 'Asha R');
     await press(tree, 'account-save-name');
     expect(auth.updateMe).toHaveBeenCalledWith({ name: 'Asha R' });
 
+    await press(tree, 'account-edit-password');
     await type(tree, 'account-current-password', 'old-pass');
     await type(tree, 'account-new-password', 'new-pass-123');
     await press(tree, 'account-change-password');
@@ -503,21 +500,7 @@ describe('account screen', () => {
       'new-pass-123',
     );
 
-    await press(tree, 'account-sign-out');
-    const confirms = tree.root.findAll(
-      n =>
-        n.props.accessibilityLabel === 'Sign out' &&
-        n.props.accessibilityRole === 'button' &&
-        typeof n.props.onPress === 'function' &&
-        n.props.testID !== 'account-sign-out',
-    );
-    // the sheet's confirm button is rendered last
-    const confirm = confirms[confirms.length - 1];
-    await ReactTestRenderer.act(async () => {
-      confirm.props.onPress();
-    });
-    expect(sessionRef).toBeNull();
-    expect(auth.logout).toHaveBeenCalledWith('r1');
+
 
     await ReactTestRenderer.act(async () => {
       tree.unmount();

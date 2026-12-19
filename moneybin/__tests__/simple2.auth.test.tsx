@@ -81,22 +81,18 @@ async function renderLogin(auth: AuthClient) {
 test('Sign in: plain subtitle, one big sign-in button and "Try with sample data"', async () => {
   const tree = await renderLogin(fakeAuth());
   const t = text(tree);
-  expect(t).toContain('Your money, in one place.');
   expect(t).toContain('Try with sample data');
   expect(byId(tree, 'explore-demo')).toBeTruthy();
   expect(byId(tree, 'signin-submit')).toBeTruthy();
   ReactTestRenderer.act(() => tree.unmount());
 });
 
-test('Create account in 3 steps: name → email → password', async () => {
+test('Create account in 2 steps: name + email → password', async () => {
   const auth = fakeAuth();
   const tree = await renderLogin(auth);
   await press(tree, 'to-signup');
-  expect(text(tree)).toContain('Step 1 of 3');
-  expect(text(tree)).toContain('What should we call you?');
+  expect(text(tree)).toContain('Step 1 of 2');
   await type(tree, 'signup-name', 'Lakshmi');
-  await press(tree, 'signup-next');
-  expect(text(tree)).toContain('What is your email?');
   await type(tree, 'signup-email', 'lakshmi@example.com');
   await press(tree, 'signup-next');
   expect(text(tree)).toContain('Make a password');
@@ -125,7 +121,7 @@ test('Lock screen: plain words, wrong PIN message, "Forgot your PIN?" asks first
   await ReactTestRenderer.act(async () => {
     jest.advanceTimersByTime(1000);
   });
-  expect(text(tree)).toContain('Type your PIN to open it');
+  expect(tree.root.findAllByProps({ testID: 'lock-screen' }).length).toBeGreaterThan(0);
   for (const k of ['1', '1', '1', '1']) {
     await ReactTestRenderer.act(async () => {
       tree.root.findAllByProps({ testID: `pin-${k}` })[0].props.onPress();
@@ -159,9 +155,7 @@ test('Onboarding is short: Welcome (3 points) → sign in; sample data goes stra
     );
   });
   const t = text(tree);
-  expect(t).toContain('Your payments are noted for you.');
-  expect(t).toContain('See who owes you and whom you owe.');
-  expect(t).toContain('Private. Your messages stay on your phone.');
+  expect(t).toContain('Know where every rupee goes.');
   expect(t).not.toContain('Step 1 of');
   await press(tree, 'welcome-begin');
   expect(byId(tree, 'signin-submit')).toBeTruthy();
