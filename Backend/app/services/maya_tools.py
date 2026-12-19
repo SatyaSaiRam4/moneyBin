@@ -469,10 +469,21 @@ def _resolve_ref(ctx: MayaContext, ref: str, *, amount_rupees: Optional[float] =
     return tx
 
 
+class AmbiguousPerson(ToolError):
+    """Two or more people match the name equally well: ask which one, never pick."""
+
+    def __init__(self, names: list[str]):
+        super().__init__("several people match; ask which one")
+        self.names = names
+
+
 def _person_hint(ctx: MayaContext, name: str) -> dict:
     """Existing person (owner-scoped, fuzzy) or a new one to be created on confirm."""
     matches = match_persons(ctx, name)
     if matches and matches[0][0] >= 0.9:
+        close = [p for sc, p in matches if matches[0][0] - sc < 0.05]
+        if len(close) > 1:
+            raise AmbiguousPerson([p.display_name for p in close[:4]])
         p = matches[0][1]
         return {"person_id": str(p.id), "person_name": p.display_name, "new_person": False}
     return {"person_id": None, "person_name": name.strip()[:100], "new_person": True}
@@ -732,6 +743,8 @@ def run(ctx: MayaContext, name: str, args: Optional[dict]) -> dict:
             ctx.evidence.tools_used.append(name)
         try:
             result = spec.fn(ctx, parsed)  # type: ignore[union-attr]
+        except AmbiguousPerson as exc:
+            result = {"error": str(exc), "ambiguous": True, "candidates": [{"name": n} for n in exc.names]}
         except AmbiguousTx as exc:
             result = {"error": str(exc), "ambiguous_choices": exc.choices}
         except ToolError as exc:

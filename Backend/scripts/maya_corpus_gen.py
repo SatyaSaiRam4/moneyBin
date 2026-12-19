@@ -30,8 +30,8 @@ def add(lang, text, intent, tool=None, args=None, clarify=None, noisy=False, loc
     r = {"lang": lang, "text": text, "expect": e}
     if noisy:
         r["noisy"] = True
-    if local:
-        r["local"] = True
+    if local and not (intent == "add_cash" and "person_name" in (args or {})):
+        r["local"] = True  # the phone handles cash records only when no person is involved (see router.ts)
     rows.append(r)
 
 

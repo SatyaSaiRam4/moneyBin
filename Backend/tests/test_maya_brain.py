@@ -369,3 +369,23 @@ def test_llm_turns_use_quota_and_fast_turns_do_not(user, fake, monkeypatch):
     monkeypatch.setenv("MAYA_FAST_PATH", "true")
     chat(user, "how much did I spend today")                 # answered without the model
     assert user.get("/v1/maya/usage").json()["requests_remaining"] == 4
+
+
+def test_direct_proposal_with_two_matching_people_is_refused_not_guessed(user):
+    tx(user, amount_paise=100, direction="out", person_name="Ramesh Kumar")
+    tx(user, amount_paise=100, direction="out", person_name="Ramesh Naidu")
+    r = user.post("/v1/maya/actions", json={"kind": "create_cash_transaction",
+                                            "args": {"amount_rupees": 300, "direction": "out", "person_name": "Ramesh"}})
+    assert r.status_code == 409 and r.json()["error"]["code"] == "ambiguous_person"
+    ok = user.post("/v1/maya/actions", json={"kind": "create_cash_transaction",
+                                             "args": {"amount_rupees": 300, "direction": "out",
+                                                      "person_name": "Ramesh Naidu"}})
+    assert ok.status_code == 201
+
+
+def test_native_script_names_match_existing_people(user):
+    tx(user, amount_paise=100, direction="out", person_name="Sagar")
+    r = user.post("/v1/maya/actions", json={"kind": "create_cash_transaction",
+                                            "args": {"amount_rupees": 500, "direction": "in", "person_name": "సాగర్"}})
+    assert r.status_code == 201 and r.json()["fields"]["new_person"] is False
+    assert r.json()["fields"]["person_name"] == "Sagar"

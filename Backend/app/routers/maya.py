@@ -488,9 +488,17 @@ def propose(body: DirectProposalIn, user: CurrentUser = Depends(current_user), d
     spec, parsed, err = maya_tools.validate(tool_name, body.args)
     if err:
         raise AppError(422, "validation_error", err)
-    res = spec.fn(ctx, parsed)  # type: ignore[union-attr]
+    if body.conversation_id is not None:
+        pass  # a new direct card replaces older waiting ones below
+    try:
+        res = spec.fn(ctx, parsed)  # type: ignore[union-attr]
+    except maya_tools.AmbiguousPerson as exc:
+        raise AppError(409, "ambiguous_person", "several people match; ask which one", {"candidates": exc.names})
+    except maya_tools.ToolError as exc:
+        raise AppError(409, "conflict", str(exc))
     if not ctx.proposals:
         raise AppError(409, "conflict", res.get("message") or "nothing to propose")
+    _supersede(db, user.user_id, body.conversation_id, ctx.proposals) if body.conversation_id else None
     db.commit()
     return _action_out(db.get(MayaAction, uuid.UUID(ctx.proposals[0]["id"])))
 
