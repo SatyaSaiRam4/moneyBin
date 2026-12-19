@@ -52,11 +52,12 @@ Never put important information in colour alone — add a word or sign ("Money p
   पेमेंट, पैसे दिए / मिले, खर्चा) — not formal or bookish words.
 
 ### Every screen explains itself
-- A **subtitle**: one sentence saying what this screen is for (`Screen subtitle`).
-- A **"? How does this work?"** button with a 3-step picture guide (`Screen guide`).
-- The guide **opens by itself on the first visit** only on the main "doing" screens (Home, Smart
-  Cart, Add payment so far). It is remembered on the phone (`prefs.seenGuides`) and can always be
-  reopened with the button.
+- At most ONE short **subtitle** (≤ 10 words) or none (`Screen subtitle`). No paragraphs: the useful
+  part goes into the ⓘ tip, shortened. Warnings and error messages stay.
+- A small round **ⓘ** next to the title (`Screen guide`) or beside any label (`<InfoTip>`): tap,
+  long-press or hover → a bubble with 1–2 plain lines (`tip.<key>` in `src/i18n/parts/ui-tips.ts`).
+  Nothing opens by itself. Where a term needs it, show a tiny grey example line:
+  "Example: got ₹5,000, paid ₹3,000 → left ₹2,000".
 
 ### Steps, not forms
 - Long tasks become **steps**: "Step 1 of N" + progress bar + title + one hint (`StepHeader`), and
@@ -96,7 +97,7 @@ Never put important information in colour alone — add a word or sign ("Money p
 
 ```tsx
 import {
-  BigActionButton, ActionTile, TileGrid, HowItWorks, HowItWorksSheet, HelpButton, useGuide,
+  BigActionButton, ActionTile, TileGrid, InfoTip, GuideTip,
   StepHeader, StepButtons, PlainEmptyState, MoreOptions, SuccessPanel, Fab, Screen,
 } from '../../components';
 ```
@@ -106,15 +107,7 @@ import {
 <Screen
   title={t('people.title')}
   subtitle={t('people.sub')}             // one plain sentence
-  guide={{
-    key: 'people',                        // stable id, remembered when seen
-    autoOpen: false,                      // true only on main "doing" screens
-    steps: [
-      { glyph: '👤', text: t('people.guide.1') },
-      { glyph: '💸', text: t('people.guide.2') },
-      { glyph: '✅', text: t('people.guide.3') },
-    ],
-  }}
+  guide={{ key: 'people' }}              // ⓘ shows tip.people (≤ 2 lines)
   back
 >
 ```
@@ -133,15 +126,13 @@ import {
 </TileGrid>
 ```
 
-**HowItWorks / useGuide** — use directly when a screen does not use `Screen` (e.g. a modal):
+**InfoTip / GuideTip** — the small ⓘ (32 dp icon, 48 dp touch target; bubble closes on tap elsewhere or after ~6 s):
 ```tsx
-<HowItWorks guide={{ key: 'add', autoOpen: true, title: t('add.guide.title'), steps }} />
-// or, for a custom trigger:
-const g = useGuide('import', true);   // { visible, open, close, seen }
-<HelpButton onPress={g.open} />
-<HowItWorksSheet visible={g.visible} onClose={g.close} steps={steps} />
+<InfoTip tipKeys={['tip.leftOver']} about={t('rep.s.left')} />      // beside a label
+<SectionHeader title={t('rep.b.title')} tipKeys={['tip.limit']} />   // beside a heading
+<GuideTip guide={{ key: 'add' }} />                                  // where <Screen> is not used
 ```
-The guide button has `testID="guide-open-{key}"`; the sheet button is `guide-got-it`.
+For a future Maya character or a first-run tour, point at the same `tip.<key>` strings.
 
 **StepHeader / StepButtons**
 ```tsx
@@ -291,7 +282,7 @@ Theme tokens: `MIN_TOUCH` (56), `BIG_TOUCH` (64), `type.lead`, `type.button` in
 ## 5. Pass-2 checklist (per screen)
 
 1. Add the screen's rows to `FEATURE_INVENTORY.md` **before** editing.
-2. `subtitle` + `guide` (3 steps) on the `Screen`. `autoOpen` only for main doing screens.
+2. At most one short `subtitle`, and a `guide` key (ⓘ) with a `tip.<key>` string of ≤ 2 lines.
 3. One `BigActionButton` for the main action; icon + words everywhere else.
 4. Replace jargon using the glossary; add en/te/hi strings together.
 5. Long forms → `StepHeader` / `StepButtons`; end with a check + `SuccessPanel`.
