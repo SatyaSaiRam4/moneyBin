@@ -28,15 +28,6 @@ export function NotificationTypesScreen() {
     <Screen
       back
       title={t('np.title')}
-      subtitle={t('np.sub')}
-      guide={{
-        key: 'notifTypes',
-        steps: [
-          { glyph: '🔔', text: t('np.guide.1') },
-          { glyph: '🔕', text: t('np.guide.2') },
-          { glyph: '🌙', text: t('np.guide.3') },
-        ],
-      }}
     >
       <QueryView query={prefs}>
         {p => (

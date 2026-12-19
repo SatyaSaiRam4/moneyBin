@@ -9,7 +9,6 @@ import {
   type ObligationCategory,
 } from '../../api/peopleTypes';
 import {
-  InfoTip,
   Badge,
   BigActionButton,
   Card,
@@ -40,15 +39,6 @@ export function MoneyScreen({ params }: ScreenProps<'Money'>) {
     <Screen
       back
       title={t('mn.title')}
-      subtitle={t('mn.sub')}
-      guide={{
-        key: 'money2',
-        steps: [
-          { glyph: '📥', text: t('mn.guide.1') },
-          { glyph: '📤', text: t('mn.guide.2') },
-          { glyph: '🤝', text: t('mn.guide.3') },
-        ],
-      }}
     >
       <SegmentedControl<Tab>
         accessibilityLabel={t('mn.a11y')}
@@ -60,17 +50,6 @@ export function MoneyScreen({ params }: ScreenProps<'Money'>) {
           { value: 'regular', label: t('mn.tab.regular') },
         ]}
       />
-      {tab !== 'regular' ? (
-        <View style={styles.tipRow}>
-          <Text style={[type.bodyStrong, { color: colors.text }]}>
-            {t(tab === 'receive' ? 'mn.tab.receive' : 'mn.tab.pay')}
-          </Text>
-          <InfoTip
-            tipKeys={[tab === 'receive' ? 'tip.toReceive' : 'tip.toPay']}
-            about={t(tab === 'receive' ? 'mn.tab.receive' : 'mn.tab.pay')}
-          />
-        </View>
-      ) : null}
       {tab === 'regular' ? <RegularTab /> : <MoneyTab key={tab} side={tab} />}
     </Screen>
   );

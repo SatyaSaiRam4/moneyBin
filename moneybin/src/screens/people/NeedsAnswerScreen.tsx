@@ -70,15 +70,6 @@ export function NeedsAnswerScreen({ params }: ScreenProps<'NeedsAnswer'>) {
     <Screen
       back
       title={t('na.title')}
-      subtitle={t('na.sub')}
-      guide={{
-        key: 'needsAnswer',
-        steps: [
-          { glyph: '1️⃣', text: t('na.guide.1') },
-          { glyph: '👆', text: t('na.guide.2') },
-          { glyph: '⏭️', text: t('na.guide.3') },
-        ],
-      }}
     >
       <QueryView query={queue}>
         {() =>

@@ -240,16 +240,6 @@ export function ImportScreen() {
     <Screen
       back={step === 'pick' || step === 'done' ? true : goBack}
       title={t('import.title')}
-      subtitle={t('import.sub')}
-      guide={{
-        key: 'import',
-        autoOpen: true,
-        steps: [
-          { glyph: '🏦', text: t('import.guide.1') },
-          { glyph: '📄', text: t('import.guide.2') },
-          { glyph: '✅', text: t('import.guide.3') },
-        ],
-      }}
     >
       {step === 'pick' ? (
         <>

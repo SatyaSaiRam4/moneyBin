@@ -76,16 +76,6 @@ export function ReviewScreen({ params }: ScreenProps<'Review'>) {
     <Screen
       back
       title={t('review.title')}
-      subtitle={t('review.sub')}
-      guide={{
-        key: 'review',
-        autoOpen: false,
-        steps: [
-          { glyph: '👆', text: t('review.guide.1') },
-          { glyph: '👀', text: t('review.guide.2') },
-          { glyph: '✅', text: t('review.guide.3') },
-        ],
-      }}
       refreshing={inbox.refreshing}
       onRefresh={inbox.refetch}
     >

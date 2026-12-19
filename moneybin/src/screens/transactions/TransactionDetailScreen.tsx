@@ -98,16 +98,6 @@ export function TransactionDetailScreen({
     <Screen
       back
       title={t ? txnTitle(t) : tr('detail.title')}
-      eyebrow={tr('detail.title')}
-      subtitle={subtitle}
-      guide={{
-        key: 'txnDetail',
-        steps: [
-          { glyph: '👆', text: tr('detail.guide.1') },
-          { glyph: '📷', text: tr('detail.guide.2') },
-          { glyph: '⚙️', text: tr('detail.guide.3') },
-        ],
-      }}
       tabBarSpace
     >
       <QueryView query={query}>{x => <Detail t={x} />}</QueryView>

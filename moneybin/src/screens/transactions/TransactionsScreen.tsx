@@ -271,14 +271,6 @@ export function TransactionsScreen({ params }: ScreenProps<'Transactions'>) {
     <View style={styles.flex}>
       <Screen
         title={tr('tx.title')}
-        guide={{
-          key: 'transactions',
-          steps: [
-            { glyph: '🔍', text: tr('tx.guide.1') },
-            { glyph: '👆', text: tr('tx.guide.2') },
-            { glyph: '＋', text: tr('tx.guide.3') },
-          ],
-        }}
         sticky={sticky}
         fabSpace
         refreshing={query.refreshing}

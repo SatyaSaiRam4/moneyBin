@@ -62,16 +62,6 @@ export function GroupDetailScreen({ params }: ScreenProps<'GroupDetail'>) {
     <Screen
       back
       title={group.data?.name ?? t('grp.page.title')}
-      subtitle={t('grp.page.sub')}
-      guide={{
-        key: 'group',
-        autoOpen: true,
-        steps: [
-          { glyph: '🧾', text: t('grp.page.guide.1') },
-          { glyph: '⚖️', text: t('grp.page.guide.2') },
-          { glyph: '🤝', text: t('grp.page.guide.3') },
-        ],
-      }}
       refreshing={group.refreshing}
       onRefresh={group.refetch}
       right={

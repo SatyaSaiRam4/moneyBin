@@ -80,15 +80,6 @@ export function PersonDetailScreen({ params }: ScreenProps<'PersonDetail'>) {
     <Screen
       back
       title={name ?? t('person.title')}
-      subtitle={name ? t('person.sub', { name }) : undefined}
-      guide={{
-        key: 'person',
-        steps: [
-          { glyph: '🤝', text: t('person.guide.1') },
-          { glyph: '💰', text: t('person.guide.2') },
-          { glyph: '📋', text: t('person.guide.3') },
-        ],
-      }}
       refreshing={summary.refreshing}
       onRefresh={summary.refetch}
     >

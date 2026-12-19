@@ -234,7 +234,7 @@ function BudgetSection() {
   const list = q.data ?? [];
   return (
     <>
-      <SectionHeader title={t('rep.b.title')} tipKeys={['tip.limit']} />
+      <SectionHeader title={t('rep.b.title')} />
       <Text style={[type.body, styles.mbSm, { color: colors.textMuted }]}>
         {t('rep.b.sub')}
       </Text>
