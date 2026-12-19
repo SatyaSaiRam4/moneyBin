@@ -97,6 +97,13 @@ android {
         versionCode 1
         versionName "1.0"
     }
+    packaging {
+        // Vosk is only for phones; leave its x86 / x86_64 libraries (emulators) out: saves ~19 MB.
+        // The wake-word service catches the missing library and simply stays off there.
+        jniLibs {
+            excludes += ["**/x86/libvosk.so", "**/x86_64/libvosk.so"]
+        }
+    }
     signingConfigs {
         debug {
             storeFile file('debug.keystore')

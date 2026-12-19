@@ -34,9 +34,9 @@ class VoskWakeEngine(private val modelDir: File) : WakeWordEngine {
 
   override fun accept(pcm: ShortArray, len: Int): String? {
     val r = rec ?: return null
-    val text =
-        if (r.acceptWaveForm(pcm, len)) JSONObject(r.result).optString("text")
-        else JSONObject(r.partialResult).optString("partial")
+    // Final results only: partial text from a constrained grammar is trigger-happy (measured, docs/MAYA.md §wake word)
+    if (!r.acceptWaveForm(pcm, len)) return null
+    val text = JSONObject(r.result).optString("text")
     if (text.isBlank()) return null
     return if (WakePhrase.match(text, requirePrefix = true) != null) text else null
   }

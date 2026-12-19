@@ -121,6 +121,7 @@ class WakeWordService : Service() {
     val preroll = ArrayDeque<ShortArray>()
     val buf = ShortArray(frame)
     var wasOpen = false
+    var segFrames = 0
     var cfg = WakeConfig.read(this)
     var cfgAt = 0L
     var lastWake = 0L
@@ -156,7 +157,7 @@ class WakeWordService : Service() {
         for (i in 0 until n) { val v = buf[i] / 32768.0; sum += v * v }
         val open = gate.feed(sqrt(sum / n))
         if (!open) {
-          if (wasOpen) { engine.reset(); wasOpen = false }
+          if (wasOpen) { engine.reset(); wasOpen = false; segFrames = 0 }
           preroll.addLast(buf.copyOf(n))
           while (preroll.size > gate.prerollFrames) preroll.removeFirst()
           continue
@@ -166,8 +167,12 @@ class WakeWordService : Service() {
           for (p in preroll) heard = heard ?: engine.accept(p, p.size)
           preroll.clear()
           wasOpen = true
+          segFrames = 0
         }
+        segFrames++
         heard = heard ?: engine.accept(buf, n)
+        // a wake phrase is short: a long sentence that merely ends up matching is ignored (false-accept guard)
+        if (heard != null && segFrames * 30 > MAX_SEGMENT_MS) heard = null
         if (heard != null && now - lastWake > 4000) {
           lastWake = now
           engine.reset()
@@ -234,6 +239,7 @@ class WakeWordService : Service() {
     const val ACTION_HOLD = "com.moneybin.wake.HOLD"
     const val CH_LISTEN = "wake_listening"
     const val CH_HEARD = "wake_heard"
+    private const val MAX_SEGMENT_MS = 3000
     private const val ID_LISTEN = 7710
     private const val ID_HEARD = 7711
     @Volatile var isRunning = false
