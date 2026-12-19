@@ -107,16 +107,6 @@ export function DataPrivacyScreen() {
     <Screen
       back
       title={t('data.title')}
-      subtitle={t('data.sub')}
-      guide={{
-        key: 'data',
-        autoOpen: false,
-        steps: [
-          { glyph: '📥', text: t('data.guide.1') },
-          { glyph: '📤', text: t('data.guide.2') },
-          { glyph: '🗑', text: t('data.guide.3') },
-        ],
-      }}
       refreshing={deletion.refreshing}
       onRefresh={deletion.refetch}
     >

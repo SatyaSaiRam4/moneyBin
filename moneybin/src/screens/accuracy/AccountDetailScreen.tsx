@@ -46,21 +46,6 @@ export function AccountDetailScreen({ params }: ScreenProps<'AccountDetail'>) {
     <Screen
       back
       title={account?.label ?? t('acct.title')}
-      eyebrow={
-        account
-          ? t(`acct.type.${account.type}` as StringKey)
-          : undefined
-      }
-      subtitle={t('acct.sub')}
-      guide={{
-        key: 'account',
-        autoOpen: false,
-        steps: [
-          { glyph: '📅', text: t('acct.guide.1') },
-          { glyph: '📊', text: t('acct.guide.2') },
-          { glyph: '✏️', text: t('acct.guide.3') },
-        ],
-      }}
       refreshing={history.refreshing}
       onRefresh={history.refetch}
     >

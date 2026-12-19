@@ -114,15 +114,6 @@ export function YourPhonesScreen() {
     <Screen
       back
       title={t('phones.title')}
-      subtitle={t('phones.sub')}
-      guide={{
-        key: 'your-phones',
-        steps: [
-          { glyph: '📱', text: t('phones.guide.1') },
-          { glyph: '💬', text: t('phones.guide.2') },
-          { glyph: '🗑', text: t('phones.guide.3') },
-        ],
-      }}
     >
       {capture?.serverOwner === 'other_profile' ? (
         <InfoNote tone="gold" text={t('phones.otherOwnerNote')} />

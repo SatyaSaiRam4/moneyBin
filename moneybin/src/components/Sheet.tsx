@@ -11,7 +11,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { radii, spacing, type, useStyles, useTheme } from '../theme';
+import { spacing, type, useStyles, useTheme } from '../theme';
 import type { Palette } from '../theme';
 import { useT } from '../state/PrefsContext';
 import { Icon } from './Icon';

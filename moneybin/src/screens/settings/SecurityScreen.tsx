@@ -59,15 +59,6 @@ export function SecurityScreen() {
     <Screen
       back
       title={t('security.title')}
-      subtitle={t('sec.sub')}
-      guide={{
-        key: 'security',
-        steps: [
-          { glyph: '🔒', text: t('sec.guide.1') },
-          { glyph: '👆', text: t('sec.guide.2') },
-          { glyph: '❓', text: t('sec.guide.3') },
-        ],
-      }}
     >
       {!prefs.appLock ? (
         <BigActionButton

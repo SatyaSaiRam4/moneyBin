@@ -67,15 +67,6 @@ export function AccountsScreen() {
     <Screen
       back
       title={t('accounts.title')}
-      subtitle={t('acc.sub')}
-      guide={{
-        key: 'accounts',
-        steps: [
-          { glyph: '➕', text: t('acc.guide.1') },
-          { glyph: '✏️', text: t('acc.guide.2') },
-          { glyph: '👆', text: t('acc.guide.3') },
-        ],
-      }}
       refreshing={accounts.refreshing}
       onRefresh={accounts.refetch}
     >
@@ -411,15 +402,6 @@ export function CategoriesScreen() {
     <Screen
       back
       title={t('categories.title')}
-      subtitle={t('cat.sub')}
-      guide={{
-        key: 'categories',
-        steps: [
-          { glyph: '🏷️', text: t('cat.guide.1') },
-          { glyph: '➕', text: t('cat.guide.2') },
-          { glyph: '⭐', text: t('cat.guide.3') },
-        ],
-      }}
       refreshing={cats.refreshing}
       onRefresh={cats.refetch}
     >
@@ -525,15 +507,6 @@ export function NotificationSettingsScreen() {
     <Screen
       back
       title={t('notifSettings.title')}
-      subtitle={t('notif.sub')}
-      guide={{
-        key: 'notifications',
-        steps: [
-          { glyph: '📩', text: t('notif.guide.1') },
-          { glyph: '🔔', text: t('notif.guide.2') },
-          { glyph: '🌙', text: t('notif.guide.3') },
-        ],
-      }}
     >
       <Card variant={capture.status === 'granted' ? 'gold' : 'default'}>
         <Badge
@@ -734,15 +707,6 @@ export function ConsentsScreen() {
     <Screen
       back
       title={t('consents.title')}
-      subtitle={t('cons.sub')}
-      guide={{
-        key: 'consents',
-        steps: [
-          { glyph: '🔘', text: t('cons.guide.1') },
-          { glyph: '✋', text: t('cons.guide.2') },
-          { glyph: '↩️', text: t('cons.guide.3') },
-        ],
-      }}
       refreshing={consents.refreshing}
       onRefresh={consents.refetch}
     >
@@ -829,15 +793,6 @@ export function HelpScreen({ params }: ScreenProps<'Help'>) {
     <Screen
       back
       title={t('help.title')}
-      subtitle={t('help.sub')}
-      guide={{
-        key: 'help',
-        steps: [
-          { glyph: '❓', text: t('help.guide.1') },
-          { glyph: '✉️', text: t('help.guide.2') },
-          { glyph: '📤', text: t('help.guide.3') },
-        ],
-      }}
     >
       <SectionHeader title={t('help.faqTitle')} />
       {FAQ.map((f, i) => (
@@ -949,15 +904,6 @@ export function AboutScreen() {
     <Screen
       back
       title={t('about.title')}
-      subtitle={t('about.sub')}
-      guide={{
-        key: 'about',
-        steps: [
-          { glyph: '🔢', text: t('about.guide.1') },
-          { glyph: '👤', text: t('about.guide.2') },
-          { glyph: '⚙️', text: t('about.guide.3') },
-        ],
-      }}
     >
       <Card variant="gold" style={styles.center}>
         <Text style={[type.display, { color: colors.gold }]}>MoneyTrack</Text>
