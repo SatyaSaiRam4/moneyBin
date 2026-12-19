@@ -53,6 +53,8 @@ export interface MayaChatRequest {
   conversation_id?: UUID;
   lang: Lang;
   context?: { transaction_id?: UUID };
+  /** how sure the phone's recogniser was, and its other guesses (helps with names and amounts) */
+  stt?: { confidence?: number; alternatives?: string[] };
 }
 
 export interface MayaChatResponse {

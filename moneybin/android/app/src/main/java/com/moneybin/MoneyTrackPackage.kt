@@ -5,7 +5,9 @@ import com.facebook.react.bridge.NativeModule
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.module.model.ReactModuleInfo
 import com.facebook.react.module.model.ReactModuleInfoProvider
+import com.moneybin.assistant.AssistantModule
 import com.moneybin.lock.AppLockModule
+import com.moneybin.voice.WakeWordModule
 import com.moneybin.media.MediaCaptureModule
 import com.moneybin.media.ReceiptOcrModule
 import com.moneybin.media.SpeechToTextModule
@@ -30,6 +32,8 @@ class MoneyTrackPackage : BaseReactPackage() {
         SpeechToTextModule.NAME -> SpeechToTextModule(reactContext)
         TextToSpeechModule.NAME -> TextToSpeechModule(reactContext)
         ReceiptOcrModule.NAME -> ReceiptOcrModule(reactContext)
+        WakeWordModule.NAME -> WakeWordModule(reactContext)
+        AssistantModule.NAME -> AssistantModule(reactContext)
         else -> null
       }
 
@@ -46,6 +50,8 @@ class MoneyTrackPackage : BaseReactPackage() {
             SpeechToTextModule.NAME to SpeechToTextModule::class.java.name,
             TextToSpeechModule.NAME to TextToSpeechModule::class.java.name,
             ReceiptOcrModule.NAME to ReceiptOcrModule::class.java.name,
+            WakeWordModule.NAME to WakeWordModule::class.java.name,
+            AssistantModule.NAME to AssistantModule::class.java.name,
         )
         .associate { (name, cls) ->
           name to

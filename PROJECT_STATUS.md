@@ -513,3 +513,12 @@ Root causes: (1) bank SMS were never seen: Android 15+ redacts OTP-looking notif
 - Text cut screen by screen (−54% English words on the 143 strings changed); simple examples added in Reports. Before → after list: `moneybin/FEATURE_INVENTORY_V3_TEXT.md`.
 - "All accounts ▾" chip shown only with 2+ accounts (Home, Reports, Payments filters).
 - Future (not built): a character for Maya and a first-run tour for new users. Both can attach to `InfoTip` / `Screen guide` keys (`tip.<key>`) without new screens.
+## Maya voice 2.0 (19 Dec 2026) — hands-free conversation, voice quality, Hey Maya, assistant
+
+Cost stays ₹0 (Android SpeechRecognizer + Google TTS + Vosk, all free). Details and measurements: `docs/MAYA.md` §8.
+
+- **Implemented + automated-tested:** conversation state machine and runner (46 jest cases: every transition, interruption, TTS-complete ordering, mic lifecycle), stop/cancel/wait/repeat/yes/no words in en/te/hi, echo filter, OTP/lock/privacy speech guards, Settings → Maya, app-bar mic on Home/People/Reports, `MayaAvatar` (one file), first-run hook (`firstRun.ts`, false), Kotlin pure logic (wake phrase, silence tracker, sentence splitter, voice ranking, energy gate).
+- **Implemented, awaiting real-device test:** STT upgrade (confidence, alternatives, consent-gated online fallback, language detection, focus handling), TTS upgrade (voice list/preview, sentence queue, audio focus, install-voice link), Vosk wake-word foreground service + model download + disclosure, default-assistant integration, Quick Settings tile, app shortcut, payment-notification "Ask Maya" action.
+- **Partial:** background "Hey Maya" opens a tap-to-talk notification when the app is closed (Android blocks opening the app from a service); the grammar carries only the phrase, so a command in the same breath works in the app but not from the background service.
+- **Blocked / not built (honest):** hands-free voice barge-in while Maya speaks (needs echo cancellation tested on hardware; tap-to-interrupt works), headless answers with the app closed, restart after reboot/force-stop (Android forbids).
+- **Measured:** release APK 59.9 → 77.8 MB (Vosk arm64 + v7a libs; model downloaded on demand, ≈38 MB). Vosk on synthetic voices: 40/40 plain phrases accepted, 0/60 false accepts with the shipped short-segment rule (PC only). Phone CPU/battery: **awaiting device**.

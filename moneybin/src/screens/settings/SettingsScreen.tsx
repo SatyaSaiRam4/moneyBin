@@ -97,6 +97,13 @@ export function SettingsScreen() {
           testID="settings-signin"
         />
         <MenuRow
+          glyph="🎙"
+          title={t('mv.set.row')}
+          subtitle={t('mv.set.rowSub')}
+          onPress={() => nav.push('MayaSettings')}
+          testID="settings-maya"
+        />
+        <MenuRow
           glyph="🎨"
           title={t('set3.row.appearance')}
           subtitle={t('set3.row.appearanceSub')}

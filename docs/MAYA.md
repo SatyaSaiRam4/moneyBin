@@ -157,3 +157,118 @@ The free tier would cost $0, but see the privacy caveat in §3, and its rate lim
    - The token counts in `ai_usage`.
 6. **Confirmation cards with large font sizes:** Yes / No / Change readable and reachable.
 7. **Smart Cart voice:** once `src/utils/shoppingVoice.ts` registers via `registerShoppingVoice`, test add, remove and total with Undo.
+
+---
+
+## 8. Voice 2.0: hands-free conversation, voice quality, "Hey Maya", assistant
+
+**Hard constraints:** recurring voice cost ₹0. Only Android `SpeechRecognizer` and the phone's Google/Android `TextToSpeech`. No Gemini Live, no cloud TTS/STT, no Porcupine, no new key or account. The `VoiceEngine` interface (`src/maya/voiceEngine.ts`) has only the local engine; screens never see the engine.
+
+### 8.1 The conversation controller (one state machine)
+
+`src/maya/conversation.ts` is a pure `step(state, event) → {state, effects}`; `conversationRunner.ts` performs the effects through injected ports (recogniser, voice, brain, timers). `useMaya.ts` creates one runner and mirrors its state into the screen.
+
+States: `IDLE · WAKE_WORD_DETECTED · LISTENING · PROCESSING · THINKING · SPEAKING · AWAITING_CONFIRMATION · FOLLOW_UP_LISTENING · ERROR · CANCELLED`.
+
+```
+IDLE ─tap / wake / app-bar mic / tile / assistant─▶ LISTENING ─heard─▶ PROCESSING ─▶ THINKING ─▶ SPEAKING
+  ▲                                                                                              │
+  │   inactivity (10 s default, configurable) / "stop" / "thanks" / "bas" / "చాలు"               ▼
+  └────────────────────────── FOLLOW_UP_LISTENING ◀────────── (conversation mode) ─────────────┘
+                              AWAITING_CONFIRMATION  (a Yes/No card is open; listens for yes/no)
+```
+
+Rules (each has a test in `__tests__/conversation.test.ts`, 46 cases):
+- Tap while **speaking / thinking**: cancels the voice, the queued sentences, the obsolete AI reply; a Yes/No card stays open (only an explicit "cancel" or the card's No closes it). Tap while **listening** = "I'm done".
+- "yes" binds only to the **active card**; a "yes" heard within 1.5 s of Maya finishing asks for a tap ("Please tap Yes or No").
+- Voice commands in en/te/hi (`voiceCommands.ts`): stop / cancel / enough / wait / repeat / thanks / bas / ఆపు / చాలు / रुको … whole short utterances only, so "stop paying Ravi 500" goes to the brain.
+- **Never recognises its own speech:** the recogniser is not started while Maya speaks; an echo filter drops text that is ≥80 % Maya's last reply.
+- **Bounded:** inactivity timer (`Settings → inactivity`, default 10 s), follow-up cap 12, recogniser max 25 s, no-speech 8 s, one gentle re-prompt, one automatic retry for BUSY/FAILED with a **fresh recogniser**, no duplicate callbacks (token per listen; late results ignored), mic released on every end (`WakeWord.hold(false)`).
+- Logout / account change → `LOGOUT` event: stop everything, `reset()` the chat context. App lock showing → `STOP`; Maya says nothing while locked; privacy mode replaces amounts with "a hidden amount"; OTP-like digits and 9+ digit numbers are never read (`spokenText.ts`).
+
+### 8.2 Speech recognition (`SpeechToTextModule`)
+
+- en-IN / hi-IN / te-IN; partial results shown live; `SilenceTracker` (pure, unit-tested) decides end-of-speech (1.3 s after the last activity) and no-speech (8 s).
+- Returns `{text, confidence, alternatives[]}` (`RESULTS_RECOGNITION` + `CONFIDENCE_SCORES`, up to 5 results); `useMaya` sends `stt: {confidence, alternatives}` to `/v1/maya/chat` (optional field; the brain builder decides how to use it).
+- `mode`: `offline` (default, on-device only) · `auto` (on-device first; online only when the offline pack is missing and the user turned on "Listen online") · `online`. Online is never used without the setting.
+- Language detection: `EXTRA_ENABLE_LANGUAGE_DETECTION` + allowed languages on Android 13+ when "Find it by listening" is on; otherwise the app language.
+- Errors → plain messages: permission denied / "don't ask again" (Open phone settings) / pack missing / network / busy / interrupted (call). Audio focus is requested; a call or alarm cancels the turn (`INTERRUPTED`). A phone call in progress refuses to start.
+- Headset/Bluetooth detection (`audioRoute`) is exposed but **hands-free voice barge-in is NOT enabled** (see 8.6).
+
+### 8.3 Speech output (`TextToSpeechModule`, `VoiceEngine`)
+
+- Voice per language is ranked by `VoiceRank` (installed, region match en-IN > en-US, quality, latency; network voices only when allowed + online). **No gender assumption**: gender is only a tie-breaker when the engine reports it (it doesn't on Android); the user picks a natural voice in Settings → Maya with ▶ preview buttons, saved per language.
+- Defaults: rate 0.95, pitch 1.05, en-IN. Replies are split into sentences (`SentenceSplitter`, keeps "1.5 lakh" and "₹1,250.50" whole) with a 220 ms pause between sentences; the first sentence starts immediately. Flush (new reply replaces) or append (arriving in pieces). The promise resolves when the **last** sentence ends; `idle` is emitted only when the queue is empty.
+- Audio focus (assistant/speech attributes, may-duck); focus loss stops speech and emits `interrupted`.
+- **Financial text never goes to a network voice** unless "Read money words only with offline voices" is turned off.
+- Missing Telugu/Hindi voice → text only + an "Install voice" button (opens the TTS install screen).
+- Indian number words come from `numbers.ts` through the adapter `spokenText.ts` (swap one import when the brain builder's `speech.ts` lands).
+
+### 8.4 Entry points
+
+| Entry | How | Status |
+|---|---|---|
+| Maya tab / big mic | tap | tested (jest) |
+| App-bar mic (Home, People, Reports) | `AppBar` shows it via `useRouteInfo().tab`; opens Maya listening | tested (jest) |
+| Quick Settings tile "Ask Maya" | `AskMayaTileService` → `moneytrack://maya?listen=1&src=tile` | built; awaiting real device |
+| App-icon long-press shortcut "Ask Maya" | `res/xml/shortcuts.xml` | built; awaiting real device |
+| Default digital assistant (long-press power/home) | `MayaVoiceInteractionService` + session service + recognition stub; `MainActivity` maps `ASSIST` to the Maya link | built; awaiting real device |
+| Payment notification "Ask Maya" button | `Notifier` adds an action → `moneytrack://maya?payment=<key>&listen=1`; the app resolves the payment and Maya opens with it as context | built; awaiting real device |
+| "Hey Maya" | see 8.5 | partly built |
+
+### 8.5 "Hey Maya" evaluation and the engine choice
+
+| Engine | Key / account | Fit | Verdict |
+|---|---|---|---|
+| **Vosk** (Apache-2.0) keyword grammar, `vosk-model-small-en-in-0.4` | none | on-device, grammar `["hey maya", "ok maya", …, "[unk]"]`, ~0.01× realtime on a PC | **chosen** |
+| openWakeWord / TFLite | none | needs a custom-trained "hey maya" model (training pipeline, no pre-trained model); more work than Vosk for the same result | not chosen |
+| SpeechRecognizer loop | none | battery-heavy, beeps on many phones, audio may go online | last resort, not built |
+| Picovoice Porcupine | **paid access key** | best accuracy/battery | **not used** (forbidden); same `WakeWordEngine` interface could host it |
+
+**Measured on this PC** (60 negative and 56 positive clips made with Microsoft Edge neural voices: en-IN female/male, en-US, en-GB; two speeds; negatives include "my friend Maya paid me", "hey there", "maybe tomorrow", Telugu/Hindi sentences; script `scratchpad/eval/ev3.py`):
+
+| Decoder setting | accepts "hey/ok/hi/hello maya" | false accepts / 60 |
+|---|---|---|
+| grammar, final+partial results | 53/56 (95 %) | 23 (38 %) ✗ |
+| grammar, final results only | 56/56 | 15 (25 %) |
+| final only + word confidence ≥ 0.9 | 30/56 | 4 |
+| **final only + the phrase segment must be short (≤ 3 s incl. pre/post roll)** — *shipped* | **40/40 plain phrases** (the 16 misses were "hey maya how much…" in one breath, which the grammar cannot carry by design) | **0 / 60** |
+
+CPU: 262 s of audio decoded in 2.3 s CPU on a PC (0.009× realtime). **Phone CPU/battery: awaiting device** (no phone connected). The `EnergyGate` (pure, unit-tested) feeds Vosk only while there is sound, so a quiet room is almost free; real figures must be read from `adb shell dumpsys batterystats` over a few minutes. **Real-voice false-accept/reject on a phone microphone, in noise, with Telugu/Hindi-accented speakers, is NOT measured** (synthetic voices only); the numbers above are a smoke test, not a guarantee.
+
+**APK size** (release, this build, unsplit universal APK): 59.9 MB before → **77.8 MB** with `libvosk.so` for arm64-v8a + armeabi-v7a (≈ 9 MB each, stored uncompressed) + JNA. x86/x86_64 Vosk libs are excluded (saves ~19 MB; emulators just get no wake word). The **model is not in the APK**: the user downloads it once (≈ 38 MB on disk) after the disclosure dialog, from `alphacephei.com` over HTTPS into private storage. With Play App Bundle splitting a phone downloads only its own ABI.
+
+**Service behaviour** (`WakeWordService`): foreground service type `microphone`, persistent notification with a **Turn off** button, `AudioRecord` 16 kHz, in-memory frames only (nothing stored/sent), pauses (mic released) in quiet hours (22:00–07:00 default), during a call, and while Maya's own listening holds the mic; stops on logout (`WakeWordBridge`), on "Turn off", on Settings off. It only starts from the visible app (Settings toggle, or the bridge re-arming when the app opens).
+
+**What Android does not allow** (documented, not worked around):
+- A service cannot **open the app screen from the background** (Android 10+). On detection with the app closed we play a short tone and post a "Maya heard you — tap to talk" notification; hands-free *answers* with the app closed need a headless conversation (not built). The default-assistant entry (long-press power) is the supported hands-free route.
+- Android 14/15: a microphone foreground service cannot be started from `BOOT_COMPLETED` or other background triggers, so it **does not come back after a reboot** until the user opens the app (the bridge then re-arms it).
+- After **Force stop** the service is dead until the user opens the app again.
+- Some OEMs kill background services unless the app is battery-exempt; the "Set up tracking" wizard already asks for that exemption (not changed here).
+- Only one app can capture the mic at a time; while Maya listens the wake service is held.
+- Hand-free **barge-in while she speaks** is not safe on a phone speaker (she would hear herself); tap-to-interrupt is the supported way. A headset-only voice barge-in was left out until it can be tested on hardware.
+
+### 8.6 Status table (this feature)
+
+| Item | Implemented | Automated-tested | Real-device verified |
+|---|---|---|---|
+| Conversation state machine + runner | yes | yes (46 jest) | no |
+| Stop/cancel/wait/repeat words, yes/no, echo filter, OTP/lock/privacy guards | yes | yes | no |
+| Silence tracker, wake-phrase matching, sentence splitter, voice ranking, energy gate | yes | yes (Kotlin, 14) | no |
+| STT confidence/alternatives, online-fallback consent, auto-language | yes | JS wrapper only | no |
+| TTS voice choice, preview, sentence queue, audio focus, install-voice link | yes | wrapper only | no |
+| Settings → Maya (all items), app-bar mic, avatar | yes | yes (jest) | no |
+| Vosk wake service, model download, notification, quiet hours, call pause | yes | logic only; decoder smoke-tested on PC audio | **no (awaiting device)** |
+| Default assistant, tile, shortcut, notification "Ask Maya" | yes | no | **no (awaiting device)** |
+| Hands-free barge-in while speaking | **no** (tap only) | — | — |
+| Wake phrase with a command in the same breath (background service) | **no** (grammar is the phrase only; in-app typed/spoken `Maya, <command>` works) | — | — |
+| Headless answers with the app closed | **no** | — | — |
+
+### 8.7 Real-phone test list (voice)
+1. te-IN / hi-IN offline pack present and missing, with and without "Listen online".
+2. Conversation loop with an old user: end-of-speech timing (1.3 s), re-prompt, "thanks".
+3. Voices: list for en/te/hi on a Samsung and a Xiaomi; preview; the chosen voice survives an app restart.
+4. Call arrives while listening/speaking → pause; headset/Bluetooth route.
+5. Tile, shortcut, assistant gesture, notification "Ask Maya".
+6. Wake service: 10-minute battery and CPU (`dumpsys batterystats`, `top`), false accepts with TV/people around, Telugu/Hindi-accented "hey maya", screen-off behaviour, force-stop and reboot (should NOT restart), logout stops it.
+7. TalkBack and 1.3× font on the Maya screen and Settings → Maya.

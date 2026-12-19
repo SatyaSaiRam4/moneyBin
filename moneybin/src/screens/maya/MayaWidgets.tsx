@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import type { MayaChanges } from '../../api/mayaTypes';
 import type { AiCitation } from '../../api/types';
-import { BigActionButton, Card, TextField } from '../../components';
+import { BigActionButton, Card, MayaAvatar, TextField } from '../../components';
 import { useT } from '../../state/PrefsContext';
 import {
   MIN_TOUCH,
@@ -24,22 +24,30 @@ import { formatTimings, type Timings } from '../../maya/timings';
 import type { ReviewState } from '../../maya/reviewSession';
 import { formatPaise, MASK, parseRupeesToPaise } from '../../utils/money';
 import { maskAmounts } from '../ai/aiShared';
-import type { MayaItem, MayaPhase } from './useMaya';
+import type { ConvState, MayaItem, MayaPhase } from './useMaya';
 
 // ---------------- mic ----------------
 /** "Listening… / Thinking… / Speaking…" line plus the "🎤 microphone is on" pill. */
 export function MayaStatus({
   phase,
   micOn,
+  convState,
+  conversation,
 }: {
   phase: MayaPhase;
   micOn: boolean;
+  convState?: ConvState;
+  conversation?: boolean;
 }) {
   const t = useT();
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);
   const label =
-    phase === 'listening'
+    convState === 'AWAITING_CONFIRMATION'
+      ? t('mv.state.confirm')
+      : convState === 'FOLLOW_UP_LISTENING'
+      ? t('mv.state.follow')
+      : phase === 'listening'
       ? t('maya.mic.listening')
       : phase === 'thinking'
       ? t('maya.mic.thinking')
@@ -69,11 +77,16 @@ export function MayaStatus({
       >
         {label}
       </Text>
+      {conversation && phase !== 'idle' ? (
+        <Text style={[type.caption, { color: colors.textMuted }]}>
+          {t('mv.conv.hint')}
+        </Text>
+      ) : null}
     </View>
   );
 }
 
-/** Round mic button for the message bar (tap to talk / stop / interrupt). */
+/** Big calm mic (the orb): idle / listening ring / thinking dots / speaking. Tap = talk, done, or interrupt. */
 export function MicButton({
   phase,
   onPress,
@@ -83,54 +96,24 @@ export function MicButton({
   onPress: () => void;
 }) {
   const t = useT();
-  const { colors } = useTheme();
   const styles = useStyles(makeStyles);
   const a11y =
     phase === 'listening'
       ? t('maya.mic.a11yStop')
-      : phase === 'speaking'
+      : phase === 'speaking' || phase === 'thinking'
       ? t('maya.mic.a11yInterrupt')
       : t('maya.mic.a11yTalk');
-  const glyph =
-    phase === 'listening' ? '●' : phase === 'speaking' ? '🔊' : '🎤';
   return (
     <Pressable
       onPress={onPress}
-      disabled={phase === 'thinking'}
       accessibilityRole="button"
       accessibilityLabel={a11y}
-      accessibilityState={{
-        busy: phase === 'thinking',
-        disabled: phase === 'thinking',
-      }}
-      style={({ pressed }) => [
-        styles.mic,
-        phase === 'listening' && styles.micListening,
-        phase === 'thinking' && styles.micThinking,
-        pressed && styles.pressed,
-      ]}
+      accessibilityState={{ busy: phase === 'thinking' }}
+      style={({ pressed }) => [styles.mic, pressed && styles.pressed]}
       testID="maya-mic"
     >
-      {phase === 'thinking' ? (
-        <ActivityIndicator color={colors.onGold} />
-      ) : (
-        <Text style={styles.micGlyph}>{glyph}</Text>
-      )}
+      <MayaAvatar state={phase} size={MIN_TOUCH + 12} />
     </Pressable>
-  );
-}
-
-/** Small round "M" shown beside Maya's messages. */
-export function MayaAvatar() {
-  const styles = useStyles(makeStyles);
-  return (
-    <View
-      style={styles.avatar}
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
-    >
-      <Text style={styles.avatarText}>M</Text>
-    </View>
   );
 }
 
@@ -166,6 +149,7 @@ export function MayaBubble({
   onRetry,
   onSuggestion,
   onOpenSettings,
+  onInstallVoice,
 }: {
   item: MayaItem;
   hidden: boolean;
@@ -173,6 +157,7 @@ export function MayaBubble({
   onRetry: (text: string) => void;
   onSuggestion: (text: string) => void;
   onOpenSettings: () => void;
+  onInstallVoice?: () => void;
 }) {
   const t = useT();
   const { colors } = useTheme();
@@ -180,7 +165,7 @@ export function MayaBubble({
   const [undone, setUndone] = useState(false);
   return (
     <View style={styles.mayaRow} testID="maya-bubble">
-      <MayaAvatar />
+      <MayaAvatar size={36} />
       <View style={[styles.bubble, item.error && styles.bubbleError]}>
         <Text style={styles.answerHeading} accessibilityRole="header">
           {item.error ? `⚠ ${t('maya.name')}` : t('maya.name')}
@@ -284,6 +269,15 @@ export function MayaBubble({
             style={styles.mtS}
           />
         ) : null}
+        {item.installVoice && onInstallVoice ? (
+          <BigActionButton
+            label={t('mv.err.installVoice')}
+            variant="secondary"
+            onPress={onInstallVoice}
+            style={styles.mtS}
+            testID="maya-install-voice"
+          />
+        ) : null}
         {item.undo && !undone ? (
           <BigActionButton
             label={t('maya.undo')}
@@ -365,7 +359,7 @@ export function ConfirmCard({
 
   return (
     <View testID="maya-confirm-card" style={styles.mayaRow}>
-      <MayaAvatar />
+      <MayaAvatar size={36} />
       <View style={styles.bubble}>
         <Text style={styles.confirmQ} accessibilityRole="header">
           {maskAmounts(item.text, hidden)}
@@ -629,16 +623,11 @@ const makeStyles = (c: Palette) =>
     },
     bubbleError: { borderWidth: 1, borderColor: c.warning },
     mic: {
-      width: MIN_TOUCH + 4,
-      height: MIN_TOUCH + 4,
-      borderRadius: (MIN_TOUCH + 4) / 2,
-      backgroundColor: c.gold,
+      width: MIN_TOUCH + 12,
+      height: MIN_TOUCH + 12,
       alignItems: 'center',
       justifyContent: 'center',
     },
-    micListening: { backgroundColor: c.moneyOut },
-    micThinking: { opacity: 0.8 },
-    micGlyph: { fontSize: 26, color: c.onGold },
     micLabel: {
       ...type.bodyStrong,
       color: c.text,

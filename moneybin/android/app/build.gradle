@@ -97,6 +97,13 @@ android {
         versionCode 1
         versionName "1.0"
     }
+    packaging {
+        // Vosk is only for phones; leave its x86 / x86_64 libraries (emulators) out: saves ~19 MB.
+        // The wake-word service catches the missing library and simply stays off there.
+        jniLibs {
+            excludes += ["**/x86/libvosk.so", "**/x86_64/libvosk.so"]
+        }
+    }
     signingConfigs {
         debug {
             storeFile file('debug.keystore')
@@ -142,6 +149,10 @@ dependencies {
     implementation("androidx.exifinterface:exifinterface:1.4.1")
     implementation("com.google.android.gms:play-services-mlkit-text-recognition:19.0.1")
     implementation("com.google.android.gms:play-services-mlkit-text-recognition-devanagari:16.0.1")
+    // "Hey Maya" keyword spotting on the phone (Vosk, Apache-2.0, no key, no account). The ~38 MB model
+    // is downloaded only when the user turns the feature on (see voice/WakeModel.kt).
+    implementation("com.alphacephei:vosk-android:0.3.47")
+    implementation("net.java.dev.jna:jna:5.13.0@aar")
     testImplementation("junit:junit:4.13.2")
     // Real org.json for JVM tests (android.jar only has stubs); reads the shared SMS corpus.
     testImplementation("org.json:json:20180813")

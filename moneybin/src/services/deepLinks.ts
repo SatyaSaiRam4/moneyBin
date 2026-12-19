@@ -1,6 +1,7 @@
 import type { Api } from '../api/Api';
 import { isOurHost } from '../api/serverPool';
 import type { Transaction } from '../api/types';
+import type { MayaSource } from '../maya/trigger';
 import { syncCapturedEvents } from './captureSync';
 
 export type DeepLink =
@@ -13,7 +14,15 @@ export type DeepLink =
   | { type: 'notifications' }
   | { type: 'needs-answer' }
   | { type: 'money' }
-  | { type: 'maya'; context?: string }
+  | {
+      type: 'maya';
+      context?: string;
+      listen?: boolean;
+      source?: MayaSource;
+      paymentKey?: string;
+      amountPaise?: number;
+      at?: number;
+    }
   | { type: 'join'; token: string }
   | { type: 'unknown'; url: string };
 
@@ -95,7 +104,18 @@ export function parseDeepLink(url: string): DeepLink {
     case 'money':
       return { type: 'money' };
     case 'maya':
-      return { type: 'maya', context: q.context || undefined };
+      return {
+        type: 'maya',
+        context: q.context || undefined,
+        listen: q.listen === '1',
+        source: ((): MayaSource | undefined =>
+          ['assist', 'tile', 'shortcut', 'wake', 'notification'].includes(q.src)
+            ? (q.src as MayaSource)
+            : undefined)(),
+        paymentKey: q.payment || undefined,
+        amountPaise: Number(q.a) > 0 ? Number(q.a) : undefined,
+        at: Number(q.t) > 0 ? Number(q.t) : undefined,
+      };
     case 'join':
       return id ? { type: 'join', token: id } : { type: 'unknown', url };
   }

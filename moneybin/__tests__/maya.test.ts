@@ -272,7 +272,14 @@ describe('text-to-speech wrapper', () => {
       voices: jest.fn().mockResolvedValue({ 'en-IN': true, 'te-IN': false, 'hi-IN': true }),
     };
     expect(await textToSpeech.speak('You spent ₹500.', 'en')).toEqual({ spoken: true, completed: true });
-    expect(speak).toHaveBeenCalledWith('You spent five hundred rupees.', { language: 'en-IN', rate: undefined });
+    expect(speak).toHaveBeenCalledWith('You spent five hundred rupees.', {
+      language: 'en-IN',
+      rate: 0.95,
+      pitch: 1.05,
+      voice: undefined,
+      allowNetwork: false,
+      flush: true,
+    });
     expect(await textToSpeech.voices()).toEqual({ en: true, te: false, hi: true });
     speak.mockRejectedValueOnce(Object.assign(new Error('x'), { code: 'LANG_UNAVAILABLE' }));
     expect(await textToSpeech.speak('₹500', 'te')).toEqual({ spoken: false, reason: 'no-voice' });
