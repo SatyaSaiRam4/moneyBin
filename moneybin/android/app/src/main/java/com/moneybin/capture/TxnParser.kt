@@ -92,7 +92,10 @@ object TxnParser {
   private val NON_TRANSACTION =
       r(
           "\\brequest(?:ed|ing|s)?\\b|\\bremind(?:er)?\\b|\\bdue\\b(?!\\s+to\\b)|\\bwill\\s+be\\s+(?:debited|credited|deducted)\\b" +
-              "|\\bis\\s+scheduled\\b|\\bgenerated\\b|\\bstatement\\b|\\bcollect\\s+request\\b")
+              "|\\bis\\s+scheduled\\b|\\bgenerated\\b|\\bstatement\\b|\\bcollect\\s+request\\b" +
+              // UPI AutoPay mandate notices ("mandate ... created / revoked for Rs.59") are not payments;
+              // the actual charge arrives as its own "debited" message.
+              "|\\bmandate\\b")
   private val PROMO =
       r(
           "\\b(?:offer|apply\\s+now|click|t&c|tnc|win|upto|up\\s+to|pre-?approved|eligible|limited\\s+period|hurry|avail\\s+now|get\\s+flat|voucher|coupon)\\b")

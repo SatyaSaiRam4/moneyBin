@@ -35,8 +35,18 @@ object BankPatterns {
       BankDef(
           "UNION", "Union Bank of India", listOf("Union Bank of India", "Union Bank"),
           r("union\\s+bank"),
-          references = listOf(UPI_NARRATION_REF),
-          counterparties = listOf(UPI_NARRATION_PARTY),
+          references = listOf(
+              UPI_NARRATION_REF,
+              // "... Dr Rs1.00 on 19-12-26 22:30 by MB 211300396280 Fv.NAME, Bal Rs..." (MB = mobile banking)
+              r("\\bby\\s+(?:MB|UPI|IMPS|NEFT|RTGS)\\s+(\\d{9,14})\\b"),
+          ),
+          counterparties = listOf(
+              UPI_NARRATION_PARTY,
+              // "Fv.NAME" = favouring (the payee; Union cuts the name short)
+              r("\\bFv\\.?\\s*([A-Za-z][A-Za-z .&]{1,40}?)\\s*(?=,|\\bBal\\b|\\bNot\\b|$)"),
+              // "debited with Rs.4.00 on 19/12/2026 towards Google UPI AutoPay"
+              r("\\btowards\\s+([A-Za-z][A-Za-z0-9 &]{1,30}?)(?=\\s+UPI\\b|\\s+AutoPay\\b|\\s*-|\\s*[.,]|$)"),
+          ),
       )
   val SBI =
       BankDef(

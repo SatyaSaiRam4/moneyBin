@@ -40,3 +40,40 @@ class RealUnionSmsTest {
     assertTrue(out.single() is CaptureEngine.Outcome.IgnoredPersonal)
   }
 }
+
+/** Union Bank UPI debit alerts seen on a real phone, 19 Dec 2026 (numbers changed): "Dr", "MB", "Fv.". */
+class UnionDebitFormatTest {
+  private fun parse(body: String) =
+      CaptureEngine.processSms("com.google.android.apps.messaging", "JD-UNIONB-S", 1797700000000L, "t") {
+        listOf(body to 1797700000000L)
+      }.single()
+
+  @Test
+  fun unionUpiDebitWithDrAndFv() {
+    val o = parse("Union Bank of India A/c*8266 Dr Rs1.00 on 19-12-26 22:30 by MB 211300396280 Fv.BOSET, Bal Rs496.92 Not U?Call 18002333/SMS BLOCK 8266 to 8879635472")
+    val f = (o as CaptureEngine.Outcome.Captured).event.fields
+    org.junit.Assert.assertEquals(100L, f.amountPaise)
+    org.junit.Assert.assertEquals("out", f.direction)
+    org.junit.Assert.assertEquals("8266", f.accountSuffix)
+    org.junit.Assert.assertEquals("211300396280", f.reference)
+    org.junit.Assert.assertEquals("BOSET", f.counterparty)
+    org.junit.Assert.assertEquals(49692L, f.balancePaise)
+  }
+
+  @Test
+  fun googleAutopayDebit() {
+    val o = parse("Dear Customer, Your account has  been successfully debited with Rs.4.00 on 19/12/2026 towards Google UPI AutoPay-Union Bank of India")
+    val f = (o as CaptureEngine.Outcome.Captured).event.fields
+    org.junit.Assert.assertEquals(400L, f.amountPaise)
+    org.junit.Assert.assertEquals("out", f.direction)
+    org.junit.Assert.assertEquals("Google", f.counterparty)
+  }
+
+  @Test
+  fun mandateNoticesAreNotPayments() {
+    val a = parse("Dear Customer, UPI AutoPay Mandate is successfully Revoked towards Google for Rs.59.00-Union Bank of India")
+    val b = parse("Dear Customer,UPI AutoPay Mandate with ASPRESENTED is successfully created towards Google from 19/12/2026 to 31/12/2036 for Rs.59.00-Union Bank of India")
+    assertTrue(a !is CaptureEngine.Outcome.Captured)
+    assertTrue(b !is CaptureEngine.Outcome.Captured)
+  }
+}
