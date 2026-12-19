@@ -150,6 +150,10 @@ dependencies {
     implementation("androidx.camera:camera-camera2:${cameraxVersion}")
     implementation("androidx.camera:camera-lifecycle:${cameraxVersion}")
     implementation("androidx.camera:camera-view:${cameraxVersion}")
+    // "Hey Maya" keyword spotting on the phone (Vosk, Apache-2.0, no key, no account). The ~38 MB model
+    // is downloaded only when the user turns the feature on (see voice/WakeModel.kt).
+    implementation("com.alphacephei:vosk-android:0.3.47")
+    implementation("net.java.dev.jna:jna:5.13.0@aar")
     testImplementation("junit:junit:4.13.2")
     // Real org.json for JVM tests (android.jar only has stubs); reads the shared SMS corpus.
     testImplementation("org.json:json:20180813")

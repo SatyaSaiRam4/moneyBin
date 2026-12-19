@@ -11,6 +11,9 @@
          declared, receipt photos via the system camera app (ACTION_IMAGE_CAPTURE) also need it at
          runtime: MediaCaptureModule requests it before launching the camera app. -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Optional "Say Hey Maya anytime": microphone foreground service (off by default; see docs/MAYA.md). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <!-- Re-bind the payment listener after a reboot / app update (BootReceiver). -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Bank SMS capture: Android 15+ hides OTP-looking notifications (every bank SMS footer) from
@@ -78,6 +81,12 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent-filter>
+        <!-- Phone "Assist" gesture (long-press power / home) when MoneyTrack is the chosen assistant. -->
+        <intent-filter>
+            <action android:name="android.intent.action.ASSIST" />
+            <category android:name="android.intent.category.DEFAULT" />
+        </intent-filter>
+        <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         <!-- moneytrack://join/{token}, moneytrack://payment/{event_key}, ... -->
         <intent-filter>
             <action android:name="android.intent.action.VIEW" />
@@ -94,6 +103,38 @@
             <data android:scheme="https" android:host="moneybin-d56a.onrender.com" android:pathPrefix="/j/" />
         </intent-filter>
       </activity>
+      <!-- "Hey Maya" listener: microphone foreground service, opt-in, started only from the visible app. -->
+      <service
+        android:name=".voice.WakeWordService"
+        android:exported="false"
+        android:foregroundServiceType="microphone" />
+      <!-- Default digital assistant (long-press power / home opens Maya listening). -->
+      <service
+        android:name=".assistant.MayaVoiceInteractionService"
+        android:exported="true"
+        android:permission="android.permission.BIND_VOICE_INTERACTION">
+        <meta-data android:name="android.voice_interaction" android:resource="@xml/voice_interaction_service" />
+        <intent-filter>
+          <action android:name="android.service.voice.VoiceInteractionService" />
+        </intent-filter>
+      </service>
+      <service
+        android:name=".assistant.MayaSessionService"
+        android:exported="true"
+        android:permission="android.permission.BIND_VOICE_INTERACTION" />
+      <service android:name=".assistant.MayaRecognitionStub" android:exported="true" android:label="@string/app_name"
+        android:permission="android.permission.BIND_VOICE_INTERACTION" />
+      <!-- Quick Settings tile "Ask Maya". -->
+      <service
+        android:name=".assistant.AskMayaTileService"
+        android:exported="true"
+        android:icon="@drawable/ic_stat_moneytrack"
+        android:label="@string/tile_ask_maya"
+        android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+        <intent-filter>
+          <action android:name="android.service.quicksettings.action.QS_TILE" />
+        </intent-filter>
+      </service>
       <!-- Smart Cart full-screen scanner (not exported; launched only by SmartScanModule). -->
       <activity
         android:name=".scan.ScannerActivity"

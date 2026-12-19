@@ -2,7 +2,15 @@ package com.moneybin.media
 
 import android.Manifest
 import android.content.Intent
+import android.content.Context
 import android.content.pm.PackageManager
+import android.media.AudioAttributes
+import android.media.AudioDeviceInfo
+import android.media.AudioFocusRequest
+import android.media.AudioManager
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -19,6 +27,7 @@ import com.facebook.react.bridge.WritableMap
 import com.facebook.react.modules.core.DeviceEventManagerModule
 import com.facebook.react.modules.core.PermissionAwareActivity
 import com.facebook.react.modules.core.PermissionListener
+import com.moneybin.voice.SilenceTracker
 
 /**
  * On-device speech-to-text for "Dictate note" (C06), via Android's SpeechRecognizer
@@ -46,6 +55,128 @@ class SpeechToTextModule(private val ctx: ReactApplicationContext) : ReactContex
   private var recognizer: SpeechRecognizer? = null
   private var pending: Promise? = null
   private var lastPartial = ""
+  private var tracker: SilenceTracker? = null
+  private var focus: AudioFocusRequest? = null
+  private var busyRetried = false
+  private var fellBack = false
+  /** false = the user did not agree to online recognition: never retry online, report LANG_UNAVAILABLE instead. */
+  private var allowOnline = true
+
+  private val tick =
+      object : Runnable {
+        override fun run() {
+          val tr = tracker ?: return
+          when (tr.tick(System.currentTimeMillis())) {
+            SilenceTracker.Decision.END_OF_SPEECH -> {
+              // the user finished talking: ask for the final result now instead of waiting for the engine
+              try {
+                recognizer?.stopListening()
+              } catch (_: Exception) {}
+              tracker = null
+              return
+            }
+            SilenceTracker.Decision.NO_SPEECH,
+            SilenceTracker.Decision.TOO_LONG -> {
+              val p = pending
+              pending = null
+              tracker = null
+              try {
+                recognizer?.cancel()
+              } catch (_: Exception) {}
+              releaseFocus()
+              emitState("idle")
+              if (p != null) {
+                if (lastPartial.isNotBlank()) p.resolve(result(lastPartial))
+                else p.reject("NO_MATCH", "Didn't hear anything")
+              }
+              return
+            }
+            else -> main.postDelayed(this, 150)
+          }
+        }
+      }
+
+  private fun isOnline(): Boolean =
+      try {
+        val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val caps = cm.getNetworkCapabilities(cm.activeNetwork)
+        caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true &&
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+      } catch (_: Exception) {
+        false
+      }
+
+  private fun requestFocus(): Boolean {
+    val am = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+    if (am.mode == AudioManager.MODE_IN_CALL || am.mode == AudioManager.MODE_RINGTONE || am.mode == AudioManager.MODE_IN_COMMUNICATION) return false
+    if (Build.VERSION.SDK_INT >= 26) {
+      val req =
+          AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE)
+              .setAudioAttributes(
+                  AudioAttributes.Builder()
+                      .setUsage(AudioAttributes.USAGE_ASSISTANT)
+                      .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                      .build())
+              .setOnAudioFocusChangeListener { change ->
+                // a call / alarm took the audio: stop listening, the app shows "paused"
+                if (change == AudioManager.AUDIOFOCUS_LOSS || change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
+                  main.post { interrupt() }
+                }
+              }
+              .build()
+      focus = req
+      am.requestAudioFocus(req)
+    } else {
+      @Suppress("DEPRECATION")
+      am.requestAudioFocus(null, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE)
+    }
+    return true
+  }
+
+  private fun releaseFocus() {
+    val am = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+    if (Build.VERSION.SDK_INT >= 26) {
+      focus?.let { am.abandonAudioFocusRequest(it) }
+    } else {
+      @Suppress("DEPRECATION") am.abandonAudioFocus(null)
+    }
+    focus = null
+  }
+
+  private fun interrupt() {
+    tracker = null
+    main.removeCallbacks(tick)
+    try {
+      recognizer?.cancel()
+    } catch (_: Exception) {}
+    val p = pending
+    pending = null
+    releaseFocus()
+    emitState("idle")
+    p?.reject("INTERRUPTED", "Another app (a call?) is using the microphone")
+  }
+
+  /** Headset / Bluetooth connected? Then Maya can listen while she speaks (no echo from the speaker). */
+  @ReactMethod
+  fun audioRoute(promise: Promise) {
+    val am = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+    var headset = false
+    var bluetooth = false
+    for (d in am.getDevices(AudioManager.GET_DEVICES_OUTPUTS)) {
+      when (d.type) {
+        AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_USB_HEADSET -> headset = true
+        AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BLUETOOTH_SCO -> bluetooth = true
+        else -> Unit
+      }
+    }
+    promise.resolve(Arguments.createMap().apply {
+      putBoolean("headset", headset)
+      putBoolean("bluetooth", bluetooth)
+    })
+  }
+
+  @ReactMethod
+  fun isOnline(promise: Promise) = promise.resolve(isOnline())
 
   override fun getName(): String = NAME
 
@@ -79,9 +210,23 @@ class SpeechToTextModule(private val ctx: ReactApplicationContext) : ReactContex
     val lang =
         options?.takeIf { it.hasKey("language") && !it.isNull("language") }?.getString("language")
             ?: "en-IN"
-    val offline = options?.takeIf { it.hasKey("preferOffline") }?.getBoolean("preferOffline") ?: true
-    val silence = options?.takeIf { it.hasKey("silenceMs") }?.getInt("silenceMs") ?: 1500
-    val begin = { main.post { listen(lang, offline, silence, promise) } }
+    // "offline": on-device only (default, no consent needed). "auto": on-device first, online fallback
+    // when the offline pack is missing (the user agreed in Settings → Maya). "online": force online.
+    val mode = options?.takeIf { it.hasKey("mode") && !it.isNull("mode") }?.getString("mode") ?: "offline"
+    val offline =
+        when {
+          options?.hasKey("preferOffline") == true && mode == "auto" -> options.getBoolean("preferOffline")
+          mode == "offline" -> true
+          mode == "online" -> false
+          else -> true // on-device first; online only as a fallback the user agreed to (mode auto / online)
+        }
+    val silence = options?.takeIf { it.hasKey("silenceMs") }?.getInt("silenceMs") ?: 1300
+    val noSpeech = options?.takeIf { it.hasKey("noSpeechMs") }?.getInt("noSpeechMs") ?: 8000
+    autoDetect = options?.takeIf { it.hasKey("autoDetect") }?.getBoolean("autoDetect") ?: false
+    allowOnline = mode != "offline"
+    busyRetried = false
+    fellBack = false
+    val begin = { main.post { listen(lang, offline, silence, noSpeech, promise) } }
     if (ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
       begin()
       return
@@ -118,29 +263,48 @@ class SpeechToTextModule(private val ctx: ReactApplicationContext) : ReactContex
     recognizer = null
   }
 
-  private fun listen(lang: String, preferOffline: Boolean, silenceMs: Int, promise: Promise) {
+  private var autoDetect = false
+
+  private fun listen(lang: String, preferOffline: Boolean, silenceMs: Int, noSpeechMs: Int, promise: Promise) {
     if (pending != null) {
       promise.reject("BUSY", "Already listening")
       return
     }
     destroyRecognizer()
+    if (!requestFocus()) {
+      promise.reject("INTERRUPTED", "A phone call is in progress")
+      return
+    }
     val sr =
         try {
           SpeechRecognizer.createSpeechRecognizer(ctx).also { recognizer = it }
         } catch (e: Exception) {
+          releaseFocus()
           promise.reject("UNAVAILABLE", e.message ?: "No speech recognizer", e)
           return
         }
     pending = promise
     lastPartial = ""
+    val tr = SilenceTracker(noSpeechMs = noSpeechMs.toLong(), endSilenceMs = silenceMs.toLong())
+    tracker = tr
     sr.setRecognitionListener(
         object : RecognitionListener {
-          override fun onReadyForSpeech(params: Bundle?) = emitState("ready")
+          override fun onReadyForSpeech(params: Bundle?) {
+            tr.onReady(System.currentTimeMillis())
+            main.removeCallbacks(tick)
+            main.postDelayed(tick, 150)
+            emitState("ready")
+          }
 
-          override fun onBeginningOfSpeech() = emitState("speech-start")
+          override fun onBeginningOfSpeech() {
+            tr.onSpeechStart(System.currentTimeMillis())
+            emitState("speech-start")
+          }
 
           override fun onRmsChanged(rmsdB: Float) {
-            emit("SpeechToText.level", Arguments.createMap().apply { putDouble("level", MediaMath.rmsToLevel(rmsdB)) })
+            val level = MediaMath.rmsToLevel(rmsdB)
+            tr.onLevel(System.currentTimeMillis(), level)
+            emit("SpeechToText.level", Arguments.createMap().apply { putDouble("level", level) })
           }
 
           override fun onBufferReceived(buffer: ByteArray?) = Unit
@@ -150,11 +314,28 @@ class SpeechToTextModule(private val ctx: ReactApplicationContext) : ReactContex
           override fun onError(error: Int) {
             val p = pending ?: return
             pending = null
+            tracker = null
+            main.removeCallbacks(tick)
+            releaseFocus()
             emitState("idle")
+            // recognizer busy / client error: throw the recognizer away and try once more with a new one
+            if (!busyRetried && (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY || error == SpeechRecognizer.ERROR_CLIENT)) {
+              busyRetried = true
+              destroyRecognizer()
+              main.postDelayed({ listen(lang, preferOffline, silenceMs, noSpeechMs, p) }, 350)
+              return
+            }
+            // the online recogniser could not reach its server: use the offline pack instead
+            if (!preferOffline && !fellBack &&
+                (error == SpeechRecognizer.ERROR_NETWORK || error == SpeechRecognizer.ERROR_NETWORK_TIMEOUT || error == SpeechRecognizer.ERROR_SERVER)) {
+              fellBack = true
+              main.post { listen(lang, true, silenceMs, noSpeechMs, p) }
+              return
+            }
             // offline pack for this language missing (12 = LANGUAGE_NOT_SUPPORTED, 13 = LANGUAGE_UNAVAILABLE,
             // API 31+): try once more online instead of failing the user
-            if (preferOffline && (error == 12 || error == 13)) {
-              main.post { listen(lang, false, silenceMs, p) }
+            if (preferOffline && allowOnline && (error == 12 || error == 13)) {
+              main.post { listen(lang, false, silenceMs, noSpeechMs, p) }
               return
             }
             when (error) {
@@ -176,11 +357,14 @@ class SpeechToTextModule(private val ctx: ReactApplicationContext) : ReactContex
           override fun onResults(results: Bundle?) {
             val p = pending ?: return
             pending = null
+            tracker = null
+            main.removeCallbacks(tick)
+            releaseFocus()
             emitState("idle")
-            val text =
-                results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
-                    ?: lastPartial
-            if (text.isBlank()) p.reject("NO_MATCH", "Didn't catch that") else p.resolve(result(text))
+            val list = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+            val text = list?.firstOrNull() ?: lastPartial
+            if (text.isBlank()) p.reject("NO_MATCH", "Didn't catch that")
+            else p.resolve(result(text, results?.getFloatArray(SpeechRecognizer.CONFIDENCE_SCORES), list))
           }
 
           override fun onPartialResults(partialResults: Bundle?) {
@@ -188,6 +372,7 @@ class SpeechToTextModule(private val ctx: ReactApplicationContext) : ReactContex
                 partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
                     ?: return
             if (text.isNotBlank()) {
+              tr.onPartial(System.currentTimeMillis(), text)
               lastPartial = text
               emit("SpeechToText.partial", Arguments.createMap().apply { putString("text", text) })
             }
@@ -204,19 +389,32 @@ class SpeechToTextModule(private val ctx: ReactApplicationContext) : ReactContex
           putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, silenceMs.toLong())
           putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, silenceMs.toLong())
           putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-          putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+          putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
+          if (autoDetect && Build.VERSION.SDK_INT >= 33) {
+            putExtra(RecognizerIntent.EXTRA_ENABLE_LANGUAGE_DETECTION, true)
+            putStringArrayListExtra(RecognizerIntent.EXTRA_LANGUAGE_DETECTION_ALLOWED_LANGUAGES, arrayListOf("en-IN", "hi-IN", "te-IN"))
+          }
           putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, ctx.packageName)
         }
     try {
       sr.startListening(intent)
     } catch (e: Exception) {
       pending = null
+      tracker = null
+      releaseFocus()
       promise.reject("FAILED", e.message ?: "Could not start listening", e)
     }
   }
 
-  private fun result(text: String): WritableMap =
-      Arguments.createMap().apply { putString("transcript", text.trim()) }
+  /** {transcript, confidence (-1 = engine gave none), alternatives[]} for the brain (alternatives help names / amounts). */
+  private fun result(text: String, scores: FloatArray? = null, all: List<String>? = null): WritableMap =
+      Arguments.createMap().apply {
+        putString("transcript", text.trim())
+        putDouble("confidence", scores?.firstOrNull()?.toDouble() ?: -1.0)
+        val alts = Arguments.createArray()
+        all?.drop(1)?.filter { it.isNotBlank() }?.take(4)?.forEach { alts.pushString(it.trim()) }
+        putArray("alternatives", alts)
+      }
 
   @ReactMethod
   fun stop(promise: Promise) {
@@ -231,6 +429,9 @@ class SpeechToTextModule(private val ctx: ReactApplicationContext) : ReactContex
   @ReactMethod
   fun cancel(promise: Promise) {
     main.post {
+      tracker = null
+      main.removeCallbacks(tick)
+      releaseFocus()
       try {
         recognizer?.cancel()
       } catch (_: Exception) {}
@@ -243,6 +444,9 @@ class SpeechToTextModule(private val ctx: ReactApplicationContext) : ReactContex
 
   override fun invalidate() {
     main.post {
+      tracker = null
+      main.removeCallbacks(tick)
+      releaseFocus()
       destroyRecognizer()
       pending = null
     }

@@ -10,4 +10,14 @@
     <string name="notification_snooze">Snooze 1 day</string>
     <string name="unlock_title">Unlock MoneyTrack</string>
     <string name="unlock_subtitle">Confirm it\'s you</string>
+    <string name="wake_title">Maya is listening for “Hey Maya”</string>
+    <string name="wake_text">Sound stays on this phone. Tap Turn off to stop.</string>
+    <string name="wake_turn_off">Turn off</string>
+    <string name="wake_channel">Hey Maya is on</string>
+    <string name="wake_channel_heard">Maya heard you</string>
+    <string name="wake_heard_title">Maya heard you</string>
+    <string name="wake_heard_text">Tap to talk to Maya</string>
+    <string name="shortcut_ask_maya">Ask Maya</string>
+    <string name="shortcut_ask_maya_long">Ask Maya about your money</string>
+    <string name="tile_ask_maya">Ask Maya</string>
 </resources>
