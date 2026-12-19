@@ -168,8 +168,10 @@ export function parseErrorBody(status: number, text: string): ApiError {
       ? 'The server had a problem. Please try again.'
       : `Request failed (${status})`,
     status,
-    // Not in our error format: the hosting layer answered (server stopped / waking up / bad gateway).
-    status === 502 || status === 503 || status === 504
+    // Not in our error format: the hosting layer answered (server stopped / waking up / bad gateway, or
+    // Cloudflare's "challenge" page, HTTP 429 with HTML, in front of a switched-off service). Our own API
+    // errors always use the JSON format, so an HTML 429 can only be the hosting layer.
+    status === 429 || status === 502 || status === 503 || status === 504 || (status >= 520 && status <= 530)
       ? { infra: true }
       : undefined,
   );
@@ -188,11 +190,16 @@ export function canFailOver(method: string, err: ApiError): boolean {
     return true;
   }
   const infra = (err.details as { infra?: boolean } | undefined)?.infra === true;
-  if (infra && err.status === 503) {
+  // The hosting layer refused before our API saw the request (stopped service, Cloudflare challenge
+  // 429, "waking up" 503): safe to send it to the other server, whatever the method.
+  if (infra && (err.status === 503 || err.status === 429)) {
     return true;
   }
   if (method === 'GET') {
-    return err.code === 'timeout' || (infra && (err.status === 502 || err.status === 504));
+    return (
+      err.code === 'timeout' ||
+      (infra && (err.status === 502 || err.status === 504 || (err.status ?? 0) >= 520))
+    );
   }
   return false;
 }

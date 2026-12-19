@@ -30,6 +30,8 @@ const OUR_ERROR = JSON.stringify({
   error: { code: 'ai_unavailable', message: 'the assistant is unavailable' },
 });
 const HOSTING_503 = 'Service Suspended'; // Render's page for a stopped service (not our JSON format)
+const CLOUDFLARE_429 = '<!DOCTYPE html><html><title>Just a moment...</title></html>'; // challenge page in front of a switched-off service
+const OUR_429 = JSON.stringify({ error: { code: 'rate_limited', message: 'slow down' } });
 
 function setup(script: Record<string, Reply[]>, opts: { now?: () => number } = {}) {
   const pool = new ServerPool([A, B], { cooldownMs: 60000, now: opts.now });
@@ -204,6 +206,32 @@ describe('HttpClient with two servers', () => {
     });
     await expect(http.request('/v1/x', { retries: 0 })).rejects.toMatchObject({ code: 'network' });
     expect(f.calls).toEqual([`${A}/v1/x`]);
+  });
+});
+
+describe('a switched-off server behind Cloudflare (HTML 429)', () => {
+  test('the HTML 429 fails over to the other server, even for a POST', async () => {
+    const { http, calls, pool } = setup({
+      [A]: [{ status: 429, body: CLOUDFLARE_429 }],
+      [B]: [{ status: 200, body: '{"accepted":3}' }],
+    });
+    await expect(
+      http.request('/v1/events/batch', { method: 'POST', body: { events: [] } }),
+    ).resolves.toEqual({ accepted: 3 });
+    expect(calls).toEqual([`${A}/v1/events/batch`, `${B}/v1/events/batch`]);
+    expect(pool.active()).toBe(B);
+  });
+
+  test("the API's own JSON rate-limit answer is a real answer (no failover)", async () => {
+    const { http, calls } = setup({ [A]: [{ status: 429, body: OUR_429 }] });
+    await expect(http.request('/v1/x', { retries: 0 })).rejects.toMatchObject({ status: 429, code: 'rate_limited' });
+    expect(calls).toEqual([`${A}/v1/x`]);
+  });
+
+  test('Cloudflare 52x errors fail over for reads only', () => {
+    const e = new ApiError('server', 'x', 522, { infra: true });
+    expect(canFailOver('GET', e)).toBe(true);
+    expect(canFailOver('POST', e)).toBe(false);
   });
 });
 
