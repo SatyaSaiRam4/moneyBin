@@ -44,6 +44,20 @@ ACCOUNT_PROMPT_STATES = ("new", "later")
 SOURCE_EVENT_STATES = ("unsure", "skipped", "ignored")
 OBLIGATION_DIRECTIONS = ("receivable", "payable")
 OBLIGATION_STATES = ("open", "settled", "written_off", "disputed")
+OBLIGATION_CATEGORIES = (
+    "friend", "family", "business", "refund", "personal_loan", "shared_expense", "rent", "emi", "subscription",
+    "card_bill", "electricity", "internet", "group_expense", "other",
+)
+IDENTITY_KINDS = ("upi_id", "bank_account", "phone", "name_alias")
+QUESTION_KINDS = ("who", "purpose", "direction")
+QUESTION_STATES = ("pending", "answered", "skipped")
+MATCH_STATES = ("suggested", "confirmed", "rejected", "undone")
+NOTIFICATION_TYPES = (
+    "incoming_transaction", "outgoing_transaction", "unknown_counterparty", "missing_purpose", "new_bank_account",
+    "possible_repayment", "collection_reminder", "upcoming_payment", "overdue_payment", "emi_reminder",
+    "subscription_reminder", "bill_reminder", "group_suggestion", "group_repayment", "budget_alert",
+    "goal_update", "tracking_problem", "sync_problem", "security_alert",
+)
 BUDGET_PERIODS = ("monthly", "weekly")
 ALIAS_TYPES = ("upi_id", "name", "phone", "account")
 CADENCES = ("monthly", "weekly", "yearly")
@@ -276,6 +290,8 @@ class Transaction(Base):
     ref_key: Mapped[Optional[str]] = mapped_column(String(250))
     # the other leg of an automatically detected self-transfer
     transfer_peer_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("transactions.id", ondelete="SET NULL"))
+    # Phase 2: what the payment was for (quick-pick or free text, asked as a "missing purpose" question)
+    purpose: Mapped[Optional[str]] = mapped_column(String(100))
     created_at: Mapped[datetime] = _created()
     updated_at: Mapped[datetime] = _updated()
 
@@ -362,6 +378,9 @@ class Obligation(Base):
         CheckConstraint("written_off_paise >= 0", name="ck_obligations_written_off_nonneg"),
         _in("direction", OBLIGATION_DIRECTIONS, "ck_obligations_direction"),
         _in("state", OBLIGATION_STATES, "ck_obligations_state"),
+        CheckConstraint(
+            "category IS NULL OR category IN (" + ", ".join(f"'{c}'" for c in OBLIGATION_CATEGORIES) + ")",
+            name="ck_obligations_category"),
         Index("ix_obligations_owner_person", "owner_id", "person_id"),
     )
     id: Mapped[uuid.UUID] = _pk()
@@ -377,6 +396,8 @@ class Obligation(Base):
         ForeignKey("transactions.id", ondelete="SET NULL"), index=True
     )
     auto_created: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
+    # Phase 2: plain-word group shown on Money to receive / Money to pay (null = other)
+    category: Mapped[Optional[str]] = mapped_column(String(30))
     opened_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
     # the other person's answer via a settlement share link: confirmed | disputed
     counterparty_status: Mapped[Optional[str]] = mapped_column(String(20))
@@ -1177,3 +1198,115 @@ class PriceHistory(Base):
     cart_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("carts.id", ondelete="SET NULL"), index=True)
     observed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     created_at: Mapped[datetime] = _created()
+
+
+# ---------------- Phase 2: identities, questions, repayment matches, notifications ----------------
+class PersonIdentity(Base):
+    """A payment identity the user CONFIRMED belongs to one person. One identity -> exactly one person."""
+
+    __tablename__ = "person_identities"
+    __table_args__ = (
+        _in("kind", IDENTITY_KINDS, "ck_person_identities_kind"),
+        UniqueConstraint("owner_id", "kind", "value", name="uq_person_identities_owner_kind_value"),
+    )
+    id: Mapped[uuid.UUID] = _pk()
+    owner_id: Mapped[uuid.UUID] = _owner()
+    person_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("persons.id", ondelete="CASCADE"), nullable=False, index=True)
+    kind: Mapped[str] = mapped_column(String(20), nullable=False)
+    value: Mapped[str] = mapped_column(String(300), nullable=False)  # normalised
+    bank_code: Mapped[Optional[str]] = mapped_column(String(20))
+    confirmed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
+    source: Mapped[str] = mapped_column(String(30), nullable=False, default="manual")  # manual | answer | migrated
+    created_at: Mapped[datetime] = _created()
+
+
+class PendingQuestion(Base):
+    """"Needs your answer": who sent/received a payment, what it was for, or which way it went."""
+
+    __tablename__ = "pending_questions"
+    __table_args__ = (
+        _in("kind", QUESTION_KINDS, "ck_pending_questions_kind"),
+        _in("state", QUESTION_STATES, "ck_pending_questions_state"),
+        Index("uq_pending_questions_tx_kind", "owner_id", "transaction_id", "kind", unique=True,
+              postgresql_where=text("transaction_id IS NOT NULL")),
+        Index("uq_pending_questions_event_kind", "owner_id", "source_event_id", "kind", unique=True,
+              postgresql_where=text("source_event_id IS NOT NULL")),
+        Index("ix_pending_questions_owner_state", "owner_id", "state", "created_at"),
+    )
+    id: Mapped[uuid.UUID] = _pk()
+    owner_id: Mapped[uuid.UUID] = _owner()
+    kind: Mapped[str] = mapped_column(String(20), nullable=False)
+    transaction_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("transactions.id", ondelete="CASCADE"))
+    source_event_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("source_events.id", ondelete="CASCADE"))
+    state: Mapped[str] = mapped_column(String(20), nullable=False, default="pending")
+    reminders_sent: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    last_reminded_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    answer: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB)
+    answered_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = _created()
+
+
+class RepaymentMatch(Base):
+    """A suggested (then confirmed / rejected / undone) link between a payment and an open obligation."""
+
+    __tablename__ = "repayment_matches"
+    __table_args__ = (
+        _in("state", MATCH_STATES, "ck_repayment_matches_state"),
+        CheckConstraint("amount_paise > 0", name="ck_repayment_matches_amount_positive"),
+        UniqueConstraint("transaction_id", "obligation_id", name="uq_repayment_matches_tx_obligation"),
+    )
+    id: Mapped[uuid.UUID] = _pk()
+    owner_id: Mapped[uuid.UUID] = _owner()
+    transaction_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("transactions.id", ondelete="CASCADE"), nullable=False, index=True)
+    obligation_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("obligations.id", ondelete="CASCADE"), nullable=False, index=True)
+    amount_paise: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    state: Mapped[str] = mapped_column(String(20), nullable=False, default="suggested")
+    allocation_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        ForeignKey("settlement_allocations.id", ondelete="SET NULL"))
+    # the transaction's kind before the match turned it into a repayment (restored on undo)
+    prev_kind: Mapped[Optional[str]] = mapped_column(String(30))
+    created_at: Mapped[datetime] = _created()
+    resolved_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+
+
+class Notification(Base):
+    __tablename__ = "notifications"
+    __table_args__ = (
+        _in("type", NOTIFICATION_TYPES, "ck_notifications_type"),
+        UniqueConstraint("owner_id", "dedupe_key", name="uq_notifications_owner_dedupe"),
+        Index("ix_notifications_owner_created", "owner_id", "created_at"),
+    )
+    id: Mapped[uuid.UUID] = _pk()
+    owner_id: Mapped[uuid.UUID] = _owner()
+    type: Mapped[str] = mapped_column(String(30), nullable=False)
+    title_key: Mapped[str] = mapped_column(String(80), nullable=False)
+    body_key: Mapped[str] = mapped_column(String(80), nullable=False)
+    params: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    entity_type: Mapped[Optional[str]] = mapped_column(String(30))
+    entity_id: Mapped[Optional[uuid.UUID]] = mapped_column(UUID(as_uuid=True))
+    dedupe_key: Mapped[str] = mapped_column(String(200), nullable=False)
+    # none | needed | done | rejected  (needed = waiting for an answer / confirmation)
+    action_state: Mapped[str] = mapped_column(String(10), nullable=False, default="none", server_default="none")
+    created_at: Mapped[datetime] = _created()
+    read_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+    resolved_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
+
+
+class NotificationPref(Base):
+    __tablename__ = "notification_prefs"
+    __table_args__ = (UniqueConstraint("owner_id", "type", name="uq_notification_prefs_owner_type"),)
+    id: Mapped[uuid.UUID] = _pk()
+    owner_id: Mapped[uuid.UUID] = _owner()
+    type: Mapped[str] = mapped_column(String(30), nullable=False)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=text("true"))
+
+
+class NotificationSettings(Base):
+    __tablename__ = "notification_settings"
+    id: Mapped[uuid.UUID] = _pk()
+    owner_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False, unique=True)
+    purpose_reminder_limit: Mapped[int] = mapped_column(Integer, nullable=False, default=3, server_default="3")
+    updated_at: Mapped[datetime] = _updated()

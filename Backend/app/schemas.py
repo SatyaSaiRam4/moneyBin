@@ -36,6 +36,10 @@ AppSource = Literal["phonepe", "gpay", "paytm", "bank", "cash", "other"]
 AccountType = Literal["bank", "wallet", "cash", "credit_card"]
 ObligationDirection = Literal["receivable", "payable"]
 ObligationState = Literal["open", "settled", "written_off", "disputed"]
+ObligationCategory = Literal[
+    "friend", "family", "business", "refund", "personal_loan", "shared_expense", "rent", "emi", "subscription",
+    "card_bill", "electricity", "internet", "group_expense", "other",
+]
 AliasType = Literal["upi_id", "name", "phone", "account"]
 Paise = Annotated[int, Field(gt=0)]
 RecurringType = Literal["bill", "emi", "card_bill", "subscription"]
@@ -241,6 +245,7 @@ class TransactionOut(Out):
     client_id: Optional[str] = None
     upi_id: Optional[str] = None
     channel: Optional[str] = None
+    purpose: Optional[str] = None
     # capture sources (filled on GET /transactions/{id} only)
     sources: list["TxSourceOut"] = []
     # non-fatal notes from the last edit (e.g. a manual settlement that had to be removed)
@@ -282,6 +287,7 @@ class TransactionPatch(In):
     app_source: Optional[AppSource] = None
     counterparty_raw: Optional[str] = Field(None, max_length=500)
     needs_review: Optional[bool] = None
+    purpose: Optional[str] = Field(None, max_length=100)
 
 
 class MergeIn(In):
@@ -380,6 +386,8 @@ class ObligationOut(Out):
     created_at: UTCDateTime
     counterparty_status: Optional[str] = None
     counterparty_note: Optional[str] = None
+    category: Optional[str] = None
+    is_overdue: bool = False
 
 
 class ObligationIn(In):
@@ -388,6 +396,7 @@ class ObligationIn(In):
     principal_paise: Paise
     due_date: Optional[date] = None
     note: Optional[str] = None
+    category: Optional[ObligationCategory] = None
     origin_transaction_id: Optional[uuid.UUID] = None
 
 
@@ -396,6 +405,7 @@ class ObligationPatch(In):
     state: Optional[Literal["open", "written_off", "disputed", "write_off", "dispute", "reopen"]] = None
     due_date: Optional[date] = None
     note: Optional[str] = None
+    category: Optional[ObligationCategory] = None
 
 
 class SettlementIn(In):

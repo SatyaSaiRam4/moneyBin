@@ -14,7 +14,7 @@ from .. import schemas
 from ..auth import CurrentUser, current_user
 from ..errors import bad_request, conflict, not_found, validation_error
 from ..models import Account, Category, Person, Transaction, TransactionSource, TransactionSplit
-from ..services import capture, ledger
+from ..services import person_identity, capture, ledger
 from ..services.planning_db import learn_category
 from ..services.common import (
     audit, check_owned, find_or_create_person, get_owned, paginate, parse_bound, tx_out, tx_snapshot,
@@ -212,6 +212,7 @@ def update(tx_id: uuid.UUID, body: schemas.TransactionPatch, user: CurrentUser =
     if "amount_paise" in data and tx.splits and data["amount_paise"] != tx.amount_paise:
         raise validation_error("amount changed: update splits first (sum must equal amount)")
     before = tx_snapshot(tx)
+    newly_identified = data.get("person_id") is not None and tx.person_id is None
     ledger_changed = any(f in data and data[f] != getattr(tx, f) for f in LEDGER_FIELDS)
     for k, v in data.items():
         setattr(tx, k, v)
@@ -223,6 +224,10 @@ def update(tx_id: uuid.UUID, body: schemas.TransactionPatch, user: CurrentUser =
     if ledger_changed:
         warnings = ledger.sync_transaction(db, tx)
     db.refresh(tx)
+    if newly_identified:  # Phase 2: the user named the counterparty -> remember its reliable identifiers
+        person = db.get(Person, tx.person_id)
+        if person is not None:
+            person_identity.learn_from_transaction(db, user.user_id, person, tx)
     if data.get("category_id") is not None and str(data["category_id"]) != before.get("category_id"):
         learn_category(db, tx)  # C05: user set/changed the category
     audit(db, user.user_id, "transaction", tx.id, "update", before, tx_snapshot(tx))

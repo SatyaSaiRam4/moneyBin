@@ -17,7 +17,7 @@ from connections import get_db
 from ..auth import CurrentUser, current_user
 from ..errors import bad_request, conflict, validation_error
 from ..models import (
-    Account, Import, Obligation, Person, PersonAlias, PersonMerge, Refund, Transaction, TransactionSplit,
+    Account, Import, Obligation, Person, PersonAlias, PersonIdentity, PersonMerge, Refund, Transaction, TransactionSplit,
 )
 from ..services import finance, ledger, statement_recon, transfers
 from ..services.common import audit, get_owned, tx_out, tx_snapshot
@@ -328,6 +328,11 @@ def unmerge_person(pid: uuid.UUID, body: UnmergeIn, user: CurrentUser = Depends(
     if ob_ids:
         db.execute(sa_update(Obligation).where(
             Obligation.owner_id == owner, Obligation.id.in_(ob_ids), Obligation.person_id == keep.id)
+            .values(person_id=restored.id))
+    ident_ids = [uuid.UUID(i) for i in snap.get("identity_ids") or []]
+    if ident_ids:  # Phase 2: confirmed identities that came from the merged person go back to them
+        db.execute(sa_update(PersonIdentity).where(
+            PersonIdentity.owner_id == owner, PersonIdentity.id.in_(ident_ids), PersonIdentity.person_id == keep.id)
             .values(person_id=restored.id))
     alias_ids = [uuid.UUID(i) for i in m.added_alias_ids or []]
     for a in list(keep.aliases):

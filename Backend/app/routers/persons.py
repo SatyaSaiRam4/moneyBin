@@ -12,7 +12,7 @@ from connections import get_db
 from .. import schemas
 from ..auth import CurrentUser, current_user
 from ..errors import bad_request
-from ..models import Obligation, Person, PersonAlias, PersonMerge, Transaction
+from ..models import Obligation, Person, PersonAlias, PersonIdentity, PersonMerge, Transaction
 from ..services import finance
 from ..services.common import get_owned, obligation_out, obligation_outstanding, paginate, parse_bound, tx_out
 from .transactions import list_query
@@ -113,6 +113,11 @@ def merge_person(pid: uuid.UUID, body: schemas.PersonMergeIn, user: CurrentUser 
     db.execute(sa_update(Transaction).where(Transaction.owner_id == owner, Transaction.person_id == other.id)
                .values(person_id=keep.id))
     db.execute(sa_update(Obligation).where(Obligation.owner_id == owner, Obligation.person_id == other.id)
+               .values(person_id=keep.id))
+    # confirmed payment identities follow the merge (remembered so an unmerge can give them back)
+    snapshot["identity_ids"] = [str(i) for i in db.execute(select(PersonIdentity.id).where(
+        PersonIdentity.owner_id == owner, PersonIdentity.person_id == other.id)).scalars()]
+    db.execute(sa_update(PersonIdentity).where(PersonIdentity.owner_id == owner, PersonIdentity.person_id == other.id)
                .values(person_id=keep.id))
     have = {(a.alias_type, a.value) for a in keep.aliases}
     added_aliases: list[PersonAlias] = []
