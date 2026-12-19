@@ -60,10 +60,8 @@ def apply_choice(p: maya_nlu.Parsed, choice: dict) -> maya_nlu.Parsed:
     slot, value = choice.get("slot"), choice.get("value")
     args = dict(p.args)
     if slot == "person":
-        for k in ("person_name", "name", "person"):
-            if k in args or k == "person_name":
-                args[k] = value
-                break
+        key = next((k for k in ("person_name", "name", "person") if k in args), "person_name")
+        args[key] = value
     elif slot in ("amount", "amount_choice"):
         args["amount_rupees"] = float(value)
     elif slot == "direction":

@@ -22,7 +22,7 @@ from datetime import date, datetime, timedelta, timezone
 from typing import Any, Callable, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..errors import AppError
@@ -891,19 +891,12 @@ def execute_action(db: Session, owner: uuid.UUID, action: MayaAction, payload: d
                                 kind="repayment_received" if payload["direction"] == "in" else "repayment_made",
                                 person_id=person.id, note=None, app_source="cash")
         tx.client_id = f"maya:{action.id}"
-        left = paise
-        for ob in obs:
-            if left <= 0:
-                break
-            take = min(left, obligation_outstanding(ob))
-            if take > 0:
-                db.add(SettlementAllocation(owner_id=owner, obligation_id=ob.id, transaction_id=tx.id,
-                                            amount_paise=take, manual=True))
-                left -= take
         db.flush()
-        ledger.refresh_states(db, obs)
+        ledger.sync_transaction(db, tx)  # FIFO against the person's oldest open obligation, excess stays unallocated
+        settled = db.execute(select(func.coalesce(func.sum(SettlementAllocation.amount_paise), 0)).where(
+            SettlementAllocation.owner_id == owner, SettlementAllocation.transaction_id == tx.id)).scalar_one()
         audit(db, owner, "transaction", tx.id, "create", None, tx_snapshot(tx))
-        return {"transaction_id": str(tx.id), "person_id": str(person.id), "settled_paise": paise - left}
+        return {"transaction_id": str(tx.id), "person_id": str(person.id), "settled_paise": int(settled)}
     raise AppError(422, "validation_error", f"unknown action kind {action.kind}")
 
 

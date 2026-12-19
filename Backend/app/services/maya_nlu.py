@@ -493,7 +493,7 @@ def parse(text: str, people: Optional[list[str]] = None, today: Optional[date] =
     return p
 
 
-LOCAL_INTENTS = {"sensitive", "stop", "language", "privacy", "navigate", "greeting", "tracking_status", "open_report",
+LOCAL_INTENTS = {"payment_request", "sensitive", "stop", "language", "privacy", "navigate", "greeting", "tracking_status", "open_report",
                  "download_report", "generate_report", "remind"}
 
 

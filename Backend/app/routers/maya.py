@@ -237,10 +237,14 @@ def _people_names(db: Session, owner: uuid.UUID) -> list[str]:
     return out
 
 
-def _supersede(db: Session, owner: uuid.UUID, conv: uuid.UUID) -> None:
-    """A new turn replaces any card still waiting in this conversation, so an old 'yes' can't apply it."""
+def _supersede(db: Session, owner: uuid.UUID, conv: uuid.UUID, keep: list[dict]) -> None:
+    """A turn that makes a NEW card replaces any older card still waiting in this conversation, so an old 'yes'
+    cannot apply it. ``keep`` = the cards made in this turn."""
+    if not keep:
+        return
+    ids = [uuid.UUID(p["id"]) for p in keep]
     db.execute(update(MayaAction).where(MayaAction.owner_id == owner, MayaAction.conversation_id == conv,
-                                        MayaAction.status == "proposed").values(
+                                        MayaAction.status == "proposed", MayaAction.id.notin_(ids)).values(
         status="cancelled", decided_at=datetime.now(timezone.utc)))
 
 
@@ -383,7 +387,6 @@ def chat(body: ChatIn, user: CurrentUser = Depends(current_user), db: Session = 
 
     # ---- 4. no-model path for confident commands
     if _fast_path_on() and (parsed.route in ("fast", "local", "clarify") or multi and len(multi) > 1):
-        _supersede(db, owner, conv)
         ctx = maya_fast.new_context(db, owner, today, conv)
         if parsed.intent == "cancel_pending":
             n = db.execute(update(MayaAction).where(MayaAction.owner_id == owner, MayaAction.id == uuid.UUID(
@@ -411,6 +414,7 @@ def chat(body: ChatIn, user: CurrentUser = Depends(current_user), db: Session = 
             res = maya_fast.run_parsed(ctx, parsed, lang)
         res.meta = {**(res.meta or {}), "intent": res.meta.get("intent") or res.intent} if res.meta else {
             "intent": res.intent}
+        _supersede(db, owner, conv, res.proposals)
         reply_id = persist(res)
         return out(res, res.reply, message_id=reply_id)
 
@@ -427,7 +431,6 @@ def chat(body: ChatIn, user: CurrentUser = Depends(current_user), db: Session = 
         res = maya_fast.TurnResult(reply=maya_text.error_text(lang, "limit"), route="llm", intent="llm")
         return out(res, res.reply, fallback="limit")
     _count_request(db, owner)
-    _supersede(db, owner, conv)
     try:
         result, clients = maya.run_llm(db, owner, question, parsed=parsed, history=hist, lang=lang,
                                        conversation_id=conv, context_tx=context_tx, last_meta=last_meta)
@@ -442,6 +445,7 @@ def chat(body: ChatIn, user: CurrentUser = Depends(current_user), db: Session = 
     _add_tokens(db, owner, sum(c.usage["prompt_tokens"] for c in clients), sum(c.usage["output_tokens"] for c in clients))
     result.prompt_tokens = sum(c.usage["prompt_tokens"] for c in clients)
     result.llm_calls = sum(c.usage["calls"] for c in clients)
+    _supersede(db, owner, conv, result.proposals)
     reply_id = persist(result)
     return out(result, result.reply, message_id=reply_id)
 

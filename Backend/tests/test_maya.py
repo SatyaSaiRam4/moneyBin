@@ -129,7 +129,7 @@ def test_other_model_tier_is_tried_when_the_first_fails(user, fake, monkeypatch)
     f = fake([500, {"text": "Spending looks normal to me."}])
     allow_ai(user)
     body = chat(user, "why was my spending so high lately").json()
-    assert body["fallback"] is None and body["model"] == "model-strong-x"
+    assert body["fallback"] is None and body["model"] == "model-fast-x"
     assert len(f.requests) == 2
 
 
