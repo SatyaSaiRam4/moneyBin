@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import type { AccountFilter, SavingsReport } from '../../api/reportsApi';
 import type { Goal } from '../../api/types';
 import {
+  InfoTip,
   AmountText,
   BigActionButton,
   Button,
@@ -69,27 +70,36 @@ export function SavingsTab({
           <Months rep={rep} />
           <SectionHeader title={t('rep.s.separate')} />
           <Card>
-            <Text style={[type.bodyStrong, { color: colors.text }]}>
-              {t('rep.s.saved')}
-            </Text>
+            <View style={styles.labelRow}>
+              <Text style={[type.bodyStrong, { color: colors.text }]}>
+                {t('rep.s.saved')}
+              </Text>
+              <InfoTip tipKeys={['tip.goalSaved']} about={t('rep.s.saved')} />
+            </View>
             <AmountText paise={goalsSaved} size="large" decimals="never" />
             <Text style={[type.caption, { color: colors.textMuted }]}>
               {t('rep.s.savedHint')}
             </Text>
           </Card>
           <Card style={styles.mtSm}>
-            <Text style={[type.bodyStrong, { color: colors.text }]}>
-              {t('rep.s.expected')}
-            </Text>
+            <View style={styles.labelRow}>
+              <Text style={[type.bodyStrong, { color: colors.text }]}>
+                {t('rep.s.expected')}
+              </Text>
+              <InfoTip tipKeys={['tip.toReceive']} about={t('rep.s.expected')} />
+            </View>
             <AmountText paise={rep.expected_paise} size="large" decimals="never" />
             <Text style={[type.caption, { color: colors.textMuted }]}>
               {t('rep.s.expectedHint')}
             </Text>
           </Card>
           <Card style={styles.mtSm}>
-            <Text style={[type.bodyStrong, { color: colors.text }]}>
-              {t('rep.s.banks')}
-            </Text>
+            <View style={styles.labelRow}>
+              <Text style={[type.bodyStrong, { color: colors.text }]}>
+                {t('rep.s.banks')}
+              </Text>
+              <InfoTip tipKeys={['tip.bankBalance']} about={t('rep.s.banks')} />
+            </View>
             {rep.bank_balances.length === 0 ? (
               <Text style={[type.body, { color: colors.textMuted }]}>
                 {t('rep.s.noBanks')}
@@ -115,7 +125,7 @@ export function SavingsTab({
         </>
       ) : null}
 
-      <SectionHeader title={t('rep.g.title')} />
+      <SectionHeader title={t('rep.g.title')} tipKeys={['tip.goals']} />
       {goals.loading ? (
         <LoadingSkeleton hero={false} rows={2} />
       ) : goals.error && !goals.data ? (
@@ -217,9 +227,12 @@ function Hero({ rep }: { rep: SavingsReport }) {
             amount: money(left),
           })}
         >
-          <Text style={[type.lead, { color: colors.textMuted }]}>
-            {t('rep.s.left')}
-          </Text>
+          <View style={styles.labelRow}>
+            <Text style={[type.lead, { color: colors.textMuted }]}>
+              {t('rep.s.left')}
+            </Text>
+            <InfoTip tipKeys={['tip.leftOver']} about={t('rep.s.left')} />
+          </View>
           <AmountText
             paise={Math.abs(left)}
             direction={left >= 0 ? 'in' : 'out'}
@@ -254,9 +267,12 @@ function Hero({ rep }: { rep: SavingsReport }) {
           </Text>
         ) : (
           <>
-            <Text style={[type.bodyStrong, { color: colors.text }]}>
-              {t('rep.s.pct', { pct })}
-            </Text>
+            <View style={styles.labelRow}>
+              <Text style={[type.bodyStrong, styles.flex, { color: colors.text }]}>
+                {t('rep.s.pct', { pct })}
+              </Text>
+              <InfoTip tipKeys={['tip.savePct']} about={t('rep.s.pct', { pct })} />
+            </View>
             <View style={styles.mtXs}>
               <ProgressBar
                 progress={Math.max(0, pct) / 100}
@@ -374,6 +390,7 @@ function GoalEditSheet({
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  labelRow: { flexDirection: 'row', alignItems: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', marginTop: spacing.md },
   gap: { width: spacing.sm },
   mb: { marginBottom: spacing.md },

@@ -269,9 +269,9 @@ const ROWS = {
 
   // ---- inline ⓘ beside a number or term
   'tip.leftOver': [
-    'Money you got − money you spent.\nExample: got ₹5,000, paid ₹3,000 → left ₹2,000',
-    'వచ్చిన డబ్బు − ఖర్చు.\nఉదా: వచ్చింది ₹5,000, ఇచ్చింది ₹3,000 → మిగిలింది ₹2,000',
-    'मिला पैसा − खर्च।\nउदा: मिले ₹5,000, दिए ₹3,000 → बचे ₹2,000',
+    'Money you got − money you spent.\nThis is not your bank balance.',
+    'వచ్చిన డబ్బు − ఖర్చు.\nఇది మీ బ్యాంకు బ్యాలెన్స్ కాదు.',
+    'मिला पैसा − खर्च।\nयह आपका बैंक बैलेंस नहीं है।',
   ],
   'tip.savePct': [
     'How much of the money you got is still with you.\nExample: got ₹10,000, kept ₹2,000 → 20%',

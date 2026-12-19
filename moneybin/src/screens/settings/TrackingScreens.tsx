@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import type { Account, Direction, UnsureEvent } from '../../api/types';
 import {
+  InfoTip,
   Badge,
   BigActionButton,
   Button,
@@ -796,11 +797,14 @@ export function BankAccountsScreen() {
                   ))}
                 </MoreOptions>
               ) : null}
-              <Text
-                style={[type.small, styles.mtL, { color: colors.textMuted }]}
-              >
-                {t('bank.balanceNote')}
-              </Text>
+              <View style={styles.noteRow}>
+                <Text
+                  style={[type.small, styles.noteText, { color: colors.textMuted }]}
+                >
+                  {t('bank.balanceNote')}
+                </Text>
+                <InfoTip tipKeys={['tip.bankBalance']} about={t('bank.balanceNote')} />
+              </View>
             </>
           );
         }}
@@ -988,6 +992,8 @@ function RenameSheet({
 
 const styles = StyleSheet.create({
   line: { marginTop: spacing.md },
+  noteRow: { flexDirection: 'row', alignItems: 'center', marginTop: spacing.lg },
+  noteText: { flex: 1 },
   moreCard: { paddingHorizontal: spacing.lg, marginTop: spacing.sm },
   lineHead: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
   mark: { fontSize: 22, fontWeight: '700', minWidth: 24 },
