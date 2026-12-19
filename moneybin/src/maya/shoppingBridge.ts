@@ -44,7 +44,8 @@ const ADD_RE =
   /\b(?:add|put)\s+(?:(\d+)\s+)?([a-z ]{2,30}?)\s+(?:to|in|into)\s+(?:the\s+|my\s+)?(?:cart|shopping list|list)\b/;
 const REMOVE_RE =
   /\b(?:remove|delete|take out)\s+([a-z ]{2,30}?)\s+from\s+(?:the\s+|my\s+)?(?:cart|shopping list|list)\b/;
-const TOTAL_RE = /\b(cart total|total in (?:the |my )?cart|cart lo entha|cart mein kitna)\b|కార్ట్ మొత్తం|कार्ट का टोटल/;
+const TOTAL_RE =
+  /\b(cart total|total in (?:the |my )?cart|cart lo entha|cart mein kitna)\b|కార్ట్ మొత్తం|कार्ट का टोटल/;
 
 /** Parse a cart command: the registered Smart Cart parser first, then a few safe fallbacks. */
 export function parseShoppingCommand(text: string): ShoppingCommand | null {
@@ -56,7 +57,12 @@ export function parseShoppingCommand(text: string): ShoppingCommand | null {
   }
   let m = text.match(ADD_RE);
   if (m) {
-    return { op: 'add', item: m[2].trim(), quantity: m[1] ? Number(m[1]) : undefined, text };
+    return {
+      op: 'add',
+      item: m[2].trim(),
+      quantity: m[1] ? Number(m[1]) : undefined,
+      text,
+    };
   }
   m = text.match(REMOVE_RE);
   if (m) {
@@ -69,6 +75,8 @@ export function parseShoppingCommand(text: string): ShoppingCommand | null {
 }
 
 /** Run a cart command, or null when Smart Cart voice isn't installed (caller opens Smart Cart). */
-export async function runShoppingCommand(cmd: ShoppingCommand): Promise<ShoppingResult | null> {
+export async function runShoppingCommand(
+  cmd: ShoppingCommand,
+): Promise<ShoppingResult | null> {
   return handler ? handler.run(cmd) : null;
 }

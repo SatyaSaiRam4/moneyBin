@@ -163,7 +163,9 @@ function Detail({ t }: { t: Transaction }) {
     <>
       <Card variant="gold" style={styles.hero}>
         <Text style={[type.label, { color: colors.textMuted }]}>
-          {t.direction === 'in' ? tr('detail.receivedFrom') : tr('detail.sentTo')}
+          {t.direction === 'in'
+            ? tr('detail.receivedFrom')
+            : tr('detail.sentTo')}
         </Text>
         <Text
           style={[
@@ -180,9 +182,14 @@ function Detail({ t }: { t: Transaction }) {
           strike={t.status === 'failed'}
         />
         <Text
-          style={[type.body, { color: colors.textMuted, marginTop: spacing.xs }]}
+          style={[
+            type.body,
+            { color: colors.textMuted, marginTop: spacing.xs },
+          ]}
         >
-          {t.direction === 'in' ? `↓ ${tr('ui.received')}` : `↑ ${tr('ui.sent')}`}{' '}
+          {t.direction === 'in'
+            ? `↓ ${tr('ui.received')}`
+            : `↑ ${tr('ui.sent')}`}{' '}
           · {formatDateTime(t.occurred_at)}
         </Text>
         <View style={styles.badges}>
@@ -284,6 +291,16 @@ function Detail({ t }: { t: Transaction }) {
 
       <AttachmentsSection t={t} />
 
+      <BigActionButton
+        label={tr('maya.payment.ask')}
+        hint={tr('maya.payment.askSub')}
+        variant="secondary"
+        onPress={() =>
+          nav.push('Maya', { transactionId: t.id, source: 'payment' })
+        }
+        testID="detail-ask-maya"
+      />
+
       <SourcesSection t={t} />
 
       <MoreOptions
@@ -309,7 +326,10 @@ function Detail({ t }: { t: Transaction }) {
             label={tr('detail.app')}
             value={t.app_source ? appLabel(t.app_source) : '—'}
           />
-          <KeyValue label={tr('detail.payeeAsShown')} value={t.counterparty_raw} />
+          <KeyValue
+            label={tr('detail.payeeAsShown')}
+            value={t.counterparty_raw}
+          />
           <KeyValue label={tr('detail.reference')} value={t.reference} />
           {t.source_memo ? (
             <KeyValue label={tr('detail.sourceNotes')} value={t.source_memo} />
@@ -411,7 +431,10 @@ function Detail({ t }: { t: Transaction }) {
         onClose={() => setSheet(null)}
         onPick={k => {
           setSheet(null);
-          patch({ kind: k }, tr('detail.markedAs', { name: tr(`ui.kind.${k}`) }));
+          patch(
+            { kind: k },
+            tr('detail.markedAs', { name: tr(`ui.kind.${k}`) }),
+          );
         }}
       />
       <OptionSheet

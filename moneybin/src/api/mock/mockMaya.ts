@@ -22,13 +22,30 @@ type Respond = <T>(fn: () => T) => Promise<T>;
 
 const TTL_MS = 30 * 60 * 1000;
 
+type Stored = MayaAction & { key?: string; created: number };
+
+/** The public view of a stored action (without the demo's bookkeeping fields). */
+function view(a: Stored): MayaAction {
+  return {
+    id: a.id,
+    kind: a.kind,
+    summary: a.summary,
+    fields: a.fields,
+    expires_at: a.expires_at,
+    status: a.status,
+    result: a.result,
+  };
+}
+
 function summaryFor(kind: MayaAction['kind'], f: MayaProposalFields): string {
   const amt = f.amount_paise ? formatPaise(f.amount_paise) : '';
   if (kind === 'create_cash_transaction') {
     const verb = f.direction === 'in' ? 'received from' : 'paid to';
     const base = f.person_name
       ? `Record ${amt} as ${verb} ${f.person_name}`
-      : `Record ${amt} as ${f.direction === 'in' ? 'money received' : 'money paid'}`;
+      : `Record ${amt} as ${
+          f.direction === 'in' ? 'money received' : 'money paid'
+        }`;
     return `${base}${f.purpose ? ` for ${f.purpose}` : ''}?`;
   }
   if (kind === 'add_due') {
@@ -44,7 +61,7 @@ export function createMockMaya(
   respond: Respond,
   getApi: () => Api,
 ): MayaApi {
-  const actions = new Map<UUID, MayaAction & { key?: string; created: number }>();
+  const actions = new Map<UUID, Stored>();
   const consented = () => db.consents.some(c => c.scope === 'ai' && c.granted);
 
   const propose = (
@@ -63,8 +80,7 @@ export function createMockMaya(
       created,
     };
     actions.set(a.id, a);
-    const { created: _c, ...out } = a;
-    return out;
+    return view(a);
   };
 
   const personHint = (name?: string | null) => {
@@ -155,7 +171,11 @@ export function createMockMaya(
           return propose('create_person', personHint(String(a.name ?? '')));
         }
         if (!(rupees > 0)) {
-          throw new ApiError('validation_error', 'Amount must be positive', 422);
+          throw new ApiError(
+            'validation_error',
+            'Amount must be positive',
+            422,
+          );
         }
         if (body.kind === 'add_due') {
           return propose('add_due', {
@@ -184,8 +204,7 @@ export function createMockMaya(
         if (a.key !== key) {
           throw new ApiError('conflict', 'This was already done', 409);
         }
-        const { created: _c, key: _k, ...out } = a;
-        return out;
+        return view(a);
       }
       if (a.status !== 'proposed') {
         throw new ApiError('conflict', `This was ${a.status}`, 409);
@@ -219,8 +238,9 @@ export function createMockMaya(
       } else if (a.kind === 'add_due') {
         let pid = f.person_id ?? null;
         if (!pid) {
-          pid = (await api.createPerson({ display_name: String(f.person_name) }))
-            .id;
+          pid = (
+            await api.createPerson({ display_name: String(f.person_name) })
+          ).id;
         }
         const ob = await api.createObligation({
           person_id: pid,
@@ -236,8 +256,7 @@ export function createMockMaya(
         result = { person_id: p.id };
       }
       Object.assign(a, { status: 'done', result, key, fields: f });
-      const { created: _c, key: _k, ...out } = a;
-      return out;
+      return view(a);
     },
 
     mayaCancel: id =>
@@ -249,8 +268,7 @@ export function createMockMaya(
         if (a.status === 'proposed') {
           a.status = 'cancelled';
         }
-        const { created: _c, key: _k, ...out } = a;
-        return out;
+        return view(a);
       }),
   };
 }

@@ -19,7 +19,11 @@ export const mayaResource = (http: HttpClient): MayaApi => ({
       timeoutMs: 80000,
     }),
   mayaPropose: body =>
-    http.request('/v1/maya/actions', { method: 'POST', body, timeoutMs: 70000 }),
+    http.request('/v1/maya/actions', {
+      method: 'POST',
+      body,
+      timeoutMs: 70000,
+    }),
   mayaConfirm: (id, idempotencyKey, changes) =>
     http.request(`/v1/maya/actions/${id}/confirm`, {
       method: 'POST',

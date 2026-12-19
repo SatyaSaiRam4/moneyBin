@@ -69,14 +69,29 @@ const OPEN_RE =
   /\b(open|show|go to|goto|take me to|display|chupinchu|choopinchu|teruvu|tiruvu|kholo|khol do|dikhao|dikha do|le chalo)\b|చూపించు|చూపు|తెరువు|తెరవండి|ఓపెన్|खोलो|खोलें|दिखाओ|दिखाएं|ओपन/;
 
 const SCREEN_WORDS: [RegExp, MayaScreenName][] = [
-  [/\b(smart cart|shopping cart|shopping list|cart)\b|కార్ట్|कार्ट/, 'SmartCart'],
-  [/\b(people|persons|contacts|friends|manushulu|log)\b|మనుషులు|వ్యక్తులు|लोग|लोगों/, 'People'],
-  [/\b(payments|transactions|payment list|lenden|chellimpulu)\b|చెల్లింపులు|లావాదేవీలు|लेनदेन|पेमेंट्स|भुगतान/, 'Transactions'],
+  [
+    /\b(smart cart|shopping cart|shopping list|cart)\b|కార్ట్|कार्ट/,
+    'SmartCart',
+  ],
+  [
+    /\b(people|persons|contacts|friends|manushulu|log)\b|మనుషులు|వ్యక్తులు|लोग|लोगों/,
+    'People',
+  ],
+  [
+    /\b(payments|transactions|payment list|lenden|chellimpulu)\b|చెల్లింపులు|లావాదేవీలు|लेनदेन|पेमेंट्स|भुगतान/,
+    'Transactions',
+  ],
   [/\b(budgets?)\b|బడ్జెట్|बजट/, 'Budgets'],
   [/\b(goals?|savings goals?)\b|లక్ష్యాలు|लक्ष्य/, 'Goals'],
   [/\b(reports?|charts?)\b|రిపోర్ట్|रिपोर्ट/, 'Reports'],
-  [/\b(settings|setting)\b|సెట్టింగ్స్|సెట్టింగులు|सेटिंग्स|सेटिंग/, 'Settings'],
-  [/\b(bills?|receipts?|vault|voice notes)\b|బిల్లులు|రసీదులు|बिल|रसीद/, 'Vault'],
+  [
+    /\b(settings|setting)\b|సెట్టింగ్స్|సెట్టింగులు|सेटिंग्स|सेटिंग/,
+    'Settings',
+  ],
+  [
+    /\b(bills?|receipts?|vault|voice notes)\b|బిల్లులు|రసీదులు|बिल|रसीद/,
+    'Vault',
+  ],
   [/\b(safe to spend)\b/, 'SafeToSpend'],
   [/\b(recurring|subscriptions?)\b/, 'Recurring'],
   [/\b(dues|upcoming dues)\b/, 'UpcomingDues'],
@@ -91,7 +106,10 @@ const LANG_WORD_RE = /\b(language|bhasha|bhaasha|basha)\b|భాష|भाषा
 const LANGS: [RegExp, Lang][] = [
   [/\b(telugu)\b|తెలుగు|तेलुगु/, 'te'],
   [/\b(hindi)\b|హిందీ|हिंदी|हिन्दी/, 'hi'],
-  [/\b(english|inglish|angrezi)\b|ఇంగ్లీష్|ఇంగ్లిష్|अंग्रेज़ी|अंग्रेजी|इंग्लिश/, 'en'],
+  [
+    /\b(english|inglish|angrezi)\b|ఇంగ్లీష్|ఇంగ్లిష్|अंग्रेज़ी|अंग्रेजी|इंग्लिश/,
+    'en',
+  ],
 ];
 const SPEAK_IN_RE =
   /\b(speak|talk|reply|answer|matladu|matlaadu|maatlaadu|bolo|baat karo)\b|మాట్లాడు|మాట్లాడండి|बोलो|बात करो/;
@@ -105,7 +123,8 @@ const OFF_RE =
 
 const SPEND_RE =
   /\b(spend|spent|spending|expense|expenses|kharcha|kharch|kharchu|karchu|kharchulu|kharchupettanu|spend chesanu|spend chesa|kharch kiya|kharcha hua|kharche)\b|ఖర్చు|ఖర్చులు|ఖర్చుపెట్టాను|खर्च|खर्चा/;
-const TODAY_RE = /\b(today|todays|aaj|eeroju|ivvala|ivala|ee roju)\b|ఈరోజు|ఈ రోజు|ఇవాళ|आज/;
+const TODAY_RE =
+  /\b(today|todays|aaj|eeroju|ivvala|ivala|ee roju)\b|ఈరోజు|ఈ రోజు|ఇవాళ|आज/;
 const YESTERDAY_RE = /\b(yesterday|ninna|kal|kal ka)\b|నిన్న|कल/;
 const MONTH_RE =
   /\b(this month|ee month|ee nela|is month|is mahine|iss mahine|is maheene|this months)\b|ఈ నెల|ఈ నెలలో|ఈ మంత్|इस महीने|इस महीना|इस मंथ/;
@@ -153,8 +172,31 @@ const PURPOSE_PATTERNS: RegExp[] = [
 ];
 
 const NOT_NAMES = new Set([
-  'me', 'i', 'my', 'you', 'him', 'her', 'them', 'the', 'a', 'an', 'cash', 'nenu', 'maine', 'mujhe',
-  'naku', 'naaku', 'meeku', 'aap', 'tum', 'rs', 'rupees', 'bank', 'account', 'it', 'nagadu',
+  'me',
+  'i',
+  'my',
+  'you',
+  'him',
+  'her',
+  'them',
+  'the',
+  'a',
+  'an',
+  'cash',
+  'nenu',
+  'maine',
+  'mujhe',
+  'naku',
+  'naaku',
+  'meeku',
+  'aap',
+  'tum',
+  'rs',
+  'rupees',
+  'bank',
+  'account',
+  'it',
+  'nagadu',
 ]);
 
 function cleanName(raw?: string): string | undefined {
@@ -214,7 +256,8 @@ function moneyIntent(s: string): MayaIntent | null {
     }
   }
   // "I paid 200 cash for vegetables", "500 rupees vachindi" (no person)
-  const isQuestion = /\b(how much|entha|kitna|kitne|evaru|who|which)\b|ఎంత|कितना|कितने/.test(s);
+  const isQuestion =
+    /\b(how much|entha|kitna|kitne|evaru|who|which)\b|ఎంత|कितना|कितने/.test(s);
   if (!isQuestion && PAID_NO_PERSON_RE.test(s)) {
     const purpose = purposeOf(s);
     if (purpose || CASH_HINT_RE.test(s)) {
@@ -222,7 +265,12 @@ function moneyIntent(s: string): MayaIntent | null {
     }
   }
   if (!isQuestion && RECEIVED_NO_PERSON_RE.test(s) && CASH_HINT_RE.test(s)) {
-    return { type: 'addCash', direction: 'in', amountPaise, purpose: purposeOf(s) };
+    return {
+      type: 'addCash',
+      direction: 'in',
+      amountPaise,
+      purpose: purposeOf(s),
+    };
   }
   return null;
 }

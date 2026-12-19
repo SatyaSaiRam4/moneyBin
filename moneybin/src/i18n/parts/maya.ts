@@ -27,9 +27,11 @@ export const mayaEn = {
   'maya.name': 'Maya',
   'maya.new': '＋ New chat',
   'maya.newA11y': 'Clear this chat and start again',
-  'maya.guide.1': 'Tap the big gold button and speak. Maya listens, then answers out loud.',
+  'maya.guide.1':
+    'Tap the big gold button and speak. Maya listens, then answers out loud.',
   'maya.guide.2': 'Or type in the box at the bottom.',
-  'maya.guide.3': 'Before Maya saves anything, she shows a card. Tap “Yes” only if it is right.',
+  'maya.guide.3':
+    'Before Maya saves anything, she shows a card. Tap “Yes” only if it is right.',
 
   // mic
   'maya.mic.tap': 'Tap to talk',
@@ -62,7 +64,8 @@ export const mayaEn = {
   'maya.spend.today': 'You spent {amount} today.',
   'maya.spend.yesterday': 'You spent {amount} yesterday.',
   'maya.spend.month': 'You have spent {amount} this month so far.',
-  'maya.review.count.one': '1 payment needs review. Say “review pending payments” to go through it.',
+  'maya.review.count.one':
+    '1 payment needs review. Say “review pending payments” to go through it.',
   'maya.review.count.other':
     '{n} payments need review. Say “review pending payments” to go through them one by one.',
   'maya.review.none': 'Nothing needs review. Well done!',
@@ -76,7 +79,8 @@ export const mayaEn = {
 
   // review walkthrough
   'maya.review.askOut': '{amount} paid to {who} on {date}. What was it for?',
-  'maya.review.askIn': '{amount} received from {who} on {date}. What was it for?',
+  'maya.review.askIn':
+    '{amount} received from {who} on {date}. What was it for?',
   'maya.review.someone': 'someone',
   'maya.review.saved': 'Saved: {purpose}.',
   'maya.review.skipped': 'Skipped.',
@@ -118,21 +122,27 @@ export const mayaEn = {
   // errors and fallbacks
   'maya.err.offline':
     'You are offline. Opening screens, privacy mode and language still work.',
-  'maya.err.limit': 'You have used today’s AI questions. Simple commands still work.',
-  'maya.err.unavailable': 'I can’t reach the AI right now. Here is what I can still do:',
+  'maya.err.limit':
+    'You have used today’s AI questions. Simple commands still work.',
+  'maya.err.unavailable':
+    'I can’t reach the AI right now. Here is what I can still do:',
   'maya.err.timeout': 'That took too long. Please try again.',
   'maya.err.other': 'Something went wrong. Please try again.',
   'maya.err.retry': '↻ Try again',
-  'maya.err.noMic': 'Voice isn’t available on this phone. You can type instead.',
-  'maya.err.micDenied': 'Maya needs the microphone to hear you. You can also type.',
+  'maya.err.noMic':
+    'Voice isn’t available on this phone. You can type instead.',
+  'maya.err.micDenied':
+    'Maya needs the microphone to hear you. You can also type.',
   'maya.err.micBlocked':
     'The microphone is turned off for MoneyTrack. Open phone settings to allow it, or type instead.',
   'maya.err.openSettings': 'Open phone settings',
   'maya.err.noMatch': 'I didn’t catch that. Please try again, a little slower.',
   'maya.err.langStt':
     'Voice typing for this language isn’t installed on this phone. Please type, or install it in Google settings.',
-  'maya.err.network': 'Voice typing for this language needs internet right now.',
-  'maya.err.noVoice': 'This phone has no voice for this language, so Maya will show answers as text.',
+  'maya.err.network':
+    'Voice typing for this language needs internet right now.',
+  'maya.err.noVoice':
+    'This phone has no voice for this language, so Maya will show answers as text.',
   'maya.offlineTitle': 'Things I can do without the AI',
 
   // consent (AI answers)
@@ -157,7 +167,8 @@ export const mayaEn = {
   // payment entry point
   'maya.payment.ask': '🎙 Ask Maya about this payment',
   'maya.payment.askSub': 'Ask a question or make a change by voice',
-  'maya.payment.hello': 'I am looking at the {amount} payment. What would you like to know or change?',
+  'maya.payment.hello':
+    'I am looking at the {amount} payment. What would you like to know or change?',
 };
 
 export type MayaKey = keyof typeof mayaEn;
@@ -175,17 +186,21 @@ export const mayaTe: Record<MayaKey, string> = {
   'aiset.openHint': 'మాయాను తెరుస్తుంది',
   'set.ai': 'మాయా (AI సహాయకురాలు)',
 
-  'maya.sub': 'మాట్లాడండి లేదా టైప్ చేయండి. మీ డబ్బు విషయంలో మాయా సహాయం చేస్తుంది.',
-  'maya.subDemo': 'మాట్లాడండి లేదా టైప్ చేయండి. ఇవి నమూనా జవాబులు — ఏదీ మీ ఫోన్ బయటకు వెళ్ళదు.',
+  'maya.sub':
+    'మాట్లాడండి లేదా టైప్ చేయండి. మీ డబ్బు విషయంలో మాయా సహాయం చేస్తుంది.',
+  'maya.subDemo':
+    'మాట్లాడండి లేదా టైప్ చేయండి. ఇవి నమూనా జవాబులు — ఏదీ మీ ఫోన్ బయటకు వెళ్ళదు.',
   'maya.greeting':
     'నమస్కారం, నేను మాయా. మీ డబ్బు గురించి అడగండి, లేదా మీరు ఇచ్చింది, తీసుకున్నది చెప్పండి.',
   'maya.you': 'మీరు',
   'maya.name': 'మాయా',
   'maya.new': '＋ కొత్త మాట',
   'maya.newA11y': 'ఈ మాటలు తీసేసి మళ్ళీ మొదలుపెట్టండి',
-  'maya.guide.1': 'పెద్ద బంగారు బటన్ నొక్కి మాట్లాడండి. మాయా విని, గట్టిగా జవాబు చెబుతుంది.',
+  'maya.guide.1':
+    'పెద్ద బంగారు బటన్ నొక్కి మాట్లాడండి. మాయా విని, గట్టిగా జవాబు చెబుతుంది.',
   'maya.guide.2': 'లేదా కింద ఉన్న పెట్టెలో టైప్ చేయండి.',
-  'maya.guide.3': 'ఏదైనా సేవ్ చేసే ముందు మాయా ఒక కార్డు చూపిస్తుంది. సరైనదైతేనే “అవును” నొక్కండి.',
+  'maya.guide.3':
+    'ఏదైనా సేవ్ చేసే ముందు మాయా ఒక కార్డు చూపిస్తుంది. సరైనదైతేనే “అవును” నొక్కండి.',
 
   'maya.mic.tap': 'మాట్లాడటానికి నొక్కండి',
   'maya.mic.listening': 'వింటున్నాను… ఇప్పుడు మాట్లాడండి',
@@ -198,7 +213,8 @@ export const mayaTe: Record<MayaKey, string> = {
   'maya.stop': '■ ఆపు',
   'maya.stopA11y': 'మాయాను ఆపండి',
   'maya.oneMoment': 'ఒక్క క్షణం…',
-  'maya.waking': 'సర్వర్ మేల్కొంటోంది. రోజులో మొదటి ప్రశ్నకు ఒక నిమిషం వరకు పట్టొచ్చు.',
+  'maya.waking':
+    'సర్వర్ మేల్కొంటోంది. రోజులో మొదటి ప్రశ్నకు ఒక నిమిషం వరకు పట్టొచ్చు.',
 
   'maya.try': 'మీరు ఇలా అనొచ్చు',
   'maya.sugg.today': 'ఈరోజు నేను ఎంత ఖర్చు పెట్టాను?',
@@ -214,7 +230,8 @@ export const mayaTe: Record<MayaKey, string> = {
   'maya.spend.today': 'ఈరోజు మీరు {amount} ఖర్చు పెట్టారు.',
   'maya.spend.yesterday': 'నిన్న మీరు {amount} ఖర్చు పెట్టారు.',
   'maya.spend.month': 'ఈ నెల ఇప్పటివరకు మీరు {amount} ఖర్చు పెట్టారు.',
-  'maya.review.count.one': '1 చెల్లింపు చూడాలి. దాన్ని చూడటానికి “పెండింగ్ చెల్లింపులు చూడండి” అనండి.',
+  'maya.review.count.one':
+    '1 చెల్లింపు చూడాలి. దాన్ని చూడటానికి “పెండింగ్ చెల్లింపులు చూడండి” అనండి.',
   'maya.review.count.other':
     '{n} చెల్లింపులు చూడాలి. ఒక్కొక్కటి చూడటానికి “పెండింగ్ చెల్లింపులు చూడండి” అనండి.',
   'maya.review.none': 'చూడాల్సినవి ఏమీ లేవు. బాగుంది!',
@@ -236,7 +253,8 @@ export const mayaTe: Record<MayaKey, string> = {
   'maya.review.progress': '{n} లో {i}వ చెల్లింపు',
   'maya.review.skip': 'ఇది వదిలేయండి',
   'maya.review.stopBtn': 'రివ్యూ ఆపండి',
-  'maya.review.hint': 'అది దేని కోసమో చెప్పండి, ఉదా. “కిరాణా”. లేదా “తర్వాత” అనండి.',
+  'maya.review.hint':
+    'అది దేని కోసమో చెప్పండి, ఉదా. “కిరాణా”. లేదా “తర్వాత” అనండి.',
 
   'maya.confirm.cashIn': '{who} నుండి {amount} వచ్చినట్లు నమోదు చేయాలా?',
   'maya.confirm.cashInNoOne': '{amount} వచ్చినట్లు నమోదు చేయాలా?',
@@ -265,22 +283,26 @@ export const mayaTe: Record<MayaKey, string> = {
   'maya.confirm.badAmount': 'దయచేసి మొత్తం టైప్ చేయండి, ఉదా. 500.',
   'maya.confirm.open': 'చెల్లింపు తెరువు',
 
-  'maya.err.offline': 'మీరు ఆఫ్‌లైన్‌లో ఉన్నారు. స్క్రీన్లు తెరవడం, ప్రైవసీ మోడ్, భాష మార్చడం పనిచేస్తాయి.',
+  'maya.err.offline':
+    'మీరు ఆఫ్‌లైన్‌లో ఉన్నారు. స్క్రీన్లు తెరవడం, ప్రైవసీ మోడ్, భాష మార్చడం పనిచేస్తాయి.',
   'maya.err.limit': 'ఈరోజు AI ప్రశ్నలు అయిపోయాయి. సాధారణ ఆదేశాలు పనిచేస్తాయి.',
   'maya.err.unavailable': 'ఇప్పుడు AI అందుబాటులో లేదు. నేను ఇవి చేయగలను:',
   'maya.err.timeout': 'చాలా సమయం పట్టింది. మళ్ళీ ప్రయత్నించండి.',
   'maya.err.other': 'ఏదో తప్పు జరిగింది. మళ్ళీ ప్రయత్నించండి.',
   'maya.err.retry': '↻ మళ్ళీ ప్రయత్నించు',
   'maya.err.noMic': 'ఈ ఫోన్‌లో మాట వినే సౌకర్యం లేదు. టైప్ చేయవచ్చు.',
-  'maya.err.micDenied': 'మీ మాట వినడానికి మాయాకు మైక్రోఫోన్ కావాలి. టైప్ కూడా చేయవచ్చు.',
+  'maya.err.micDenied':
+    'మీ మాట వినడానికి మాయాకు మైక్రోఫోన్ కావాలి. టైప్ కూడా చేయవచ్చు.',
   'maya.err.micBlocked':
     'MoneyTrack కి మైక్రోఫోన్ ఆఫ్ చేశారు. ఫోన్ సెట్టింగ్స్ తెరిచి అనుమతించండి, లేదా టైప్ చేయండి.',
   'maya.err.openSettings': 'ఫోన్ సెట్టింగ్స్ తెరువు',
-  'maya.err.noMatch': 'నాకు సరిగా వినిపించలేదు. కొంచెం నెమ్మదిగా మళ్ళీ చెప్పండి.',
+  'maya.err.noMatch':
+    'నాకు సరిగా వినిపించలేదు. కొంచెం నెమ్మదిగా మళ్ళీ చెప్పండి.',
   'maya.err.langStt':
     'ఈ భాషకు వాయిస్ టైపింగ్ ఈ ఫోన్‌లో లేదు. టైప్ చేయండి, లేదా Google సెట్టింగ్స్‌లో ఇన్‌స్టాల్ చేయండి.',
   'maya.err.network': 'ఈ భాషలో వాయిస్ టైపింగ్‌కు ఇప్పుడు ఇంటర్నెట్ కావాలి.',
-  'maya.err.noVoice': 'ఈ ఫోన్‌లో ఈ భాష గొంతు లేదు, అందుకే మాయా జవాబులు అక్షరాల్లో చూపిస్తుంది.',
+  'maya.err.noVoice':
+    'ఈ ఫోన్‌లో ఈ భాష గొంతు లేదు, అందుకే మాయా జవాబులు అక్షరాల్లో చూపిస్తుంది.',
   'maya.offlineTitle': 'AI లేకుండా నేను చేయగలిగేవి',
 
   'maya.consent.head': 'ప్రశ్నలకు జవాబులు ఇవ్వడానికి మాయాకు అనుమతి ఇవ్వండి',
@@ -289,7 +311,8 @@ export const mayaTe: Record<MayaKey, string> = {
   'maya.consent.allow': '✓ అవును, అనుమతించు',
   'maya.consent.simple': 'సాధారణ ఆదేశాలు మాత్రమే',
   'maya.consent.what': 'ఏం పంపుతారు?',
-  'maya.consent.needed': 'దానికి జవాబు ఇవ్వడానికి Google AI వాడటానికి మీ అనుమతి కావాలి. పైన “అవును, అనుమతించు” నొక్కండి.',
+  'maya.consent.needed':
+    'దానికి జవాబు ఇవ్వడానికి Google AI వాడటానికి మీ అనుమతి కావాలి. పైన “అవును, అనుమతించు” నొక్కండి.',
   'maya.consent.freeTier':
     'గమనిక: Google ఉచిత ప్లాన్‌లో, పంపిన సమాచారాన్ని Google తన సేవలు మెరుగుపరచడానికి వాడవచ్చు.',
 
@@ -301,7 +324,8 @@ export const mayaTe: Record<MayaKey, string> = {
 
   'maya.payment.ask': '🎙 ఈ చెల్లింపు గురించి మాయాను అడగండి',
   'maya.payment.askSub': 'మాటతో ప్రశ్న అడగండి లేదా మార్పు చేయండి',
-  'maya.payment.hello': '{amount} చెల్లింపు చూస్తున్నాను. ఏం తెలుసుకోవాలి లేదా మార్చాలి?',
+  'maya.payment.hello':
+    '{amount} చెల్లింపు చూస్తున్నాను. ఏం తెలుసుకోవాలి లేదా మార్చాలి?',
 };
 
 export const mayaHi: Record<MayaKey, string> = {
@@ -318,15 +342,18 @@ export const mayaHi: Record<MayaKey, string> = {
   'set.ai': 'माया (AI मददगार)',
 
   'maya.sub': 'बोलिए या लिखिए। माया आपके पैसों में मदद करती है।',
-  'maya.subDemo': 'बोलिए या लिखिए। ये नमूना जवाब हैं — कुछ भी फ़ोन से बाहर नहीं जाता।',
-  'maya.greeting': 'नमस्ते, मैं माया हूँ। अपने पैसों के बारे में पूछिए, या बताइए आपने क्या दिया या लिया।',
+  'maya.subDemo':
+    'बोलिए या लिखिए। ये नमूना जवाब हैं — कुछ भी फ़ोन से बाहर नहीं जाता।',
+  'maya.greeting':
+    'नमस्ते, मैं माया हूँ। अपने पैसों के बारे में पूछिए, या बताइए आपने क्या दिया या लिया।',
   'maya.you': 'आप',
   'maya.name': 'माया',
   'maya.new': '＋ नई बातचीत',
   'maya.newA11y': 'यह बातचीत मिटाकर फिर से शुरू करें',
   'maya.guide.1': 'बड़ा सुनहरा बटन दबाकर बोलिए। माया सुनकर ज़ोर से जवाब देगी।',
   'maya.guide.2': 'या नीचे वाले बॉक्स में लिखिए।',
-  'maya.guide.3': 'कुछ भी सेव करने से पहले माया एक कार्ड दिखाती है। सही हो तभी “हाँ” दबाइए।',
+  'maya.guide.3':
+    'कुछ भी सेव करने से पहले माया एक कार्ड दिखाती है। सही हो तभी “हाँ” दबाइए।',
 
   'maya.mic.tap': 'बोलने के लिए दबाएँ',
   'maya.mic.listening': 'सुन रही हूँ… अब बोलिए',
@@ -339,7 +366,8 @@ export const mayaHi: Record<MayaKey, string> = {
   'maya.stop': '■ रोकें',
   'maya.stopA11y': 'माया को रोकें',
   'maya.oneMoment': 'एक पल…',
-  'maya.waking': 'सर्वर जाग रहा है। दिन के पहले सवाल में एक मिनट तक लग सकता है।',
+  'maya.waking':
+    'सर्वर जाग रहा है। दिन के पहले सवाल में एक मिनट तक लग सकता है।',
 
   'maya.try': 'आप ऐसे बोल सकते हैं',
   'maya.sugg.today': 'आज मैंने कितना खर्च किया?',
@@ -355,8 +383,10 @@ export const mayaHi: Record<MayaKey, string> = {
   'maya.spend.today': 'आज आपने {amount} खर्च किए।',
   'maya.spend.yesterday': 'कल आपने {amount} खर्च किए।',
   'maya.spend.month': 'इस महीने अब तक आपने {amount} खर्च किए।',
-  'maya.review.count.one': '1 भुगतान जाँचना है। उसे देखने के लिए “बाकी भुगतान जाँचें” बोलिए।',
-  'maya.review.count.other': '{n} भुगतान जाँचने हैं। एक-एक करके देखने के लिए “बाकी भुगतान जाँचें” बोलिए।',
+  'maya.review.count.one':
+    '1 भुगतान जाँचना है। उसे देखने के लिए “बाकी भुगतान जाँचें” बोलिए।',
+  'maya.review.count.other':
+    '{n} भुगतान जाँचने हैं। एक-एक करके देखने के लिए “बाकी भुगतान जाँचें” बोलिए।',
   'maya.review.none': 'जाँचने के लिए कुछ नहीं है। बहुत बढ़िया!',
   'maya.lang.changed': 'ठीक है, अब मैं हिंदी में बात करूँगी।',
   'maya.privacy.on': 'प्राइवेसी मोड चालू है। रकम छिपी हुई है।',
@@ -405,14 +435,16 @@ export const mayaHi: Record<MayaKey, string> = {
   'maya.confirm.badAmount': 'कृपया रकम लिखें, जैसे 500।',
   'maya.confirm.open': 'भुगतान खोलें',
 
-  'maya.err.offline': 'आप ऑफ़लाइन हैं। स्क्रीन खोलना, प्राइवेसी मोड और भाषा बदलना चलता रहेगा।',
+  'maya.err.offline':
+    'आप ऑफ़लाइन हैं। स्क्रीन खोलना, प्राइवेसी मोड और भाषा बदलना चलता रहेगा।',
   'maya.err.limit': 'आज के AI सवाल पूरे हो गए। आसान कमांड चलते रहेंगे।',
   'maya.err.unavailable': 'अभी AI तक नहीं पहुँच पा रही। मैं ये कर सकती हूँ:',
   'maya.err.timeout': 'बहुत समय लग गया। फिर से कोशिश करें।',
   'maya.err.other': 'कुछ गड़बड़ हो गई। फिर से कोशिश करें।',
   'maya.err.retry': '↻ फिर से कोशिश करें',
   'maya.err.noMic': 'इस फ़ोन पर आवाज़ की सुविधा नहीं है। आप लिख सकते हैं।',
-  'maya.err.micDenied': 'आपको सुनने के लिए माया को माइक्रोफ़ोन चाहिए। आप लिख भी सकते हैं।',
+  'maya.err.micDenied':
+    'आपको सुनने के लिए माया को माइक्रोफ़ोन चाहिए। आप लिख भी सकते हैं।',
   'maya.err.micBlocked':
     'MoneyTrack के लिए माइक्रोफ़ोन बंद है। फ़ोन सेटिंग खोलकर अनुमति दें, या लिखें।',
   'maya.err.openSettings': 'फ़ोन सेटिंग खोलें',
@@ -420,7 +452,8 @@ export const mayaHi: Record<MayaKey, string> = {
   'maya.err.langStt':
     'इस भाषा की वॉइस टाइपिंग इस फ़ोन पर नहीं है। लिखिए, या Google सेटिंग में इंस्टॉल करें।',
   'maya.err.network': 'इस भाषा में वॉइस टाइपिंग के लिए अभी इंटरनेट चाहिए।',
-  'maya.err.noVoice': 'इस फ़ोन पर इस भाषा की आवाज़ नहीं है, इसलिए माया जवाब लिखकर दिखाएगी।',
+  'maya.err.noVoice':
+    'इस फ़ोन पर इस भाषा की आवाज़ नहीं है, इसलिए माया जवाब लिखकर दिखाएगी।',
   'maya.offlineTitle': 'AI के बिना मैं ये कर सकती हूँ',
 
   'maya.consent.head': 'माया को सवालों के जवाब देने दें',
@@ -429,7 +462,8 @@ export const mayaHi: Record<MayaKey, string> = {
   'maya.consent.allow': '✓ हाँ, अनुमति दें',
   'maya.consent.simple': 'सिर्फ़ आसान कमांड',
   'maya.consent.what': 'क्या भेजा जाता है?',
-  'maya.consent.needed': 'इसका जवाब देने के लिए Google AI इस्तेमाल करने की आपकी अनुमति चाहिए। ऊपर “हाँ, अनुमति दें” दबाइए।',
+  'maya.consent.needed':
+    'इसका जवाब देने के लिए Google AI इस्तेमाल करने की आपकी अनुमति चाहिए। ऊपर “हाँ, अनुमति दें” दबाइए।',
   'maya.consent.freeTier':
     'ध्यान दें: Google के मुफ़्त प्लान पर, भेजी गई जानकारी Google अपनी सेवाएँ सुधारने में इस्तेमाल कर सकता है।',
 
@@ -441,7 +475,8 @@ export const mayaHi: Record<MayaKey, string> = {
 
   'maya.payment.ask': '🎙 इस भुगतान के बारे में माया से पूछें',
   'maya.payment.askSub': 'बोलकर सवाल पूछें या बदलाव करें',
-  'maya.payment.hello': 'मैं {amount} वाला भुगतान देख रही हूँ। क्या जानना या बदलना है?',
+  'maya.payment.hello':
+    'मैं {amount} वाला भुगतान देख रही हूँ। क्या जानना या बदलना है?',
 };
 
 export const maya = { en: mayaEn, te: mayaTe, hi: mayaHi };

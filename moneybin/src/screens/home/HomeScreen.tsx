@@ -209,10 +209,10 @@ function HomeBody({ d, month }: { d: Dashboard; month: string }) {
           testID="home-tile-where"
         />
         <ActionTile
-          glyph="💬"
+          glyph="🎙"
           title={t('home.tile.ask')}
           subtitle={t('home.tile.askSub')}
-          onPress={() => nav.push('Ask')}
+          onPress={() => nav.push('Maya', { source: 'tap' })}
           testID="home-ask"
         />
         <ActionTile

@@ -128,7 +128,7 @@ export function AiSettingsScreen() {
                 glyph="💬"
                 label={t('aiset.open')}
                 hint={t('aiset.openHint')}
-                onPress={() => nav.push('Ask')}
+                onPress={() => nav.push('Maya', { source: 'tap' })}
                 style={styles.mtL}
                 testID="ai-open"
               />

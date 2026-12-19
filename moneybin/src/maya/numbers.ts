@@ -15,27 +15,129 @@ export function asciiDigits(s: string): string {
 
 const SMALL: Record<string, number> = {
   // English
-  zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
-  eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17,
-  eighteen: 18, nineteen: 19, twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70,
-  eighty: 80, ninety: 90,
+  zero: 0,
+  one: 1,
+  two: 2,
+  three: 3,
+  four: 4,
+  five: 5,
+  six: 6,
+  seven: 7,
+  eight: 8,
+  nine: 9,
+  ten: 10,
+  eleven: 11,
+  twelve: 12,
+  thirteen: 13,
+  fourteen: 14,
+  fifteen: 15,
+  sixteen: 16,
+  seventeen: 17,
+  eighteen: 18,
+  nineteen: 19,
+  twenty: 20,
+  thirty: 30,
+  forty: 40,
+  fifty: 50,
+  sixty: 60,
+  seventy: 70,
+  eighty: 80,
+  ninety: 90,
   // Hindi (romanised + Devanagari). Words that are also English (do, char, das) are left out on purpose.
-  ek: 1, teen: 3, chaar: 4, paanch: 5, panch: 5, chhe: 6, saat: 7, aath: 8,
-  nau: 9, dus: 10, bees: 20, pachas: 50, pachaas: 50,
-  'एक': 1, 'दो': 2, 'तीन': 3, 'चार': 4, 'पांच': 5, 'पाँच': 5, 'छह': 6, 'सात': 7, 'आठ': 8, 'नौ': 9,
-  'दस': 10, 'बीस': 20, 'पचास': 50,
+  ek: 1,
+  teen: 3,
+  chaar: 4,
+  paanch: 5,
+  panch: 5,
+  chhe: 6,
+  saat: 7,
+  aath: 8,
+  nau: 9,
+  dus: 10,
+  bees: 20,
+  pachas: 50,
+  pachaas: 50,
+  एक: 1,
+  दो: 2,
+  तीन: 3,
+  चार: 4,
+  पांच: 5,
+  पाँच: 5,
+  छह: 6,
+  सात: 7,
+  आठ: 8,
+  नौ: 9,
+  दस: 10,
+  बीस: 20,
+  पचास: 50,
   // Telugu (romanised + script)
-  okati: 1, rendu: 2, moodu: 3, mudu: 3, naalugu: 4, nalugu: 4, aidu: 5, anidu: 5, aaru: 6,
-  edu: 7, enimidi: 8, tommidi: 9, padi: 10, iravai: 20, yabhai: 50, yaabhai: 50,
-  'ఒకటి': 1, 'ఒక': 1, 'రెండు': 2, 'మూడు': 3, 'నాలుగు': 4, 'ఐదు': 5, 'ఆరు': 6, 'ఏడు': 7,
-  'ఎనిమిది': 8, 'తొమ్మిది': 9, 'పది': 10, 'ఇరవై': 20, 'యాభై': 50,
+  okati: 1,
+  rendu: 2,
+  moodu: 3,
+  mudu: 3,
+  naalugu: 4,
+  nalugu: 4,
+  aidu: 5,
+  anidu: 5,
+  aaru: 6,
+  edu: 7,
+  enimidi: 8,
+  tommidi: 9,
+  padi: 10,
+  iravai: 20,
+  yabhai: 50,
+  yaabhai: 50,
+  ఒకటి: 1,
+  ఒక: 1,
+  రెండు: 2,
+  మూడు: 3,
+  నాలుగు: 4,
+  ఐదు: 5,
+  ఆరు: 6,
+  ఏడు: 7,
+  ఎనిమిది: 8,
+  తొమ్మిది: 9,
+  పది: 10,
+  ఇరవై: 20,
+  యాభై: 50,
 };
 
-const HUNDRED = new Set(['hundred', 'sau', 'सौ', 'vanda', 'vandalu', 'vandala', 'వంద', 'వందలు', 'వందల']);
-const THOUSAND = new Set([
-  'thousand', 'k', 'hazar', 'hazaar', 'hajar', 'हज़ार', 'हजार', 'veyyi', 'velu', 'వెయ్యి', 'వేలు', 'వేల',
+const HUNDRED = new Set([
+  'hundred',
+  'sau',
+  'सौ',
+  'vanda',
+  'vandalu',
+  'vandala',
+  'వంద',
+  'వందలు',
+  'వందల',
 ]);
-const LAKH = new Set(['lakh', 'lakhs', 'lac', 'laakh', 'लाख', 'laksha', 'లక్ష', 'లక్షలు', 'లక్షల']);
+const THOUSAND = new Set([
+  'thousand',
+  'k',
+  'hazar',
+  'hazaar',
+  'hajar',
+  'हज़ार',
+  'हजार',
+  'veyyi',
+  'velu',
+  'వెయ్యి',
+  'వేలు',
+  'వేల',
+]);
+const LAKH = new Set([
+  'lakh',
+  'lakhs',
+  'lac',
+  'laakh',
+  'लाख',
+  'laksha',
+  'లక్ష',
+  'లక్షలు',
+  'లక్షల',
+]);
 
 /** Number words in a token list -> value (null when there are no number words). */
 export function wordsToNumber(tokens: string[]): number | null {
@@ -79,7 +181,9 @@ const CURRENCY_WORDS =
  */
 export function parseAmountPaise(text: string): number | null {
   const s = asciiDigits(text).replace(CURRENCY_WORDS, ' ');
-  const m = s.match(/(\d[\d,]*(?:\.\d{1,2})?)\s*(k|thousand|hazar|hazaar|हज़ार|हजार|veyyi|వేలు|వెయ్యి|lakh|lakhs|लाख|లక్ష)?\b/i);
+  const m = s.match(
+    /(\d[\d,]*(?:\.\d{1,2})?)\s*(k|thousand|hazar|hazaar|हज़ार|हजार|veyyi|వేలు|వెయ్యి|lakh|lakhs|लाख|లక్ష)?\b/i,
+  );
   if (m) {
     const n = parseFloat(m[1].replace(/,/g, ''));
     if (!isFinite(n) || n <= 0) {
@@ -101,10 +205,39 @@ export function parseAmountPaise(text: string): number | null {
 
 // ---------------- speaking amounts ----------------
 const ONES = [
-  '', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve',
-  'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen',
+  '',
+  'one',
+  'two',
+  'three',
+  'four',
+  'five',
+  'six',
+  'seven',
+  'eight',
+  'nine',
+  'ten',
+  'eleven',
+  'twelve',
+  'thirteen',
+  'fourteen',
+  'fifteen',
+  'sixteen',
+  'seventeen',
+  'eighteen',
+  'nineteen',
 ];
-const TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+const TENS = [
+  '',
+  '',
+  'twenty',
+  'thirty',
+  'forty',
+  'fifty',
+  'sixty',
+  'seventy',
+  'eighty',
+  'ninety',
+];
 
 function below100(n: number): string {
   if (n < 20) {
@@ -116,7 +249,9 @@ function below100(n: number): string {
 function below1000(n: number): string {
   const h = Math.floor(n / 100);
   const r = n % 100;
-  return [h ? `${ONES[h]} hundred` : '', r ? below100(r) : ''].filter(Boolean).join(' ');
+  return [h ? `${ONES[h]} hundred` : '', r ? below100(r) : '']
+    .filter(Boolean)
+    .join(' ');
 }
 
 /** Indian-system English words: 123456 -> "one lakh twenty three thousand four hundred fifty six". */
@@ -161,8 +296,13 @@ export function speakRupees(paise: number, lang: 'en' | 'te' | 'hi'): string {
 /** Make a reply sound natural: ₹ amounts as words, no emoji or symbols the voice would spell out. */
 export function toSpeakable(text: string, lang: 'en' | 'te' | 'hi'): string {
   return text
-    .replace(/(-?)₹\s?(\d[\d,]*(?:\.\d{1,2})?)/g, (_m, sign: string, num: string) =>
-      speakRupees(Math.round(parseFloat(num.replace(/,/g, '')) * 100) * (sign ? -1 : 1), lang),
+    .replace(
+      /(-?)₹\s?(\d[\d,]*(?:\.\d{1,2})?)/g,
+      (_m, sign: string, num: string) =>
+        speakRupees(
+          Math.round(parseFloat(num.replace(/,/g, '')) * 100) * (sign ? -1 : 1),
+          lang,
+        ),
     )
     .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}✓✕⚠•▤◉]/gu, '')
     .replace(/\s{2,}/g, ' ')

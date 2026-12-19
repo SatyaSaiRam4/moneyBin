@@ -3,7 +3,13 @@
  * stt_ms: mic on -> final transcript · router_ms: local intent routing · backend_ms: request round trip
  * (includes cold start) · tool_ms / llm_ms: reported by the server · tts_ms: speaking the reply.
  */
-export type Stage = 'stt_ms' | 'router_ms' | 'backend_ms' | 'tool_ms' | 'llm_ms' | 'tts_ms';
+export type Stage =
+  | 'stt_ms'
+  | 'router_ms'
+  | 'backend_ms'
+  | 'tool_ms'
+  | 'llm_ms'
+  | 'tts_ms';
 export type Timings = Partial<Record<Stage, number>>;
 
 export class StageTimer {
@@ -34,7 +40,14 @@ export class StageTimer {
 }
 
 export function formatTimings(t: Timings): string {
-  const order: Stage[] = ['stt_ms', 'router_ms', 'backend_ms', 'tool_ms', 'llm_ms', 'tts_ms'];
+  const order: Stage[] = [
+    'stt_ms',
+    'router_ms',
+    'backend_ms',
+    'tool_ms',
+    'llm_ms',
+    'tts_ms',
+  ];
   return order
     .filter(k => t[k] !== undefined)
     .map(k => `${k}=${t[k]}`)

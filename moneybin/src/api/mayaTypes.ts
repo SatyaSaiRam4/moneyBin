@@ -42,7 +42,11 @@ export interface MayaAction extends MayaProposal {
   } | null;
 }
 
-export type MayaFallbackReason = 'unavailable' | 'unreachable' | 'limit' | 'timeout';
+export type MayaFallbackReason =
+  | 'unavailable'
+  | 'unreachable'
+  | 'limit'
+  | 'timeout';
 
 export interface MayaChatRequest {
   text: string;
@@ -62,7 +66,12 @@ export interface MayaChatResponse {
   tools_used: string[];
   fallback?: { reason: MayaFallbackReason; offline_commands: string[] } | null;
   session_reset: boolean;
-  timings: { backend_ms: number; tool_ms: number; llm_ms: number; llm_calls: number };
+  timings: {
+    backend_ms: number;
+    tool_ms: number;
+    llm_ms: number;
+    llm_calls: number;
+  };
   usage: {
     requests_today: number;
     request_limit: number;

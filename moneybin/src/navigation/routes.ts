@@ -1,4 +1,5 @@
 import type { Direction, TxnKind, TxnStatus } from '../api/types';
+import type { MayaParams } from '../maya/trigger';
 
 export type TabKey = 'home' | 'transactions' | 'people' | 'plan' | 'settings';
 
@@ -36,7 +37,9 @@ export interface RouteParams {
   Help: { type?: 'missing_payment' | 'bug' | 'feedback' | 'other' } | undefined;
   About: undefined;
   Account: undefined;
-  Ask: { question?: string } | undefined;
+  /** Old name of Maya (kept so old links work). */
+  Ask: MayaParams | undefined;
+  Maya: MayaParams | undefined;
   AiSettings: undefined;
   // groups (E01-E07)
   GroupDetail: { id: string };

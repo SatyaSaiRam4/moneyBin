@@ -28,7 +28,10 @@ export type ReviewAction =
   | { type: 'purpose'; txId: string; purpose: string }
   | { type: 'skip'; txId: string }
   | { type: 'stop' }
-  | { type: 'ignored'; reason: 'already-handled' | 'unknown-id' | 'empty' | 'finished' };
+  | {
+      type: 'ignored';
+      reason: 'already-handled' | 'unknown-id' | 'empty' | 'finished';
+    };
 
 export function startReview(items: ReviewItem[]): ReviewState {
   // oldest first is easiest to remember
@@ -53,14 +56,18 @@ export function progress(s: ReviewState): { done: number; total: number } {
 
 const SKIP_RE =
   /^(skip|next|later|pass|don'?t know|i don'?t know|not sure|taruvata|tarvata|taruvaata|baad mein|chhodo|chodo|aage|agla|pata nahi|teliyadu|theliyadu)$|^(తర్వాత|తెలియదు|వదిలేయి|बाद में|छोड़ो|आगे|पता नहीं)$/;
-const STOP_RE = /^(stop|that'?s all|enough|finish|done|aapu|aapandi|chalu|bas|bas karo|ruko)$|^(ఆపు|చాలు|बस|रुको)$/;
+const STOP_RE =
+  /^(stop|that'?s all|enough|finish|done|aapu|aapandi|chalu|bas|bas karo|ruko)$|^(ఆపు|చాలు|बस|रुको)$/;
 
 /** Strip filler so "it was for groceries" / "groceries kosam" / "sabzi ke liye" -> the purpose. */
 export function cleanPurpose(text: string): string {
   return text
     .trim()
     .replace(/[.!?।]+$/, '')
-    .replace(/^(it was|that was|this was|it's|its|was|for|paid for|ad|adi|ye|yeh|vo|woh|wo)\s+/i, '')
+    .replace(
+      /^(it was|that was|this was|it's|its|was|for|paid for|ad|adi|ye|yeh|vo|woh|wo)\s+/i,
+      '',
+    )
     .replace(/^(for)\s+/i, '')
     .replace(/\s+(kosam|కోసం|ke liye|के लिए|ki liye)$/i, '')
     .trim();
@@ -100,7 +107,10 @@ export function answerReview(
     return { state: s, action: { type: 'ignored', reason: 'empty' } };
   }
   const skipped = SKIP_RE.test(raw);
-  const handled = { ...s.handled, [askedId]: skipped ? ('skipped' as const) : ('answered' as const) };
+  const handled = {
+    ...s.handled,
+    [askedId]: skipped ? ('skipped' as const) : ('answered' as const),
+  };
   const next: ReviewState = { ...s, handled };
   next.index = advance(next);
   if (skipped) {
