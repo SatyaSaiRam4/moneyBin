@@ -11,6 +11,7 @@ import { toSpeakable } from '../maya/numbers';
 
 type NativeTts = {
   isAvailable(): Promise<boolean>;
+  init?(): Promise<boolean>;
   voices(): Promise<Record<string, boolean>>;
   speak(
     text: string,
@@ -59,6 +60,12 @@ function getNative(): NativeTts | undefined {
 }
 
 export const textToSpeech = {
+  /** Start the engine early so the first reply is spoken without delay (never throws). */
+  async init(): Promise<boolean> {
+    const n = getNative();
+    return (await n?.init?.().catch(() => false)) ?? false;
+  },
+
   async isAvailable(): Promise<boolean> {
     const n = getNative();
     return n ? n.isAvailable().catch(() => false) : false;

@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import type { MayaChanges } from '../../api/mayaTypes';
 import type { AiCitation } from '../../api/types';
-import { BigActionButton, Card, MayaAvatar, TextField } from '../../components';
+import { MayaAvatar, TextField } from '../../components';
 import { useT } from '../../state/PrefsContext';
 import {
   MIN_TOUCH,
@@ -26,18 +26,66 @@ import { formatPaise, MASK, parseRupeesToPaise } from '../../utils/money';
 import { maskAmounts } from '../ai/aiShared';
 import type { ConvState, MayaItem, MayaPhase } from './useMaya';
 
+// ---------------- small pieces ----------------
+/** A small pill button (36 px tall, 48 px touch area). `solid` = accent fill, otherwise a quiet outline. */
+export function PillButton({
+  label,
+  onPress,
+  solid,
+  testID,
+  disabled,
+}: {
+  label: string;
+  onPress: () => void;
+  solid?: boolean;
+  testID?: string;
+  disabled?: boolean;
+}) {
+  const styles = useStyles(makeStyles);
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: !!disabled }}
+      hitSlop={6}
+      style={({ pressed }) => [
+        styles.pill,
+        solid ? styles.pillSolid : styles.pillOutline,
+        pressed && styles.pressed,
+        disabled && styles.pillOff,
+      ]}
+      testID={testID}
+    >
+      <Text
+        style={[
+          type.bodyStrong,
+          { color: solid ? colors.onAccent : colors.text },
+        ]}
+        maxFontSizeMultiplier={1.3}
+      >
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
 // ---------------- mic ----------------
-/** "Listening… / Thinking… / Speaking…" line plus the "🎤 microphone is on" pill. */
+/** Quiet status pill: "● Listening", "Thinking", "Speaking", "One moment…". Nothing at all when idle. */
 export function MayaStatus({
   phase,
   micOn,
   convState,
-  conversation,
+  moment,
 }: {
   phase: MayaPhase;
   micOn: boolean;
   convState?: ConvState;
   conversation?: boolean;
+  /** the reply is slower than ~1.5 s */
+  moment?: boolean;
 }) {
   const t = useT();
   const { colors } = useTheme();
@@ -45,55 +93,51 @@ export function MayaStatus({
   const label =
     convState === 'AWAITING_CONFIRMATION'
       ? t('mv.state.confirm')
-      : convState === 'FOLLOW_UP_LISTENING'
-      ? t('mv.state.follow')
       : phase === 'listening'
-      ? t('maya.mic.listening')
+      ? t('mq.st.listening')
       : phase === 'thinking'
-      ? t('maya.mic.thinking')
+      ? moment
+        ? t('mq.st.moment')
+        : t('mq.st.thinking')
       : phase === 'speaking'
-      ? t('maya.mic.speaking')
-      : t('maya.mic.tap');
+      ? t('mq.st.speaking')
+      : convState === 'FOLLOW_UP_LISTENING'
+      ? t('mq.st.listening')
+      : null;
+  if (!label) {
+    return <View style={styles.statusSlot} />;
+  }
   return (
-    <View style={styles.statusRow}>
-      {micOn ? (
-        <View
-          style={styles.micOn}
-          accessibilityLiveRegion="polite"
-          testID="maya-mic-on"
+    <View style={styles.statusSlot}>
+      <View style={styles.statusPill} accessibilityLiveRegion="polite">
+        {micOn ? (
+          <View
+            style={[styles.dot, { backgroundColor: colors.moneyOut }]}
+            accessibilityLabel={t('maya.mic.on')}
+            testID="maya-mic-on"
+          />
+        ) : null}
+        <Text
+          style={[type.caption, { color: colors.textMuted }]}
+          testID="maya-phase"
         >
-          <Text style={[type.caption, { color: colors.moneyOut }]}>
-            {t('maya.mic.on')}
-          </Text>
-        </View>
-      ) : null}
-      <Text
-        style={[
-          type.caption,
-          { color: phase === 'idle' ? colors.textMuted : colors.text },
-        ]}
-        accessibilityLiveRegion="polite"
-        testID="maya-phase"
-      >
-        {label}
-      </Text>
-      {conversation && phase !== 'idle' ? (
-        <Text style={[type.caption, { color: colors.textMuted }]}>
-          {t('mv.conv.hint')}
+          {label}
         </Text>
-      ) : null}
+      </View>
     </View>
   );
 }
 
-/** Big calm mic (the orb): idle / listening ring / thinking dots / speaking. Tap = talk, done, or interrupt. */
+/** The round mic in the composer: Maya's orb (idle / listening ring / thinking dots / speaking). Tap = talk, done, or interrupt. */
 export function MicButton({
   phase,
   onPress,
+  size = 40,
 }: {
   phase: MayaPhase;
   micOn?: boolean;
   onPress: () => void;
+  size?: number;
 }) {
   const t = useT();
   const styles = useStyles(makeStyles);
@@ -109,10 +153,15 @@ export function MicButton({
       accessibilityRole="button"
       accessibilityLabel={a11y}
       accessibilityState={{ busy: phase === 'thinking' }}
-      style={({ pressed }) => [styles.mic, pressed && styles.pressed]}
+      hitSlop={4}
+      style={({ pressed }) => [
+        styles.mic,
+        { width: size + 8, height: size + 8 },
+        pressed && styles.pressed,
+      ]}
       testID="maya-mic"
     >
-      <MayaAvatar state={phase} size={MIN_TOUCH + 12} />
+      <MayaAvatar state={phase} size={size} />
     </Pressable>
   );
 }
@@ -121,9 +170,12 @@ export function MicButton({
 export function UserBubble({
   text,
   hidden,
+  faint,
 }: {
   text: string;
   hidden: boolean;
+  /** live words while listening */
+  faint?: boolean;
 }) {
   const styles = useStyles(makeStyles);
   const { colors } = useTheme();
@@ -131,10 +183,10 @@ export function UserBubble({
   return (
     <View style={styles.userRow}>
       <View
-        style={styles.userBubble}
+        style={[styles.userBubble, faint && styles.faint]}
         accessibilityLabel={`${t('maya.you')}: ${text}`}
       >
-        <Text style={[type.body, { color: colors.onGold }]}>
+        <Text style={[type.body, { color: colors.onAccent }]}>
           {maskAmounts(text, hidden)}
         </Text>
       </View>
@@ -151,6 +203,7 @@ export function MayaBubble({
   onChoice,
   onOpenSettings,
   onInstallVoice,
+  onAllowOnline,
 }: {
   item: MayaItem;
   hidden: boolean;
@@ -160,6 +213,7 @@ export function MayaBubble({
   onChoice?: (item: MayaItem, choice: { label: string; value: unknown }) => void;
   onOpenSettings: () => void;
   onInstallVoice?: () => void;
+  onAllowOnline?: () => void;
 }) {
   const t = useT();
   const { colors } = useTheme();
@@ -167,11 +221,8 @@ export function MayaBubble({
   const [undone, setUndone] = useState(false);
   return (
     <View style={styles.mayaRow} testID="maya-bubble">
-      <MayaAvatar size={36} />
+      <MayaAvatar size={28} />
       <View style={[styles.bubble, item.error && styles.bubbleError]}>
-        <Text style={styles.answerHeading} accessibilityRole="header">
-          {item.error ? `⚠ ${t('maya.name')}` : t('maya.name')}
-        </Text>
         <Text
           style={[
             type.body,
@@ -182,133 +233,112 @@ export function MayaBubble({
           {maskAmounts(item.text, hidden)}
         </Text>
         {item.citations?.length ? (
-          <View style={styles.citeWrap}>
-            <Text style={[type.label, { color: colors.textMuted }]}>
-              {t('ask.evidence')}
-            </Text>
-            <View style={styles.chips}>
-              {item.citations.map((c, i) => {
-                const amount =
-                  c.amount_paise !== undefined && c.amount_paise !== null
-                    ? hidden
-                      ? MASK
-                      : formatPaise(c.amount_paise)
-                    : null;
-                const label = `${c.label}${amount ? ` · ${amount}` : ''}`;
-                return (
-                  <Pressable
-                    key={`${c.type}-${c.id ?? c.label}-${i}`}
-                    onPress={() => onCitation(c)}
-                    accessibilityRole="link"
-                    accessibilityLabel={t(
-                      c.type === 'person'
-                        ? 'ask.cite.person'
-                        : c.type === 'transaction'
-                        ? 'ask.cite.transaction'
-                        : 'ask.cite.other',
-                      { label: hidden ? c.label : label },
-                    )}
-                    style={({ pressed }) => [
-                      styles.cite,
-                      pressed && styles.pressed,
-                    ]}
+          <View style={styles.chips}>
+            {item.citations.map((c, i) => {
+              const amount =
+                c.amount_paise !== undefined && c.amount_paise !== null
+                  ? hidden
+                    ? MASK
+                    : formatPaise(c.amount_paise)
+                  : null;
+              const label = `${c.label}${amount ? ` · ${amount}` : ''}`;
+              return (
+                <Pressable
+                  key={`${c.type}-${c.id ?? c.label}-${i}`}
+                  onPress={() => onCitation(c)}
+                  accessibilityRole="link"
+                  accessibilityLabel={t(
+                    c.type === 'person'
+                      ? 'ask.cite.person'
+                      : c.type === 'transaction'
+                      ? 'ask.cite.transaction'
+                      : 'ask.cite.other',
+                    { label: hidden ? c.label : label },
+                  )}
+                  style={({ pressed }) => [styles.cite, pressed && styles.pressed]}
+                >
+                  <Text
+                    style={[type.caption, styles.flexShrink, { color: colors.text }]}
+                    numberOfLines={2}
                   >
-                    <Text
-                      style={[
-                        type.caption,
-                        styles.flexShrink,
-                        { color: colors.text },
-                      ]}
-                      numberOfLines={2}
-                    >
-                      {label}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
+                    {label}
+                  </Text>
+                </Pressable>
+              );
+            })}
           </View>
         ) : null}
         {item.fallback?.length ? (
-          <View style={styles.citeWrap}>
-            <Text style={[type.label, { color: colors.textMuted }]}>
-              {t('maya.offlineTitle')}
-            </Text>
-            <View style={styles.chips}>
-              {item.fallback.map(s => (
-                <Pressable
-                  key={s}
-                  onPress={() => onSuggestion(s)}
-                  accessibilityRole="button"
-                  accessibilityLabel={t('maya.trySay', { q: s })}
-                  style={({ pressed }) => [
-                    styles.suggestion,
-                    pressed && styles.pressed,
-                  ]}
-                >
-                  <Text style={[type.body, { color: colors.text }]}>
-                    💬 {s}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
+          <View style={styles.chips}>
+            {item.fallback.map(s => (
+              <Pressable
+                key={s}
+                onPress={() => onSuggestion(s)}
+                accessibilityRole="button"
+                accessibilityLabel={t('maya.trySay', { q: s })}
+                style={({ pressed }) => [styles.cite, pressed && styles.pressed]}
+              >
+                <Text style={[type.caption, { color: colors.text }]}>{s}</Text>
+              </Pressable>
+            ))}
           </View>
         ) : null}
         {item.choices?.length ? (
           <View style={styles.chips} testID="maya-choices">
             {item.choices.map(c => (
-              <Pressable
+              <PillButton
                 key={c.label}
+                label={c.label}
                 onPress={() => onChoice?.(item, c)}
-                accessibilityRole="button"
-                accessibilityLabel={c.label}
-                style={({ pressed }) => [styles.suggestion, pressed && styles.pressed]}
-              >
-                <Text style={[type.body, { color: colors.text }]}>{c.label}</Text>
-              </Pressable>
+              />
             ))}
           </View>
         ) : null}
-        {item.retryText ? (
-          <BigActionButton
-            label={t('maya.err.retry')}
-            variant="secondary"
-            onPress={() => onRetry(item.retryText!)}
-            style={styles.mtS}
-            testID="maya-retry"
-          />
-        ) : null}
-        {item.openSettings ? (
-          <BigActionButton
-            label={t('maya.err.openSettings')}
-            variant="secondary"
-            onPress={onOpenSettings}
-            style={styles.mtS}
-          />
-        ) : null}
-        {item.installVoice && onInstallVoice ? (
-          <BigActionButton
-            label={t('mv.err.installVoice')}
-            variant="secondary"
-            onPress={onInstallVoice}
-            style={styles.mtS}
-            testID="maya-install-voice"
-          />
-        ) : null}
-        {item.undo && !undone ? (
-          <BigActionButton
-            label={t('maya.undo')}
-            variant="secondary"
-            onPress={async () => {
-              await item.undo?.();
-              setUndone(true);
-            }}
-            style={styles.mtS}
-            testID="maya-undo"
-          />
+        {item.retryText || item.openSettings || item.allowOnline || (item.installVoice && onInstallVoice) || (item.undo && !undone) ? (
+          <View style={styles.chips}>
+            {item.retryText ? (
+              <PillButton
+                label={t('mq.retry')}
+                onPress={() => onRetry(item.retryText!)}
+                testID="maya-retry"
+              />
+            ) : null}
+            {item.openSettings ? (
+              <PillButton
+                label={t('mq.openSettings')}
+                onPress={onOpenSettings}
+                testID="maya-open-settings"
+              />
+            ) : null}
+            {item.allowOnline && onAllowOnline ? (
+              <PillButton
+                label={t('mq.allowOnline')}
+                onPress={onAllowOnline}
+                solid
+                testID="maya-allow-online"
+              />
+            ) : null}
+            {item.installVoice && onInstallVoice ? (
+              <PillButton
+                label={t('mv.err.installVoice')}
+                onPress={onInstallVoice}
+                testID="maya-install-voice"
+              />
+            ) : null}
+            {item.undo && !undone ? (
+              <PillButton
+                label={t('maya.undo')}
+                onPress={async () => {
+                  await item.undo?.();
+                  setUndone(true);
+                }}
+                testID="maya-undo"
+              />
+            ) : null}
+          </View>
         ) : null}
         {undone ? (
-          <Text style={[type.body, styles.mtS, { color: colors.textMuted }]}>
+          <Text style={[type.caption, styles.mtS, { color: colors.textMuted }]}>
             {t('maya.undone')}
           </Text>
         ) : null}
@@ -318,6 +348,7 @@ export function MayaBubble({
 }
 
 // ---------------- confirmation card ----------------
+/** A compact Maya bubble with the question and two small buttons: Yes · No (and a quiet "Change"). */
 export function ConfirmCard({
   item,
   hidden,
@@ -376,47 +407,44 @@ export function ConfirmCard({
 
   return (
     <View testID="maya-confirm-card" style={styles.mayaRow}>
-      <MayaAvatar size={36} />
+      <MayaAvatar size={28} />
       <View style={styles.bubble}>
-        <Text style={styles.confirmQ} accessibilityRole="header">
+        <Text style={[type.bodyStrong, { color: colors.text }]}>
           {maskAmounts(item.text, hidden)}
         </Text>
         {f.purpose ? (
-          <Text style={[type.body, { color: colors.textMuted }]}>
+          <Text style={[type.small, { color: colors.textMuted }]}>
             {t('maya.confirm.for', { purpose: String(f.purpose) })}
           </Text>
         ) : null}
         {f.new_person && f.person_name ? (
-          <Text style={[type.body, styles.mtS, { color: colors.textMuted }]}>
+          <Text style={[type.small, { color: colors.textMuted }]}>
             {t('maya.confirm.newPerson', { who: String(f.person_name) })}
           </Text>
         ) : null}
 
         {state === 'open' && !editing ? (
-          <>
-            <BigActionButton
-              label={t('maya.confirm.yes')}
+          <View style={styles.chips}>
+            <PillButton
+              label={t('mq.yes')}
               onPress={() => onYes()}
-              style={styles.mtL}
+              solid
               testID="maya-yes"
             />
-            <View style={styles.row}>
-              <BigActionButton
-                label={t('maya.confirm.no')}
-                variant="secondary"
-                onPress={onNo}
-                style={styles.half}
-                testID="maya-no"
-              />
-              <BigActionButton
-                label={t('maya.confirm.change')}
-                variant="secondary"
-                onPress={() => setEditing(true)}
-                style={styles.half}
-                testID="maya-change"
-              />
-            </View>
-          </>
+            <PillButton label={t('mq.no')} onPress={onNo} testID="maya-no" />
+            <Pressable
+              onPress={() => setEditing(true)}
+              accessibilityRole="button"
+              accessibilityLabel={t('mq.change')}
+              hitSlop={8}
+              style={styles.linkBtn}
+              testID="maya-change"
+            >
+              <Text style={[type.bodyStrong, { color: colors.accent }]}>
+                {t('mq.change')}
+              </Text>
+            </Pressable>
+          </View>
         ) : null}
 
         {state === 'open' && editing ? (
@@ -448,18 +476,18 @@ export function ConfirmCard({
                 testID="maya-edit-purpose"
               />
             ) : null}
-            <BigActionButton
-              label={t('maya.confirm.saveChanged')}
-              onPress={saveChanged}
-              style={styles.mtS}
-              testID="maya-save-changed"
-            />
-            <BigActionButton
-              label={t('common.cancel')}
-              variant="secondary"
-              onPress={() => setEditing(false)}
-              style={styles.mtS}
-            />
+            <View style={styles.chips}>
+              <PillButton
+                label={t('maya.confirm.saveChanged')}
+                onPress={saveChanged}
+                solid
+                testID="maya-save-changed"
+              />
+              <PillButton
+                label={t('common.cancel')}
+                onPress={() => setEditing(false)}
+              />
+            </View>
           </View>
         ) : null}
 
@@ -468,53 +496,49 @@ export function ConfirmCard({
             style={[styles.row, styles.center]}
             accessibilityLiveRegion="polite"
           >
-            <ActivityIndicator color={colors.gold} />
-            <Text style={[type.body, styles.mlS, { color: colors.textMuted }]}>
+            <ActivityIndicator color={colors.accent} />
+            <Text style={[type.small, styles.mlS, { color: colors.textMuted }]}>
               {t('maya.confirm.saving')}
             </Text>
           </View>
         ) : null}
         {state === 'saved' ? (
-          <>
+          <View style={styles.chips}>
             <Text
-              style={[type.bodyStrong, styles.mtS, { color: colors.moneyIn }]}
+              style={[type.bodyStrong, styles.savedText, { color: colors.moneyIn }]}
               accessibilityLiveRegion="polite"
             >
               {t('maya.confirm.saved')}
             </Text>
             {item.savedTxId ? (
-              <BigActionButton
+              <PillButton
                 label={t('maya.confirm.open')}
-                variant="secondary"
                 onPress={() => onOpen(item.savedTxId!)}
-                style={styles.mtS}
               />
             ) : null}
-          </>
+          </View>
         ) : null}
         {state === 'cancelled' ? (
-          <Text style={[type.body, styles.mtS, { color: colors.textMuted }]}>
+          <Text style={[type.small, styles.mtS, { color: colors.textMuted }]}>
             {t('maya.confirm.cancelled')}
           </Text>
         ) : null}
         {state === 'expired' ? (
-          <Text style={[type.body, styles.mtS, { color: colors.warning }]}>
-            ⚠ {t('maya.confirm.expired')}
+          <Text style={[type.small, styles.mtS, { color: colors.warning }]}>
+            {t('maya.confirm.expired')}
           </Text>
         ) : null}
         {state === 'failed' ? (
-          <>
-            <Text style={[type.body, styles.mtS, { color: colors.warning }]}>
-              ⚠ {t('maya.confirm.failed')}
+          <View style={styles.chips}>
+            <Text style={[type.small, styles.savedText, { color: colors.warning }]}>
+              {t('maya.confirm.failed')}
             </Text>
-            <BigActionButton
-              label={t('maya.err.retry')}
-              variant="secondary"
+            <PillButton
+              label={t('mq.retry')}
               onPress={() => onYes()}
-              style={styles.mtS}
               testID="maya-yes-retry"
             />
-          </>
+          </View>
         ) : null}
       </View>
     </View>
@@ -536,31 +560,22 @@ export function ReviewBar({
   const styles = useStyles(makeStyles);
   const i = Math.min(review.index + 1, review.items.length);
   return (
-    <View testID="maya-review-bar">
-      <Card style={styles.answer}>
-        <Text style={[type.bodyStrong, { color: colors.gold }]}>
-          {t('maya.review.progress', { i, n: review.items.length })}
-        </Text>
-        <Text style={[type.body, styles.mtS, { color: colors.textMuted }]}>
-          {t('maya.review.hint')}
-        </Text>
-        <View style={styles.row}>
-          <BigActionButton
-            label={t('maya.review.skip')}
-            variant="secondary"
-            onPress={onSkip}
-            style={styles.half}
-            testID="maya-review-skip"
-          />
-          <BigActionButton
-            label={t('maya.review.stopBtn')}
-            variant="secondary"
-            onPress={onStop}
-            style={styles.half}
-            testID="maya-review-stop"
-          />
-        </View>
-      </Card>
+    <View testID="maya-review-bar" style={styles.reviewBar}>
+      <Text style={[type.bodyStrong, { color: colors.accent }]}>
+        {t('maya.review.progress', { i, n: review.items.length })}
+      </Text>
+      <View style={styles.chips}>
+        <PillButton
+          label={t('maya.review.skip')}
+          onPress={onSkip}
+          testID="maya-review-skip"
+        />
+        <PillButton
+          label={t('maya.review.stopBtn')}
+          onPress={onStop}
+          testID="maya-review-stop"
+        />
+      </View>
     </View>
   );
 }
@@ -616,8 +631,42 @@ const makeStyles = (c: Palette) =>
     mayaRow: {
       flexDirection: 'row',
       alignItems: 'flex-start',
+      gap: spacing.sm,
       marginTop: spacing.md,
     },
+    pill: {
+      minHeight: 36,
+      paddingHorizontal: spacing.lg,
+      borderRadius: radii.pill,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    pillSolid: { backgroundColor: c.accent },
+    pillOutline: {
+      borderWidth: 1,
+      borderColor: c.borderStrong,
+      backgroundColor: c.surface,
+    },
+    pillOff: { opacity: 0.4 },
+    linkBtn: { minHeight: 36, justifyContent: 'center', paddingHorizontal: spacing.sm },
+    reviewBar: { marginTop: spacing.lg, alignItems: 'center' },
+    savedText: { alignSelf: 'center' },
+    faint: { opacity: 0.55 },
+    statusSlot: {
+      height: 28,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    statusPill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.xs,
+      paddingHorizontal: spacing.md,
+      paddingVertical: 3,
+      borderRadius: radii.pill,
+      backgroundColor: c.surface2,
+    },
+    dot: { width: 7, height: 7, borderRadius: 4 },
     avatar: {
       width: 32,
       height: 32,
@@ -632,16 +681,13 @@ const makeStyles = (c: Palette) =>
     bubble: {
       flexShrink: 1,
       maxWidth: '88%',
-      backgroundColor: c.surface3,
-      borderRadius: radii.lg,
-      borderTopLeftRadius: 4,
+      backgroundColor: c.name === 'pearl' ? '#F2F4F7' : c.surface3,
+      borderRadius: 20,
       paddingHorizontal: spacing.lg,
       paddingVertical: spacing.md,
     },
     bubbleError: { borderWidth: 1, borderColor: c.warning },
     mic: {
-      width: MIN_TOUCH + 12,
-      height: MIN_TOUCH + 12,
       alignItems: 'center',
       justifyContent: 'center',
     },
@@ -654,9 +700,8 @@ const makeStyles = (c: Palette) =>
     userRow: { alignItems: 'flex-end', marginTop: spacing.lg },
     userBubble: {
       maxWidth: '86%',
-      backgroundColor: c.gold,
-      borderRadius: radii.lg,
-      borderTopRightRadius: 4,
+      backgroundColor: c.accent,
+      borderRadius: 20,
       paddingHorizontal: spacing.lg,
       paddingVertical: spacing.md,
     },

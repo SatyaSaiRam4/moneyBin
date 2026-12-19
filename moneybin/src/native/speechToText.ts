@@ -38,6 +38,7 @@ export class SpeechError extends Error {
 
 type NativeSpeech = {
   isAvailable(): Promise<boolean>;
+  prepare?(): Promise<boolean>;
   start(options: {
     language: string;
     mode?: 'offline' | 'auto' | 'online';
@@ -85,6 +86,11 @@ export type MicState = 'ready' | 'speech-start' | 'speech-end' | 'idle';
 type Sub = { remove(): void };
 
 export const speechToText = {
+  /** Create the phone's recogniser ahead of the first tap (never throws; false when not possible). */
+  async prepare(): Promise<boolean> {
+    return (await native?.prepare?.().catch(() => false)) ?? false;
+  },
+
   async isAvailable(): Promise<boolean> {
     if (!native) {
       return false;

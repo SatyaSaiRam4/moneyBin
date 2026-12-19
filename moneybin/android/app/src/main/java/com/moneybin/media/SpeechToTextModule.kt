@@ -53,6 +53,9 @@ class SpeechToTextModule(private val ctx: ReactApplicationContext) : ReactContex
 
   private val main = Handler(Looper.getMainLooper())
   private var recognizer: SpeechRecognizer? = null
+  /** A recogniser created ahead of the first tap (its first creation binds the speech service: slow on many phones). */
+  private var warm: SpeechRecognizer? = null
+  private val dropWarm = Runnable { destroyWarm() }
   private var pending: Promise? = null
   private var lastPartial = ""
   private var tracker: SilenceTracker? = null
@@ -192,6 +195,36 @@ class SpeechToTextModule(private val ctx: ReactApplicationContext) : ReactContex
     } catch (_: Exception) {}
   }
 
+  /**
+   * Create the recogniser now so the first "listen" does not pay for binding the speech service.
+   * One instance is kept (dropped after 90 s unused, and consumed by the next session, which then uses
+   * a fresh one as before). Never throws; resolves whether a recogniser is ready.
+   */
+  @ReactMethod
+  fun prepare(promise: Promise) {
+    main.post {
+      try {
+        if (pending == null && warm == null && SpeechRecognizer.isRecognitionAvailable(ctx)) {
+          warm = SpeechRecognizer.createSpeechRecognizer(ctx)
+        }
+        main.removeCallbacks(dropWarm)
+        if (warm != null) main.postDelayed(dropWarm, 90_000)
+        promise.resolve(warm != null)
+      } catch (_: Exception) {
+        warm = null
+        promise.resolve(false)
+      }
+    }
+  }
+
+  private fun destroyWarm() {
+    main.removeCallbacks(dropWarm)
+    try {
+      warm?.destroy()
+    } catch (_: Exception) {}
+    warm = null
+  }
+
   @ReactMethod
   fun isAvailable(promise: Promise) {
     promise.resolve(SpeechRecognizer.isRecognitionAvailable(ctx))
@@ -275,9 +308,12 @@ class SpeechToTextModule(private val ctx: ReactApplicationContext) : ReactContex
       promise.reject("INTERRUPTED", "A phone call is in progress")
       return
     }
+    val ready = warm
+    warm = null
+    main.removeCallbacks(dropWarm)
     val sr =
         try {
-          SpeechRecognizer.createSpeechRecognizer(ctx).also { recognizer = it }
+          (ready ?: SpeechRecognizer.createSpeechRecognizer(ctx)).also { recognizer = it }
         } catch (e: Exception) {
           releaseFocus()
           promise.reject("UNAVAILABLE", e.message ?: "No speech recognizer", e)
@@ -448,6 +484,7 @@ class SpeechToTextModule(private val ctx: ReactApplicationContext) : ReactContex
       main.removeCallbacks(tick)
       releaseFocus()
       destroyRecognizer()
+      destroyWarm()
       pending = null
     }
     super.invalidate()

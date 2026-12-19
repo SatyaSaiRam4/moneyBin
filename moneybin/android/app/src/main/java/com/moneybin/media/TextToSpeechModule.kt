@@ -167,6 +167,12 @@ class TextToSpeechModule(private val ctx: ReactApplicationContext) : ReactContex
     }
   }
 
+  /** Start the TTS engine early (app start) so Maya's first spoken reply is not late or silent. */
+  @ReactMethod
+  fun init(promise: Promise) {
+    withEngine { ok -> promise.resolve(ok) }
+  }
+
   private val listener =
       object : UtteranceProgressListener() {
         override fun onStart(utteranceId: String?) {

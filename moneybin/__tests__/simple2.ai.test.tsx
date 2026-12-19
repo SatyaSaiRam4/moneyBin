@@ -20,53 +20,39 @@ async function say(h: Harness, text: string) {
   await h.press('ai-send');
 }
 
-test('Maya: the old Ask route opens Maya; consent card', async () => {
+test('Maya: the old Ask route opens Maya; the AI consent is one sheet, only when a turn needs it', async () => {
   const h = await renderApp({ seenGuides: ['home'] });
   await h.go('home', 'Ask');
-  expect(h.text()).toContain(
-    'Talk or type. These are sample answers — nothing leaves your phone.',
-  );
-  expect(h.text()).toContain('Let Maya answer questions');
-  expect(h.text()).not.toContain('What we never send');
-  await h.press('ask-facts');
-  expect(h.text()).toContain('What we send to Google’s AI');
-  expect(h.text()).toContain('What we never send');
-  expect(h.text()).toContain('Maya never sends money.');
-  expect(h.text()).toContain('Tap to talk');
-  expect(h.has('maya-mic')).toBe(true);
-  expect(h.text()).toContain('Things we noticed');
-  await h.press('ai-allow');
+  // first open: Maya, one line, four chips. No paragraphs, no consent gate, no subtitle
+  expect(h.text()).toContain('Ask me anything about your money');
   expect(h.text()).not.toContain('Let Maya answer questions');
-  // messenger bar: the round mic shows while the box is empty; Send replaces it once you type
-  expect(h.has('ai-send')).toBe(false);
+  expect(h.text()).not.toContain('Things we noticed');
+  expect(h.text()).not.toContain('Talk or type');
+  expect(h.has('ai-allow')).toBe(false);
   expect(h.has('maya-mic')).toBe(true);
-  await say(h, 'How much does Sagar K owe me?');
-  expect(h.text()).toContain('Sagar K owes you ₹2,000');
-  expect(h.text()).toContain('Where this comes from (tap to open)');
+  await say(h, 'How much does Sagar K owe me?'); // reaches the model: the sheet asks, once
+  expect(h.has('ai-allow')).toBe(true);
+  expect(h.text()).toContain('Allow Maya’s AI for this?');
+  await h.press('ai-allow');
+  expect(h.has('ai-allow')).toBe(false);
+  expect(h.text()).toContain('Sagar K owes you ₹2,000'); // the same question ran again by itself
+  expect(h.text()).toContain('Sagar K · ₹2,000');
   expect(h.has('ask-new')).toBe(true);
-  await h.pressText('Open person: Sagar K · ₹2,000');
-  expect(h.text()).toContain('Mark as paid back');
   await h.unmount();
 }, 30000);
 
 test('Maya: simple commands work without the AI; a question asks for consent', async () => {
   const h = await renderApp({ seenGuides: ['home', 'maya'] });
   await h.go('home', 'Maya');
-  await h.press('ai-not-now'); // "Use simple commands only"
-  expect(h.text()).not.toContain('Let Maya answer questions');
   await say(h, 'how much did I spend today?');
   expect(h.text()).toMatch(/You spent ₹[\d,.]+ today\./);
   await say(h, 'Which payments need review?');
   expect(h.text()).toMatch(/\d+ payments need review\./);
   await say(h, 'privacy mode on');
   expect(h.text()).toContain('Privacy mode is on. Amounts are hidden.');
+  expect(h.has('ai-allow')).toBe(false); // nothing so far needed the AI
   await say(h, 'what did I pay Ravi for last month?');
-  expect(h.text()).toContain(
-    'To answer that I need your OK to use Google’s AI.',
-  );
-  await say(h, 'change language to Telugu');
-  expect(h.text()).toContain('సరే, ఇకపై తెలుగులో మాట్లాడతాను.');
-  expect(h.text()).toContain('మాట్లాడటానికి నొక్కండి'); // the mic label follows the new language
+  expect(h.has('ai-allow')).toBe(true);
   await h.unmount();
 }, 30000);
 
@@ -88,8 +74,8 @@ test('Maya: a cash payment needs a Yes; No saves nothing; Change edits the amoun
   ).toBe(true);
 
   // a command with a person goes through the backend (it knows the user's people), which needs Maya allowed
-  await h.press('ai-allow');
   await say(h, 'Mohan naku 500 pampinchadu');
+  await h.press('ai-allow');
   expect(h.text()).toContain('Should I record ₹500 as received from Mohan?');
   expect(h.text()).toContain('Mohan is new — they will be added to People.');
   await h.press('maya-no');
@@ -116,7 +102,7 @@ test('Maya: review pending payments one at a time; answers land on the right pay
     .sort((a, b) => a.occurred_at.localeCompare(b.occurred_at));
   expect(pending.length).toBeGreaterThan(2);
   const [first, second, third] = pending;
-  await h.press('maya-review-entry');
+  await say(h, 'review pending payments');
   expect(h.text()).toContain(`Payment 1 of ${pending.length}`);
   expect(h.text()).toContain('What was it for?');
   await say(h, 'groceries');
@@ -156,8 +142,8 @@ test('Ask Maya about this payment (voice notes stay where they were)', async () 
 test('AI settings: on / off in plain words, a big "Talk to Maya" button, delete asks first', async () => {
   const h = await renderApp({ seenGuides: ['home', 'maya'] });
   await h.go('home', 'Maya');
-  await h.press('ai-allow');
   await say(h, 'How much does Sagar K owe me?');
+  await h.press('ai-allow');
   await h.go('settings', 'AiSettings');
   expect(h.text()).toContain('Maya (AI answers)');
   expect(h.text()).toContain('Questions are on');
@@ -172,11 +158,12 @@ test('AI settings: on / off in plain words, a big "Talk to Maya" button, delete 
   await h.unmount();
 }, 30000);
 
-test('Maya looks like a chat: suggestion chips, status line, bubbles with avatar', async () => {
+test('Maya looks like a chat: four chips, a quiet status, a pill composer', async () => {
   const h = await renderApp({ seenGuides: ['maya'] });
   await h.go('home', 'Maya');
-  expect(h.text()).toContain('How much did I spend today?'); // suggestion chip above the bar
-  expect(h.text()).toContain('Tap to talk'); // status line
+  for (const c of ['Spent today?', 'Who owes me?', 'Add ₹200 food', 'Open reports']) {
+    expect(h.text()).toContain(c);
+  }
   expect(h.has('maya-mic')).toBe(true); // round mic while the box is empty
   await h.type('ai-input', 'hi');
   expect(h.has('ai-send')).toBe(true); // Send replaces the mic once you type

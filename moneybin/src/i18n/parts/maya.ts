@@ -120,7 +120,7 @@ export const mayaEn = {
 
   // errors and fallbacks
   'maya.err.offline':
-    'You are offline. Opening screens, privacy mode and language still work.',
+    'You’re offline. I can still open screens and add notes.',
   'maya.err.limit':
     'You have used today’s AI questions. Simple commands still work.',
   'maya.err.unavailable':
@@ -157,7 +157,7 @@ export const mayaEn = {
   'maya.consent.simple': 'Use simple commands only',
   'maya.consent.what': 'What is shared?',
   'maya.consent.needed':
-    'To answer that I need your OK to use Google’s AI. Tap “Yes, allow” above.',
+    'I need your OK to use the AI for that. You can allow it in Settings › Maya.',
   'maya.consent.freeTier':
     'Note: on Google’s free plan, Google may use what is sent to improve its products.',
 
@@ -287,7 +287,7 @@ export const mayaTe: Record<MayaKey, string> = {
   'maya.confirm.open': 'చెల్లింపు తెరువు',
 
   'maya.err.offline':
-    'మీరు ఆఫ్‌లైన్‌లో ఉన్నారు. స్క్రీన్లు తెరవడం, ప్రైవసీ మోడ్, భాష మార్చడం పనిచేస్తాయి.',
+    'మీరు ఆఫ్‌లైన్‌లో ఉన్నారు. స్క్రీన్లు తెరవడం, నోట్స్ రాయడం చేయగలను.',
   'maya.err.limit': 'ఈరోజు AI ప్రశ్నలు అయిపోయాయి. సాధారణ ఆదేశాలు పనిచేస్తాయి.',
   'maya.err.unavailable': 'ఇప్పుడు AI అందుబాటులో లేదు. నేను ఇవి చేయగలను:',
   'maya.err.timeout': 'చాలా సమయం పట్టింది. మళ్ళీ ప్రయత్నించండి.',
@@ -321,7 +321,7 @@ export const mayaTe: Record<MayaKey, string> = {
   'maya.consent.simple': 'సాధారణ ఆదేశాలు మాత్రమే',
   'maya.consent.what': 'ఏం పంపుతారు?',
   'maya.consent.needed':
-    'దానికి జవాబు ఇవ్వడానికి Google AI వాడటానికి మీ అనుమతి కావాలి. పైన “అవును, అనుమతించు” నొక్కండి.',
+    'దానికి AI వాడటానికి మీ అనుమతి కావాలి. సెట్టింగ్స్ › మాయలో అనుమతించవచ్చు.',
   'maya.consent.freeTier':
     'గమనిక: Google ఉచిత ప్లాన్‌లో, పంపిన సమాచారాన్ని Google తన సేవలు మెరుగుపరచడానికి వాడవచ్చు.',
 
@@ -444,7 +444,7 @@ export const mayaHi: Record<MayaKey, string> = {
   'maya.confirm.open': 'भुगतान खोलें',
 
   'maya.err.offline':
-    'आप ऑफ़लाइन हैं। स्क्रीन खोलना, प्राइवेसी मोड और भाषा बदलना चलता रहेगा।',
+    'आप ऑफ़लाइन हैं। स्क्रीन खोलना और नोट जोड़ना मैं कर सकती हूँ।',
   'maya.err.limit': 'आज के AI सवाल पूरे हो गए। आसान कमांड चलते रहेंगे।',
   'maya.err.unavailable': 'अभी AI तक नहीं पहुँच पा रही। मैं ये कर सकती हूँ:',
   'maya.err.timeout': 'बहुत समय लग गया। फिर से कोशिश करें।',
@@ -475,7 +475,7 @@ export const mayaHi: Record<MayaKey, string> = {
   'maya.consent.simple': 'सिर्फ़ आसान कमांड',
   'maya.consent.what': 'क्या भेजा जाता है?',
   'maya.consent.needed':
-    'इसका जवाब देने के लिए Google AI इस्तेमाल करने की आपकी अनुमति चाहिए। ऊपर “हाँ, अनुमति दें” दबाइए।',
+    'इसके लिए AI इस्तेमाल करने की आपकी अनुमति चाहिए। सेटिंग › माया में दे सकते हैं।',
   'maya.consent.freeTier':
     'ध्यान दें: Google के मुफ़्त प्लान पर, भेजी गई जानकारी Google अपनी सेवाएँ सुधारने में इस्तेमाल कर सकता है।',
 

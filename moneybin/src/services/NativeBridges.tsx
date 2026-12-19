@@ -11,6 +11,7 @@ import { useToast } from '../state/ToastContext';
 import { parseDeepLink, resolvePaymentLink } from './deepLinks';
 import { nativeConfig, refreshReminders } from './localReminders';
 import { syncAlerts } from './notificationSync';
+import { warmMaya } from '../maya/warm';
 
 const ASKED_KEY = 'mt.notify.permissionAsked';
 
@@ -70,6 +71,19 @@ export function NativeBridges() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Get Maya ready the moment the app opens (servers awake, recogniser + voice created), so the first
+  // tap on the mic does not wait for a cold start. Again each time the app comes back to the front.
+  useEffect(() => {
+    warmMaya(api, { voice: prefs.maya?.enabled !== false });
+    const sub = AppState.addEventListener('change', s => {
+      if (s === 'active') {
+        warmMaya(ref.current.api, { voice: ref.current.prefs.maya?.enabled !== false });
+      }
+    });
+    return () => sub.remove();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [api]);
 
   // Re-plan reminders on start, on data changes (debounced) and when returning to the app.
   useEffect(() => {
@@ -139,12 +153,16 @@ export function NativeBridges() {
           break;
         case 'maya':
           if (link.paymentKey && c.api) {
-            const id = await resolvePaymentLink(c.api, {
-              type: 'payment',
-              eventKey: link.paymentKey,
-              amountPaise: link.amountPaise,
-              at: link.at,
-            });
+            // never make the screen wait for the network: open Maya at once if the payment is not found fast
+            const id = await Promise.race([
+              resolvePaymentLink(c.api, {
+                type: 'payment',
+                eventKey: link.paymentKey,
+                amountPaise: link.amountPaise,
+                at: link.at,
+              }).catch(() => null),
+              new Promise<null>(res => setTimeout(() => res(null), 1200)),
+            ]);
             c.nav.pushInTab('home', 'Maya', {
               transactionId: id ?? undefined,
               listen: link.listen,

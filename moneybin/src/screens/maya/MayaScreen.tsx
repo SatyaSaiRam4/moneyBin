@@ -1,13 +1,13 @@
 /**
- * Maya — the voice-first money helper. Replaces "Ask"; the `Ask` route opens this screen too, so
- * old links ({ question }) still work.
+ * Maya — the voice-first money helper. The `Ask` route opens this screen too, so old links
+ * ({ question }) still work.
  *
- * Big gold mic (Listening / Thinking / Speaking, "🎤 Microphone is on"), Stop, tap-to-interrupt,
- * text input, history, suggested commands, confirmation cards, "Review pending payments".
- * Everything from the old Ask screen stays: consent details, "Things we noticed", server
- * suggestions, citations, disclaimer, New chat, history resume, offline / not-switched-on notes.
+ * First open is never blocked: with `listen` the microphone starts at once (no waiting for the
+ * history, the consent or the server), the permission prompt continues into listening by itself, and
+ * the AI consent is asked only at the moment a turn really needs it (one compact sheet, one button).
+ * Empty state: Maya, one line, four example chips. Nothing else.
  */
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -19,69 +19,48 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import type { AiCitation, AiInsight } from '../../api/types';
+import type { AiCitation } from '../../api/types';
 import {
   BigActionButton,
-  Card,
-  MayaAvatar,
   Icon,
-  InfoNote,
-  MoreOptions,
-  PlainEmptyState,
-  QueryView,
+  MayaAvatar,
   Screen,
-  SectionHeader,
-  Skeleton,
+  Sheet,
   TAB_BAR_SPACE,
 } from '../../components';
-import type { StringKey } from '../../i18n';
 import { mayaPrefs } from '../../maya/prefs';
 import { initialUtterance, type MayaParams } from '../../maya/trigger';
+import { warmMaya } from '../../maya/warm';
 import { getVoiceEngine } from '../../maya/voiceEngine';
 import { mayaBus } from '../../native/wakeWord';
-import { shouldShowMayaTour } from './firstRun';
 import { useNav } from '../../navigation/NavContext';
 import { useData } from '../../state/DataContext';
 import { usePrefs, useT } from '../../state/PrefsContext';
 import { useSession } from '../../state/SessionContext';
 import { useMutate, useQuery } from '../../state/useQuery';
-import {
-  MIN_TOUCH,
-  radii,
-  spacing,
-  type,
-  useStyles,
-  useTheme,
-} from '../../theme';
+import { radii, spacing, type, useStyles, useTheme } from '../../theme';
 import type { Palette } from '../../theme';
 import { formatPaise } from '../../utils/money';
-import {
-  AI_CONSENT_VERSION,
-  AI_FACTS,
-  AI_NEVER_SENT,
-  AI_SENT,
-  Bullets,
-  maskAmounts,
-} from '../ai/aiShared';
+import { AI_CONSENT_VERSION } from '../ai/aiShared';
 import {
   ConfirmCard,
   DebugPanel,
   MayaBubble,
   MayaStatus,
   MicButton,
+  PillButton,
   ReviewBar,
   UserBubble,
 } from './MayaWidgets';
 import { useMaya } from './useMaya';
 
-const LOCAL_SUGGESTIONS: StringKey[] = [
-  'maya.sugg.today',
-  'maya.sugg.month',
-  'maya.sugg.review',
-  'maya.sugg.cash',
-  'maya.sugg.owe',
-  'maya.sugg.people',
-];
+/** The four example chips of the empty state: [label key, what is said when tapped]. */
+export const EMPTY_CHIPS = [
+  ['mq.chip.spent', 'maya.sugg.today'],
+  ['mq.chip.owe', 'maya.sugg.owe'],
+  ['mq.chip.add', 'mq.chip.add'],
+  ['mq.chip.reports', 'mq.chip.reports'],
+] as const;
 
 export function MayaScreen({ params }: { params?: MayaParams }) {
   const nav = useNav();
@@ -95,14 +74,26 @@ export function MayaScreen({ params }: { params?: MayaParams }) {
   const mutate = useMutate();
   const consents = useQuery(a => a.listConsents(), []);
   const aiAllowed = !!consents.data?.find(c => c.scope === 'ai')?.granted;
-  const [simpleOnly, setSimpleOnly] = useState(false);
-  const suggestions = useQuery(a => a.getAiSuggestions(), [aiAllowed]);
-  const insights = useQuery(a => a.getAiInsights(), []);
   const [text, setText] = useState('');
-  const [historyLoaded, setHistoryLoaded] = useState(false);
-  const [allowing, setAllowing] = useState(false);
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const started = useRef(false);
+  const itemsRef = useRef(0);
+
+  const grantConsent = async () => {
+    const r = await mutate(
+      a =>
+        a.setConsent({
+          scope: 'ai',
+          granted: true,
+          version: AI_CONSENT_VERSION,
+        }),
+      { success: t('ask.allowed') },
+    );
+    if (r) {
+      consents.reload();
+    }
+    return !!r;
+  };
 
   const maya = useMaya({
     api,
@@ -114,21 +105,17 @@ export function MayaScreen({ params }: { params?: MayaParams }) {
     online,
     voice: prefs.maya,
     onDataChanged: invalidate,
+    grantConsent,
   });
   const vp = mayaPrefs(prefs.maya);
-  // future: a tour for new users (see firstRun.ts); nothing is drawn yet
-  const showTour = shouldShowMayaTour();
-  const tourHook = showTour;
-  if (tourHook) {
-    // the tour is not built yet
-  }
   const { items, phase, review } = maya;
+  itemsRef.current = items.length;
   const hidden = prefs.privacyMode;
-  const demo = api?.mode === 'demo';
 
-  // wake the server while the user is still deciding what to say (Render free plan cold start)
+  // Get everything ready the moment the screen opens (also done when the app opens): servers awake,
+  // speech recogniser created, voice engine started.
   useEffect(() => {
-    maya.warmup();
+    warmMaya(api, { voice: vp.enabled });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [api]);
 
@@ -139,68 +126,33 @@ export function MayaScreen({ params }: { params?: MayaParams }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [maya.runner]);
 
-  // resume the most recent conversation (unless opened with a fresh utterance / payment)
+  // Opened with something to do: start AT ONCE. Nothing here waits for the network, the history or
+  // the consent (they used to, which is why the first open felt dead).
   useEffect(() => {
-    let alive = true;
-    const fresh = !!initialUtterance(params) || !!params?.transactionId;
-    if (fresh || !api) {
-      setHistoryLoaded(true);
-      return;
-    }
-    api
-      .getAiHistory()
-      .then(list => {
-        if (!alive || !list.length) {
-          return;
-        }
-        const last = list[list.length - 1].conversation_id;
-        maya.setConversationId(last);
-        maya.setItems(
-          list
-            .filter(m => m.conversation_id === last)
-            .map(m => ({
-              id: m.id,
-              role: m.role === 'user' ? 'user' : 'maya',
-              text: m.content,
-              citations: m.citations ?? [],
-            })),
-        );
-      })
-      .catch(() => undefined)
-      .finally(() => alive && setHistoryLoaded(true));
-    return () => {
-      alive = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [api]);
-
-  // opened with something to do: a wake-trigger utterance, an old Ask question, "about this payment"
-  useEffect(() => {
-    if (!historyLoaded || started.current || consents.loading) {
+    if (started.current) {
       return;
     }
     started.current = true;
+    const u = initialUtterance(params);
     if (params?.transactionId && api) {
       maya.setContextTxId(params.transactionId);
       api
         .getTransaction(params.transactionId)
         .then(tx => {
-          const u = initialUtterance(params);
           if (u) {
             maya.handleUtterance(u);
           } else {
             maya.say(
               t('maya.payment.hello', { amount: formatPaise(tx.amount_paise) }),
             );
-            if (params.listen && vp.enabled) {
-              maya.startListening('notification'); // "Ask Maya" on the payment notification
-            }
           }
         })
         .catch(() => undefined);
+      if (params.listen && vp.enabled && !u) {
+        maya.startListening('notification');
+      }
       return;
     }
-    const u = initialUtterance(params);
     if (u) {
       maya.handleUtterance(u, { voice: params?.source === 'wake' });
     } else if (params?.listen && vp.enabled) {
@@ -214,9 +166,35 @@ export function MayaScreen({ params }: { params?: MayaParams }) {
           ? params.source
           : 'screen',
       );
+    } else if (api && !params?.listen) {
+      // plain open (the tab): bring back the last chat in the background; never replaces a new one
+      let alive = true;
+      api
+        .getAiHistory()
+        .then(list => {
+          if (!alive || !list.length || itemsRef.current > 0) {
+            return;
+          }
+          const last = list[list.length - 1].conversation_id;
+          maya.setConversationId(last);
+          maya.setItems(
+            list
+              .filter(m => m.conversation_id === last)
+              .map(m => ({
+                id: m.id,
+                role: m.role === 'user' ? 'user' : 'maya',
+                text: m.content,
+                citations: m.citations ?? [],
+              })),
+          );
+        })
+        .catch(() => undefined);
+      return () => {
+        alive = false;
+      };
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [historyLoaded, consents.loading]);
+  }, []);
 
   useEffect(() => {
     const h = setTimeout(
@@ -224,26 +202,7 @@ export function MayaScreen({ params }: { params?: MayaParams }) {
       50,
     );
     return () => clearTimeout(h);
-  }, [items.length, phase]);
-
-  const allow = async () => {
-    setAllowing(true);
-    const r = await mutate(
-      a =>
-        a.setConsent({
-          scope: 'ai',
-          granted: true,
-          version: AI_CONSENT_VERSION,
-        }),
-      {
-        success: t('ask.allowed'),
-      },
-    );
-    setAllowing(false);
-    if (r) {
-      consents.reload();
-    }
-  };
+  }, [items.length, phase, maya.partial]);
 
   const send = (q: string) => {
     if (!q.trim()) {
@@ -269,38 +228,13 @@ export function MayaScreen({ params }: { params?: MayaParams }) {
     }
   };
 
-  const openInsight = (i: AiInsight) => {
-    const a = i.action;
-    if (!a) {
-      return;
-    }
-    if (a.type === 'person' && a.id) {
-      nav.push('PersonDetail', { id: a.id });
-    } else if (a.type === 'review') {
-      nav.push('Review');
-    } else if (a.type === 'plan') {
-      nav.push('Recurring');
-    } else {
-      nav.push('Reports');
-    }
-  };
-
-  const empty = historyLoaded && items.length === 0;
-  const busy = phase !== 'idle';
-  const unavailable = suggestions.data && !suggestions.data.available;
-  const showConsent = consents.data && !aiAllowed && !simpleOnly;
-  const tryList = useMemo(() => {
-    const local = LOCAL_SUGGESTIONS.map(k => t(k));
-    const server = aiAllowed ? suggestions.data?.items ?? [] : [];
-    return [...local, ...server.filter(s => !local.includes(s))].slice(0, 9);
-  }, [aiAllowed, suggestions.data, t]);
+  const empty = items.length === 0 && !maya.partial;
+  const listening = phase === 'listening';
 
   return (
     <Screen
       back
-      guide={{ key: 'maya' }}
       title={t('ask.title')}
-      subtitle={demo ? t('maya.subDemo') : t('maya.sub')}
       scroll={false}
       tabBarSpace={false}
       right={
@@ -310,144 +244,63 @@ export function MayaScreen({ params }: { params?: MayaParams }) {
             accessibilityRole="button"
             accessibilityLabel={t('maya.newA11y')}
             style={styles.newChat}
-            hitSlop={6}
+            hitSlop={8}
             testID="ask-new"
           >
-            <Text style={[type.bodyStrong, { color: colors.goldLight }]}>
-              {t('maya.new')}
-            </Text>
+            <Icon name="plus" size={18} color={colors.accent} />
           </Pressable>
         ) : null
       }
     >
       <KeyboardAvoidingView
-        style={[styles.flex, styles.chatBg]}
+        style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <ScrollView
           ref={scrollRef}
           style={styles.flex}
-          contentContainerStyle={styles.scroll}
+          contentContainerStyle={[styles.scroll, empty && styles.scrollEmpty]}
           keyboardShouldPersistTaps="handled"
         >
-          {showConsent ? (
-            <Card variant="gold" style={styles.mtS}>
-              <Text style={styles.gateTitle} accessibilityRole="header">
-                {t('maya.consent.head')}
+          {empty ? (
+            <View style={styles.emptyWrap} testID="maya-empty">
+              <Pressable
+                onPress={maya.listen}
+                accessibilityRole="button"
+                accessibilityLabel={t('maya.mic.a11yTalk')}
+                hitSlop={12}
+                testID="maya-hero"
+              >
+                <MayaAvatar state={phase} size={96} />
+              </Pressable>
+              <Text style={styles.emptyLine} accessibilityRole="header">
+                {t('mq.empty')}
               </Text>
-              <Text style={[type.body, { color: colors.text }]}>
-                {t('maya.consent.body')}
-              </Text>
-              {demo ? (
-                <Text
-                  style={[type.body, styles.mtS, { color: colors.textMuted }]}
-                >
-                  {t('ask.gate.demo')}
-                </Text>
-              ) : (
-                <Text
-                  style={[type.body, styles.mtS, { color: colors.textMuted }]}
-                >
-                  {t('maya.consent.freeTier')}
+              {online ? null : (
+                <Text style={[type.small, styles.offlineLine]}>
+                  {t('maya.err.offline')}
                 </Text>
               )}
-              <BigActionButton
-                glyph="✓"
-                label={t('maya.consent.allow')}
-                hint={t('ask.allowHint')}
-                onPress={allow}
-                loading={allowing}
-                style={styles.mtL}
-                testID="ai-allow"
-              />
-              <BigActionButton
-                label={t('maya.consent.simple')}
-                variant="secondary"
-                onPress={() => setSimpleOnly(true)}
-                style={styles.mtS}
-                testID="ai-not-now"
-              />
-              <MoreOptions label={t('maya.consent.what')} testID="ask-facts">
-                <SectionHeader title={t('ask.sentTitle')} />
-                <Bullets items={AI_SENT} marker="↑" />
-                <SectionHeader title={t('ask.neverTitle')} />
-                <Bullets items={AI_NEVER_SENT} marker="✕" tone="muted" />
-                <SectionHeader title={t('ask.factsTitle')} />
-                <Bullets items={AI_FACTS} marker="✓" tone="muted" />
-                <Text style={styles.fine}>{t('ask.fine')}</Text>
-              </MoreOptions>
-            </Card>
-          ) : null}
-
-          {aiAllowed && unavailable ? (
-            <InfoNote tone="warning" text={t('ask.offServer')} />
-          ) : null}
-
-          {empty ? (
-            <>
-              <View style={styles.hero}>
-                <MayaAvatar state={phase} size={88} />
+              <View style={styles.emptyChips} testID="maya-suggestions">
+                {EMPTY_CHIPS.map(([label, say]) => (
+                  <Pressable
+                    key={label}
+                    onPress={() => maya.handleUtterance(t(say))}
+                    accessibilityRole="button"
+                    accessibilityLabel={t(label)}
+                    style={({ pressed }) => [
+                      styles.chip,
+                      pressed && styles.pressed,
+                    ]}
+                    testID={`maya-chip-${label}`}
+                  >
+                    <Text style={[type.body, { color: colors.text }]}>
+                      {t(label)}
+                    </Text>
+                  </Pressable>
+                ))}
               </View>
-              <Card style={styles.mtS}>
-                <Text style={[type.body, { color: colors.text }]}>
-                  {t('maya.greeting')}
-                </Text>
-              </Card>
-              <BigActionButton
-                label={t('maya.reviewEntry')}
-                hint={t('maya.reviewEntrySub')}
-                variant="secondary"
-                onPress={() =>
-                  maya.handleUtterance(
-                    t('maya.reviewEntry').replace(/^✅\s*/, ''),
-                  )
-                }
-                style={styles.mtS}
-                testID="maya-review-entry"
-              />
-              <SectionHeader title={t('ask.noticed')} />
-              <QueryView query={insights} skeleton={<Skeleton height={84} />}>
-                {list =>
-                  list.length ? (
-                    <View>
-                      {list.map(i => (
-                        <Card
-                          key={i.id}
-                          style={styles.insight}
-                          onPress={i.action ? () => openInsight(i) : undefined}
-                          accessibilityLabel={`${i.title}. ${maskAmounts(
-                            i.body,
-                            hidden,
-                          )}`}
-                        >
-                          <View style={styles.flex}>
-                            <Text style={styles.insightTitle}>{i.title}</Text>
-                            <Text
-                              style={[type.small, { color: colors.textMuted }]}
-                            >
-                              {maskAmounts(i.body, hidden)}
-                            </Text>
-                          </View>
-                          {i.action ? (
-                            <Icon
-                              name="chevronRight"
-                              size={12}
-                              color={colors.textMuted}
-                            />
-                          ) : null}
-                        </Card>
-                      ))}
-                    </View>
-                  ) : (
-                    <PlainEmptyState
-                      glyph="🔎"
-                      title={t('ask.noticedNone')}
-                      body={t('ask.noticedNoneBody')}
-                    />
-                  )
-                }
-              </QueryView>
-            </>
+            </View>
           ) : null}
 
           {items.map(m =>
@@ -473,6 +326,10 @@ export function MayaScreen({ params }: { params?: MayaParams }) {
                 onChoice={maya.pickChoice}
                 onOpenSettings={maya.openSettings}
                 onInstallVoice={() => getVoiceEngine().installVoiceData()}
+                onAllowOnline={() => {
+                  update({ maya: { ...prefs.maya, onlineListening: true } });
+                  maya.startListening('screen');
+                }}
               />
             ),
           )}
@@ -485,18 +342,9 @@ export function MayaScreen({ params }: { params?: MayaParams }) {
             />
           ) : null}
 
-          {maya.waking ? (
-            <InfoNote tone="gold" text={t('maya.waking')} />
+          {listening && maya.partial ? (
+            <UserBubble text={maya.partial} hidden={hidden} faint />
           ) : null}
-          {phase === 'listening' && maya.partial ? (
-            <Text
-              style={[type.body, styles.mtS, { color: colors.textMuted }]}
-              accessibilityLiveRegion="polite"
-            >
-              “{maya.partial}”
-            </Text>
-          ) : null}
-          {!historyLoaded ? <Skeleton height={60} /> : null}
 
           {__DEV__ ? <DebugPanel timings={maya.timings} /> : null}
         </ScrollView>
@@ -507,48 +355,18 @@ export function MayaScreen({ params }: { params?: MayaParams }) {
             { paddingBottom: TAB_BAR_SPACE - spacing.lg + insets.bottom },
           ]}
         >
-          {!online ? (
-            <Text
-              style={[type.caption, styles.offline, { color: colors.warning }]}
-            >
-              {t('maya.err.offline')}
-            </Text>
-          ) : null}
-          {!busy && !review && empty ? (
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.chips}
-              keyboardShouldPersistTaps="handled"
-              testID="maya-suggestions"
-            >
-              {tryList.slice(0, 4).map(s => (
-                <Pressable
-                  key={s}
-                  onPress={() => maya.handleUtterance(s)}
-                  accessibilityRole="button"
-                  accessibilityLabel={t('maya.trySay', { q: s })}
-                  style={({ pressed }) => [
-                    styles.suggestion,
-                    pressed && styles.pressed,
-                  ]}
-                >
-                  <Text style={[type.body, { color: colors.text }]}>{s}</Text>
-                </Pressable>
-              ))}
-            </ScrollView>
-          ) : null}
           <MayaStatus
             phase={phase}
             micOn={maya.micOn}
             convState={maya.convState}
             conversation={vp.conversation}
+            moment={maya.moment}
           />
-          <View style={styles.inputRow}>
+          <View style={styles.pillBox}>
             <TextInput
               value={text}
               onChangeText={setText}
-              placeholder={t('maya.input.placeholder')}
+              placeholder={t('mq.placeholder')}
               placeholderTextColor={colors.textFaint}
               style={styles.input}
               maxLength={500}
@@ -560,22 +378,6 @@ export function MayaScreen({ params }: { params?: MayaParams }) {
               editable={phase !== 'thinking'}
               testID="ai-input"
             />
-            {busy ? (
-              <Pressable
-                onPress={maya.stopAll}
-                accessibilityRole="button"
-                accessibilityLabel={t('maya.stopA11y')}
-                style={({ pressed }) => [
-                  styles.stop,
-                  pressed && styles.pressed,
-                ]}
-                testID="maya-stop"
-              >
-                <Text style={[type.button, { color: colors.text }]}>
-                  {t('maya.stop')}
-                </Text>
-              </Pressable>
-            ) : null}
             {text.trim() ? (
               <Pressable
                 onPress={() => send(text)}
@@ -586,7 +388,7 @@ export function MayaScreen({ params }: { params?: MayaParams }) {
                 style={[styles.send, phase === 'thinking' && styles.sendOff]}
                 testID="ai-send"
               >
-                <Icon name="arrowUp" size={22} color={colors.onGold} />
+                <Icon name="arrowUp" size={20} color={colors.onAccent} />
               </Pressable>
             ) : (
               <MicButton phase={phase} onPress={maya.listen} />
@@ -594,6 +396,24 @@ export function MayaScreen({ params }: { params?: MayaParams }) {
           </View>
         </View>
       </KeyboardAvoidingView>
+
+      <Sheet
+        visible={!!maya.consentAsk}
+        onClose={maya.dismissConsent}
+        title={t('mq.consent.title')}
+        footer={
+          <BigActionButton
+            label={t('mq.consent.allow')}
+            onPress={maya.allowConsent}
+            testID="ai-allow"
+          />
+        }
+      >
+        <Text style={[type.body, { color: colors.text }]}>
+          {t('mq.consent.body')}
+        </Text>
+        <Text style={[type.small, styles.fine]}>{t('mq.consent.free')}</Text>
+      </Sheet>
     </Screen>
   );
 }
@@ -601,92 +421,79 @@ export function MayaScreen({ params }: { params?: MayaParams }) {
 const makeStyles = (c: Palette) =>
   StyleSheet.create({
     flex: { flex: 1 },
-    chatBg: { backgroundColor: c.surface2 },
     scroll: { paddingHorizontal: spacing.xl, paddingBottom: spacing.lg },
-    mtL: { marginTop: spacing.xl },
-    mtS: { marginTop: spacing.sm },
-    hero: { alignItems: 'center', marginTop: spacing.lg },
-    gateTitle: { ...type.heading, color: c.text, marginBottom: spacing.sm },
-    fine: { ...type.caption, color: c.textMuted, marginTop: spacing.md },
-    newChat: {
-      minHeight: MIN_TOUCH,
-      paddingHorizontal: spacing.md,
-      justifyContent: 'center',
-      borderRadius: radii.pill,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: c.hairlineGold,
-    },
-    chips: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      paddingBottom: spacing.sm,
-      gap: spacing.sm,
-    },
-    suggestion: {
-      minHeight: MIN_TOUCH,
-      justifyContent: 'center',
-      paddingHorizontal: spacing.lg,
-      borderRadius: radii.pill,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: c.hairlineGold,
-      backgroundColor: c.surface,
-    },
-    pressed: { opacity: 0.7 },
-    insight: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      marginBottom: spacing.sm,
-    },
-    insightTitle: {
-      fontFamily: type.serif,
-      fontSize: 17,
-      lineHeight: 22,
+    scrollEmpty: { flexGrow: 1, justifyContent: 'center' },
+    emptyWrap: { alignItems: 'center', paddingVertical: spacing.xxl },
+    emptyLine: {
+      ...type.heading,
       color: c.text,
-      marginBottom: 2,
+      textAlign: 'center',
+      marginTop: spacing.xl,
     },
-    composer: {
-      paddingHorizontal: spacing.xl,
-      paddingTop: spacing.sm,
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderTopColor: c.border,
-      backgroundColor: c.surface,
+    offlineLine: {
+      color: c.warning,
+      textAlign: 'center',
+      marginTop: spacing.sm,
     },
-    offline: { marginBottom: spacing.xs },
-    stop: {
-      minHeight: MIN_TOUCH,
-      marginLeft: spacing.sm,
+    emptyChips: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      justifyContent: 'center',
+      gap: spacing.sm,
+      marginTop: spacing.xl,
+    },
+    chip: {
+      minHeight: 40,
+      justifyContent: 'center',
       paddingHorizontal: spacing.lg,
       borderRadius: radii.pill,
       borderWidth: 1,
-      borderColor: c.hairlineGold,
+      borderColor: c.border,
+      backgroundColor: c.surface,
+    },
+    fine: { color: c.textMuted, marginTop: spacing.md },
+    pressed: { opacity: 0.7 },
+    newChat: {
+      width: 40,
+      height: 40,
       alignItems: 'center',
       justifyContent: 'center',
+      borderRadius: 20,
+      backgroundColor: c.accentSoft,
     },
-    inputRow: { flexDirection: 'row', alignItems: 'flex-end' },
+    composer: {
+      paddingHorizontal: spacing.xl,
+      paddingTop: spacing.xs,
+      backgroundColor: c.bg,
+    },
+    pillBox: {
+      flexDirection: 'row',
+      alignItems: 'flex-end',
+      borderRadius: 28,
+      borderWidth: 1,
+      borderColor: c.borderStrong,
+      backgroundColor: c.surface,
+      paddingLeft: spacing.lg,
+      paddingRight: 4,
+      paddingVertical: 4,
+    },
     input: {
       ...type.body,
       flex: 1,
       color: c.text,
-      minHeight: MIN_TOUCH + 4,
+      minHeight: 44,
       maxHeight: 120,
-      paddingHorizontal: spacing.lg,
-      paddingTop: spacing.md,
-      paddingBottom: spacing.md,
-      borderRadius: radii.pill,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: c.borderStrong,
-      backgroundColor: c.surface,
+      paddingTop: 10,
+      paddingBottom: 10,
     },
     send: {
-      width: MIN_TOUCH + 4,
-      height: MIN_TOUCH + 4,
-      borderRadius: (MIN_TOUCH + 4) / 2,
-      marginLeft: spacing.sm,
-      backgroundColor: c.gold,
-      flexDirection: 'row',
+      width: 40,
+      height: 40,
+      borderRadius: 20,
+      margin: 4,
+      backgroundColor: c.accent,
       alignItems: 'center',
       justifyContent: 'center',
-      gap: spacing.xs,
     },
     sendOff: { opacity: 0.4 },
   });

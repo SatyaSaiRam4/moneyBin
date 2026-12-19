@@ -28,9 +28,9 @@ const ROWS = {
   'mv.say.cancelled': ['Okay, cancelled.', 'సరే, రద్దు చేశాను.', 'ठीक है, रद्द कर दिया।'],
 
   // errors
-  'mv.err.micBlocked': ['The microphone is blocked for MoneyTrack. Open phone settings and allow it.', 'MoneyTrack కి మైక్ అనుమతి లేదు. ఫోన్ సెట్టింగ్స్ లో అనుమతించండి.', 'MoneyTrack के लिए माइक बंद है। फ़ोन सेटिंग में अनुमति दीजिए।'],
-  'mv.err.micDenied': ['Maya needs the microphone to hear you. You can type instead.', 'మీరు చెప్పేది వినడానికి మాయకు మైక్ కావాలి. టైప్ చేయవచ్చు.', 'सुनने के लिए माया को माइक चाहिए। आप टाइप भी कर सकते हैं।'],
-  'mv.err.noPack': ['This phone cannot listen to this language without internet. Turn on “Listen online” in Settings → Maya, or install the language in the Google app.', 'ఈ ఫోన్ లో ఈ భాష ఇంటర్నెట్ లేకుండా వినలేదు. సెట్టింగ్స్ → మాయ లో “ఆన్‌లైన్‌లో వినడం” ఆన్ చేయండి, లేదా Google యాప్ లో భాషను ఇన్‌స్టాల్ చేయండి.', 'यह फ़ोन इंटरनेट के बिना यह भाषा नहीं सुन सकता। सेटिंग → माया में “ऑनलाइन सुनना” चालू कीजिए, या Google ऐप में भाषा इंस्टॉल कीजिए।'],
+  'mv.err.micBlocked': ['Microphone is off for MoneyTrack.', 'MoneyTrack కి మైక్ ఆఫ్ లో ఉంది.', 'MoneyTrack के लिए माइक बंद है।'],
+  'mv.err.micDenied': ['I need the microphone to hear you. You can type.', 'వినడానికి మైక్ కావాలి. టైప్ చేయవచ్చు.', 'सुनने के लिए माइक चाहिए। आप टाइप कर सकते हैं।'],
+  'mv.err.noPack': ['I need internet to hear this language.', 'ఈ భాష వినడానికి ఇంటర్నెట్ కావాలి.', 'यह भाषा सुनने के लिए इंटरनेट चाहिए।'],
   'mv.err.network': ['I could not reach the internet to listen. Check your connection or type.', 'వినడానికి ఇంటర్నెట్ దొరకలేదు. కనెక్షన్ చూడండి లేదా టైప్ చేయండి.', 'सुनने के लिए इंटरनेट नहीं मिला। कनेक्शन देखिए या टाइप कीजिए।'],
   'mv.err.busy': ['The phone’s listener is busy. Please try again.', 'ఫోన్ వినే సర్వీస్ బిజీగా ఉంది. మళ్ళీ ప్రయత్నించండి.', 'फ़ोन का सुनने वाला बिज़ी है। फिर कोशिश कीजिए।'],
   'mv.err.failed': ['I could not listen just now. Please try again or type.', 'ఇప్పుడు వినలేకపోయాను. మళ్ళీ ప్రయత్నించండి లేదా టైప్ చేయండి.', 'अभी सुन नहीं पाई। फिर कोशिश कीजिए या टाइप कीजिए।'],
@@ -102,6 +102,28 @@ const ROWS = {
   'mv.wake.failed': ['Could not turn it on. Check your internet and try again.', 'ఆన్ చేయలేకపోయాను. ఇంటర్నెట్ చూసి మళ్ళీ ప్రయత్నించండి.', 'चालू नहीं हो सका। इंटरनेट देखकर फिर कोशिश कीजिए।'],
   'mv.wake.refused': ['Android did not allow it now. Open MoneyTrack and try again.', 'ఇప్పుడు Android అనుమతించలేదు. MoneyTrack తెరిచి మళ్ళీ ప్రయత్నించండి.', 'अभी Android ने अनुमति नहीं दी। MoneyTrack खोलकर फिर कोशिश कीजिए।'],
   'mv.wake.heard': ['Maya is listening', 'మాయ వింటోంది', 'माया सुन रही है'],
+  // first-open polish (premium Maya screen)
+  'mq.empty': ['Ask me anything about your money', 'మీ డబ్బు గురించి ఏదైనా అడగండి', 'अपने पैसों के बारे में कुछ भी पूछिए'],
+  'mq.chip.spent': ['Spent today?', 'ఈరోజు ఖర్చు?', 'आज का खर्च?'],
+  'mq.chip.owe': ['Who owes me?', 'నాకు ఎవరు ఇవ్వాలి?', 'मुझे कौन देगा?'],
+  'mq.chip.add': ['Add ₹200 food', '₹200 భోజనం రాయి', '₹200 खाना जोड़ो'],
+  'mq.chip.reports': ['Open reports', 'రిపోర్టులు తెరువు', 'रिपोर्ट खोलो'],
+  'mq.placeholder': ['Ask Maya…', 'మాయను అడగండి…', 'माया से पूछिए…'],
+  'mq.st.listening': ['Listening', 'వింటున్నాను', 'सुन रही हूँ'],
+  'mq.st.thinking': ['Thinking', 'ఆలోచిస్తున్నాను', 'सोच रही हूँ'],
+  'mq.st.speaking': ['Speaking', 'చెబుతున్నాను', 'बोल रही हूँ'],
+  'mq.st.moment': ['One moment…', 'ఒక్క క్షణం…', 'एक पल…'],
+  'mq.consent.title': ['Allow Maya’s AI for this?', 'దీనికి మాయ AI వాడొచ్చా?', 'इसके लिए माया का AI चलाएँ?'],
+  'mq.consent.body': ['Only your question and a few totals are sent. Never bank details. Turn it off any time in Settings › Maya.', 'మీ ప్రశ్న, కొన్ని మొత్తాలు మాత్రమే వెళ్తాయి. బ్యాంక్ వివరాలు కాదు. సెట్టింగ్స్ › మాయలో ఎప్పుడైనా ఆపవచ్చు.', 'सिर्फ़ आपका सवाल और कुछ कुल रकमें जाती हैं। बैंक की जानकारी कभी नहीं। सेटिंग › माया में कभी भी बंद करें।'],
+  'mq.consent.free': ['On Google’s free plan, Google may use what is sent to improve its products.', 'Google ఉచిత ప్లాన్‌లో, పంపినది Google తన సేవలు మెరుగుపరచడానికి వాడవచ్చు.', 'Google के मुफ़्त प्लान पर, भेजी गई जानकारी Google अपनी सेवाएँ सुधारने में इस्तेमाल कर सकता है।'],
+  'mq.consent.allow': ['Allow', 'అనుమతించు', 'अनुमति दें'],
+  'mq.change': ['Change', 'మార్చు', 'बदलें'],
+  'mq.yes': ['Yes', 'అవును', 'हाँ'],
+  'mq.no': ['No', 'వద్దు', 'नहीं'],
+  'mq.cantDo': ['I can’t do that yet.', 'అది ఇంకా చేయలేను.', 'यह मैं अभी नहीं कर सकती।'],
+  'mq.openSettings': ['Open settings', 'సెట్టింగ్స్ తెరువు', 'सेटिंग खोलें'],
+  'mq.allowOnline': ['Allow online listening', 'ఆన్‌లైన్‌లో వినడానికి అనుమతించు', 'ऑनलाइन सुनने दें'],
+  'mq.retry': ['Try again', 'మళ్ళీ ప్రయత్నించు', 'फिर कोशिश करें'],
 } as const satisfies Record<string, Row>;
 
 export type MayaVoiceKey = keyof typeof ROWS;

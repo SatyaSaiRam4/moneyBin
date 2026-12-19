@@ -142,7 +142,7 @@ describe('demo flows', () => {
     expect(h.text()).toContain('Choose your alerts');
     expect(h.text()).toContain('Security alert');
     await h.go('home', 'Maya', { context: 'x' });
-    expect(h.text()).toContain('Hello, I am Maya');
+    expect(h.text()).toContain('Ask me anything about your money');
     await h.unmount();
   }, 30000);
 });

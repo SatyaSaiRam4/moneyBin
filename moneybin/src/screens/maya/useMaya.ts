@@ -7,7 +7,7 @@
  * (barge-in) and listens. Stop cancels everything; a late backend reply after Stop is ignored.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Linking } from 'react-native';
+import { Linking, Vibration } from 'react-native';
 import type { Api } from '../../api/Api';
 import { ApiError } from '../../api/client';
 import type {
@@ -78,6 +78,8 @@ export interface MayaItem {
   retryText?: string;
   consentNeeded?: boolean;
   openSettings?: boolean;
+  /** offer "Allow online listening" (this phone has no offline pack for the language) */
+  allowOnline?: boolean;
   /** offer "Install voice" (no voice for this language on the phone) */
   installVoice?: boolean;
   undo?: () => Promise<void> | void;
@@ -116,6 +118,8 @@ export interface MayaDeps {
   voice?: Partial<MayaPrefs>;
   /** Called after any money change so lists refresh. */
   onDataChanged?: () => void;
+  /** Saves the "ai" consent (the one-tap "Allow" sheet). Resolves true when it was saved. */
+  grantConsent?: () => Promise<boolean>;
   now?: () => Date;
   /** Delay before "One moment…" (ms). */
   oneMomentMs?: number;
@@ -178,6 +182,14 @@ export function useMaya(deps: MayaDeps) {
   const [timings, setTimings] = useState<Timings>({});
   const [warm, setWarm] = useState(false);
   const [waking, setWaking] = useState(false);
+  /** the reply is slower than ~1.5 s: the status pill says "One moment…" */
+  const [moment, setMoment] = useState(false);
+  /** a turn that needs the AI is waiting for the one-tap "Allow" */
+  const [consentAsk, setConsentAsk] = useState<{
+    text: string;
+    choice?: MayaChoice;
+    stt?: HeardMeta;
+  } | null>(null);
   const [contextTxId, setContextTxId] = useState<string | undefined>();
   const [convState, setConvState] = useState<ConvModelState>('IDLE');
   const turnRef = useRef(0);
@@ -522,20 +534,15 @@ export function useMaya(deps: MayaDeps) {
       choice?: MayaChoice,
     ) => {
       const d = depsRef.current;
-      if (!d.aiAllowed) {
-        push({
-          role: 'maya',
-          text: t('maya.consent.needed'),
-          consentNeeded: true,
-        });
-        return;
-      }
+      // No consent check here: the server answers simple things (totals, lists, "open reports") without
+      // the AI and only says 403 when a turn would really reach the model. Then we ask, once, with one button.
       setPhase('thinking');
       runnerRef.current?.dispatch({ type: 'THINKING' });
       const slow = setTimeout(() => {
         if (turnRef.current !== turn) {
           return;
         }
+        setMoment(true);
         if (!warmRef.current) {
           setWaking(true);
         }
@@ -567,6 +574,10 @@ export function useMaya(deps: MayaDeps) {
         warmRef.current = true;
         setWarm(true);
         setConversationId(r.conversation_id);
+        if (!r.reply && !r.fallback && !r.proposals.length && !r.navigate) {
+          await say(t('mq.cantDo'), {}, timer);
+          return;
+        }
         if (r.fallback) {
           await say(
             t(FALLBACK_KEY[r.fallback.reason]),
@@ -623,11 +634,16 @@ export function useMaya(deps: MayaDeps) {
       } catch (e) {
         timer.end('backend_ms');
         if (turnRef.current === turn) {
-          push(errorItem(e, text));
+          if (e instanceof ApiError && e.status === 403) {
+            setConsentAsk({ text, choice, stt }); // ask once; "Allow" runs this same turn again
+          } else {
+            push(errorItem(e, text));
+          }
         }
       } finally {
         clearTimeout(slow);
         setWaking(false);
+        setMoment(false);
       }
     },
     [contextTxId, conversationId, errorItem, money, push, say, t],
@@ -716,6 +732,9 @@ export function useMaya(deps: MayaDeps) {
 
   /** Open listening from an entry point (app bar, tile, assistant, wake word, notification). */
   const startListening = useCallback((source: ConvSource) => {
+    if (isAppLocked()) {
+      return; // never open the microphone behind the lock screen
+    }
     runnerRef.current?.dispatch({ type: 'START', source });
   }, []);
 
@@ -827,6 +846,35 @@ export function useMaya(deps: MayaDeps) {
     setReview(null);
   }, []);
 
+  /** The one "Allow" button: save the consent, then run the waiting turn again. */
+  const allowConsent = useCallback(async () => {
+    const ask = consentAsk;
+    if (!ask) {
+      return;
+    }
+    const ok = await depsRef.current.grantConsent?.().catch(() => false);
+    setConsentAsk(null);
+    if (!ok) {
+      return;
+    }
+    busyRef.current = true;
+    const turn = ++turnRef.current;
+    voiceTurnRef.current = false;
+    try {
+      await runBackend(ask.text, new StageTimer(), turn, ask.stt, ask.choice);
+    } finally {
+      busyRef.current = false;
+      setPhase(p => (p === 'thinking' ? 'idle' : p));
+    }
+  }, [consentAsk, runBackend]);
+
+  const dismissConsent = useCallback(() => {
+    if (consentAsk) {
+      setConsentAsk(null);
+      push({ role: 'maya', text: t('maya.consent.needed') });
+    }
+  }, [consentAsk, push, t]);
+
   const warmup = useCallback(() => {
     depsRef.current.api
       ?.mayaWarmup()
@@ -876,6 +924,11 @@ export function useMaya(deps: MayaDeps) {
         ];
         setPartial('');
         setMicOn(true);
+        try {
+          Vibration.vibrate(12); // a quiet tick: "I am listening"
+        } catch {
+          // no vibrator: fine
+        }
         try {
           if (o.retry) {
             await speechToText.cancel(); // fresh recogniser
@@ -957,6 +1010,7 @@ export function useMaya(deps: MayaDeps) {
               text: translate(depsRef.current.lang, key),
               error: true,
               openSettings: code === 'PERMISSION_BLOCKED',
+              allowOnline: code === 'LANG_UNAVAILABLE',
             },
           ]);
         }
@@ -1045,6 +1099,10 @@ export function useMaya(deps: MayaDeps) {
     timings,
     warm,
     waking,
+    moment,
+    consentAsk,
+    allowConsent,
+    dismissConsent,
     conversationId,
     setConversationId,
     setContextTxId,
