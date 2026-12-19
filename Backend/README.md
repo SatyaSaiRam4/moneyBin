@@ -19,8 +19,6 @@ app/services/        finance.py (pure money rules), ledger.py (obligations/FIFO)
                      csv_import.py, analytics.py, transactions.py, common.py,
                      passwords.py (argon2id), tokens.py (JWT + refresh rotation),
                      email.py (Brevo API / SMTP), google_auth.py (ID-token check)
-                     cart_math.py (Smart Cart money rules), barcodes.py (GTIN checks),
-                     product_lookup.py (Open Food Facts proxy + cache)
 app/routers/         endpoint modules
 alembic/             migrations (3b3493e3ef84 initial, b6865b828bba auth tables, 5e1f0b7c9a21 identities + phones)
 tests/               pytest suite
@@ -59,12 +57,9 @@ curl -H "X-Dev-User: 11111111-1111-1111-1111-111111111111" localhost:8000/v1/me
 | `SUPABASE_JWT_SECRET` | no (legacy) | Legacy Supabase HS256 secret (audience `authenticated`). |
 | `ALLOW_DEV_AUTH` | no (default off) | Set to `true` to accept an `X-Dev-User: <uuid>` header in place of a JWT. **Never enable this in production.** |
 | `CORS_ORIGINS` | no (default `*`) | A comma-separated list of allowed origins. |
-| `PRODUCT_LOOKUP_ENABLED` | no (default `true`) | Smart Cart barcode lookup through Open Food Facts. `false` → `GET /v1/products/{code}` answers `lookup:"disabled"` and makes no outbound calls (manual entry still works). |
-| `OFF_BASE_URL` | no (default `https://world.openfoodfacts.org`) | Open Food Facts base URL (e.g. the staging server for testing). Only the barcode is sent. No API key is needed. |
 | `SMS_PROVIDER` | no (default off) | Phone sign-in codes: `msg91`, `twilio`, or `console` (dev only, works only with `ALLOW_DEV_AUTH=true`, logs the code). Unset / incomplete keys → phone sign-in answers 503 `phone_not_configured` and `/v1/auth/config` reports `phone_enabled: false`. No paid service is used until keys are set. |
 | `MSG91_AUTH_KEY`, `MSG91_TEMPLATE_ID`, `MSG91_SENDER_ID` | for `SMS_PROVIDER=msg91` | MSG91 OTP flow API. The template must be DLT-approved with an OTP variable. Sender id optional. |
 | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER` or `TWILIO_MESSAGING_SERVICE_SID` | for `SMS_PROVIDER=twilio` | Twilio Messages API. |
-| `PRODUCT_LOOKUP_PER_MIN` | no (default `30`) | Per-user barcode lookups per minute before 429 `rate_limited`. |
 
 With no email provider configured, signup, resend and password reset return 503 `email_send_failed`; `GET /v1/auth/config` reports `email_enabled: false`.
 
@@ -130,7 +125,6 @@ myenv/bin/python -m pytest -q
 
 - `tests/test_finance.py` contains pure unit tests for the money rules, the CSV parser and UPI masking.
 - `tests/test_auth.py` covers the auth flows with real tokens. Outgoing email is monkeypatched to capture codes, Google verification is faked, and created users, codes and tokens are deleted afterwards.
-- `tests/test_cart_math.py` runs the shared Smart Cart vectors (`tests/fixtures/cart_vectors.json`, also used by the app's jest suite). `tests/test_carts.py` covers carts, sync, payment linking and duplicate prevention; Open Food Facts is replaced by an `httpx.MockTransport` (no network).
 - `tests/test_api.py` contains API tests. They use FastAPI's TestClient and run against the database in `DATABASE_URL` with `ALLOW_DEV_AUTH=true`. Each test uses fresh random owner UUIDs. All rows for those owners are deleted at teardown.
 - Run the migrations before running the tests. Use a database dedicated to this app.
 

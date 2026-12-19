@@ -247,9 +247,6 @@ def run_startup_purge() -> None:
             from .attachments import purge_expired
 
             files = purge_expired(db)
-            from .product_lookup import purge_cache
-
-            purge_cache(db)  # shared Open Food Facts cache rows expired > 90 days ago
             db.commit()
             if files:
                 log.info("startup purge removed %d expired attachment(s)", files)
