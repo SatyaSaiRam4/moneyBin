@@ -12,12 +12,28 @@ from .. import schemas
 from ..auth import CurrentUser, current_user
 from ..errors import AppError, conflict, not_found
 from ..models import SourceEvent, Transaction
-from ..services import capture, notifications
+from ..services import capture, notifications, payment_notes
 from ..services.banks import bank_name
-from ..services.common import audit, tx_out
+from ..services.common import audit, get_owned, tx_out
 from .devices import DEVICE_HEADER, check_event_device
 
 router = APIRouter(prefix="/events", tags=["events"])
+
+
+@router.post("/note")
+def payment_note(body: schemas.PaymentNoteIn, user: CurrentUser = Depends(current_user),
+                 db: Session = Depends(get_db)):
+    """Save "what was it for?" on a captured payment WITHOUT the app UI (the phone's notification reply).
+    Idempotent: sending the same words again changes nothing. 404 while the payment has not been uploaded yet
+    (the phone keeps the note and sends it with the event)."""
+    owner = user.user_id
+    if body.transaction_id is not None:
+        tx = get_owned(db, Transaction, body.transaction_id, owner, "payment")
+    else:
+        tx = payment_notes.find_by_event(db, owner, body.event_key or "")
+    out = payment_notes.apply_note(db, owner, tx, body.text)
+    db.commit()
+    return out
 
 
 @router.post("/batch", response_model=schemas.EventsBatchOut)

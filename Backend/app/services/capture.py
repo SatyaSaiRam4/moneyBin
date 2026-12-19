@@ -33,7 +33,7 @@ from sqlalchemy.orm import Session
 
 from .. import schemas
 from ..models import Account, SourceEvent, Transaction, TransactionSource
-from . import ledger
+from . import ledger, payment_notes
 from .banks import bank_name, normalize_code
 from .transactions import add_source, create_transaction, match_person_by_alias
 
@@ -211,6 +211,8 @@ def _enrich(db: Session, tx: Transaction, ev: schemas.EventIn, ref: Optional[str
     if tx.account_id is None and assign is not None:
         tx.account_id = assign.id
         filled["account_id"] = str(assign.id)
+    if ev.purpose and not payment_notes.purpose_known(tx):
+        payment_notes.apply_note(db, tx.owner_id, tx, ev.purpose)
     if tx.status == "pending" and ev.status != "pending":
         filled["status_from"] = tx.status
         tx.status = ev.status
@@ -270,6 +272,8 @@ def _create(db: Session, owner: uuid.UUID, ev: schemas.EventIn, ref: Optional[st
     )
     tx.upi_id = ev.upi_id
     tx.channel = ev.channel
+    if ev.purpose:
+        payment_notes.apply_note(db, owner, tx, ev.purpose)
     for s in tx.sources:
         s.package_name = ev.package_name
         s.sender_header = ev.sender_header

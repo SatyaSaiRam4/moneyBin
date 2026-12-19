@@ -6,7 +6,7 @@ import uuid
 from datetime import date, datetime, timezone
 from typing import Annotated, Any, Generic, Literal, Optional, TypeVar
 
-from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, PlainSerializer
+from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, PlainSerializer, model_validator
 
 
 def _to_utc(d: datetime) -> datetime:
@@ -339,6 +339,22 @@ class EventIn(In):
     channel: OptStr = Field(None, max_length=20)
     kind_hint: OptStr = Field(None, max_length=30)
     device: OptStr = Field(None, max_length=200)
+    # "What was it for?" typed or spoken on the phone before this event was uploaded (notification reply)
+    purpose: OptStr = Field(None, max_length=100)
+
+
+class PaymentNoteIn(In):
+    """"What was it for?" for ONE payment, named by its captured event key or its transaction id."""
+    event_key: Optional[str] = Field(None, min_length=1, max_length=300)
+    transaction_id: Optional[uuid.UUID] = None
+    text: str = Field(min_length=1, max_length=300)
+    lang: Optional[Literal["en", "te", "hi"]] = None
+
+    @model_validator(mode="after")
+    def _one_target(self):
+        if not self.event_key and not self.transaction_id:
+            raise ValueError("event_key or transaction_id is required")
+        return self
 
 
 class EventsBatchIn(In):

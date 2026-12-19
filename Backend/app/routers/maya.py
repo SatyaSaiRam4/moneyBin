@@ -23,8 +23,9 @@ from connections import get_db
 from ..auth import CurrentUser, current_user
 from ..errors import AppError
 from ..models import AiMessage, AiUsage, MayaAction, Person, Transaction, User
+from .. import schemas
 from ..schemas import UTCDateTime
-from ..services import ai_assistant, finance, gemini, maya, maya_fast, maya_nlu, maya_text, maya_tools
+from ..services import ai_assistant, finance, gemini, maya, maya_fast, maya_nlu, maya_text, maya_tools, payment_notes
 from ..services.ai_tools import Evidence, mask_sensitive
 from ..services.common import get_owned
 from .ai import _prune, ai_consent_granted, daily_limit
@@ -499,6 +500,29 @@ def propose(body: DirectProposalIn, user: CurrentUser = Depends(current_user), d
     if not ctx.proposals:
         raise AppError(409, "conflict", res.get("message") or "nothing to propose")
     _supersede(db, user.user_id, body.conversation_id, ctx.proposals) if body.conversation_id else None
+    db.commit()
+    return _action_out(db.get(MayaAction, uuid.UUID(ctx.proposals[0]["id"])))
+
+
+@router.post("/payment-note", response_model=ActionOut, status_code=201)
+def propose_payment_note(body: schemas.PaymentNoteIn, user: CurrentUser = Depends(current_user),
+                         db: Session = Depends(get_db)):
+    """Maya heard "what was it for?" for one payment (the notification's Maya card): a card to confirm, never a
+    silent save. No model involved. Confirm with the normal ``/actions/{id}/confirm``."""
+    owner = user.user_id
+    if body.transaction_id is not None:
+        tx = get_owned(db, Transaction, body.transaction_id, owner, "payment")
+    else:
+        tx = payment_notes.find_by_event(db, owner, body.event_key or "")
+    it = payment_notes.interpret(db, owner, body.text)
+    label = it.purpose.capitalize() if it.quick_pick else f"“{it.purpose}”"
+    payload: dict[str, Any] = {"transaction_id": str(tx.id), "was_amount_paise": tx.amount_paise,
+                               "was_date": finance.ist_date(tx.occurred_at).isoformat(),
+                               "purpose": it.purpose, "set_purpose": True, "quick_pick": it.quick_pick}
+    if it.category is not None and tx.category_id is None:
+        payload["category_id"], payload["category_name"] = str(it.category.id), it.category.name
+    ctx = maya_tools.MayaContext(db=db, owner_id=owner, evidence=Evidence())
+    maya_tools._propose(ctx, "correct_transaction", payload, f"Record this payment as {label}?")
     db.commit()
     return _action_out(db.get(MayaAction, uuid.UUID(ctx.proposals[0]["id"])))
 

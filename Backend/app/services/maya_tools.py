@@ -840,7 +840,9 @@ def execute_action(db: Session, owner: uuid.UUID, action: MayaAction, payload: d
             tx.amount_paise = int(payload["amount_paise"])
         if payload.get("direction"):
             tx.direction = payload["direction"]
-        if payload.get("purpose"):
+        if payload.get("set_purpose") and payload.get("purpose"):
+            tx.purpose = str(payload["purpose"])[:100]     # the "What was it for?" answer (quick-pick or own words)
+        elif payload.get("purpose"):
             tx.note = payload["purpose"]
         if payload.get("category_id"):
             cat = get_owned(db, Category, uuid.UUID(payload["category_id"]), owner, "category")
@@ -851,6 +853,9 @@ def execute_action(db: Session, owner: uuid.UUID, action: MayaAction, payload: d
         db.flush()
         ledger.sync_transaction(db, tx)
         audit(db, owner, "transaction", tx.id, "update", before, tx_snapshot(tx))
+        from . import payment_notes
+        if payment_notes.purpose_known(tx):
+            payment_notes.close_prompts(db, owner, tx)
         return {"transaction_id": str(tx.id)}
     if action.kind == "link_person":
         tx = get_owned(db, Transaction, uuid.UUID(payload["transaction_id"]), owner, "transaction")

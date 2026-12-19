@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 from .. import schemas
 from ..errors import AppError, conflict, not_found, validation_error
 from ..models import PendingQuestion, Person, SourceEvent, Transaction
-from . import capture, finance, notifications, person_identity as pid_svc, repayments
+from . import capture, finance, notifications, payment_notes, person_identity as pid_svc, repayments
 from .common import audit, find_or_create_person, tx_out
 
 # quick-pick purposes (keys; the app translates them). Free text is also allowed.
@@ -182,6 +182,7 @@ def _apply_purpose(db: Session, owner: uuid.UUID, tx: Transaction, a: Answer) ->
     before = {"purpose": tx.purpose}
     tx.purpose = text
     audit(db, owner, "transaction", tx.id, "answer_purpose", before, {"purpose": text})
+    payment_notes.close_prompts(db, owner, tx)
     return {"purpose": text}
 
 
