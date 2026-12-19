@@ -15,6 +15,7 @@ from app.services import gemini, maya_tools
 from app.services.ai_tools import Evidence
 from connections import engine
 
+TAP = {"source": "tap", "client_turn_id": "turn-0000-test"}
 DEC = lambda d, h=10: f"2026-12-{d:02d}T{h:02d}:00:00Z"  # noqa: E731
 
 
@@ -68,6 +69,7 @@ def fake(monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "test-key")
     monkeypatch.delenv("GEMINI_MODEL", raising=False)
     monkeypatch.delenv("MAYA_PROVIDER", raising=False)
+    monkeypatch.setenv("MAYA_FAST_PATH", "false")  # these tests script the model; the no-model path has its own tests
 
     def install(script, usage=(0, 0)):
         f = FakeGemini(script, usage)
@@ -99,7 +101,7 @@ def test_chat_requires_consent(user, fake):
 def test_fallback_when_ai_not_configured(user, monkeypatch):
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     allow_ai(user)
-    r = chat(user, "how much did I spend?")
+    r = chat(user, "why was my spending so high lately")
     assert r.status_code == 200
     body = r.json()
     assert body["fallback"]["reason"] == "unavailable"
@@ -110,15 +112,35 @@ def test_provider_off_disables_model(user, fake, monkeypatch):
     f = fake([{"text": "hi"}])
     monkeypatch.setenv("MAYA_PROVIDER", "off")
     allow_ai(user)
-    assert chat(user, "hello").json()["fallback"]["reason"] == "unavailable"
+    assert chat(user, "why was my spending so high lately").json()["fallback"]["reason"] == "unavailable"
     assert f.requests == []
 
 
 def test_model_error_gives_graceful_fallback(user, fake):
-    fake([500])
+    fake([500, 500])  # both model tiers fail
     allow_ai(user)
-    r = chat(user, "how much did I spend?")
+    r = chat(user, "why was my spending so high lately")
     assert r.status_code == 200 and r.json()["fallback"]["reason"] == "unreachable"
+
+
+def test_other_model_tier_is_tried_when_the_first_fails(user, fake, monkeypatch):
+    monkeypatch.setenv("MAYA_MODEL", "model-strong-x")
+    monkeypatch.setenv("MAYA_MODEL_FAST", "model-fast-x")
+    f = fake([500, {"text": "Spending looks normal to me."}])
+    allow_ai(user)
+    body = chat(user, "why was my spending so high lately").json()
+    assert body["fallback"] is None and body["model"] == "model-strong-x"
+    assert len(f.requests) == 2
+
+
+def test_models_come_from_env_and_simple_turns_use_the_fast_one(user, fake, monkeypatch):
+    monkeypatch.setenv("MAYA_MODEL", "model-strong-x")
+    monkeypatch.setenv("MAYA_MODEL_FAST", "model-fast-x")
+    fake([{"text": "Happy to help."}, {"calls": [("get_totals", {})]}, {"text": "Looks fine."}])
+    allow_ai(user)
+    assert chat(user, "tell me something nice").json()["model"] == "model-fast-x"
+    # a follow-up with history and digits goes to the strong model
+    assert chat(user, "why was my spending in the last 3 weeks so high").json()["model"] == "model-strong-x"
 
 
 def test_retired_model_ids_are_not_used(monkeypatch):
@@ -221,10 +243,10 @@ def test_mixed_language_proposal_needs_confirmation_and_is_idempotent(user, fake
     assert _count_tx(user) == 0  # nothing written before Yes
 
     key = "idem-" + uuid.uuid4().hex
-    c1 = user.post(f"/v1/maya/actions/{p['id']}/confirm", json={"idempotency_key": key})
+    c1 = user.post(f"/v1/maya/actions/{p['id']}/confirm", json={**TAP, "idempotency_key": key})
     assert c1.status_code == 200, c1.text
     assert c1.json()["status"] == "done"
-    c2 = user.post(f"/v1/maya/actions/{p['id']}/confirm", json={"idempotency_key": key})
+    c2 = user.post(f"/v1/maya/actions/{p['id']}/confirm", json={**TAP, "idempotency_key": key})
     assert c2.status_code == 200 and c2.json()["result"] == c1.json()["result"]
     assert _count_tx(user) == 1  # a retried Yes never writes twice
     t = user.get(f"/v1/transactions/{c1.json()['result']['transaction_id']}").json()
@@ -232,7 +254,7 @@ def test_mixed_language_proposal_needs_confirmation_and_is_idempotent(user, fake
     assert t["app_source"] == "cash"
     # a different key on a done action is a conflict, cancelling a done action changes nothing
     assert user.post(f"/v1/maya/actions/{p['id']}/confirm",
-                     json={"idempotency_key": "other-key-123"}).status_code == 409
+                     json={**TAP, "idempotency_key": "other-key-123"}).status_code == 409
     assert user.post(f"/v1/maya/actions/{p['id']}/cancel").json()["status"] == "done"
 
 
@@ -242,7 +264,7 @@ def test_no_then_confirm_is_refused(user):
                                                      "purpose": "vegetables"}}).json()
     assert user.post(f"/v1/maya/actions/{a['id']}/cancel").json()["status"] == "cancelled"
     assert user.post(f"/v1/maya/actions/{a['id']}/confirm",
-                     json={"idempotency_key": "k-12345678"}).status_code == 409
+                     json={**TAP, "idempotency_key": "k-12345678"}).status_code == 409
     assert _count_tx(user) == 0
 
 
@@ -255,20 +277,20 @@ def test_direct_proposal_with_change_then_due(user):
     assert a["status"] == "proposed" and a["fields"]["amount_paise"] == 20000
     # "Change": the user corrects the amount on the card before Yes
     c = user.post(f"/v1/maya/actions/{a['id']}/confirm",
-                  json={"idempotency_key": "k-" + uuid.uuid4().hex, "changes": {"amount_paise": 25000}})
+                  json={**TAP, "idempotency_key": "k-" + uuid.uuid4().hex, "changes": {"amount_paise": 25000}})
     assert c.status_code == 200, c.text
     t = user.get(f"/v1/transactions/{c.json()['result']['transaction_id']}").json()
     assert t["amount_paise"] == 25000 and t["note"] == "vegetables" and t["kind"] == "expense"
     bad = user.post("/v1/maya/actions", json={"kind": "create_cash_transaction",
                                               "args": {"amount_rupees": 1, "direction": "out"}}).json()
     assert user.post(f"/v1/maya/actions/{bad['id']}/confirm",
-                     json={"idempotency_key": "k-" + uuid.uuid4().hex,
+                     json={**TAP, "idempotency_key": "k-" + uuid.uuid4().hex,
                            "changes": {"transaction_id": str(uuid.uuid4())}}).status_code == 422
 
     d = user.post("/v1/maya/actions", json={"kind": "add_due", "args": {
         "person_name": "Ravi", "direction": "receivable", "amount_rupees": 1500}}).json()
     assert "Ravi will give you ₹1,500" in d["summary"]
-    c = user.post(f"/v1/maya/actions/{d['id']}/confirm", json={"idempotency_key": "k-" + uuid.uuid4().hex})
+    c = user.post(f"/v1/maya/actions/{d['id']}/confirm", json={**TAP, "idempotency_key": "k-" + uuid.uuid4().hex})
     assert c.status_code == 200, c.text
     obs = user.get("/v1/obligations").json()["items"]
     assert len(obs) == 1 and obs[0]["principal_paise"] == 150000 and obs[0]["direction"] == "receivable"
@@ -280,7 +302,7 @@ def test_expired_proposal_is_gone(user):
         conn.execute(text("UPDATE maya_actions SET expires_at = now() - interval '1 minute' WHERE id = :i"),
                      {"i": a["id"]})
     assert user.post(f"/v1/maya/actions/{a['id']}/confirm",
-                     json={"idempotency_key": "k-" + uuid.uuid4().hex}).status_code == 410
+                     json={**TAP, "idempotency_key": "k-" + uuid.uuid4().hex}).status_code == 410
 
 
 def test_correct_and_link_need_a_ref_from_this_turn(user, fake):
@@ -296,7 +318,7 @@ def test_correct_and_link_need_a_ref_from_this_turn(user, fake):
     assert [p["kind"] for p in body["proposals"]] == ["correct_transaction", "link_person"]
     for p in body["proposals"]:
         assert p["fields"]["transaction_id"] == t["id"]
-        r = user.post(f"/v1/maya/actions/{p['id']}/confirm", json={"idempotency_key": "k-" + uuid.uuid4().hex})
+        r = user.post(f"/v1/maya/actions/{p['id']}/confirm", json={**TAP, "idempotency_key": "k-" + uuid.uuid4().hex})
         assert r.status_code == 200, r.text
     after = user.get(f"/v1/transactions/{t['id']}").json()
     assert after["note"] == "groceries" and after["person_name"] == "Kiran" and after["needs_review"] is False
@@ -315,10 +337,10 @@ def test_other_users_data_and_actions_are_invisible(make_user, fake):
     assert chat(b, "about this", context={"transaction_id": ta["id"]}).status_code == 404
     pa = a.post("/v1/maya/actions", json={"kind": "create_person", "args": {"name": "Ramu"}}).json()
     assert b.post(f"/v1/maya/actions/{pa['id']}/confirm",
-                  json={"idempotency_key": "k-" + uuid.uuid4().hex}).status_code == 404
+                  json={**TAP, "idempotency_key": "k-" + uuid.uuid4().hex}).status_code == 404
     assert b.post(f"/v1/maya/actions/{pa['id']}/cancel").status_code == 404
     assert a.post(f"/v1/maya/actions/{pa['id']}/confirm",
-                  json={"idempotency_key": "k-" + uuid.uuid4().hex}).status_code == 200
+                  json={**TAP, "idempotency_key": "k-" + uuid.uuid4().hex}).status_code == 200
 
 
 # ---------------- prompt injection ----------------

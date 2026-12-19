@@ -54,6 +54,12 @@ POSS_ME = {"my", "mera", "meri", "mere", "naa", "నా", "मेरा", "म�
 ENGLISH_PURPOSE = {"food", "groceries", "grocery", "vegetables", "petrol", "fuel", "diesel", "rent", "medicine",
                    "medicines", "tea", "coffee", "movie", "movies", "bills", "travel", "fees", "clothes", "gift",
                    "lunch", "dinner", "snacks", "tickets", "recharge", "salary"}
+# Things a voice must never do: they need the signed-in, unlocked app (PIN / biometrics) so we only open Settings.
+SENSITIVE_PHRASES = (" app lock ", " applock ", " pin ", " password ", " fingerprint ", " biometric ", " biometrics ",
+                     " delete account ", " delete my account ", " delete all data ", " erase all ", " delete everything ",
+                     " log out ", " logout ", " sign out ", " export my data ", " download my data ", " change number ",
+                     " change my number ", " remove lock ", " turn off lock ", " पिन ", " पासवर्ड ", " पాస్వర్డ్ ",
+                     " పిన్ ", " అకౌంట్ డిలీట్ ", " अकाउंट डिलीट ", " lock off ", " unlock ")
 PERSON_NOUNS = {"person", "contact", "vyakti", "వ్యక్తి", "व्यक्ति", "contacts"}
 LINK_WORDS = {"link", "attach", "assign", "tag", "jodo", "జోడించు"}
 PAYDUE_WORDS = {"ivvali", "ఇవ్వాలి", "dena", "देना", "pay", "payable"}
@@ -487,7 +493,7 @@ def parse(text: str, people: Optional[list[str]] = None, today: Optional[date] =
     return p
 
 
-LOCAL_INTENTS = {"stop", "language", "privacy", "navigate", "greeting", "tracking_status", "open_report",
+LOCAL_INTENTS = {"sensitive", "stop", "language", "privacy", "navigate", "greeting", "tracking_status", "open_report",
                  "download_report", "generate_report", "remind"}
 
 
@@ -496,6 +502,9 @@ def _parse(a: Analysis) -> Parsed:
     if not t:
         return Parsed("general")
     gen = Parsed("general", confidence=0.0)
+    joined_t = " " + " ".join(t) + " "
+    if any(w in joined_t for w in SENSITIVE_PHRASES):
+        return Parsed("sensitive", tool="open_screen", args={"screen": "Settings"}, confidence=0.95)
     lo, hi, pkey = parse_period(a)
     rng = {k: v for k, v in (("from", lo), ("to", hi)) if v}
     mrng = rng or {"from": a.today.replace(day=1).isoformat(), "to": a.today.isoformat()}
@@ -800,3 +809,117 @@ def parse_all(text: str, people: Optional[list[str]] = None, today: Optional[dat
             len({p.intent for p in parsed}) == len(parsed):
         return parsed
     return [single]
+
+
+# ------------------------------------------------------------------ follow-ups and STT checks
+CANCEL_RE = re.compile(r"^(cancel|forget|never mind|nevermind|leave|drop|undo|discard)( it| that| this| the card)?$|"
+                       r"^(vaddu|వద్దు|rehne do|रहने दो|nahi chahiye|नहीं चाहिए|cancel cheyyi|cancel karo|रद्द करो|"
+                       r"cancel kar do|raddu|రద్దు)( \w+)?$")
+READ_TOOLS = {"get_totals", "query_transactions", "spend_by_category", "person_summary", "who_owes"}
+MUTATING_INTENTS = {"add_cash", "add_due", "record_repayment", "correct_tx", "delete_tx", "link_person", "add_person",
+                    "rename_person"}
+_FILLER = {"HOWMUCH", "THIS", "LAST", "AND", "TODAY", "YESTERDAY", "DAYBEFORE", "WEEK", "MONTH", "YEAR", "SHOW"}
+
+
+def followup(text: str, last: Optional[dict], people: Optional[list[str]] = None,
+             today: Optional[date] = None) -> Optional[Parsed]:
+    """Short follow-ups that only make sense with the previous turn: "what about yesterday?", "and last month?",
+    "only Union Bank", "change it to 600", "cancel that", "show me those". ``last`` = the previous turn's meta
+    ({intent, tool, args, period, focus, proposal_id?}). Returns None when the text is a normal command."""
+    if not last:
+        return None
+    people = people or []
+    a = analyze(text, people, today or date.today())
+    norm = " ".join(a.toks)
+    if CANCEL_RE.match(norm) and last.get("proposal_id"):
+        return Parsed("cancel_pending", confidence=0.95, route="fast")
+    c, lo_tool = a.c, last.get("tool")
+    # change the proposal just made: "change it to 600"
+    if last.get("proposal_id") and a.amounts and ("CHANGE" in c or _kw(a, "it", "that")) and "LAST_TX" not in c \
+            and "PAYMENTS" not in c and len(a.toks) <= 8 and not a.people:
+        return Parsed("change_pending", args={"amount_rupees": a.amounts[0]}, confidence=0.9, route="fast")
+    if lo_tool not in READ_TOOLS or last.get("intent") == "needs_review":
+        return None
+    largs = dict(last.get("args") or {})
+    lo, hi, pkey = parse_period(a)
+    others = c - _FILLER
+    other_toks = [x for x in a.leftover]
+    # "show me those"
+    if ("SHOW" in c or _kw(a, "those", "them", "unhe", "inhe", "అవి", "వాటిని", "वो")) and not pkey and not a.bank \
+            and not a.app and not a.category and not a.people and not a.amounts and len(a.toks) <= 5:
+        args = {k: v for k, v in largs.items() if k in ("from", "to", "account", "app", "direction", "category",
+                                                         "person")}
+        if lo_tool == "get_totals":
+            args["direction"] = {"spend_total": "out", "received_total": "in"}.get(last.get("intent"), None) or ""
+            if not args["direction"]:
+                del args["direction"]
+        if lo_tool in ("get_totals", "query_transactions"):
+            return Parsed("list_payments", tool="query_transactions", args=args, period=last.get("period"),
+                          focus=last.get("focus"), confidence=0.9, route="fast")
+        return Parsed("navigate", tool="open_screen", args={"screen": "Transactions"}, confidence=0.8, route="local")
+    simple = not a.amounts and not a.people and not a.category and not other_toks and len(a.toks) <= 7
+    # period only: "and last month?"
+    if pkey and simple and not (a.bank or a.app) and not (others - {"WEEKDAY_MON", "WEEKDAY_TUE", "WEEKDAY_WED",
+                                                                   "WEEKDAY_THU", "WEEKDAY_FRI", "WEEKDAY_SAT",
+                                                                   "WEEKDAY_SUN"}):
+        if lo_tool in ("get_totals", "query_transactions", "spend_by_category", "person_summary"):
+            args = dict(largs)
+            args["from"], args["to"] = lo, hi
+            return Parsed(last["intent"], tool=lo_tool, args=args, period=pkey, focus=last.get("focus"),
+                          confidence=0.9, route="fast")
+        return None
+    # filter only: "only Union Bank", "gpay only"
+    if (a.bank or a.app) and simple and not pkey and not (others - {"ACCOUNT"}):
+        args = dict(largs)
+        if a.bank:
+            args["account"] = a.bank
+        if a.app:
+            args["app"] = a.app
+        if lo_tool == "get_totals":
+            d = {"spend_total": "out", "received_total": "in"}.get(last.get("intent"))
+            if d:
+                args["direction"] = d
+            intent = "filtered_total"
+        elif lo_tool == "query_transactions":
+            intent = last.get("intent") if last.get("intent") in ("list_payments", "filtered_total") else "filtered_total"
+        else:
+            return None
+        return Parsed(intent, tool="query_transactions", args=args, period=last.get("period"),
+                      focus=last.get("focus"), confidence=0.9, route="fast")
+    # person switch: "what about Ravi?"
+    if len(a.people) == 1 and not a.amounts and len(a.toks) <= 5 and lo_tool == "person_summary":
+        args = dict(largs)
+        args["name"] = a.people[0][1]
+        return Parsed("person_total", tool="person_summary", args=args, focus=last.get("focus"),
+                      clarify=_person_choice(a), confidence=0.88, route="fast")
+    return None
+
+
+_TEENS = {"thirteen": "thirty", "fourteen": "forty", "fifteen": "fifty", "sixteen": "sixty", "seventeen": "seventy",
+          "eighteen": "eighty", "nineteen": "ninety"}
+_TEENS.update({v: k for k, v in list(_TEENS.items())})
+
+
+def amount_alternatives(text: str, alternatives: Optional[list[dict]] = None,
+                        confidence: Optional[float] = None) -> list[float]:
+    """Different amounts the recognizer may have meant. >1 value = ask the user (never guess).
+
+    Sources: (1) sound-alike English number words (fifteen / fifty, sixteen / sixty ...), (2) the recognizer's own
+    alternatives when they disagree on the amount."""
+    out: list[float] = []
+    toks = L.normalize(text).split()
+    main, _ = L.parse_amount(toks)
+    if main is not None:
+        out.append(main)
+        for i, tk in enumerate(toks):
+            nxt = toks[i + 1] if i + 1 < len(toks) else ""
+            if tk in _TEENS and (nxt in ("hundred", "thousand", "lakh") or (confidence is not None and confidence < 0.85)):
+                alt = toks[:i] + [_TEENS[tk]] + toks[i + 1:]
+                v, _ = L.parse_amount(alt)
+                if v is not None and v not in out:
+                    out.append(v)
+    for alt in alternatives or []:
+        v, _ = L.parse_amount(L.normalize(alt.get("text", "")).split())
+        if v is not None and v not in out:
+            out.append(v)
+    return out

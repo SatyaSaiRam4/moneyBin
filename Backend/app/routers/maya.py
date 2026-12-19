@@ -22,9 +22,9 @@ from connections import get_db
 
 from ..auth import CurrentUser, current_user
 from ..errors import AppError
-from ..models import AiMessage, AiUsage, MayaAction, Transaction
+from ..models import AiMessage, AiUsage, MayaAction, Person, Transaction, User
 from ..schemas import UTCDateTime
-from ..services import ai_assistant, finance, gemini, maya, maya_tools
+from ..services import ai_assistant, finance, gemini, maya, maya_fast, maya_nlu, maya_text, maya_tools
 from ..services.ai_tools import Evidence, mask_sensitive
 from ..services.common import get_owned
 from .ai import _prune, ai_consent_granted, daily_limit
@@ -41,11 +41,31 @@ class ChatContext(BaseModel):
     transaction_id: Optional[uuid.UUID] = None
 
 
+class SttAlt(BaseModel):
+    text: str = Field(max_length=500)
+    confidence: Optional[float] = Field(None, ge=0, le=1)
+
+
+class Stt(BaseModel):
+    """What the speech recognizer knows about the text. Absent for typed messages."""
+    confidence: Optional[float] = Field(None, ge=0, le=1)
+    alternatives: list[SttAlt] = Field(default_factory=list, max_length=5)
+
+
+class Choice(BaseModel):
+    """The user tapped one of the choices of an earlier clarification (send the ORIGINAL text again)."""
+    slot: Literal["person", "amount", "amount_choice", "direction", "payment", "count", "heard"]
+    value: Any = None
+
+
 class ChatIn(BaseModel):
     text: str = Field(min_length=1, max_length=500)
     conversation_id: Optional[uuid.UUID] = None
     lang: Lang = "en"
     context: Optional[ChatContext] = None
+    client_turn_id: Optional[str] = Field(None, min_length=8, max_length=64)
+    stt: Optional[Stt] = None
+    choice: Optional[Choice] = None
 
 
 class ProposalOut(BaseModel):
@@ -66,6 +86,8 @@ class Timings(BaseModel):
     tool_ms: int
     llm_ms: int
     llm_calls: int
+    nlu_ms: int = 0
+    total_ms: int = 0
 
 
 class Usage(BaseModel):
@@ -73,6 +95,19 @@ class Usage(BaseModel):
     request_limit: int
     tokens_today: int
     token_limit: int
+    plan: Literal["free", "premium"] = "free"
+    requests_remaining: int = 0
+    tokens_remaining: int = 0
+
+
+class ClarifyChoice(BaseModel):
+    label: str
+    value: Any = None
+
+
+class Clarification(BaseModel):
+    slot: str
+    choices: list[ClarifyChoice]
 
 
 class ChatOut(BaseModel):
@@ -85,6 +120,11 @@ class ChatOut(BaseModel):
     navigate: Optional[dict[str, Any]] = None
     tools_used: list[str]
     fallback: Optional[Fallback] = None
+    clarification: Optional[Clarification] = None
+    route: str = "llm"                      # fast | local | llm | clarify
+    intent: str = ""
+    command: Optional[dict[str, Any]] = None   # app-side action: {"type": "language", "lang": "te"} / privacy / stop
+    model: Optional[str] = None
     session_reset: bool = False
     timings: Timings
     usage: Usage
@@ -100,6 +140,12 @@ class DirectProposalIn(BaseModel):
 class ConfirmIn(BaseModel):
     idempotency_key: str = Field(min_length=8, max_length=100)
     changes: Optional[dict[str, Any]] = None
+    # who confirmed and how. Required, so a voice client cannot be mistaken for a tap.
+    source: Literal["tap", "voice"]
+    client_turn_id: str = Field(min_length=8, max_length=64)
+    # voice only: ms since Maya's own speech ended (None = Maya was not speaking) and the recognizer's confidence
+    maya_speech_ended_ms_ago: Optional[int] = Field(None, ge=0)
+    stt_confidence: Optional[float] = Field(None, ge=0, le=1)
 
 
 class ActionOut(BaseModel):
@@ -120,7 +166,21 @@ class WarmupOut(BaseModel):
     db_ms: int
 
 
-# ---------------- helpers ----------------
+# ---------------- plan, limits, usage ----------------
+def _plan(db: Session, owner: uuid.UUID) -> str:
+    u = db.get(User, owner)
+    return u.plan if u is not None and u.plan in ("free", "premium") else "free"
+
+
+def _limits(plan: str) -> tuple[int, int]:
+    """(requests per day, tokens per day) for the plan. Env: MAYA_DAILY_LIMIT_PREMIUM / MAYA_DAILY_TOKEN_LIMIT_PREMIUM.
+    Free uses AI_DAILY_LIMIT / MAYA_DAILY_TOKEN_LIMIT as before. Nothing sets 'premium' yet (no billing)."""
+    if plan == "premium":
+        return (maya._int_env("MAYA_DAILY_LIMIT_PREMIUM", daily_limit() * 6),
+                maya._int_env("MAYA_DAILY_TOKEN_LIMIT_PREMIUM", maya.token_limit() * 5))
+    return daily_limit(), maya.token_limit()
+
+
 def _usage_row(db: Session, owner: uuid.UUID) -> tuple[int, int]:
     row = db.execute(select(AiUsage).where(AiUsage.owner_id == owner, AiUsage.day == finance.today_ist())).scalar()
     if row is None:
@@ -130,8 +190,10 @@ def _usage_row(db: Session, owner: uuid.UUID) -> tuple[int, int]:
 
 def _usage(db: Session, owner: uuid.UUID) -> dict:
     req, tok = _usage_row(db, owner)
-    return {"requests_today": req, "request_limit": daily_limit(), "tokens_today": tok,
-            "token_limit": maya.token_limit()}
+    plan = _plan(db, owner)
+    rl, tl = _limits(plan)
+    return {"requests_today": req, "request_limit": rl, "tokens_today": tok, "token_limit": tl, "plan": plan,
+            "requests_remaining": max(0, rl - req), "tokens_remaining": max(0, tl - tok)}
 
 
 def _count_request(db: Session, owner: uuid.UUID) -> None:
@@ -150,28 +212,50 @@ def _add_tokens(db: Session, owner: uuid.UUID, prompt: int, output: int) -> None
         prompt_tokens=AiUsage.prompt_tokens + prompt, output_tokens=AiUsage.output_tokens + output))
 
 
-def _session(db: Session, owner: uuid.UUID, conv: Optional[uuid.UUID]) -> tuple[uuid.UUID, list[tuple[str, str]], bool]:
-    """(conversation_id, capped recent turns, session_reset). Idle conversations start fresh."""
+def _session(db: Session, owner: uuid.UUID, conv: Optional[uuid.UUID]):
+    """(conversation_id, capped recent turns, session_reset, last assistant meta). Idle conversations start fresh."""
     if conv is None:
-        return uuid.uuid4(), [], False
+        return uuid.uuid4(), [], False, None
     rows = list(db.execute(select(AiMessage).where(AiMessage.owner_id == owner, AiMessage.conversation_id == conv)
-                           .order_by(AiMessage.created_at.desc()).limit(max(1, maya.history_turns()))).scalars())
+                           .order_by(AiMessage.created_at.desc()).limit(max(2, maya.history_turns()))).scalars())
     if not rows:
-        return conv, [], False
+        return conv, [], False, None
     idle = datetime.now(timezone.utc) - rows[0].created_at > timedelta(minutes=maya.idle_minutes())
     if idle:
-        return uuid.uuid4(), [], True
+        return uuid.uuid4(), [], True, None
     turns = maya.history_turns()
     hist = [(m.role, m.content) for m in reversed(rows)][-turns:] if turns else []
-    return conv, hist, False
+    last = next((m.meta for m in rows if m.role == "assistant" and m.meta), None)
+    return conv, hist, False, last
+
+
+def _people_names(db: Session, owner: uuid.UUID) -> list[str]:
+    rows = db.execute(select(Person).where(Person.owner_id == owner)).unique().scalars()
+    out: list[str] = []
+    for p in rows:
+        out.append(p.display_name)
+    return out
+
+
+def _supersede(db: Session, owner: uuid.UUID, conv: uuid.UUID) -> None:
+    """A new turn replaces any card still waiting in this conversation, so an old 'yes' can't apply it."""
+    db.execute(update(MayaAction).where(MayaAction.owner_id == owner, MayaAction.conversation_id == conv,
+                                        MayaAction.status == "proposed").values(
+        status="cancelled", decided_at=datetime.now(timezone.utc)))
 
 
 def _proposal_out(a: MayaAction) -> dict:
-    return {"id": a.id, "kind": a.kind, "summary": a.summary, "fields": a.payload, "expires_at": a.expires_at}
+    fields = {k: v for k, v in a.payload.items() if not k.startswith("_")}
+    return {"id": a.id, "kind": a.kind, "summary": a.summary, "fields": fields, "expires_at": a.expires_at}
 
 
 def _action_out(a: MayaAction) -> dict:
     return {**_proposal_out(a), "status": a.status, "result": a.result}
+
+
+def _fast_path_on() -> bool:
+    import os
+    return os.getenv("MAYA_FAST_PATH", "true").strip().lower() not in ("0", "false", "no", "off")
 
 
 # ---------------- endpoints ----------------
@@ -183,76 +267,211 @@ def warmup(db: Session = Depends(get_db)):
     db.execute(text("SELECT 1"))
     available = maya.provider() == "gemini" and gemini.configured()
     return {"status": "ok", "ai_available": available, "provider": maya.provider(),
-            "model": gemini.model_name() if available else None, "db_ms": int((time.perf_counter() - t0) * 1000)}
+            "model": gemini.maya_model_name() if available else None,
+            "db_ms": int((time.perf_counter() - t0) * 1000)}
 
 
 @router.get("/usage", response_model=Usage)
 def usage(user: CurrentUser = Depends(current_user), db: Session = Depends(get_db)):
+    """Plan ('free' | 'premium') and today's remaining Maya quota. Commands answered without the model are free."""
     return _usage(db, user.user_id)
+
+
+def _first_tool(parsed: maya_nlu.Parsed) -> str:
+    return parsed.tool or ""
 
 
 @router.post("/chat", response_model=ChatOut)
 def chat(body: ChatIn, user: CurrentUser = Depends(current_user), db: Session = Depends(get_db)):
     t_start = time.perf_counter()
     owner = user.user_id
-    if not ai_consent_granted(db, owner):
-        raise AppError(403, "consent_required", "allow Maya's AI answers first (consent scope 'ai')", {"scope": "ai"})
     question = body.text.strip()
     if not question:
         raise AppError(422, "validation_error", "text must not be empty")
     context_tx: Optional[Transaction] = None
     if body.context and body.context.transaction_id:
         context_tx = get_owned(db, Transaction, body.context.transaction_id, owner, "transaction")
-    conv, hist, reset = _session(db, owner, body.conversation_id)
+    conv, hist, reset, last_meta = _session(db, owner, body.conversation_id)
+    lang = body.lang
+    today = finance.today_ist()
+    nlu_ms = 0.0
 
-    def out(reply: str, *, fallback: Optional[str] = None, result: Optional[maya.TurnResult] = None,
-            message_id: Optional[uuid.UUID] = None) -> dict:
-        backend_ms = int((time.perf_counter() - t_start) * 1000)
-        timings = {"backend_ms": backend_ms, "tool_ms": int(result.tool_ms) if result else 0,
-                   "llm_ms": int(result.llm_ms) if result else 0, "llm_calls": result.llm_calls if result else 0}
-        # timings and counts only: never the question or the answer
-        log.info("maya turn backend_ms=%s llm_ms=%s tool_ms=%s llm_calls=%s tools=%s fallback=%s",
-                 timings["backend_ms"], timings["llm_ms"], timings["tool_ms"], timings["llm_calls"],
-                 ",".join(result.tools_used) if result else "", fallback or "")
-        return {"conversation_id": conv, "message_id": message_id, "reply": reply, "lang": body.lang,
+    def out(result: Optional[maya_fast.TurnResult], reply: str, *, fallback: Optional[str] = None,
+            message_id: Optional[uuid.UUID] = None, command: Optional[dict] = None) -> dict:
+        total_ms = int((time.perf_counter() - t_start) * 1000)
+        timings = {"backend_ms": total_ms, "total_ms": total_ms, "nlu_ms": int(nlu_ms),
+                   "tool_ms": int(result.tool_ms) if result else 0, "llm_ms": int(result.llm_ms) if result else 0,
+                   "llm_calls": result.llm_calls if result else 0}
+        route = result.route if result else "llm"
+        # Structured, content-free log line: route / intent / tool / model / stage times / fallback. No text, no amounts.
+        log.info("maya turn route=%s intent=%s tool=%s model=%s lang=%s nlu_ms=%s tool_ms=%s llm_ms=%s total_ms=%s "
+                 "llm_calls=%s fallback=%s flags=%s", route, result.intent if result else "", 
+                 (result.meta.get("tool") if result and result.meta else "") or "", result.model if result else "",
+                 lang, timings["nlu_ms"], timings["tool_ms"], timings["llm_ms"], total_ms, timings["llm_calls"],
+                 fallback or (result.fallback_reason if result else "") or "", ",".join(result.flags) if result else "")
+        return {"conversation_id": conv, "message_id": message_id, "reply": reply, "lang": lang,
                 "citations": result.citations if result else [],
                 "proposals": [_proposal_out(db.get(MayaAction, uuid.UUID(p["id"]))) for p in result.proposals]
                 if result else [],
                 "navigate": result.navigate if result else None,
                 "tools_used": result.tools_used if result else [],
                 "fallback": {"reason": fallback, "offline_commands": maya.OFFLINE_COMMANDS} if fallback else None,
+                "clarification": result.clarification if result else None, "route": route,
+                "intent": result.intent if result else "", "command": command,
+                "model": result.model if result else None,
                 "session_reset": reset, "timings": timings, "usage": _usage(db, owner),
                 "disclaimer": ai_assistant.DISCLAIMER}
 
-    client = maya.get_client()
-    if client is None:
-        return out(maya.FALLBACK_TEXT["unavailable"], fallback="unavailable")
+    def persist(result: maya_fast.TurnResult) -> uuid.UUID:
+        now = datetime.now(timezone.utc)
+        for pr in result.proposals:  # remember which turn made the card: a voice 'yes' must come from another turn
+            act = db.get(MayaAction, uuid.UUID(pr["id"]))
+            if act is not None and body.client_turn_id:
+                act.payload = {**act.payload, "_turn": body.client_turn_id}
+        db.add(AiMessage(owner_id=owner, conversation_id=conv, role="user",
+                         content=mask_sensitive(question) or question, created_at=now))
+        meta = {k: v for k, v in (result.meta or {}).items() if k in ("intent", "tool", "args", "period", "focus",
+                                                                       "proposal_id", "pending_slot")}
+        reply = AiMessage(owner_id=owner, conversation_id=conv, role="assistant", content=result.reply,
+                          citations=result.citations, tools_used=result.tools_used, meta=meta,
+                          created_at=now + timedelta(microseconds=1))
+        db.add(reply)
+        db.flush()
+        _prune(db, owner)
+        db.commit()
+        return reply.id
+
+    # ---- 1. understand (no model, a few ms)
+    t_nlu = time.perf_counter()
+    people = _people_names(db, owner)
+    parsed = maya_nlu.followup(question, last_meta, people, today) if last_meta else None
+    followed = parsed is not None
+    if parsed is None:
+        parsed = maya_nlu.parse(question, people, today)
+    if body.choice:
+        parsed = maya_fast.apply_choice(maya_nlu.parse(question, people, today), body.choice.model_dump())
+    multi = [] if (followed or body.choice) else maya_nlu.parse_all(question, people, today)
+    nlu_ms = (time.perf_counter() - t_nlu) * 1000
+
+    # ---- 2. never act on an uncertain recognition: ask first
+    if body.stt is not None and not body.choice and parsed.intent in maya_nlu.MUTATING_INTENTS:
+        conf = body.stt.confidence
+        alts = [a.model_dump() for a in body.stt.alternatives]
+        amounts = maya_nlu.amount_alternatives(question, alts, conf)
+        if len(amounts) > 1:
+            res = maya_fast.clarification_result("amount_choice", amounts[:3], lang, parsed.intent, parsed.args,
+                                                 parsed.tool)
+            res.clarification["original_text"] = question
+            reply_id = persist(res)
+            return out(res, res.reply, message_id=reply_id)
+        if conf is not None and conf < _stt_min_conf():
+            res = maya_fast.clarification_result("heard", [question], lang, parsed.intent, parsed.args, parsed.tool)
+            reply_id = persist(res)
+            return out(res, res.reply, message_id=reply_id)
+
+    # ---- 3. app-side commands (language, privacy, stop): nothing to run on the server
+    if parsed.intent in ("language", "privacy", "stop") and parsed.route != "clarify":
+        res = maya_fast.TurnResult(reply=maya_text.done(lang), route="local", intent=parsed.intent,
+                                   meta={"intent": parsed.intent})
+        reply_id = persist(res)
+        return out(res, res.reply, message_id=reply_id, command={"type": parsed.intent, **parsed.args})
+    if parsed.intent == "sensitive":
+        res = maya_fast.TurnResult(reply=maya_text.sensitive(lang), route="local", intent="sensitive",
+                                   navigate={"screen": "Settings"}, meta={"intent": "sensitive"})
+        reply_id = persist(res)
+        return out(res, res.reply, message_id=reply_id)
+
+    # ---- 4. no-model path for confident commands
+    if _fast_path_on() and (parsed.route in ("fast", "local", "clarify") or multi and len(multi) > 1):
+        _supersede(db, owner, conv)
+        ctx = maya_fast.new_context(db, owner, today, conv)
+        if parsed.intent == "cancel_pending":
+            n = db.execute(update(MayaAction).where(MayaAction.owner_id == owner, MayaAction.id == uuid.UUID(
+                last_meta["proposal_id"])).where(MayaAction.status == "proposed").values(
+                status="cancelled", decided_at=datetime.now(timezone.utc))).rowcount if last_meta and last_meta.get(
+                "proposal_id") else 0
+            res = maya_fast.TurnResult(reply=maya_text.cancelled(lang) if n else maya_text.nothing_to_cancel(lang),
+                                       route="fast", intent="cancel_pending", meta={"intent": "cancel_pending"})
+        elif parsed.intent == "change_pending":
+            res = _change_pending(db, owner, conv, today, parsed, last_meta, lang)
+        elif multi and len(multi) > 1:
+            parts = [maya_fast.run_parsed(ctx, p, lang) for p in multi]
+            res = parts[0]
+            res.reply = " ".join(x.reply for x in parts)
+            res.route = "fast"
+            res.intent = "+".join(x.intent for x in parts)
+            res.tools_used = list(ctx.evidence.tools_used)
+            res.proposals = ctx.proposals
+            res.meta = parts[-1].meta
+            res.tool_ms = ctx.tool_ms
+            res.clarification = next((x.clarification for x in parts if x.clarification), None)
+            if res.clarification:
+                res.route = "clarify"
+        else:
+            res = maya_fast.run_parsed(ctx, parsed, lang)
+        res.meta = {**(res.meta or {}), "intent": res.meta.get("intent") or res.intent} if res.meta else {
+            "intent": res.intent}
+        reply_id = persist(res)
+        return out(res, res.reply, message_id=reply_id)
+
+    # ---- 5. the model (needs the 'ai' consent, a key and quota)
+    if not ai_consent_granted(db, owner):
+        raise AppError(403, "consent_required", "allow Maya's AI answers first (consent scope 'ai')", {"scope": "ai"})
+    if not maya.get_client():
+        res = maya_fast.TurnResult(reply=maya_text.error_text(lang, "unavailable"), route="llm", intent="llm")
+        return out(res, res.reply, fallback="unavailable")
+    plan = _plan(db, owner)
     requests_today, tokens_today = _usage_row(db, owner)
-    if requests_today >= daily_limit() or tokens_today >= maya.token_limit():
-        return out(maya.FALLBACK_TEXT["limit"], fallback="limit")
+    req_limit, tok_limit = _limits(plan)
+    if requests_today >= req_limit or tokens_today >= tok_limit:
+        res = maya_fast.TurnResult(reply=maya_text.error_text(lang, "limit"), route="llm", intent="llm")
+        return out(res, res.reply, fallback="limit")
     _count_request(db, owner)
+    _supersede(db, owner, conv)
     try:
-        result = maya.run_turn(db, owner, question, client, history=hist, lang=body.lang, conversation_id=conv,
-                               context_tx=context_tx)
+        result, clients = maya.run_llm(db, owner, question, parsed=parsed, history=hist, lang=lang,
+                                       conversation_id=conv, context_tx=context_tx, last_meta=last_meta)
     except gemini.GeminiError as exc:
         db.rollback()  # drops any half-made proposals
-        _add_tokens(db, owner, client.usage["prompt_tokens"], client.usage["output_tokens"])
-        db.commit()
         reason = "timeout" if str(exc) == "deadline" else "unreachable"
         log.warning("maya model failed: %s", exc)
-        return out(maya.FALLBACK_TEXT[reason], fallback=reason)
-    _add_tokens(db, owner, result.prompt_tokens, result.output_tokens)
-    now = datetime.now(timezone.utc)
-    db.add(AiMessage(owner_id=owner, conversation_id=conv, role="user",
-                     content=mask_sensitive(question) or question, created_at=now))
-    reply = AiMessage(owner_id=owner, conversation_id=conv, role="assistant", content=result.reply,
-                      citations=result.citations, tools_used=result.tools_used,
-                      created_at=now + timedelta(microseconds=1))
-    db.add(reply)
-    db.flush()
-    _prune(db, owner)
-    db.commit()
-    return out(result.reply, result=result, message_id=reply.id)
+        res = maya_fast.TurnResult(reply=maya_text.error_text(lang, reason), route="llm", intent="llm")
+        return out(res, res.reply, fallback=reason)
+    finally:
+        pass
+    _add_tokens(db, owner, sum(c.usage["prompt_tokens"] for c in clients), sum(c.usage["output_tokens"] for c in clients))
+    result.prompt_tokens = sum(c.usage["prompt_tokens"] for c in clients)
+    result.llm_calls = sum(c.usage["calls"] for c in clients)
+    reply_id = persist(result)
+    return out(result, result.reply, message_id=reply_id)
+
+
+def _stt_min_conf() -> float:
+    import os
+    try:
+        return float(os.getenv("MAYA_STT_MIN_CONFIDENCE", "0.55"))
+    except ValueError:
+        return 0.55
+
+
+def _change_pending(db: Session, owner: uuid.UUID, conv: uuid.UUID, today, parsed: maya_nlu.Parsed,
+                    last_meta: Optional[dict], lang: str) -> maya_fast.TurnResult:
+    """'change it to 600': cancel the card that is waiting and make a new one with the new amount."""
+    old_id = (last_meta or {}).get("proposal_id")
+    old = db.get(MayaAction, uuid.UUID(old_id)) if old_id else None
+    if old is None or old.owner_id != owner or old.status != "proposed" or "amount_paise" not in old.payload:
+        return maya_fast.TurnResult(reply=maya_text.clarify(lang, "payment", []), route="clarify", intent="change_pending",
+                                    clarification={"slot": "payment", "choices": []})
+    args = dict((last_meta or {}).get("args") or {})
+    args["amount_rupees"] = parsed.args["amount_rupees"]
+    tool = (last_meta or {}).get("tool")
+    if tool not in ("propose_cash_transaction", "propose_money_due", "propose_record_repayment"):
+        return maya_fast.TurnResult(reply=maya_text.clarify(lang, "payment", []), route="clarify", intent="change_pending",
+                                    clarification={"slot": "payment", "choices": []})
+    old.status, old.decided_at = "cancelled", datetime.now(timezone.utc)
+    ctx = maya_fast.new_context(db, owner, today, conv)
+    p = maya_nlu.Parsed((last_meta or {}).get("intent", "add_cash"), tool=tool, args=args, confidence=0.9, route="fast")
+    return maya_fast.run_parsed(ctx, p, lang)
 
 
 @router.post("/actions", response_model=ActionOut, status_code=201)
@@ -282,11 +501,32 @@ def _owned_action(db: Session, owner: uuid.UUID, aid: uuid.UUID, lock: bool = Fa
     return a
 
 
+def _guard_voice_confirm(a: MayaAction, body: ConfirmIn) -> None:
+    """A spoken 'yes' must be a real, separate, confident answer from the user, never Maya's own voice or the same
+    turn that made the card. When in doubt the user taps. Taps always pass this check."""
+    if body.source != "voice":
+        return
+    if a.status == "done":
+        return  # an idempotent replay of something already done is handled below
+    import os
+    try:
+        guard_ms = int(os.getenv("MAYA_VOICE_CONFIRM_GUARD_MS", "1500"))
+    except ValueError:
+        guard_ms = 1500
+    too_soon = body.maya_speech_ended_ms_ago is not None and body.maya_speech_ended_ms_ago < guard_ms
+    same_turn = body.client_turn_id == (a.payload or {}).get("_turn")
+    unsure = body.stt_confidence is not None and body.stt_confidence < 0.8
+    if too_soon or same_turn or unsure:
+        raise AppError(409, "needs_tap", "please tap Yes on the card to confirm",
+                       {"reason": "too_soon" if too_soon else "same_turn" if same_turn else "low_confidence"})
+
+
 @router.post("/actions/{aid}/confirm", response_model=ActionOut)
 def confirm(aid: uuid.UUID, body: ConfirmIn, user: CurrentUser = Depends(current_user),
             db: Session = Depends(get_db)):
     owner = user.user_id
     a = _owned_action(db, owner, aid, lock=True)  # row lock: a double tap waits, then sees "done"
+    _guard_voice_confirm(a, body)
     if a.status == "done":
         if a.idempotency_key != body.idempotency_key:
             raise AppError(409, "conflict", "this was already done")

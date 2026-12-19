@@ -732,6 +732,8 @@ def run(ctx: MayaContext, name: str, args: Optional[dict]) -> dict:
             ctx.evidence.tools_used.append(name)
         try:
             result = spec.fn(ctx, parsed)  # type: ignore[union-attr]
+        except AmbiguousTx as exc:
+            result = {"error": str(exc), "ambiguous_choices": exc.choices}
         except ToolError as exc:
             result = {"error": str(exc)}
         ctx.evidence.absorb(result)
