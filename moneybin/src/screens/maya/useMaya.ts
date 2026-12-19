@@ -27,13 +27,23 @@ import {
 import { routeIntent, type MayaIntent } from '../../maya/router';
 import { runShoppingCommand } from '../../maya/shoppingBridge';
 import { StageTimer, formatTimings, type Timings } from '../../maya/timings';
-import { SpeechError, speechToText } from '../../native/speechToText';
-import { textToSpeech } from '../../native/textToSpeech';
+import { speechToText } from '../../native/speechToText';
+import { wakeWord } from '../../native/wakeWord';
+import { ConversationRunner, type HeardMeta } from '../../maya/conversationRunner';
+import { isListening, type ConvSource } from '../../maya/conversation';
+import { mayaPrefs, type MayaPrefs } from '../../maya/prefs';
+import { spokenText } from '../../maya/spokenText';
+import { getVoiceEngine } from '../../maya/voiceEngine';
+import { isAppLocked, onLockChange } from '../../state/lockState';
 import type { useNav } from '../../navigation/NavContext';
 import type { RouteName, TabKey } from '../../navigation/routes';
 import { addDaysToKey, formatDate, istDayKey } from '../../utils/date';
 import { uuid } from '../../utils/id';
 import { formatPaise } from '../../utils/money';
+
+export type { ConvState } from '../../maya/conversation';
+
+type ConvModelState = import('../../maya/conversation').ConvState;
 
 export type MayaPhase = 'idle' | 'listening' | 'thinking' | 'speaking';
 
@@ -61,6 +71,8 @@ export interface MayaItem {
   retryText?: string;
   consentNeeded?: boolean;
   openSettings?: boolean;
+  /** offer "Install voice" (no voice for this language on the phone) */
+  installVoice?: boolean;
   undo?: () => Promise<void> | void;
 }
 
@@ -80,6 +92,8 @@ export interface MayaDeps {
   nav: Pick<ReturnType<typeof useNav>, 'push' | 'switchTab'>;
   aiAllowed: boolean;
   online: boolean;
+  /** Settings → Maya (voice); defaults when omitted */
+  voice?: Partial<MayaPrefs>;
   /** Called after any money change so lists refresh. */
   onDataChanged?: () => void;
   now?: () => Date;
@@ -145,7 +159,15 @@ export function useMaya(deps: MayaDeps) {
   const [warm, setWarm] = useState(false);
   const [waking, setWaking] = useState(false);
   const [contextTxId, setContextTxId] = useState<string | undefined>();
+  const [convState, setConvState] = useState<ConvModelState>('IDLE');
   const turnRef = useRef(0);
+  /** bumps on every stop / barge-in: a turn that started before it must not speak any more */
+  const speechEpochRef = useRef(0);
+  const turnEpochRef = useRef(0);
+  const lastReplyRef = useRef('');
+  const noVoiceShownRef = useRef(false);
+  const runnerRef = useRef<ConversationRunner | null>(null);
+  const latest = useRef<Record<string, (...a: never[]) => unknown>>({});
   const voiceTurnRef = useRef(false);
   const busyRef = useRef(false);
   const warmRef = useRef(false);
@@ -170,16 +192,50 @@ export function useMaya(deps: MayaDeps) {
 
   // ---------------- speaking ----------------
   const speak = useCallback(async (text: string, timer?: StageTimer) => {
-    if (!voiceTurnRef.current || !text) {
+    const d = depsRef.current;
+    const v = mayaPrefs(d.voice);
+    if (!voiceTurnRef.current || !text || !v.speak) {
+      return;
+    }
+    if (speechEpochRef.current !== turnEpochRef.current) {
+      return; // the user stopped / interrupted this turn: say nothing more
+    }
+    const spoken = spokenText(text, d.lang, {
+      locked: isAppLocked(),
+      privacyMode: d.privacyMode,
+    });
+    if (!spoken) {
       return;
     }
     const turn = turnRef.current;
+    lastReplyRef.current = text;
+    if (runnerRef.current) {
+      runnerRef.current.model = { ...runnerRef.current.model, lastReply: text };
+    }
     setPhase('speaking');
+    runnerRef.current?.dispatch({ type: 'SPEAK_START' });
     timer?.start('tts_ms');
-    await textToSpeech.speak(text, depsRef.current.lang);
+    const r = await getVoiceEngine().speak(spoken, d.lang, {
+      voice: v.voice[d.lang],
+      rate: v.rate,
+      pitch: v.pitch,
+      allowNetwork: !v.offlineVoiceOnly,
+    });
     timer?.end('tts_ms');
     if (timer) {
       setTimings({ ...timer.values });
+    }
+    if (!r.spoken && r.reason === 'no-voice' && !noVoiceShownRef.current) {
+      noVoiceShownRef.current = true;
+      setItems(prev => [
+        ...prev,
+        {
+          id: uuid(),
+          role: 'maya',
+          text: translate(d.lang, 'mv.err.noVoice'),
+          installVoice: true,
+        },
+      ]);
     }
     if (turnRef.current === turn) {
       setPhase(p => (p === 'speaking' ? 'idle' : p));
@@ -315,7 +371,7 @@ export function useMaya(deps: MayaDeps) {
       const d = depsRef.current;
       switch (intent.type) {
         case 'stop':
-          await textToSpeech.stop();
+          await getVoiceEngine().stop();
           setPhase('idle');
           return;
         case 'language': {
@@ -439,7 +495,7 @@ export function useMaya(deps: MayaDeps) {
   );
 
   const runBackend = useCallback(
-    async (text: string, timer: StageTimer, turn: number) => {
+    async (text: string, timer: StageTimer, turn: number, stt?: HeardMeta) => {
       const d = depsRef.current;
       if (!d.aiAllowed) {
         push({
@@ -450,6 +506,7 @@ export function useMaya(deps: MayaDeps) {
         return;
       }
       setPhase('thinking');
+      runnerRef.current?.dispatch({ type: 'THINKING' });
       const slow = setTimeout(() => {
         if (turnRef.current !== turn) {
           return;
@@ -457,8 +514,12 @@ export function useMaya(deps: MayaDeps) {
         if (!warmRef.current) {
           setWaking(true);
         }
-        if (voiceTurnRef.current) {
-          textToSpeech.speak(t('maya.oneMoment'), depsRef.current.lang);
+        if (voiceTurnRef.current && mayaPrefs(d.voice).speak) {
+          getVoiceEngine().speak(t('maya.oneMoment'), depsRef.current.lang, {
+            voice: mayaPrefs(d.voice).voice[depsRef.current.lang],
+            rate: mayaPrefs(d.voice).rate,
+            pitch: mayaPrefs(d.voice).pitch,
+          });
         }
       }, d.oneMomentMs ?? 1500);
       timer.start('backend_ms');
@@ -468,6 +529,7 @@ export function useMaya(deps: MayaDeps) {
           conversation_id: conversationId,
           lang: d.lang,
           context: contextTxId ? { transaction_id: contextTxId } : undefined,
+          stt: stt && (stt.confidence !== undefined || stt.alternatives?.length) ? stt : undefined,
         });
         timer.end('backend_ms');
         timer.set('tool_ms', r.timings?.tool_ms);
@@ -524,7 +586,10 @@ export function useMaya(deps: MayaDeps) {
 
   // ---------------- one turn ----------------
   const handleUtterance = useCallback(
-    async (raw: string, opts: { voice?: boolean; sttMs?: number } = {}) => {
+    async (
+      raw: string,
+      opts: { voice?: boolean; sttMs?: number; stt?: HeardMeta } = {},
+    ) => {
       const text = raw.trim();
       if (!text || busyRef.current) {
         return;
@@ -532,6 +597,7 @@ export function useMaya(deps: MayaDeps) {
       busyRef.current = true;
       const turn = ++turnRef.current;
       voiceTurnRef.current = !!opts.voice;
+      turnEpochRef.current = speechEpochRef.current;
       const timer = new StageTimer();
       timer.set('stt_ms', opts.sttMs);
       push({ role: 'user', text });
@@ -564,7 +630,7 @@ export function useMaya(deps: MayaDeps) {
           );
           return;
         }
-        await runBackend(text, timer, turn);
+        await runBackend(text, timer, turn, opts.stt);
       } finally {
         setTimings({ ...timer.values });
         if (__DEV__) {
@@ -578,73 +644,39 @@ export function useMaya(deps: MayaDeps) {
     [answerReviewItem, errorItem, push, runBackend, runLocal, say, t],
   );
 
-  // ---------------- microphone ----------------
+  // ---------------- microphone: one controller (src/maya/conversation.ts) ----------------
+  const errorKey = (code: string): StringKey | null =>
+    code === 'PERMISSION_BLOCKED'
+      ? 'mv.err.micBlocked'
+      : code === 'PERMISSION_DENIED'
+      ? 'mv.err.micDenied'
+      : code === 'UNAVAILABLE'
+      ? 'mv.err.noRecognizer'
+      : code === 'LANG_UNAVAILABLE'
+      ? 'mv.err.noPack'
+      : code === 'NETWORK'
+      ? 'mv.err.network'
+      : code === 'BUSY'
+      ? 'mv.err.busy'
+      : 'mv.err.failed';
+
+  /** Tap on the mic: start / "I'm done" / interrupt (see conversation.ts for every case). */
   const listen = useCallback(async () => {
-    if (phase === 'listening') {
-      await speechToText.stop();
-      return;
-    }
-    // barge-in: stop speaking first
-    await textToSpeech.stop();
-    turnRef.current += 1;
-    setPartial('');
-    setPhase('listening');
-    const started = Date.now();
-    const subs = [
-      speechToText.onPartial(e => setPartial(e.text)),
-      speechToText.onState(e =>
-        setMicOn(e.state === 'ready' || e.state === 'speech-start'),
-      ),
-    ];
-    setMicOn(true);
-    let heard = '';
-    try {
-      heard = await speechToText.dictate(depsRef.current.lang);
-    } catch (e) {
-      const code = e instanceof SpeechError ? e.code : 'FAILED';
-      const key: StringKey | null =
-        code === 'CANCELLED'
-          ? null
-          : code === 'NO_MATCH'
-          ? 'maya.err.noMatch'
-          : code === 'PERMISSION_BLOCKED'
-          ? 'maya.err.micBlocked'
-          : code === 'PERMISSION_DENIED'
-          ? 'maya.err.micDenied'
-          : code === 'UNAVAILABLE'
-          ? 'maya.err.noMic'
-          : code === 'LANG_UNAVAILABLE'
-          ? 'maya.err.langStt'
-          : code === 'NETWORK'
-          ? 'maya.err.network'
-          : 'maya.err.other';
-      if (key) {
-        push({
-          role: 'maya',
-          text: t(key),
-          error: true,
-          openSettings: code === 'PERMISSION_BLOCKED',
-        });
-      }
-    } finally {
-      subs.forEach(s => s.remove());
-      setMicOn(false);
-      setPartial('');
-      setPhase(p => (p === 'listening' ? 'idle' : p));
-    }
-    if (heard) {
-      await handleUtterance(heard, {
-        voice: true,
-        sttMs: Date.now() - started,
-      });
-    }
-  }, [handleUtterance, phase, push, t]);
+    runnerRef.current?.dispatch({ type: 'TAP' });
+  }, []);
+
+  /** Open listening from an entry point (app bar, tile, assistant, wake word, notification). */
+  const startListening = useCallback((source: ConvSource) => {
+    runnerRef.current?.dispatch({ type: 'START', source });
+  }, []);
 
   /** Stop button: stop listening, speaking, and ignore any reply still on its way. */
   const stopAll = useCallback(async () => {
+    speechEpochRef.current += 1;
     turnRef.current += 1;
     busyRef.current = false;
-    await Promise.all([speechToText.cancel(), textToSpeech.stop()]);
+    runnerRef.current?.dispatch({ type: 'STOP' });
+    await Promise.all([speechToText.cancel(), getVoiceEngine().stop()]);
     setMicOn(false);
     setPartial('');
     setWaking(false);
@@ -660,6 +692,7 @@ export function useMaya(deps: MayaDeps) {
         return;
       }
       const key = item.proposalKey ?? uuid();
+      runnerRef.current?.dispatch({ type: 'CONFIRM_RESOLVED' });
       patchItem(itemId, { proposalState: 'saving', proposalKey: key });
       try {
         const done = await api.mayaConfirm(item.proposal.id, key, changes);
@@ -681,6 +714,7 @@ export function useMaya(deps: MayaDeps) {
   const decline = useCallback(
     async (itemId: string) => {
       const item = itemsRef.current.find(i => i.id === itemId);
+      runnerRef.current?.dispatch({ type: 'CONFIRM_RESOLVED' });
       patchItem(itemId, { proposalState: 'cancelled' });
       if (item?.proposal) {
         depsRef.current.api
@@ -725,12 +759,194 @@ export function useMaya(deps: MayaDeps) {
       .catch(() => undefined);
   }, []);
 
+  // ---------------- the runner (created once; ports read the latest callbacks) ----------------
+  latest.current = {
+    handleUtterance,
+    confirm,
+    decline,
+    reset,
+    say,
+  } as never;
+  if (!runnerRef.current) {
+    const L = () =>
+      latest.current as unknown as {
+        handleUtterance: typeof handleUtterance;
+        confirm: typeof confirm;
+        decline: typeof decline;
+        reset: typeof reset;
+      };
+    const openCard = () =>
+      [...itemsRef.current].reverse().find(i => i.proposal && i.proposalState === 'open');
+    const sayKey = async (key: StringKey) => {
+      voiceTurnRef.current = true;
+      turnEpochRef.current = speechEpochRef.current;
+      const text = translate(depsRef.current.lang, key);
+      await speak(text);
+    };
+    runnerRef.current = new ConversationRunner({
+      listen: async o => {
+        await getVoiceEngine().stop();
+        const d = depsRef.current;
+        const v = mayaPrefs(d.voice);
+        const subs = [
+          speechToText.onPartial(e => setPartial(e.text)),
+          speechToText.onState(e => {
+            if (e.state === 'ready' || e.state === 'speech-start') {
+              setMicOn(true);
+            }
+          }),
+        ];
+        setPartial('');
+        setMicOn(true);
+        try {
+          if (o.retry) {
+            await speechToText.cancel(); // fresh recogniser
+          }
+          const r = await speechToText.listen(d.lang, {
+            mode: v.onlineListening ? 'auto' : 'offline',
+            autoDetect: v.autoLanguage,
+          });
+          return {
+            text: r.text,
+            confidence: r.confidence,
+            alternatives: r.alternatives,
+          };
+        } finally {
+          subs.forEach(x => x.remove());
+          setPartial('');
+        }
+      },
+      stopListening: () => speechToText.stop(),
+      cancelListening: () => speechToText.cancel(),
+      stopSpeech: async () => {
+        speechEpochRef.current += 1;
+        await getVoiceEngine().stop();
+      },
+      invalidateTurn: () => {
+        speechEpochRef.current += 1;
+        turnRef.current += 1;
+        busyRef.current = false;
+        setWaking(false);
+      },
+      process: async (text, meta) => {
+        busyRef.current = false;
+        await L().handleUtterance(text, { voice: true, stt: meta });
+        await new Promise<void>(res => setTimeout(res, 0)); // let the new cards land in itemsRef
+        return { confirm: !!openCard(), spoke: voiceTurnRef.current };
+      },
+      replayLast: async () => {
+        if (lastReplyRef.current) {
+          await sayText(lastReplyRef.current);
+        }
+      },
+      say: what =>
+        sayKey(
+          what === 'ack'
+            ? 'mv.say.ack'
+            : what === 'reprompt'
+            ? 'mv.say.reprompt'
+            : 'mv.say.requireTap',
+        ),
+      confirm: async yes => {
+        const c = openCard();
+        if (c) {
+          await (yes ? L().confirm(c.id) : L().decline(c.id));
+        }
+      },
+      cancelProposal: () => {
+        const c = openCard();
+        if (c) {
+          L().decline(c.id);
+        }
+      },
+      chime: () => undefined,
+      showError: code => {
+        const key = errorKey(code);
+        if (key) {
+          setItems(prev => [
+            ...prev,
+            {
+              id: uuid(),
+              role: 'maya',
+              text: translate(depsRef.current.lang, key),
+              error: true,
+              openSettings: code === 'PERMISSION_BLOCKED',
+            },
+          ]);
+        }
+      },
+      clearContext: () => L().reset(),
+      micHold: on => {
+        wakeWord.hold(on);
+      },
+      setTimer: (fn, ms) => setTimeout(fn, ms),
+      clearTimer: h => clearTimeout(h as ReturnType<typeof setTimeout>),
+      now: () => Date.now(),
+    });
+  }
+  const runner = runnerRef.current;
+
+  // speaking a fixed sentence (repeat): same guards as every reply
+  async function sayText(text: string) {
+    voiceTurnRef.current = true;
+    turnEpochRef.current = speechEpochRef.current;
+    await speak(text);
+  }
+
+  useEffect(() => {
+    const v = mayaPrefs(deps.voice);
+    runner.setConfig({
+      conversation: v.conversation,
+      inactivityMs: Math.max(4, v.inactivitySec) * 1000,
+    });
+  }, [deps.voice, runner]);
+
+  // the screen mirrors the controller: mic indicator, listening phase, state name
+  useEffect(() => {
+    const off = runner.subscribe(m => {
+      setConvState(m.state);
+      setMicOn(isListening(m.state));
+      if (isListening(m.state)) {
+        setPhase('listening');
+      } else if (m.state === 'IDLE' || m.state === 'CANCELLED' || m.state === 'ERROR') {
+        setPartial('');
+        setPhase(p => (p === 'listening' ? 'idle' : p));
+      }
+    });
+    const offLock = onLockChange(l => {
+      if (l) {
+        runner.dispatch({ type: 'STOP' }); // locked: stop listening and speaking at once
+      }
+    });
+    const offCall = getVoiceEngine().onInterrupted(() =>
+      runner.dispatch({ type: 'INTERRUPTED' }),
+    );
+    return () => {
+      off();
+      offLock();
+      offCall.remove();
+    };
+  }, [runner]);
+
+  // account change / logout: drop everything (conversation, queue, pending card context)
+  const apiKey = deps.api;
+  const firstApi = useRef(true);
+  useEffect(() => {
+    if (firstApi.current) {
+      firstApi.current = false;
+      return;
+    }
+    runner.dispatch({ type: 'LOGOUT' });
+  }, [apiKey, runner]);
+
   useEffect(
     () => () => {
+      runner.dispose();
       speechToText.cancel();
-      textToSpeech.stop();
+      getVoiceEngine().stop();
+      wakeWord.hold(false);
     },
-    [],
+    [runner],
   );
 
   return {
@@ -747,6 +963,10 @@ export function useMaya(deps: MayaDeps) {
     setConversationId,
     setContextTxId,
     listen,
+    startListening,
+    convState,
+    runner,
+    lastReply: lastReplyRef,
     stopAll,
     handleUtterance,
     startReviewWalk,

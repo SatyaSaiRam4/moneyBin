@@ -23,6 +23,7 @@ import type { AiCitation, AiInsight } from '../../api/types';
 import {
   BigActionButton,
   Card,
+  MayaAvatar,
   Icon,
   InfoNote,
   MoreOptions,
@@ -33,9 +34,12 @@ import {
   Skeleton,
   TAB_BAR_SPACE,
 } from '../../components';
-import type { GuideSpec } from '../../components';
 import type { StringKey } from '../../i18n';
+import { mayaPrefs } from '../../maya/prefs';
 import { initialUtterance, type MayaParams } from '../../maya/trigger';
+import { getVoiceEngine } from '../../maya/voiceEngine';
+import { mayaBus } from '../../native/wakeWord';
+import { shouldShowMayaTour } from './firstRun';
 import { useNav } from '../../navigation/NavContext';
 import { useData } from '../../state/DataContext';
 import { usePrefs, useT } from '../../state/PrefsContext';
@@ -79,23 +83,9 @@ const LOCAL_SUGGESTIONS: StringKey[] = [
   'maya.sugg.people',
 ];
 
-function useMayaGuide(): GuideSpec {
-  const t = useT();
-  return {
-    key: 'maya',
-    autoOpen: true,
-    steps: [
-      { glyph: '🎤', text: t('maya.guide.1') },
-      { glyph: '⌨️', text: t('maya.guide.2') },
-      { glyph: '✓', text: t('maya.guide.3') },
-    ],
-  };
-}
-
 export function MayaScreen({ params }: { params?: MayaParams }) {
   const nav = useNav();
   const t = useT();
-  const guide = useMayaGuide();
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);
   const insets = useSafeAreaInsets();
@@ -122,8 +112,16 @@ export function MayaScreen({ params }: { params?: MayaParams }) {
     nav,
     aiAllowed,
     online,
+    voice: prefs.maya,
     onDataChanged: invalidate,
   });
+  const vp = mayaPrefs(prefs.maya);
+  // future: a tour for new users (see firstRun.ts); nothing is drawn yet
+  const showTour = shouldShowMayaTour();
+  const tourHook = showTour;
+  if (tourHook) {
+    // the tour is not built yet
+  }
   const { items, phase, review } = maya;
   const hidden = prefs.privacyMode;
   const demo = api?.mode === 'demo';
@@ -133,6 +131,13 @@ export function MayaScreen({ params }: { params?: MayaParams }) {
     maya.warmup();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [api]);
+
+  // "Hey Maya" heard by the listener while this screen is open: start a turn
+  useEffect(() => {
+    mayaBus.setWakeHandler(() => maya.runner.dispatch({ type: 'WAKE_DETECTED' }));
+    return () => mayaBus.setWakeHandler(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [maya.runner]);
 
   // resume the most recent conversation (unless opened with a fresh utterance / payment)
   useEffect(() => {
@@ -195,8 +200,17 @@ export function MayaScreen({ params }: { params?: MayaParams }) {
     const u = initialUtterance(params);
     if (u) {
       maya.handleUtterance(u, { voice: params?.source === 'wake' });
-    } else if (params?.listen) {
-      maya.listen();
+    } else if (params?.listen && vp.enabled) {
+      maya.startListening(
+        params.source === 'wake'
+          ? 'wake'
+          : params.source === 'assist' ||
+            params.source === 'tile' ||
+            params.source === 'shortcut' ||
+            params.source === 'notification'
+          ? params.source
+          : 'screen',
+      );
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [historyLoaded, consents.loading]);
@@ -283,7 +297,6 @@ export function MayaScreen({ params }: { params?: MayaParams }) {
       back
       title={t('ask.title')}
       subtitle={demo ? t('maya.subDemo') : t('maya.sub')}
-      guide={guide}
       scroll={false}
       tabBarSpace={false}
       right={
@@ -368,6 +381,9 @@ export function MayaScreen({ params }: { params?: MayaParams }) {
 
           {empty ? (
             <>
+              <View style={styles.hero}>
+                <MayaAvatar state={phase} size={88} />
+              </View>
               <Card style={styles.mtS}>
                 <Text style={[type.body, { color: colors.text }]}>
                   {t('maya.greeting')}
@@ -451,6 +467,7 @@ export function MayaScreen({ params }: { params?: MayaParams }) {
                 onRetry={q => maya.handleUtterance(q)}
                 onSuggestion={q => maya.handleUtterance(q)}
                 onOpenSettings={maya.openSettings}
+                onInstallVoice={() => getVoiceEngine().installVoiceData()}
               />
             ),
           )}
@@ -516,7 +533,12 @@ export function MayaScreen({ params }: { params?: MayaParams }) {
               ))}
             </ScrollView>
           ) : null}
-          <MayaStatus phase={phase} micOn={maya.micOn} />
+          <MayaStatus
+            phase={phase}
+            micOn={maya.micOn}
+            convState={maya.convState}
+            conversation={vp.conversation}
+          />
           <View style={styles.inputRow}>
             <TextInput
               value={text}
@@ -578,6 +600,7 @@ const makeStyles = (c: Palette) =>
     scroll: { paddingHorizontal: spacing.xl, paddingBottom: spacing.lg },
     mtL: { marginTop: spacing.xl },
     mtS: { marginTop: spacing.sm },
+    hero: { alignItems: 'center', marginTop: spacing.lg },
     gateTitle: { ...type.heading, color: c.text, marginBottom: spacing.sm },
     fine: { ...type.caption, color: c.textMuted, marginTop: spacing.md },
     newChat: {

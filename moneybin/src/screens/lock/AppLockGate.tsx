@@ -1,3 +1,4 @@
+import { setAppLocked } from '../../state/lockState';
 import React, { useEffect, useRef, useState } from 'react';
 import { AppState, StyleSheet, View } from 'react-native';
 import { ConfirmSheet } from '../shared/Pickers';
@@ -66,6 +67,9 @@ export function AppLockGate({
   }, [enabled, prefs.lockTimeoutMin]);
 
   const showLock = ready && enabled && (locked ?? enabled);
+  useEffect(() => {
+    setAppLocked(showLock);
+  }, [showLock]);
 
   return (
     <View style={styles.root}>

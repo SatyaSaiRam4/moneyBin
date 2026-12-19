@@ -20,11 +20,9 @@ async function say(h: Harness, text: string) {
   await h.press('ai-send');
 }
 
-test('Maya: the old Ask route opens Maya; consent card, guide opens by itself once', async () => {
+test('Maya: the old Ask route opens Maya; consent card', async () => {
   const h = await renderApp({ seenGuides: ['home'] });
   await h.go('home', 'Ask');
-  expect(h.text()).toContain('Tap the big gold button and speak.');
-  await h.press('guide-got-it');
   expect(h.text()).toContain(
     'Talk or type. These are sample answers — nothing leaves your phone.',
   );
