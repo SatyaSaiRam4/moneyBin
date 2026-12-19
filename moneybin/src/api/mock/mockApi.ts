@@ -40,6 +40,7 @@ import {
   routeEvent,
 } from './mockCapture';
 import { createMockDevices } from './mockDevices';
+import { createMockPeople } from './mockPeople';
 
 export interface MockOptions {
   latencyMs?: number;
@@ -994,6 +995,7 @@ export function createMockApi(opts: MockOptions = {}): Api & { db: MockDb } {
     ...createMockCarts(db, now, respond),
     ...createMockCapture(db, now, respond),
     ...createMockDevices(now, respond),
+    ...createMockPeople(db, now, respond),
     groups: createMockGroupsApi(db, now, latency),
   };
   return withAccuracyMock(withMockPlanning(api, latency), db, { now, latency });

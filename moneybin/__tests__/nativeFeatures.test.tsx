@@ -30,7 +30,7 @@ const t = (k: StringKey, v?: Record<string, string | number>) =>
   translate('en', k, v);
 
 describe('translations', () => {
-  const keys = Object.keys(en) as StringKey[];
+  const keys = Object.keys(en) as (keyof typeof en)[];
   const holes = (s: string) => (s.match(/\{\w+\}/g) ?? []).sort().join(',');
   test.each([
     ['te', te],

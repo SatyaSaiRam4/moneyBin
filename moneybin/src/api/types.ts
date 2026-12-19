@@ -234,6 +234,8 @@ export interface Transaction {
   pending_sync?: boolean;
   upi_id?: string | null;
   channel?: string | null;
+  /** Phase 2: what the payment was for. */
+  purpose?: string | null;
   /** Every record this payment was joined from (bank SMS + app alert + statement). */
   sources?: TxnSourceInfo[];
 }
@@ -254,6 +256,9 @@ export interface Obligation {
   /** The other person's answer via a settlement share link. */
   counterparty_status?: 'confirmed' | 'disputed' | null;
   counterparty_note?: string | null;
+  /** Phase 2: plain-word group on Money to receive / pay. */
+  category?: string | null;
+  is_overdue?: boolean;
 }
 
 export interface KindTotal {
@@ -560,6 +565,7 @@ export interface ObligationCreate {
   due_date?: string | null;
   note?: string | null;
   origin_transaction_id?: UUID | null;
+  category?: string | null;
 }
 
 export interface ObligationPatch {
