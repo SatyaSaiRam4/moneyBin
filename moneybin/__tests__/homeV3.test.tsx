@@ -1,4 +1,4 @@
-/** Home v3: one summary card, four quick actions, a banner only when needed, grouped recent list. */
+/** Home v3: one summary card, three quick actions, a banner only when needed, grouped recent list. */
 import { renderApp } from '../testUtils/appHarness';
 
 jest.mock(
@@ -7,13 +7,13 @@ jest.mock(
 );
 jest.useFakeTimers();
 
-test('Home is light: summary, 4 actions, recent payments; the heavy cards are gone', async () => {
+test('Home is light: summary, 3 actions, recent payments; the heavy cards are gone', async () => {
   const h = await renderApp({}, 'light');
   const t = h.text();
-  for (const w of ['Got', 'Paid', 'Left', 'All accounts', 'Add payment', 'Scan & shop', 'Who owes', 'Ask Maya', 'Recent payments', 'Today']) {
+  for (const w of ['Got', 'Paid', 'Left', 'All accounts', 'Add payment', 'Who owes', 'Ask Maya', 'Recent payments', 'Today']) {
     expect(t).toContain(w);
   }
-  for (const gone of ['Bills coming up', 'Daily spending', 'Top categories', 'Shopping cart', 'What do you want to do?', 'Records ']) {
+  for (const gone of ['Bills coming up', 'Daily spending', 'Top categories', 'Scan & shop', 'Shopping cart', 'What do you want to do?', 'Records ']) {
     expect(t).not.toContain(gone);
   }
   expect(h.has('home-see-more')).toBe(false);
@@ -22,9 +22,6 @@ test('Home is light: summary, 4 actions, recent payments; the heavy cards are go
 
 test('quick actions go to the right tabs; the floating button adds a payment', async () => {
   const h = await renderApp({}, 'light');
-  await h.press('home-act-shop');
-  expect(h.nav.tab).toBe('shopping');
-  await h.press('tab-home');
   await h.press('home-tile-owes');
   expect(h.nav.tab).toBe('people');
   await h.press('tab-home');

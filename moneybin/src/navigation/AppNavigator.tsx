@@ -78,15 +78,6 @@ import {
 } from '../screens/accuracy';
 import { NativeBridges } from '../services/NativeBridges';
 import { VaultScreen } from '../screens/attachments';
-import {
-  BillScanScreen,
-  CartScreen,
-  PriceHistoryScreen,
-  QuickCalcScreen,
-  SmartCartScreen,
-  VoiceListScreen,
-} from '../screens/cart';
-import { useCartSync } from '../services/useCartSync';
 import { useData } from '../state/DataContext';
 import { useSession } from '../state/SessionContext';
 import { useToast } from '../state/ToastContext';
@@ -153,22 +144,15 @@ const SCREENS: ScreenMap = {
   YourPhones: YourPhonesScreen,
   AccountRecovery: AccountRecoveryScreen,
   Vault: VaultScreen,
-  SmartCart: SmartCartScreen,
-  CartSession: CartScreen,
-  CartPrices: PriceHistoryScreen,
   Notifications: NotificationsScreen,
   NotificationTypes: NotificationTypesScreen,
   NeedsAnswer: NeedsAnswerScreen,
   Money: MoneyScreen,
-  ShopCalc: QuickCalcScreen,
-  ShopVoice: VoiceListScreen,
-  ShopBill: BillScanScreen,
 };
 
 export const TAB_ORDER: MainTab[] = [
   'home',
   'people',
-  'shopping',
   'reports',
   'maya',
 ];
@@ -196,7 +180,6 @@ function Main({ initialAction }: { initialAction?: StartAction | null }) {
   const { show } = useToast();
   const { colors } = useTheme();
   useOfflineSync(); // replay offline transaction writes (A13)
-  useCartSync(); // Smart Cart: restore unfinished carts, push offline edits
   // Two identical servers: wake both once so the standby is warm if the main one fails.
   useEffect(() => {
     if (api?.mode === 'real') {

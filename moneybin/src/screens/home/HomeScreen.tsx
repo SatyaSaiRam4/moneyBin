@@ -192,13 +192,6 @@ function HomeBody({
       testID: 'home-add',
     },
     {
-      key: 'shop',
-      icon: 'cart',
-      label: t('h3.act.shop'),
-      onPress: () => nav.switchTab('shopping'),
-      testID: 'home-act-shop',
-    },
-    {
       key: 'owes',
       icon: 'swap',
       label: t('h3.act.owes'),

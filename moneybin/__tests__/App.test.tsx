@@ -42,7 +42,7 @@ test('renders the app in demo mode (home dashboard)', async () => {
   expect(texts).toContain('Add payment');
   expect(texts).toContain('Who owes');
   expect(texts).toContain('Recent payments');
-  for (const tab of ['Home', 'People', 'Shopping', 'Reports', 'Maya']) {
+  for (const tab of ['Home', 'People', 'Reports', 'Maya']) {
     expect(texts).toContain(tab);
   }
   await ReactTestRenderer.act(async () => {

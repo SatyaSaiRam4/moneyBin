@@ -52,7 +52,6 @@ import type { GroupsApi } from './groups/GroupsApi';
 import type { PlanningApi } from './planningApi';
 import type { AccuracyApi } from './accuracyTypes';
 import type { AttachmentsApi } from './attachmentTypes';
-import type { CartsApi } from './cartTypes';
 import type { CaptureApi } from './captureTypes';
 import type { PeopleApi } from './peopleTypes';
 import type {
@@ -222,10 +221,6 @@ export interface Api extends ReportsApi {}
 /** Receipts & voice notes (src/api/attachmentTypes.ts) are part of Api. */
  
 export interface Api extends AttachmentsApi {}
-
-/** Smart Cart (src/api/cartTypes.ts) is part of Api. */
- 
-export interface Api extends CartsApi {}
 
 /** Bank SMS capture: detected accounts, unsure messages, source split (src/api/captureTypes.ts). */
  

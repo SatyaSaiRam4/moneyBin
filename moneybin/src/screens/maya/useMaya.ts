@@ -377,7 +377,6 @@ export function useMaya(deps: MayaDeps) {
             return say(res.reply, { undo: res.undo }, timer);
           }
           await say(t('maya.shop.opening'), {}, timer);
-          d.nav.push('SmartCart');
           return;
         }
         case 'addCash': {

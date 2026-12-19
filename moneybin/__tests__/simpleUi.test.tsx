@@ -121,14 +121,14 @@ describe('ActionTile / TileGrid', () => {
     const onPress = jest.fn();
     const r = await render(
       <TileGrid>
-        <ActionTile glyph="🛒" title="Shopping cart" subtitle="Add up while you shop" onPress={onPress} testID="t1" />
+        <ActionTile glyph="🛒" title="Add payment" subtitle="Write down money in or out" onPress={onPress} testID="t1" />
         <ActionTile glyph="📊" title="Where did my money go?" onPress={() => undefined} testID="t2" />
       </TileGrid>,
     );
     const text = allText(r);
-    expect(text).toContain('Shopping cart');
+    expect(text).toContain('Add payment');
     expect(text).toContain('Where did my money go?');
-    expect(byId(r, 't1').props.accessibilityLabel).toBe('Shopping cart. Add up while you shop');
+    expect(byId(r, 't1').props.accessibilityLabel).toBe('Add payment. Write down money in or out');
     await press(r, 't1');
     expect(onPress).toHaveBeenCalled();
   });

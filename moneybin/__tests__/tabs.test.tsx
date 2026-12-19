@@ -1,4 +1,4 @@
-/** Five-tab model: Home · People · Shopping · Reports · Maya, and the old tab names still work. */
+/** Four-tab model: Home · People · Reports · Maya, and the old tab names still work. */
 import { renderApp } from '../testUtils/appHarness';
 import { TAB_ORDER } from '../src/navigation/AppNavigator';
 import { TABS } from '../src/navigation/TabBar';
@@ -10,10 +10,10 @@ jest.mock(
 );
 jest.useFakeTimers();
 
-test('tab model is Home · People · Shopping · Reports · Maya', () => {
-  expect(TAB_ORDER).toEqual(['home', 'people', 'shopping', 'reports', 'maya']);
+test('tab model is Home · People · Reports · Maya', () => {
+  expect(TAB_ORDER).toEqual(['home', 'people', 'reports', 'maya']);
   expect(TABS.map(t => t.key)).toEqual(TAB_ORDER);
-  expect(TAB_ROOTS.shopping).toBe('SmartCart');
+  expect(Object.keys(TAB_ROOTS)).not.toContain('shopping');
   expect(TAB_ROOTS.reports).toBe('Reports');
   expect(TAB_ROOTS.maya).toBe('Maya');
 });
@@ -24,7 +24,7 @@ test('bottom bar shows an icon and a word for each tab', async () => {
     expect(h.has(`tab-${k}`)).toBe(true);
   }
   const txt = h.text();
-  for (const w of ['Home', 'People', 'Shopping', 'Reports', 'Maya']) {
+  for (const w of ['Home', 'People', 'Reports', 'Maya']) {
     expect(txt).toContain(w);
   }
   expect(h.has('tab-settings')).toBe(false);
@@ -34,8 +34,6 @@ test('tabs switch and the old tab names map onto the new ones', async () => {
   const h = await renderApp();
   await h.press('tab-reports');
   expect(h.nav.tab).toBe('reports');
-  await h.press('tab-shopping');
-  expect(h.nav.tab).toBe('shopping');
   await h.press('tab-maya');
   expect(h.nav.tab).toBe('maya');
   await h.go('plan', 'Budgets');

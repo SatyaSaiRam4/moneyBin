@@ -1,5 +1,5 @@
 /**
- * UI v3 strings (white "Pearl" look): five tabs, app bar, Reports hub, Home, Settings pages,
+ * UI v3 strings (white "Pearl" look): four tabs, app bar, Reports hub, Home, Settings pages,
  * "Set up tracking" wizard, welcome / sign-in. Each row is [English, Telugu, Hindi] so the three
  * languages cannot drift apart. Plain, spoken words; short sentences.
  */
@@ -7,7 +7,7 @@ type Row = readonly [en: string, te: string, hi: string];
 
 const ROWS = {
   // ---- tabs + app bar
-  'tab.shopping': ['Shopping', 'షాపింగ్', 'शॉपिंग'],
+  'shell.undo': ['Undo', 'వెనక్కి', 'वापस लें'],
   'tab.reports': ['Reports', 'రిపోర్టులు', 'रिपोर्ट'],
   'tab.maya': ['Maya', 'మాయ', 'माया'],
   'shell.openSettings': ['Open settings', 'సెట్టింగ్స్ తెరవండి', 'सेटिंग्स खोलें'],
@@ -39,7 +39,6 @@ const ROWS = {
     'इस महीने: मिले {got}, दिए {paid}, बचे {left}',
   ],
   'h3.act.add': ['Add payment', 'పేమెంట్ చేర్చండి', 'पेमेंट जोड़ें'],
-  'h3.act.shop': ['Scan & shop', 'స్కాన్ & షాప్', 'स्कैन और खरीदें'],
   'h3.act.owes': ['Who owes', 'ఎవరు ఇవ్వాలి', 'किसको देना है'],
   'h3.act.maya': ['Ask Maya', 'మాయను అడగండి', 'माया से पूछें'],
   'h3.answer.one': [

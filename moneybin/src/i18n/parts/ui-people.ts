@@ -1,5 +1,5 @@
 /**
- * "Simple white" redesign strings: People chat list, person page, Payments list, Shopping tab, Maya chat.
+ * "Simple white" redesign strings: People chat list, person page, Payments list, Maya chat.
  * Each row is [English, Telugu, Hindi] so the three languages never drift apart.
  */
 type Row = readonly [en: string, te: string, hi: string];
@@ -112,16 +112,6 @@ const ROWS = {
 
   // ---- Payment detail
   'up.d.more': ['More', 'మరిన్ని', 'और'],
-
-  // ---- Shopping tab
-  'up.s.inProgress': [
-    'Trips in progress',
-    'జరుగుతున్న షాపింగ్‌లు',
-    'चल रही शॉपिंग',
-  ],
-  'up.s.past': ['Past trips', 'గత షాపింగ్‌లు', 'पुरानी शॉपिंग'],
-  'up.s.resume': ['Continue', 'కొనసాగించండి', 'जारी रखें'],
-  'up.s.pastPrices': ['Past prices', 'గత ధరలు', 'पुराने दाम'],
 
   // ---- Maya chat
   'up.maya.listening': ['Listening…', 'వింటోంది…', 'सुन रही हूँ…'],

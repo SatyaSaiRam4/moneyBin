@@ -38,16 +38,3 @@ test('Person picker has a labelled search box and words on every row', async () 
   await h.unmount();
 }, 30000);
 
-test('Prices I paid before: tap an item to see every purchase, close it with words', async () => {
-  const h = await renderApp();
-  await h.go('home', 'CartPrices');
-  expect(h.text()).toContain('Prices I paid before');
-  expect(h.text()).toContain('Find an item');
-  const rows = await h.settle(h.api.getProductHistory());
-  expect(rows.length).toBeGreaterThan(0);
-  await h.pressText(rows[0].name);
-  expect(h.text()).toContain(`Every time you bought ${rows[0].name}`);
-  await h.press('cart-prices-close');
-  expect(h.text()).not.toContain(`Every time you bought ${rows[0].name}`);
-  await h.unmount();
-}, 30000);
