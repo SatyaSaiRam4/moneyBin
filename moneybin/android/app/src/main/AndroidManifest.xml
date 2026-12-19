@@ -17,14 +17,25 @@
          notification listeners. Only bank/commercial senders are parsed; see docs/CAPTURE.md.
          Google Play: requires the SMS permissions declaration ("SMS-based money management"). -->
     <uses-permission android:name="android.permission.RECEIVE_SMS" />
+    <!-- Catch-up reader: imports bank SMS that arrived while the app was closed (last 90 days once,
+         then only newer ones). Only bank / commercial senders are read, never personal chats.
+         Google Play: restricted permission, declare "SMS-based money management". -->
+    <uses-permission android:name="android.permission.READ_SMS" />
     <!-- "Is tracking working?" offers (never forces) the system "don't optimise battery" dialog. -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
-    <!-- Bank SMS: SMS-app notifications (listener below) plus RECEIVE_SMS (SmsReceiver), because
-         Android 15+ redacts OTP-looking notifications. READ_SMS (inbox history) is NOT requested. -->
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
 
     <!-- Package visibility (Android 11+) for the system pickers we launch. -->
     <queries>
+      <!-- Which app handles SMS (Is tracking working? shows its name). -->
+      <intent>
+        <action android:name="android.intent.action.SENDTO" />
+        <data android:scheme="smsto" />
+      </intent>
+      <intent>
+        <action android:name="android.intent.action.VIEW" />
+        <data android:scheme="sms" />
+      </intent>
       <intent>
         <action android:name="android.intent.action.PICK" />
         <data android:mimeType="vnd.android.cursor.dir/phone_v2" />
