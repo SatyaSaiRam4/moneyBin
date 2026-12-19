@@ -407,7 +407,11 @@ describe('screens (demo mode)', () => {
     await flush();
     const dash = allText(tree);
     expect(dash).toContain('Shopping now');
-    expect(dash).toContain('Start a new shopping trip');
+    expect(dash).toContain('How do you want to shop today?');
+    for (const mode of ['Quick calculator', 'Speak your list', 'Scan products', 'Scan the full bill']) {
+      expect(dash).toContain(mode);
+    }
+    expect(dash).not.toContain('Prices I paid before'); // price history is no longer on the dashboard
     expect(dash).toContain('Ratnadeep Supermarket');
     expect(dash).toContain('Past shopping trips');
     expect(dash).toContain('DMart');
@@ -421,6 +425,10 @@ describe('screens (demo mode)', () => {
     const text = allText(tree);
     expect(text).toContain('Amul Butter');
     expect(text).toContain('Price needed');
+    // Smart Shopping samples: MRP-only estimate and a confirmed Buy 1 Get 1
+    expect(text).toContain('Estimate from MRP');
+    expect(text).toContain('Offer: Buy 1, get 1 free');
+    expect(tree.root.findAllByProps({ testID: 'cart-bar-estimate' }).length).toBeGreaterThan(0);
     expect(tree.root.findAllByProps({ testID: 'cart-bar' }).length).toBeGreaterThan(0);
     expect(tree.root.findAllByProps({ testID: 'tab-home' })).toHaveLength(0); // tab bar hidden
     expect(tree.root.findAllByProps({ testID: 'cart-budget-note' }).length).toBeGreaterThan(0);
@@ -440,6 +448,49 @@ describe('screens (demo mode)', () => {
       cartStore.deleteItem(active.id, first.id)();
     });
     expect(cartStore.liveItems(active.id).some(i => i.id === first.id)).toBe(true);
+
+    // discounts on the whole bill: unconfirmed first (not counted), then confirmed (counted once)
+    const press = async (id: string) =>
+      ReactTestRenderer.act(async () => {
+        tree.root.findAllByProps({ testID: id })[0].props.onPress();
+      });
+    const totalNow = () => cartStore.list().find(c => c.id === active.id)!;
+    await press('cart-bill-offers');
+    await flush();
+    expect(allText(tree)).toContain('Discounts on the whole bill');
+    await ReactTestRenderer.act(async () => {
+      tree.root.findAllByProps({ testID: 'bill-offer-value' })[0].props.onChangeText('10');
+    });
+    await press('bill-offer-add');
+    await flush();
+    expect(totalNow().bill_offers).toHaveLength(1);
+    expect(allText(tree)).toContain('Needs your OK');
+    await press('bill-offer-remove-0');
+    await ReactTestRenderer.act(async () => {
+      tree.root.findAllByProps({ testID: 'bill-offer-value' })[0].props.onChangeText('10');
+    });
+    await press('bill-offer-confirm');
+    await press('bill-offer-add');
+    await flush();
+    expect(totalNow().bill_offers![0].confirmed).toBe(true);
+    expect(allText(tree)).toMatch(/Used: −₹/);
+    await press('sheet-close');
+    await flush();
+    expect(tree.root.findAllByProps({ testID: 'cart-bar-savings' }).length).toBeGreaterThan(0);
+
+    // an item's sheet has MRP, shop price, an offer and the "Past prices" link
+    const butter = cartStore.liveItems(active.id).find(i => i.name === 'Amul Butter')!;
+    await press(`cart-row-${butter.id}`);
+    await flush();
+    expect(allText(tree)).toContain('MRP (printed price)');
+    expect(allText(tree)).toContain('Offer on this item');
+    await press('cart-item-past-prices');
+    await flush();
+    expect(allText(tree)).toContain('Prices I paid before');
+    await ReactTestRenderer.act(async () => {
+      navRef!.pop();
+    });
+    await flush();
 
     // manual entry sheet opens (no camera in tests)
     await ReactTestRenderer.act(async () => {

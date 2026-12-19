@@ -69,7 +69,14 @@ import {
 } from '../screens/accuracy';
 import { NativeBridges } from '../services/NativeBridges';
 import { VaultScreen } from '../screens/attachments';
-import { CartScreen, PriceHistoryScreen, SmartCartScreen } from '../screens/cart';
+import {
+  BillScanScreen,
+  CartScreen,
+  PriceHistoryScreen,
+  QuickCalcScreen,
+  SmartCartScreen,
+  VoiceListScreen,
+} from '../screens/cart';
 import { useCartSync } from '../services/useCartSync';
 import { useData } from '../state/DataContext';
 import { useSession } from '../state/SessionContext';
@@ -137,6 +144,9 @@ const SCREENS: ScreenMap = {
   NotificationTypes: NotificationTypesScreen,
   NeedsAnswer: NeedsAnswerScreen,
   Money: MoneyScreen,
+  ShopCalc: QuickCalcScreen,
+  ShopVoice: VoiceListScreen,
+  ShopBill: BillScanScreen,
 };
 
 const TAB_ORDER: TabKey[] = [

@@ -126,3 +126,116 @@ class StableReadFilter(
     lastAt = 0L
   }
 }
+
+/**
+ * Continuous-scan duplicate guard. A code that is still in view (or seen again within [windowMs] of
+ * its last sighting) is NOT added again: every sighting refreshes the timer, so holding the camera on
+ * one pack adds it once. After the code has been out of view for longer than [windowMs] it counts as a
+ * new pick-up. [allowAgain] / [forget] clear the guard for one code (the user tapped "One more" or
+ * removed it from the tray).
+ */
+class BatchDebouncer(
+    private val windowMs: Long = 2500,
+    private val clock: () -> Long = { System.currentTimeMillis() },
+) {
+  private val lastSeen = HashMap<String, Long>()
+
+  @Synchronized
+  fun offer(key: String): Boolean {
+    val now = clock()
+    val prev = lastSeen[key]
+    lastSeen[key] = now
+    return prev == null || now - prev > windowMs
+  }
+
+  @Synchronized
+  fun allowAgain(key: String) {
+    lastSeen.remove(key)
+  }
+
+  @Synchronized
+  fun forget(key: String) {
+    lastSeen.remove(key)
+  }
+
+  @Synchronized
+  fun reset() = lastSeen.clear()
+}
+
+/** One row of the on-camera tray. */
+sealed class TrayEntry {
+  data class Code(val value: String, val format: String, val checksumValid: Boolean, val count: Int) : TrayEntry()
+
+  data class Label(val text: String) : TrayEntry()
+}
+
+/** Pure tray model for continuous scanning (JVM-tested). Barcodes fold into one row with a count. */
+class BatchTray {
+  private val rows = ArrayList<TrayEntry>()
+
+  val entries: List<TrayEntry>
+    @Synchronized get() = rows.toList()
+
+  /** Adds one pick-up of a code; returns the row index. */
+  @Synchronized
+  fun addCode(value: String, format: String, checksumValid: Boolean): Int {
+    val i = rows.indexOfFirst { it is TrayEntry.Code && it.value == value && it.format == format }
+    if (i >= 0) {
+      val c = rows[i] as TrayEntry.Code
+      rows[i] = c.copy(count = c.count + 1)
+      return i
+    }
+    rows.add(TrayEntry.Code(value, format, checksumValid, 1))
+    return rows.size - 1
+  }
+
+  @Synchronized
+  fun addLabel(text: String): Int {
+    rows.add(TrayEntry.Label(text.take(MAX_LABEL_CHARS)))
+    return rows.size - 1
+  }
+
+  @Synchronized
+  fun remove(index: Int): TrayEntry? = if (index in rows.indices) rows.removeAt(index) else null
+
+  /** Pieces scanned (sum of barcode counts) plus label reads. */
+  @Synchronized
+  fun itemCount(): Int = rows.sumOf { if (it is TrayEntry.Code) it.count else 1 }
+
+  @Synchronized
+  fun toJson(): String =
+      rows.joinToString(",", "[", "]") { e ->
+        when (e) {
+          is TrayEntry.Code ->
+              "{\"kind\":\"barcode\",\"value\":${jsonString(e.value)},\"format\":${jsonString(e.format)}," +
+                  "\"checksumValid\":${e.checksumValid},\"count\":${e.count}}"
+          is TrayEntry.Label -> "{\"kind\":\"label\",\"text\":${jsonString(e.text)}}"
+        }
+      }
+
+  companion object {
+    const val MAX_LABEL_CHARS = 4000
+
+    /** First non-empty line that contains a digit (tray preview of a label read). */
+    fun labelPreview(text: String): String =
+        text.lineSequence().map { it.trim() }.firstOrNull { l -> l.isNotEmpty() && l.any { it.isDigit() } }
+            ?: text.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() }
+            ?: ""
+
+    fun jsonString(s: String): String {
+      val b = StringBuilder("\"")
+      for (c in s) {
+        when {
+          c == '"' -> b.append("\\\"")
+          c == '\\' -> b.append("\\\\")
+          c == '\n' -> b.append("\\n")
+          c == '\r' -> b.append("\\r")
+          c == '\t' -> b.append("\\t")
+          c < ' ' -> b.append(String.format("\\u%04x", c.code))
+          else -> b.append(c)
+        }
+      }
+      return b.append('"').toString()
+    }
+  }
+}

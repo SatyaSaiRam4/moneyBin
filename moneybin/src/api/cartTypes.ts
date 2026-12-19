@@ -5,15 +5,28 @@
  */
 import type { ISODateTime, UUID } from './types';
 import type { BarcodeFormat } from '../utils/barcode';
-import type { CartTotals, CartUnit } from '../utils/cartMath';
+import type {
+  OfferStatus,
+  BillOffer,
+  CartTotals,
+  CartUnit,
+  ItemOffer,
+  PriceSource,
+} from '../utils/cartMath';
 
 export type CartStatus = 'active' | 'completed' | 'cancelled';
-export type PriceSource =
-  | 'manual'
-  | 'mrp_scan'
-  | 'shelf_scan'
-  | 'last_price'
-  | 'receipt';
+export type EntryMode = 'classic' | 'calculator' | 'voice' | 'scan' | 'bill';
+export type EffectivePriceSource = PriceSource | 'mrp';
+
+/** Planned (before the bill) vs actual. "saved" only when the bill or a confirmed offer backs it. */
+export interface BillCheck {
+  planned_paise: number;
+  actual_paise: number;
+  difference_paise: number;
+  kind: 'same' | 'more' | 'saved' | 'less';
+  planned_is_estimate: boolean;
+}
+export type { PriceSource, ItemOffer, BillOffer };
 
 export interface CartItem {
   id: UUID;
@@ -37,6 +50,15 @@ export interface CartItem {
   line_total_paise: number;
   tax_paise: number;
   discount_applied_paise: number;
+  /** Smart Shopping: the line as printed on the bill (wins over every other price) */
+  receipt_total_paise: number | null;
+  offer: ItemOffer | null;
+  /** where the counted price came from: receipt / store / offer / manual / mrp (estimate) */
+  effective_price_source: EffectivePriceSource | null;
+  estimate: boolean;
+  offer_discount_paise: number;
+  offer_status: OfferStatus | null;
+  savings_vs_mrp_paise: number;
   deleted: boolean;
   deleted_at: ISODateTime | null;
   client_updated_at: ISODateTime;
@@ -70,6 +92,12 @@ export interface Cart {
   bill_total_paise: number | null;
   bill_attachment_id: UUID | null;
   bill_difference_paise: number | null;
+  entry_mode: EntryMode | null;
+  bill_offers: BillOffer[];
+  bill_date: string | null;
+  bill_tax_paise: number | null;
+  bill_discount_paise: number | null;
+  bill_check: BillCheck | null;
   client_updated_at: ISODateTime;
   version: number;
   created_at: ISODateTime | null;
@@ -95,6 +123,8 @@ export interface CartItemUpsert {
   tax_inclusive: boolean;
   gst_bps?: number | null;
   price_source?: PriceSource | null;
+  receipt_total_paise?: number | null;
+  offer?: ItemOffer | null;
   position: number;
   deleted: boolean;
   client_updated_at: ISODateTime;
@@ -108,8 +138,41 @@ export interface CartUpsert {
   note?: string | null;
   started_at?: ISODateTime;
   status?: 'active' | 'cancelled';
+  entry_mode?: EntryMode | null;
+  bill_offers?: BillOffer[] | null;
   client_updated_at: ISODateTime;
   items?: CartItemUpsert[];
+}
+
+/** One checked line of a scanned bill (POST /v1/carts/{id}/apply-bill). */
+export interface BillLineIn {
+  id?: UUID;
+  cart_item_id?: UUID | null;
+  name: string;
+  unit?: CartUnit;
+  qty_milli?: number;
+  unit_price_paise?: number | null;
+  mrp_paise?: number | null;
+  amount_paise: number;
+}
+
+export interface ApplyBill {
+  bill_total_paise: number;
+  store_name?: string | null;
+  bill_date?: string | null;
+  tax_paise?: number | null;
+  discount_paise?: number | null;
+  attachment_id?: UUID | null;
+  items: BillLineIn[];
+  add_missing?: boolean;
+  client_updated_at: ISODateTime;
+}
+
+export interface ApplyBillResult {
+  cart: Cart;
+  matched: number;
+  added: number;
+  bill_check: BillCheck | null;
 }
 
 export interface PaymentCandidate {
@@ -252,6 +315,8 @@ export interface CartsApi {
     id: UUID,
     body: { bill_total_paise: number; attachment_id?: UUID | null; items?: BillItem[] },
   ): Promise<Reconciliation>;
+  /** Fill / complete a cart from its scanned bill. Never creates a payment. */
+  applyBill(id: UUID, body: ApplyBill): Promise<ApplyBillResult>;
   lookupProduct(code: string, format?: BarcodeFormat | null): Promise<ProductLookup>;
   listMyProducts(): Promise<MyProduct[]>;
   getProductHistory(q?: string): Promise<ProductHistoryRow[]>;

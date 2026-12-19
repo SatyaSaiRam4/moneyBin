@@ -23,6 +23,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
@@ -43,6 +44,8 @@ import com.google.mlkit.vision.barcode.BarcodeScanner
 import com.google.mlkit.vision.barcode.BarcodeScannerOptions
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import com.moneybin.lock.AppFlags
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -57,6 +60,12 @@ import java.util.concurrent.atomic.AtomicBoolean
  * (EAN-13/8, UPC-A/E, Code 128, QR) in "barcode" mode; a shutter that saves a still JPEG for on-device
  * OCR in "mrp" mode. Returns exactly one result per launch through setResult; never opens URLs or
  * acts on QR contents (the raw value is handed back to JS, which only classifies and displays it).
+ *
+ * Batch ("continuous") mode ([EXTRA_BATCH]): the camera stays open and keeps scanning. Each stable read
+ * passes [BatchDebouncer] (a pack held in view is added once) and lands in an on-camera tray
+ * ([BatchTray]: "code ×n", "＋ One more", "✕ Remove"). "🏷 Read price / offer label" takes a still and
+ * runs on-device ML Kit text recognition; the raw text is added to the tray (JS parses MRP / offers).
+ * "✓ Done (n)" returns the whole tray as JSON ([RES_BATCH]); a barcode is never treated as a price.
  */
 class ScannerActivity : AppCompatActivity() {
 
@@ -84,11 +93,20 @@ class ScannerActivity : AppCompatActivity() {
   private var torchOn = false
   private var capturing = false
 
+  // batch (continuous) mode
+  private var batch = false
+  private val tray = BatchTray()
+  private val debouncer = BatchDebouncer(windowMs = 2500)
+  private var trayList: LinearLayout? = null
+  private var doneButton: TextView? = null
+  private var labelButton: TextView? = null
+
   override fun onCreate(savedInstanceState: Bundle?) {
     AppFlags.applySecureWindow(this, AppFlags.isSecureWindow(this))
     super.onCreate(savedInstanceState)
     mode = if (intent.getStringExtra(EXTRA_MODE) == MODE_MRP) MODE_MRP else MODE_BARCODE
-    allowSwitch = intent.getBooleanExtra(EXTRA_ALLOW_SWITCH, true)
+    batch = intent.getBooleanExtra(EXTRA_BATCH, false)
+    allowSwitch = intent.getBooleanExtra(EXTRA_ALLOW_SWITCH, true) && !batch
     @Suppress("UNCHECKED_CAST")
     labels = (intent.getSerializableExtra(EXTRA_LABELS) as? HashMap<String, String>) ?: emptyMap()
 
@@ -160,13 +178,13 @@ class ScannerActivity : AppCompatActivity() {
           setPadding(dp(16), dp(8), dp(16), dp(8))
         }
     val close =
-        pill("✕", false).apply {
-          contentDescription = label("close")
+        pill("✕ " + label(if (batch) "cancel" else "close"), false).apply {
+          contentDescription = label(if (batch) "cancel" else "close")
           setOnClickListener { finishCancelled() }
         }
     val title =
         TextView(this).apply {
-          text = label("title")
+          text = label(if (batch) "titleBatch" else "title")
           setTextColor(TEXT)
           setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
           typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
@@ -201,6 +219,7 @@ class ScannerActivity : AppCompatActivity() {
           }
         }
     bottom.addView(hint, LinearLayout.LayoutParams(WRAP, WRAP).apply { bottomMargin = dp(16) })
+    if (batch) buildBatchUi(bottom)
     shutter =
         View(this).apply {
           contentDescription = label("capture")
@@ -213,7 +232,7 @@ class ScannerActivity : AppCompatActivity() {
           isFocusable = true
           setOnClickListener { capturePhoto() }
         }
-    bottom.addView(shutter, LinearLayout.LayoutParams(dp(72), dp(72)).apply { bottomMargin = dp(16) })
+    if (!batch) bottom.addView(shutter, LinearLayout.LayoutParams(dp(72), dp(72)).apply { bottomMargin = dp(16) })
     if (allowSwitch) {
       val tabs = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
@@ -240,6 +259,219 @@ class ScannerActivity : AppCompatActivity() {
     setContentView(root)
   }
 
+  private fun bigButton(text: String, filled: Boolean): TextView =
+      pill(text, filled).apply {
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 19f)
+        minHeight = dp(64)
+        setPadding(dp(20), dp(10), dp(20), dp(10))
+        background =
+            GradientDrawable().apply {
+              cornerRadius = dp(18).toFloat()
+              if (filled) setColor(GOLD) else {
+                setColor(0xE61C1C21.toInt())
+                setStroke(dp(2), GOLD)
+              }
+            }
+      }
+
+  private fun buildBatchUi(bottom: LinearLayout) {
+    val scroll =
+        ScrollView(this).apply {
+          isFillViewport = false
+          background = GradientDrawable().apply {
+            cornerRadius = dp(16).toFloat()
+            setColor(0xE60B0B0D.toInt())
+          }
+        }
+    val list = LinearLayout(this).apply {
+      orientation = LinearLayout.VERTICAL
+      setPadding(dp(12), dp(8), dp(12), dp(8))
+    }
+    scroll.addView(list)
+    trayList = list
+    val maxTray = (resources.displayMetrics.heightPixels * 0.32f).toInt()
+    bottom.addView(
+        scroll,
+        LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = dp(12) })
+    scroll.viewTreeObserver.addOnGlobalLayoutListener {
+      if (scroll.height > maxTray) {
+        scroll.layoutParams = scroll.layoutParams.apply { height = maxTray }
+      }
+    }
+    labelButton =
+        bigButton("🏷 " + label("readLabel"), false).apply {
+          contentDescription = label("readLabel")
+          setOnClickListener { readLabel() }
+        }
+    bottom.addView(labelButton, LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = dp(10) })
+    doneButton =
+        bigButton("", true).apply { setOnClickListener { deliverBatch() } }
+    bottom.addView(doneButton, LinearLayout.LayoutParams(MATCH, WRAP))
+    renderTray()
+  }
+
+  private fun renderTray() {
+    val list = trayList ?: return
+    list.removeAllViews()
+    val rows = tray.entries
+    if (rows.isEmpty()) {
+      list.addView(
+          TextView(this).apply {
+            text = label("emptyTray")
+            setTextColor(TEXT)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
+            setPadding(dp(4), dp(8), dp(4), dp(8))
+          })
+    }
+    // newest first, so the last pick-up is always visible
+    for (i in rows.indices.reversed()) {
+      val e = rows[i]
+      val row = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(4), dp(8), dp(4), dp(8))
+      }
+      val title =
+          when (e) {
+            is TrayEntry.Code -> if (e.count > 1) "▦ ${e.value}  ×${e.count}" else "▦ ${e.value}"
+            is TrayEntry.Label -> "🏷 " + BatchTray.labelPreview(e.text).take(60)
+          }
+      row.addView(
+          TextView(this).apply {
+            text = title
+            setTextColor(TEXT)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+            typeface = Typeface.DEFAULT_BOLD
+            maxLines = 2
+          })
+      val actions = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        setPadding(0, dp(6), 0, 0)
+      }
+      if (e is TrayEntry.Code) {
+        actions.addView(
+            pill("＋ " + label("oneMore"), false).apply {
+              minHeight = dp(56)
+              setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
+              contentDescription = label("oneMore") + " " + e.value
+              setOnClickListener {
+                debouncer.allowAgain("${e.format}:${e.value}")
+                tray.addCode(e.value, e.format, e.checksumValid)
+                renderTray()
+              }
+            },
+            LinearLayout.LayoutParams(WRAP, WRAP).apply { rightMargin = dp(8) })
+      }
+      actions.addView(
+          pill("✕ " + label("remove"), false).apply {
+            minHeight = dp(56)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
+            contentDescription = label("remove") + " " + title
+            setOnClickListener {
+              val gone = tray.remove(i)
+              if (gone is TrayEntry.Code) debouncer.forget("${gone.format}:${gone.value}")
+              renderTray()
+            }
+          })
+      row.addView(actions)
+      list.addView(row)
+    }
+    val n = tray.itemCount()
+    doneButton?.apply {
+      text = "✓ " + label("done").replace("{n}", n.toString())
+      contentDescription = text
+    }
+  }
+
+  private fun feedback() {
+    try {
+      window.decorView.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+    } catch (_: Exception) {}
+  }
+
+  private fun addBatchCode(value: String, format: String, checksumValid: Boolean) {
+    if (done.get()) return
+    tray.addCode(value, format, checksumValid)
+    feedback()
+    hint.text = label("added").replace("{code}", value)
+    renderTray()
+  }
+
+  /** Still photo → on-device text recognition → raw text into the tray (parsed in JS). */
+  private fun readLabel() {
+    val capture = imageCapture ?: return
+    if (capturing || done.get()) return
+    capturing = true
+    labelButton?.apply {
+      alpha = 0.6f
+      text = "⏳ " + label("readingLabel")
+    }
+    fun restore(msg: String?) {
+      capturing = false
+      labelButton?.apply {
+        alpha = 1f
+        text = "🏷 " + label("readLabel")
+      }
+      msg?.let { hint.text = it }
+    }
+    capture.takePicture(
+        ioExecutor,
+        object : ImageCapture.OnImageCapturedCallback() {
+          override fun onCaptureSuccess(image: ImageProxy) {
+            val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+            try {
+              val rotation = image.imageInfo.rotationDegrees
+              val bmp = image.toBitmap()
+              image.close()
+              recognizer
+                  .process(InputImage.fromBitmap(bmp, rotation))
+                  .addOnSuccessListener { t ->
+                    val text = t.text.trim()
+                    runOnUiThread {
+                      if (text.isEmpty()) {
+                        restore(label("labelFailed"))
+                      } else {
+                        tray.addLabel(text)
+                        feedback()
+                        restore(label("labelAdded"))
+                        renderTray()
+                      }
+                    }
+                  }
+                  .addOnFailureListener { runOnUiThread { restore(label("labelFailed")) } }
+                  .addOnCompleteListener {
+                    bmp.recycle()
+                    try {
+                      recognizer.close()
+                    } catch (_: Exception) {}
+                  }
+            } catch (e: Exception) {
+              try {
+                image.close()
+              } catch (_: Exception) {}
+              try {
+                recognizer.close()
+              } catch (_: Exception) {}
+              runOnUiThread { restore(label("labelFailed")) }
+            }
+          }
+
+          override fun onError(exception: ImageCaptureException) {
+            runOnUiThread { restore(label("labelFailed")) }
+          }
+        })
+  }
+
+  private fun deliverBatch() {
+    if (!done.compareAndSet(false, true)) return
+    setResult(
+        RESULT_OK,
+        Intent().apply {
+          putExtra(RES_KIND, "batch")
+          putExtra(RES_BATCH, tray.toJson())
+        })
+    finish()
+  }
+
   private fun setMode(m: String) {
     if (m == mode || capturing) return
     mode = m
@@ -264,8 +496,8 @@ class ScannerActivity : AppCompatActivity() {
 
   private fun applyMode() {
     val mrp = mode == MODE_MRP
-    hint.text = label(if (mrp) "hintMrp" else "hintBarcode")
-    shutter.visibility = if (mrp) View.VISIBLE else View.GONE
+    hint.text = label(if (batch) "hintBatch" else if (mrp) "hintMrp" else "hintBarcode")
+    shutter.visibility = if (mrp && !batch) View.VISIBLE else View.GONE
     overlay.tall = mrp
     overlay.invalidate()
     styleTab(barcodeTab, !mrp)
@@ -336,7 +568,14 @@ class ScannerActivity : AppCompatActivity() {
                   }
                   .firstOrNull()
           if (pick == null) return@addOnSuccessListener
-          if (filter.offer("${pick.second}:${pick.first}")) {
+          val key = "${pick.second}:${pick.first}"
+          if (batch) {
+            // continuous: stable read first, then the duplicate guard (a pack in view is added once)
+            // (every stable read refreshes the guard, so holding a pack in view never re-adds it)
+            if (filter.offer(key) && debouncer.offer(key)) {
+              runOnUiThread { addBatchCode(pick.first, pick.second, pick.third) }
+            }
+          } else if (filter.offer(key)) {
             runOnUiThread { deliverBarcode(pick.first, pick.second, pick.third) }
           }
         }
@@ -516,6 +755,8 @@ class ScannerActivity : AppCompatActivity() {
     const val EXTRA_MODE = "mode"
     const val EXTRA_ALLOW_SWITCH = "allowModeSwitch"
     const val EXTRA_LABELS = "labels"
+    const val EXTRA_BATCH = "batch"
+    const val RES_BATCH = "batch"
     const val RES_KIND = "kind"
     const val RES_VALUE = "value"
     const val RES_FORMAT = "format"
@@ -544,6 +785,18 @@ class ScannerActivity : AppCompatActivity() {
             "torch" to "Light",
             "close" to "Close",
             "permissionDenied" to "Camera permission is needed to scan",
+            "titleBatch" to "Scan products",
+            "hintBatch" to "Point at each barcode. Keep scanning — tap Done when finished",
+            "cancel" to "Cancel",
+            "done" to "Done ({n})",
+            "readLabel" to "Read price / offer label",
+            "readingLabel" to "Reading the label…",
+            "labelAdded" to "Label read. Keep scanning",
+            "labelFailed" to "Could not read the label. Try again closer",
+            "remove" to "Remove",
+            "oneMore" to "One more",
+            "emptyTray" to "Nothing scanned yet",
+            "added" to "Added {code}",
         )
   }
 }

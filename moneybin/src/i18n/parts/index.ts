@@ -1,6 +1,8 @@
 /**
  * Feature string "parts": extra dictionaries merged ON TOP of the base en/te/hi tables
- * (src/i18n/index.ts). Add a part here; keys may also override base keys.
+ * (src/i18n/index.ts). Add a part here; keys may also override base keys. Each part is its own file so
+ * features can add strings without touching en.ts / te.ts / hi.ts. te / hi are typed against the part's
+ * English keys, so tsc catches a missing translation; the parity tests check {placeholders}.
  */
 import { maya, type MayaKey } from './maya';
 import {
@@ -9,13 +11,28 @@ import {
   peopleTe,
   type PeopleKey,
 } from './people';
+import { shopping } from './shopping';
 
-export type PartKey = MayaKey | PeopleKey;
+export type ShoppingKey = keyof typeof shopping.en;
+export type PartKey = MayaKey | PeopleKey | ShoppingKey;
 
 const people = { en: peopleEn, te: peopleTe, hi: peopleHi };
+
+export interface Part<K extends string> {
+  en: Record<K, string>;
+  te: Record<K, string>;
+  hi: Record<K, string>;
+}
 
 export const PARTS: {
   en: Record<string, string>;
   te: Record<string, string>;
   hi: Record<string, string>;
-}[] = [maya, people];
+}[] = [maya, people, shopping];
+
+/** Merged tables per language (used by the parity tests). */
+export const PART_TABLES = {
+  en: Object.assign({}, ...PARTS.map(p => p.en)) as Record<string, string>,
+  te: Object.assign({}, ...PARTS.map(p => p.te)) as Record<string, string>,
+  hi: Object.assign({}, ...PARTS.map(p => p.hi)) as Record<string, string>,
+};

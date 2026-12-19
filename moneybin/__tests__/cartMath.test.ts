@@ -13,6 +13,9 @@ import {
   stepQty,
   totals,
   type PriceableItem,
+  type BillOffer,
+  validateBillOffer,
+  shouldReplacePrice,
 } from '../src/utils/cartMath';
 
 const VECTORS = require('../../Backend/tests/fixtures/cart_vectors.json') as {
@@ -23,9 +26,25 @@ const VECTORS = require('../../Backend/tests/fixtures/cart_vectors.json') as {
     items: PriceableItem[];
     budget_paise: number | null;
     warn_percent: number;
+    bill_offers?: BillOffer[];
     out: Record<string, unknown>;
   }[];
+  bill_invalid: { name: string; offer: unknown }[];
 };
+
+describe('bill offers and price priority', () => {
+  test.each(VECTORS.bill_invalid.map(v => [v.name, v] as const))('bill invalid: %s', (_n, v) => {
+    expect(() => validateBillOffer(v.offer)).toThrow(CartMathError);
+  });
+  test('a weaker source never replaces a stronger one automatically', () => {
+    expect(shouldReplacePrice('mrp_scan', 'store')).toBe(true);
+    expect(shouldReplacePrice('store', 'receipt')).toBe(true);
+    expect(shouldReplacePrice('receipt', 'store')).toBe(false);
+    expect(shouldReplacePrice('store', 'manual')).toBe(false);
+    expect(shouldReplacePrice('manual', 'mrp')).toBe(false);
+    expect(shouldReplacePrice(null, 'mrp')).toBe(true);
+  });
+});
 
 describe('shared vectors (same file as the backend)', () => {
   test('there are vectors for every area', () => {
@@ -40,7 +59,7 @@ describe('shared vectors (same file as the backend)', () => {
     expect(() => line(v.in)).toThrow(CartMathError);
   });
   test.each(VECTORS.carts.map(v => [v.name, v] as const))('cart: %s', (_n, v) => {
-    expect(totals(v.items, v.budget_paise, v.warn_percent)).toEqual(v.out);
+    expect(totals(v.items, v.budget_paise, v.warn_percent, v.bill_offers ?? null)).toEqual(v.out);
   });
 });
 

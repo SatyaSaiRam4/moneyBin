@@ -3,6 +3,7 @@ import { hi as baseHi } from './hi';
 import { te as baseTe } from './te';
 import { PARTS, type PartKey } from './parts';
 
+
 export type Lang = 'en' | 'te' | 'hi';
 export type StringKey = BaseKey | PartKey;
 

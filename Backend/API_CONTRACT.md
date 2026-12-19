@@ -495,6 +495,24 @@ Ids are UUIDs generated on the phone. Writes carry `client_updated_at`; the newe
 - QR codes are classified on the phone: UPI payment QRs show the payee and can fill the store name but are **never paid or opened**; URLs show the host only and are **never opened**; other text is shown as text.
 - Privacy: full export (F06) includes carts, items, remembered products and price history; account purge deletes them; restore re-creates them (the bill attachment link is not restored). The shared `products` cache holds only public catalogue data (no owner) and is pruned after 90 days at startup.
 
+## Smart Shopping upgrade (price priority, offers, scanning the full bill)
+Migration `c7a3e9d5b210` (revises `bf87171b1f0f`; touches only `carts` / `cart_items`, additive).
+
+**Money rules** (`cart_math.py` ≡ `cartMath.ts`, shared vectors in `tests/fixtures/cart_vectors.json`):
+- Price priority per line: `receipt_total_paise` (the line printed on the bill) > `unit_price_paise` with `price_source` `shelf_scan`/`store` (confirmed shop price) > `offer` > `manual`/`last_price` > MRP. With no price but an MRP, the MRP is used as an **estimate** (`estimate: true`, `effective_price_source: "mrp"`); `mrp_scan` prices are estimates too. No price and no MRP → unpriced (adds nothing).
+- `savings_vs_mrp_paise` only for lines with a confirmed price (never for estimates).
+- Item `offer` (JSONB, one per item): `{kind:"percent", bps, min_qty_milli?}` | `{kind:"flat", paise, min_qty_milli?}` (off the line) | `{kind:"buy_get", buy, get}` (BOGO = 1/1, Buy 3 Get 1 = 3/1; whole pieces; free = ⌊qty/(buy+get)⌋·get) | `{kind:"multi_price", count, price_paise}` (Buy 2 for ₹X) | `{kind:"qty_price", min_qty_milli, unit_price_paise}`; plus `id?`, `label?`, `confirmed`. Applied **only when `confirmed: true`** (else `offer_status:"needs_confirm"`); unmet conditions → `not_met`; on a receipt line → `skipped` (the bill already has it). An offer together with `discount_paise`/`discount_bps` → 422 (no double discount).
+- Cart `bill_offers` (JSONB list, ≤ 20): `bill_percent {bps, max_paise?, min_bill_paise?}`, `bill_flat {paise, min_bill_paise?}`, `coupon {code, bps|paise, max_paise?, min_bill_paise?}`, `membership {bps|paise, …}`; each with `id?`, `confirmed`. Applied after the items, in order, on the running total. Per-offer status in `totals.bill_offers[]`: `applied` | `duplicate` (same `id`, same coupon code, same values, or the id of an applied item offer — never counted twice) | `needs_confirm` | `one_coupon_only` | `incomplete` (coupon/membership without an amount: the app asks) | `not_met` (min bill). Invalid offers → 422.
+- New `totals` fields: `items_total_paise, offer_discount_paise, estimate_count, estimate_paise, receipt_line_count, needs_confirm_count, planned_total_paise (total ignoring bill lines), bill_discount_paise, bill_offers[], is_estimate`. `discount_paise` and `total_paise` include bill discounts.
+
+**Shapes (add-only):** CartItemIn gains `receipt_total_paise?`, `offer?`, `price_source` adds `"store"`, `"offer"`. CartIn gains `entry_mode?: "classic"|"calculator"|"voice"|"scan"|"bill"`, `bill_offers?`. CartItem out gains `receipt_total_paise, offer, effective_price_source, estimate, offer_discount_paise, offer_status, savings_vs_mrp_paise`. Cart out gains `entry_mode, bill_offers, bill_date, bill_tax_paise, bill_discount_paise, bill_check`.
+- `bill_check` = `null` without a bill, else `{planned_paise, actual_paise, difference_paise, kind, planned_is_estimate}`; `kind` is `"saved"` only when the difference is negative **and** bill lines or a confirmed offer back it up; otherwise `"less"` / `"more"` / `"same"`.
+
+**`POST /carts/{id}/apply-bill`** `{bill_total_paise, store_name?, bill_date?, tax_paise?, discount_paise?, attachment_id?, add_missing?=true, client_updated_at, items:[{id?, cart_item_id?, name, unit?="pc", qty_milli?=1000, unit_price_paise?, mrp_paise?, amount_paise}] (≤ 300)}` → `{cart, matched, added, bill_check}`.
+- Lines with `cart_item_id` set that item's `receipt_total_paise`; other lines match free items by name tokens (same rule as reconcile); unmatched lines become new items (`price_source:"receipt"`, id = the line's `id`, so a replay adds nothing twice). Works for active **and** completed carts (bill scanned after paying; price history is rewritten from the bill's prices). Cancelled → 409; unknown `cart_item_id` → 404; fractional pieces → 422.
+- **Never creates or changes a payment.** Linking still goes through `/complete` / `/link` and their duplicate checks (`possible_duplicate`), so a bill scanned after a captured payment links to it instead of adding a second expense.
+- Price history: bill lines record `receipt_total_paise / qty`; MRP-only and `mrp_scan` estimates are not recorded.
+
 ---
 
 # Phase 1A — bank SMS capture, bank accounts, merge/enrich, self-transfers

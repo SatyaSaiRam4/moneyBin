@@ -23,7 +23,9 @@ import {
   normalizeQty,
   type CartUnit,
   type InputUnit,
+  type ItemOffer,
 } from '../../utils/cartMath';
+import { describeOffer } from '../../utils/offerParse';
 import type { MrpReading } from '../../utils/mrpParse';
 import { paiseToInput, parseRupeesToPaise } from '../../utils/money';
 import { CartAmount, useMoney } from './CartWidgets';
@@ -40,6 +42,92 @@ export interface ItemDraft {
   unit_price_paise?: number | null;
   mrp_paise?: number | null;
   price_source?: LocalItem['price_source'];
+  /** an offer read from a shelf label (unconfirmed until the user says yes) */
+  offer?: ItemOffer | null;
+}
+
+type OfferKind = 'none' | 'percent' | 'flat' | 'bogo' | 'buy_get' | 'multi_price' | 'qty_price';
+const OFFER_KINDS: { kind: OfferKind; key: StringKey }[] = [
+  { kind: 'none', key: 'shop.item.offerNone' },
+  { kind: 'percent', key: 'shop.offer.kind.percent' },
+  { kind: 'flat', key: 'shop.offer.kind.flat' },
+  { kind: 'bogo', key: 'shop.offer.kind.bogo' },
+  { kind: 'buy_get', key: 'shop.offer.kind.buyGet' },
+  { kind: 'multi_price', key: 'shop.offer.kind.multi' },
+  { kind: 'qty_price', key: 'shop.offer.kind.qtyPrice' },
+];
+
+function offerToForm(o: ItemOffer | null | undefined): { kind: OfferKind; a: string; b: string } {
+  if (!o) {
+    return { kind: 'none', a: '', b: '' };
+  }
+  switch (o.kind) {
+    case 'percent':
+      return { kind: 'percent', a: String(o.bps / 100), b: '' };
+    case 'flat':
+      return { kind: 'flat', a: paiseToInput(o.paise), b: '' };
+    case 'buy_get':
+      return o.buy === 1 && o.get === 1
+        ? { kind: 'bogo', a: '', b: '' }
+        : { kind: 'buy_get', a: String(o.buy), b: String(o.get) };
+    case 'multi_price':
+      return { kind: 'multi_price', a: String(o.count), b: paiseToInput(o.price_paise) };
+    case 'qty_price':
+      return {
+        kind: 'qty_price',
+        a: String(Math.floor(o.min_qty_milli / 1000)),
+        b: paiseToInput(o.unit_price_paise),
+      };
+  }
+}
+
+const wholeNumber = (v: string): number | null =>
+  /^\d{1,4}$/.test(v.trim()) && Number(v) > 0 ? Number(v) : null;
+
+/** Form → offer (null for "No offer"; 'bad' when a field is missing or wrong). */
+function formToOffer(
+  kind: OfferKind,
+  a: string,
+  b: string,
+  confirmed: boolean,
+  id: string | undefined,
+): ItemOffer | null | 'bad' {
+  const base = { confirmed, ...(id ? { id } : {}) };
+  switch (kind) {
+    case 'none':
+      return null;
+    case 'percent': {
+      const n = Number(a.replace(',', '.'));
+      return Number.isFinite(n) && n > 0 && n <= 100
+        ? { kind: 'percent', bps: Math.round(n * 100), ...base }
+        : 'bad';
+    }
+    case 'flat': {
+      const p = parseRupeesToPaise(a);
+      return p && p > 0 ? { kind: 'flat', paise: p, ...base } : 'bad';
+    }
+    case 'bogo':
+      return { kind: 'buy_get', buy: 1, get: 1, ...base };
+    case 'buy_get': {
+      const buy = wholeNumber(a);
+      const get = wholeNumber(b);
+      return buy && get ? { kind: 'buy_get', buy, get, ...base } : 'bad';
+    }
+    case 'multi_price': {
+      const count = wholeNumber(a);
+      const p = parseRupeesToPaise(b);
+      return count && count >= 2 && p !== null && p >= 0
+        ? { kind: 'multi_price', count, price_paise: p, ...base }
+        : 'bad';
+    }
+    case 'qty_price': {
+      const min = wholeNumber(a);
+      const p = parseRupeesToPaise(b);
+      return min && p !== null && p >= 0
+        ? { kind: 'qty_price', min_qty_milli: min * 1000, unit_price_paise: p, ...base }
+        : 'bad';
+    }
+  }
 }
 
 interface Props {
@@ -58,6 +146,8 @@ interface Props {
   onScanPrice?: () => void;
   onSave: (item: NewItem, opts: { next: boolean }) => void;
   onRemove?: () => void;
+  /** open "Past prices" for this product (price history is reached from here) */
+  onPastPrices?: (barcode: string | null, name: string) => void;
 }
 
 function initialUnit(unit: CartUnit, qty: number): { u: InputUnit; q: string } {
@@ -83,6 +173,7 @@ export function ItemSheet({
   onScanPrice,
   onSave,
   onRemove,
+  onPastPrices,
 }: Props) {
   const { colors } = useTheme();
   const { t } = usePrefs();
@@ -100,6 +191,11 @@ export function ItemSheet({
   const [taxIncl, setTaxIncl] = useState(true);
   const [gst, setGst] = useState(1800);
   const [source, setSource] = useState<LocalItem['price_source']>(null);
+  const [offerKind, setOfferKind] = useState<OfferKind>('none');
+  const [offerA, setOfferA] = useState('');
+  const [offerB, setOfferB] = useState('');
+  const [offerOk, setOfferOk] = useState(false);
+  const [offerId, setOfferId] = useState<string | undefined>(undefined);
   const [touched, setTouched] = useState(false);
 
   // reset whenever the sheet opens for a new subject
@@ -131,6 +227,13 @@ export function ItemSheet({
     setTaxIncl(it ? it.tax_inclusive : true);
     setGst(it?.gst_bps ?? 1800);
     setSource(s.price_source ?? null);
+    const o = (item ?? draft)?.offer ?? null;
+    const f = offerToForm(o);
+    setOfferKind(f.kind);
+    setOfferA(f.a);
+    setOfferB(f.b);
+    setOfferOk(o?.confirmed === true);
+    setOfferId(o?.id);
     setTouched(false);
   }, [visible, item, draft]);
 
@@ -180,7 +283,14 @@ export function ItemSheet({
         dBps = discErr ? null : Math.round(n * 100);
       }
     }
+    const offer = formToOffer(offerKind, offerA, offerB, offerOk, offerId);
+    if (offer) {
+      // an offer and a typed discount never stack (no double discount): the offer wins
+      dPaise = null;
+      dBps = null;
+    }
     const errors = {
+      offer: offer === 'bad' ? t('shop.offer.incomplete') : null,
       name: !name.trim() ? t('cart.item.errName') : null,
       qty: !q ? t('cart.item.errQty') : null,
       price:
@@ -202,13 +312,41 @@ export function ItemSheet({
       tax_inclusive: taxIncl,
       gst_bps: taxIncl ? null : gst,
       price_source: priceP === null ? null : source ?? 'manual',
+      offer: offer === 'bad' ? null : offer,
     };
     const ok =
       !Object.values(errors).some(Boolean) &&
       isValidItem({ ...value, qty_milli: value.qty_milli! });
     const preview = ok ? line({ ...value, qty_milli: value.qty_milli! }) : null;
     return { value, errors, ok, preview };
-  }, [name, brand, unit, qty, price, mrp, disc, discMode, taxIncl, gst, source, srcBarcode, srcFormat, t]);
+  }, [
+    name,
+    brand,
+    unit,
+    qty,
+    price,
+    mrp,
+    disc,
+    discMode,
+    taxIncl,
+    gst,
+    source,
+    srcBarcode,
+    srcFormat,
+    offerKind,
+    offerA,
+    offerB,
+    offerOk,
+    offerId,
+    t,
+  ]);
+  const offerValue = built.value.offer ?? null;
+  const offerText = offerValue
+    ? (() => {
+        const d = describeOffer(offerValue);
+        return t(d.key as StringKey, d.vars);
+      })()
+    : null;
 
   const save = (next: boolean) => {
     setTouched(true);
@@ -230,7 +368,6 @@ export function ItemSheet({
   const hasAdvanced = !!(
     item &&
     (item.brand ||
-      item.mrp_paise ||
       item.discount_paise ||
       item.discount_bps ||
       !item.tax_inclusive)
@@ -265,6 +402,15 @@ export function ItemSheet({
               </Text>
             )}
           </View>
+          {built.preview?.estimate ? (
+            <Text style={[type.caption, styles.note, { color: colors.warning }]} testID="cart-item-estimate">
+              {`⚠ ${t('shop.tag.estimate')}`}
+            </Text>
+          ) : built.preview && built.preview.savings_vs_mrp_paise > 0 ? (
+            <Text style={[type.caption, styles.note, { color: colors.gold }]} testID="cart-item-saves">
+              {t('shop.item.savesVsMrp', { amount: money(built.preview.savings_vs_mrp_paise, currency) })}
+            </Text>
+          ) : null}
           <View style={styles.row}>
             {item && onRemove ? (
               <Button
@@ -387,9 +533,125 @@ export function ItemSheet({
         keyboardType="decimal-pad"
         prefix={currency === 'INR' ? '₹' : currency}
         error={touched ? built.errors.price : null}
-        hint={t('cart.item.priceHint')}
+        hint={`${t('shop.item.selling')}. ${t('shop.item.sellingHint')}`}
         testID="cart-item-price"
       />
+      <TextField
+        label={t('shop.item.mrp')}
+        value={mrp}
+        onChangeText={setMrp}
+        keyboardType="decimal-pad"
+        prefix={currency === 'INR' ? '₹' : currency}
+        error={touched ? built.errors.mrp : null}
+        testID="cart-item-mrp"
+      />
+      {item?.receipt_total_paise != null ? (
+        <InfoNote
+          tone="gold"
+          text={`${t('shop.tag.receipt')}: ${money(item.receipt_total_paise, currency)}`}
+        />
+      ) : null}
+      <Text style={[type.label, styles.label, { color: colors.textMuted }]}>
+        {t('shop.item.offer')}
+      </Text>
+      <View style={styles.chips}>
+        {OFFER_KINDS.map(o => (
+          <Chip
+            key={o.kind}
+            label={t(o.key)}
+            selected={offerKind === o.kind}
+            onPress={() => {
+              setOfferKind(o.kind);
+              setOfferA('');
+              setOfferB('');
+            }}
+          />
+        ))}
+      </View>
+      {offerKind === 'percent' || offerKind === 'flat' ? (
+        <TextField
+          label={t(offerKind === 'percent' ? 'shop.offer.field.pct' : 'shop.offer.field.amount')}
+          value={offerA}
+          onChangeText={setOfferA}
+          keyboardType="decimal-pad"
+          testID="cart-item-offer-a"
+        />
+      ) : offerKind === 'buy_get' || offerKind === 'multi_price' || offerKind === 'qty_price' ? (
+        <View style={styles.row}>
+          <TextField
+            label={t(
+              offerKind === 'buy_get'
+                ? 'shop.offer.field.buy'
+                : offerKind === 'multi_price'
+                  ? 'shop.offer.field.count'
+                  : 'shop.offer.field.minQty',
+            )}
+            value={offerA}
+            onChangeText={setOfferA}
+            keyboardType="number-pad"
+            style={styles.flex}
+            testID="cart-item-offer-a"
+          />
+          <TextField
+            label={t(
+              offerKind === 'buy_get'
+                ? 'shop.offer.field.get'
+                : offerKind === 'multi_price'
+                  ? 'shop.offer.field.price'
+                  : 'shop.offer.field.each',
+            )}
+            value={offerB}
+            onChangeText={setOfferB}
+            keyboardType={offerKind === 'buy_get' ? 'number-pad' : 'decimal-pad'}
+            prefix={offerKind === 'buy_get' ? undefined : currency === 'INR' ? '₹' : currency}
+            style={styles.flex}
+            testID="cart-item-offer-b"
+          />
+        </View>
+      ) : null}
+      {touched && built.errors.offer ? (
+        <InfoNote tone="warning" text={built.errors.offer} />
+      ) : null}
+      {offerKind !== 'none' ? (
+        <Pressable
+          style={styles.switchRow}
+          onPress={() => setOfferOk(v => !v)}
+          accessibilityRole="switch"
+          accessibilityState={{ checked: offerOk }}
+          accessibilityLabel={t('shop.item.offerConfirm')}
+          accessibilityHint={t('shop.item.offerConfirmHint')}
+          testID="cart-item-offer-confirm"
+        >
+          <View style={styles.flex}>
+            <Text style={[type.body, { color: colors.text }]}>{t('shop.item.offerConfirm')}</Text>
+            <Text style={[type.caption, { color: colors.textMuted }]}>
+              {offerText ? `${offerText} · ` : ''}
+              {t('shop.item.offerConfirmHint')}
+            </Text>
+          </View>
+          <Switch
+            value={offerOk}
+            onValueChange={setOfferOk}
+            trackColor={{ false: colors.surface3, true: colors.goldMuted }}
+            thumbColor={offerOk ? colors.gold : colors.textMuted}
+          />
+        </Pressable>
+      ) : null}
+      {built.preview?.offer_status === 'not_met' ? (
+        <InfoNote text={t('shop.item.offerNotMet')} />
+      ) : null}
+      {offerKind !== 'none' && disc.trim() ? (
+        <InfoNote text={t('shop.item.offerNoDiscount')} />
+      ) : null}
+      {onPastPrices && name.trim() ? (
+        <Button
+          label={t('shop.pastPrices')}
+          variant="ghost"
+          onPress={() => onPastPrices(srcBarcode, name.trim())}
+          accessibilityHint={t('shop.pastPricesHint')}
+          testID="cart-item-past-prices"
+        />
+      ) : null}
       {reading && !reading.mrp_paise && !reading.price_paise ? (
         <InfoNote tone="warning" text={t('cart.scan.noPrice')} />
       ) : null}
@@ -432,14 +694,6 @@ export function ItemSheet({
         value={brand}
         onChangeText={setBrand}
         maxLength={200}
-      />
-      <TextField
-        label={t('cart.item.mrp')}
-        value={mrp}
-        onChangeText={setMrp}
-        keyboardType="decimal-pad"
-        prefix={currency === 'INR' ? '₹' : currency}
-        error={touched ? built.errors.mrp : null}
       />
       <Text style={[type.label, styles.label, { color: colors.textMuted }]}>
         {t('cart.item.discount')}
@@ -546,4 +800,5 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   mtSm: { marginTop: spacing.sm },
+  note: { marginBottom: spacing.sm },
 });

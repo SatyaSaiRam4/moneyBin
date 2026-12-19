@@ -5,6 +5,7 @@
  * (never prices). Sample carts: one active, two completed (linked to seeded payments), one cancelled.
  */
 import type {
+  ApplyBill,
   Cart,
   CartItem,
   CartItemUpsert,
@@ -17,16 +18,39 @@ import type {
 import { ApiError } from '../client';
 import type { Transaction, UUID } from '../types';
 import { normalizeGtin } from '../../utils/barcode';
-import { line, totals, validateItem, CartMathError } from '../../utils/cartMath';
+import {
+  divHalfUp,
+  line,
+  totals,
+  validateBillOffer,
+  validateItem,
+  CartMathError,
+} from '../../utils/cartMath';
+import { billCheck } from '../../utils/billParse';
+import { compareBill } from '../../utils/billMatch';
+
+export { compareBill };
 import { uuid } from '../../utils/id';
 import type { MockDb } from './db';
 import { rebuildDerived } from './rules';
 
 type Respond = <T>(fn: () => T) => Promise<T>;
 
-interface StoredItem extends Omit<CartItem, 'priced' | 'line_total_paise' | 'tax_paise' | 'discount_applied_paise'> {}
+interface StoredItem
+  extends Omit<
+    CartItem,
+    | 'priced'
+    | 'line_total_paise'
+    | 'tax_paise'
+    | 'discount_applied_paise'
+    | 'effective_price_source'
+    | 'estimate'
+    | 'offer_discount_paise'
+    | 'offer_status'
+    | 'savings_vs_mrp_paise'
+  > {}
 interface StoredCart
-  extends Omit<Cart, 'totals' | 'items' | 'payment' | 'bill_difference_paise'> {
+  extends Omit<Cart, 'totals' | 'items' | 'payment' | 'bill_difference_paise' | 'bill_check'> {
   items: StoredItem[];
 }
 interface History extends PricePoint {
@@ -71,6 +95,11 @@ function itemOut(it: StoredItem): CartItem {
     line_total_paise: ln.line_total_paise,
     tax_paise: ln.tax_paise,
     discount_applied_paise: ln.discount_paise,
+    effective_price_source: ln.price_source,
+    estimate: ln.estimate,
+    offer_discount_paise: ln.offer_discount_paise,
+    offer_status: ln.offer_status,
+    savings_vs_mrp_paise: ln.savings_vs_mrp_paise,
   };
 }
 
@@ -94,7 +123,7 @@ export function createMockCarts(db: MockDb, now: () => Date, respond: Respond): 
   const txOf = (id: UUID | null) =>
     id ? db.transactions.find(t => t.id === id) ?? null : null;
   const out = (c: StoredCart, withItems = true, includeDeleted = false): Cart => {
-    const t = totals(c.items, c.budget_paise, c.warn_percent);
+    const t = totals(c.items, c.budget_paise, c.warn_percent, c.bill_offers);
     const tx = txOf(c.transaction_id);
     return {
       ...clone({ ...c, items: undefined }),
@@ -112,6 +141,7 @@ export function createMockCarts(db: MockDb, now: () => Date, respond: Respond): 
         : null,
       bill_difference_paise:
         c.bill_total_paise !== null ? c.bill_total_paise - t.total_paise : null,
+      bill_check: billCheck(t, c.bill_total_paise),
       ...(withItems
         ? { items: c.items.filter(i => includeDeleted || !i.deleted).map(itemOut) }
         : {}),
@@ -120,7 +150,7 @@ export function createMockCarts(db: MockDb, now: () => Date, respond: Respond): 
   const bump = (c: StoredCart) => {
     c.version += 1;
     c.updated_at = now().toISOString();
-    const t = totals(c.items, c.budget_paise, c.warn_percent);
+    const t = totals(c.items, c.budget_paise, c.warn_percent, c.bill_offers);
     c.estimated_total_paise = t.total_paise;
     c.item_count = t.line_count;
   };
@@ -181,6 +211,8 @@ export function createMockCarts(db: MockDb, now: () => Date, respond: Respond): 
       tax_inclusive: body.tax_inclusive,
       gst_bps: body.gst_bps ?? 0,
       price_source: body.price_source ?? null,
+      receipt_total_paise: body.receipt_total_paise ?? null,
+      offer: body.offer ?? null,
       deleted: body.deleted,
       deleted_at: body.deleted ? existing?.deleted_at ?? ts : null,
       client_updated_at: body.client_updated_at,
@@ -194,6 +226,108 @@ export function createMockCarts(db: MockDb, now: () => Date, respond: Respond): 
     }
     remember(it, c.store_name);
     return existing ?? it;
+  };
+  /** Same rules as POST /v1/carts/{id}/apply-bill (never creates a payment). */
+  const applyBillTo = (c: StoredCart, body: ApplyBill) => {
+    if (c.status === 'cancelled') {
+      throw conflict('this cart was cancelled; resume it first');
+    }
+    const live = c.items.filter(i => !i.deleted);
+    const byId = new Map(live.map(i => [i.id, i]));
+    for (const b of body.items) {
+      if (b.cart_item_id && !byId.has(b.cart_item_id)) {
+        throw notFound('cart item');
+      }
+    }
+    const taken = new Set(body.items.map(b => b.cart_item_id).filter(Boolean));
+    const rest = body.items.filter(b => !b.cart_item_id && !(b.id && byId.has(b.id)));
+    const cmp = compareBill(
+      live.filter(i => !taken.has(i.id)).map(i => ({ id: i.id, name: i.name, line_total_paise: 0 })),
+      rest.map(b => ({ name: b.name, amount_paise: b.amount_paise })),
+    );
+    const nameMatch = new Map<number, string>();
+    const used = new Set<number>();
+    for (const m of cmp.matched) {
+      const k = rest.findIndex(
+        (b, i) => !used.has(i) && b.name === m.bill_name && b.amount_paise === m.bill_paise,
+      );
+      used.add(k);
+      nameMatch.set(k, m.cart_item_id);
+    }
+    const ts = now().toISOString();
+    const stamp = body.client_updated_at > ts ? body.client_updated_at : ts;
+    let matched = 0;
+    let added = 0;
+    const setReceipt = (it: StoredItem, b: ApplyBill['items'][number]) => {
+      it.receipt_total_paise = b.amount_paise;
+      if (b.mrp_paise != null && it.mrp_paise === null) {
+        it.mrp_paise = b.mrp_paise;
+      }
+      it.client_updated_at = stamp;
+      matched += 1;
+    };
+    for (const b of body.items) {
+      if (b.cart_item_id) {
+        setReceipt(byId.get(b.cart_item_id)!, b);
+      } else if (b.id && byId.has(b.id)) {
+        setReceipt(byId.get(b.id)!, b);
+      }
+    }
+    rest.forEach((b, k) => {
+      const m = nameMatch.get(k);
+      if (m) {
+        setReceipt(byId.get(m)!, b);
+        return;
+      }
+      if (body.add_missing === false) {
+        return;
+      }
+      const unit = b.unit ?? 'pc';
+      const qty = b.qty_milli ?? 1000;
+      if (unit === 'pc' && qty % 1000) {
+        throw invalid('pieces must be whole numbers');
+      }
+      c.items.push({
+        id: b.id ?? uuid(),
+        cart_id: c.id,
+        position: c.items.length,
+        barcode: null,
+        barcode_format: null,
+        name: b.name.trim(),
+        brand: null,
+        unit,
+        qty_milli: qty,
+        unit_price_paise: b.unit_price_paise ?? null,
+        mrp_paise: b.mrp_paise ?? null,
+        discount_paise: null,
+        discount_bps: null,
+        tax_inclusive: true,
+        gst_bps: 0,
+        price_source: 'receipt',
+        receipt_total_paise: b.amount_paise,
+        offer: null,
+        deleted: false,
+        deleted_at: null,
+        client_updated_at: stamp,
+        created_at: ts,
+        updated_at: ts,
+      });
+      added += 1;
+    });
+    c.bill_total_paise = body.bill_total_paise;
+    c.bill_tax_paise = body.tax_paise ?? null;
+    c.bill_discount_paise = body.discount_paise ?? null;
+    c.bill_date = body.bill_date ?? null;
+    c.bill_attachment_id = body.attachment_id ?? c.bill_attachment_id;
+    if (body.store_name?.trim() && !c.store_name) {
+      c.store_name = body.store_name.trim();
+    }
+    bump(c);
+    if (c.status === 'completed') {
+      recordHistory(c, c.completed_at ?? ts);
+    }
+    const o = out(c);
+    return { cart: o, matched, added, bill_check: o.bill_check };
   };
   const linkedTo = (txId: UUID, exceptCart?: UUID) =>
     st().carts.find(c => c.transaction_id === txId && c.id !== exceptCart);
@@ -259,7 +393,13 @@ export function createMockCarts(db: MockDb, now: () => Date, respond: Respond): 
     const s = st();
     s.history = s.history.filter(h => h.cart_id !== c.id);
     for (const it of c.items) {
-      if (it.deleted || it.unit_price_paise === null || it.barcode_format === 'qr') {
+      const price =
+        it.receipt_total_paise !== null
+          ? divHalfUp(it.receipt_total_paise * 1000, it.qty_milli)
+          : it.price_source === 'mrp_scan'
+            ? null
+            : it.unit_price_paise;
+      if (it.deleted || price === null || it.barcode_format === 'qr') {
         continue;
       }
       s.history.push({
@@ -268,7 +408,7 @@ export function createMockCarts(db: MockDb, now: () => Date, respond: Respond): 
         name: it.name,
         unit: it.unit,
         qty_milli: it.qty_milli,
-        unit_price_paise: it.unit_price_paise,
+        unit_price_paise: price,
         store_name: c.store_name,
         observed_at: at,
         cart_id: c.id,
@@ -315,6 +455,11 @@ export function createMockCarts(db: MockDb, now: () => Date, respond: Respond): 
             transaction_id: null,
             bill_total_paise: null,
             bill_attachment_id: null,
+            entry_mode: null,
+            bill_offers: [],
+            bill_date: null,
+            bill_tax_paise: null,
+            bill_discount_paise: null,
             client_updated_at: body.client_updated_at,
             version: 0,
             created_at: ts,
@@ -335,6 +480,17 @@ export function createMockCarts(db: MockDb, now: () => Date, respond: Respond): 
           c.budget_paise = body.budget_paise ?? null;
           c.warn_percent = body.warn_percent ?? 80;
           c.note = body.note?.trim() || null;
+          if (body.entry_mode) {
+            c.entry_mode = body.entry_mode;
+          }
+          if (body.bill_offers) {
+            try {
+              body.bill_offers.forEach(validateBillOffer);
+            } catch (e) {
+              throw invalid(e instanceof CartMathError ? e.message : 'invalid offer');
+            }
+            c.bill_offers = clone(body.bill_offers);
+          }
           if (body.started_at) {
             c.started_at = body.started_at;
           }
@@ -402,7 +558,7 @@ export function createMockCarts(db: MockDb, now: () => Date, respond: Respond): 
     getPaymentCandidates: (id, amount) =>
       respond(() => {
         const c = find(id);
-        const target = amount ?? totals(c.items).total_paise;
+        const target = amount ?? totals(c.items, null, 80, c.bill_offers).total_paise;
         const endRef = Date.parse(c.completed_at ?? now().toISOString());
         const tolerance = Math.max(5000, Math.floor((target * 15) / 100));
         return {
@@ -545,8 +701,8 @@ export function createMockCarts(db: MockDb, now: () => Date, respond: Respond): 
         c.bill_total_paise = body.bill_total_paise;
         c.bill_attachment_id = body.attachment_id ?? c.bill_attachment_id;
         c.version += 1;
-        const live = c.items.filter(i => !i.deleted && i.unit_price_paise !== null).map(itemOut);
-        const est = totals(c.items).total_paise;
+        const live = c.items.filter(i => !i.deleted).map(itemOut).filter(i => i.priced);
+        const est = totals(c.items, null, 80, c.bill_offers).total_paise;
         const r = compareBill(live, body.items ?? []);
         return {
           cart: out(c, false),
@@ -556,6 +712,7 @@ export function createMockCarts(db: MockDb, now: () => Date, respond: Respond): 
           ...r,
         };
       }),
+    applyBill: (id, body) => respond(() => applyBillTo(find(id), body)),
     lookupProduct: (code, format) =>
       respond(() => {
         if (code.length > 64) {
@@ -645,67 +802,6 @@ function aggRow(h: History) {
   };
 }
 
-const WORD = /[a-z0-9]+/g;
-const tokens = (s: string) =>
-  new Set((s.toLowerCase().match(WORD) ?? []).filter(w => w.length > 1));
-
-/** Same greedy name matching as the backend's compare_bill. */
-export function compareBill(
-  cartItems: { id: string; name: string; line_total_paise: number }[],
-  billItems: { name: string; amount_paise: number }[],
-) {
-  const pairs: [number, number, number][] = [];
-  cartItems.forEach((c, ci) =>
-    billItems.forEach((b, bi) => {
-      const ta = tokens(c.name);
-      const tb = tokens(b.name);
-      if (!ta.size || !tb.size) {
-        return;
-      }
-      let inter = 0;
-      ta.forEach(w => {
-        if (tb.has(w)) {
-          inter += 1;
-        }
-      });
-      const s = inter / (ta.size + tb.size - inter);
-      if (s >= 0.34) {
-        pairs.push([s, ci, bi]);
-      }
-    }),
-  );
-  pairs.sort((a, b) => b[0] - a[0]);
-  const usedC = new Set<number>();
-  const usedB = new Set<number>();
-  const matched = [];
-  for (const [, ci, bi] of pairs) {
-    if (usedC.has(ci) || usedB.has(bi)) {
-      continue;
-    }
-    usedC.add(ci);
-    usedB.add(bi);
-    const c = cartItems[ci];
-    const b = billItems[bi];
-    matched.push({
-      cart_item_id: c.id,
-      name: c.name,
-      bill_name: b.name,
-      estimate_paise: c.line_total_paise,
-      bill_paise: b.amount_paise,
-      difference_paise: b.amount_paise - c.line_total_paise,
-    });
-  }
-  return {
-    matched,
-    only_in_cart: cartItems
-      .filter((_, i) => !usedC.has(i))
-      .map(c => ({ cart_item_id: c.id, name: c.name, estimate_paise: c.line_total_paise })),
-    only_on_bill: billItems
-      .filter((_, i) => !usedB.has(i))
-      .map(b => ({ name: b.name, bill_paise: b.amount_paise })),
-  };
-}
-
 // ---------------- demo seed ----------------
 type SeedItem = Partial<CartItemUpsert> & { name: string; unit_price_paise: number | null };
 
@@ -739,6 +835,11 @@ function seed(db: MockDb, s: CartState, now: () => Date) {
       transaction_id: null,
       bill_total_paise: null,
       bill_attachment_id: null,
+      entry_mode: 'classic',
+      bill_offers: [],
+      bill_date: null,
+      bill_tax_paise: null,
+      bill_discount_paise: null,
       client_updated_at: at,
       version: 1,
       created_at: at,
@@ -760,6 +861,8 @@ function seed(db: MockDb, s: CartState, now: () => Date) {
         tax_inclusive: it.tax_inclusive ?? true,
         gst_bps: it.gst_bps ?? 0,
         price_source: it.price_source ?? 'manual',
+        receipt_total_paise: it.receipt_total_paise ?? null,
+        offer: it.offer ?? null,
         deleted: false,
         deleted_at: null,
         client_updated_at: at,
@@ -768,7 +871,7 @@ function seed(db: MockDb, s: CartState, now: () => Date) {
       })),
       ...extra,
     };
-    const tt = totals(c.items, c.budget_paise, c.warn_percent);
+    const tt = totals(c.items, c.budget_paise, c.warn_percent, c.bill_offers);
     c.estimated_total_paise = tt.total_paise;
     c.item_count = tt.line_count;
     return c;
@@ -789,6 +892,9 @@ function seed(db: MockDb, s: CartState, now: () => Date) {
         { name: 'Parle-G Gold Biscuits', brand: 'Parle', barcode: '8901063010031', qty_milli: 4000, unit_price_paise: 1000 },
         { name: 'Milk 1 L', unit: 'l', qty_milli: 2000, unit_price_paise: 6800, discount_bps: 500 },
         { name: 'Paneer 200 g', unit_price_paise: null },
+        // Smart Shopping samples: a confirmed Buy 1 Get 1 offer, and an MRP-only estimate
+        { name: 'Lays Classic 52 g', qty_milli: 2000, unit_price_paise: 2000, mrp_paise: 2000, price_source: 'store', offer: { kind: 'buy_get', buy: 1, get: 1, confirmed: true, id: 'demo-lays-bogo' } },
+        { name: 'Clinic Plus Shampoo', unit_price_paise: null, mrp_paise: 35000 },
       ],
       { budget_paise: 60000, warn_percent: 80 },
     ),
@@ -816,6 +922,12 @@ function seed(db: MockDb, s: CartState, now: () => Date) {
   done.completed_at = dmart?.occurred_at ?? iso(6 * D - 40 * 60e3);
   done.transaction_id = dmart?.id ?? null;
   done.bill_total_paise = dmart?.amount_paise ?? null;
+  // sample "Scan the full bill": every line carries the amount printed on the bill
+  done.entry_mode = 'bill';
+  for (const it of done.items.filter(i => i.unit_price_paise !== null)) {
+    it.receipt_total_paise = line(it).line_total_paise;
+    it.price_source = 'receipt';
+  }
   s.carts.push(done);
 
   const sabzi = db.transactions.find(x => x.note === 'Sabzi' && x.direction === 'out');
@@ -841,6 +953,7 @@ function seed(db: MockDb, s: CartState, now: () => Date) {
       if (it.unit_price_paise === null) {
         continue;
       }
+      // (sample bills keep their unit prices, so history is the same)
       s.history.push({
         key: productKey(it.barcode, it.name),
         barcode: it.barcode,

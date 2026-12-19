@@ -27,6 +27,9 @@ import java.util.concurrent.TimeUnit
  *   {kind:"photo", mode:"mrp", uri, width, height} (JPEG in cache/media for ReceiptOcrModule).
  *   Rejects CANCELLED | PERMISSION_DENIED | NO_CAMERA | NO_ACTIVITY | BUSY | FAILED. The CAMERA runtime
  *   permission must be requested by JS first (PermissionsAndroid) – the activity refuses without it.
+ * - scanBatch({labels?}) opens the scanner in continuous mode and resolves
+ *   {kind:"batch", json:"[...]"} with every tray entry ({kind:"barcode", value, format, checksumValid,
+ *   count} | {kind:"label", text}); rejects like scan().
  * - decodeImage(uri) → [{value, format, checksumValid}] from a still image (fallback when the camera
  *   permission is denied). EAN/UPC reads with a bad check digit are dropped.
  *
@@ -50,7 +53,12 @@ class SmartScanModule(private val ctx: ReactApplicationContext) :
   }
 
   @ReactMethod
-  fun scan(options: ReadableMap?, promise: Promise) {
+  fun scan(options: ReadableMap?, promise: Promise) = launch(options, promise, batch = false)
+
+  @ReactMethod
+  fun scanBatch(options: ReadableMap?, promise: Promise) = launch(options, promise, batch = true)
+
+  private fun launch(options: ReadableMap?, promise: Promise, batch: Boolean) {
     val activity = ctx.currentActivity
     if (activity == null) {
       promise.reject("NO_ACTIVITY", "No foreground activity")
@@ -87,6 +95,7 @@ class SmartScanModule(private val ctx: ReactApplicationContext) :
           putExtra(ScannerActivity.EXTRA_MODE, mode)
           putExtra(ScannerActivity.EXTRA_ALLOW_SWITCH, allowSwitch)
           putExtra(ScannerActivity.EXTRA_LABELS, labels)
+          putExtra(ScannerActivity.EXTRA_BATCH, batch)
         }
     pending = promise
     try {
@@ -127,6 +136,12 @@ class SmartScanModule(private val ctx: ReactApplicationContext) :
                 putString("uri", data.getStringExtra(ScannerActivity.RES_URI))
                 putInt("width", data.getIntExtra(ScannerActivity.RES_WIDTH, 0))
                 putInt("height", data.getIntExtra(ScannerActivity.RES_HEIGHT, 0))
+              })
+      "batch" ->
+          promise.resolve(
+              Arguments.createMap().apply {
+                putString("kind", "batch")
+                putString("json", data.getStringExtra(ScannerActivity.RES_BATCH) ?: "[]")
               })
       else -> promise.reject("FAILED", "The scanner returned nothing")
     }
