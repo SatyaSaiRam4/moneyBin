@@ -14,11 +14,28 @@ type NativeTts = {
   voices(): Promise<Record<string, boolean>>;
   speak(
     text: string,
-    options: { language: string; rate?: number },
+    options: {
+      language: string;
+      rate?: number;
+      pitch?: number;
+      voice?: string;
+      allowNetwork?: boolean;
+      flush?: boolean;
+    },
   ): Promise<{ completed: boolean }>;
+  voiceList(language: string): Promise<VoiceOption[]>;
+  installVoices(): Promise<boolean>;
   stop(): Promise<null>;
   isSpeaking(): Promise<boolean>;
 };
+
+export interface VoiceOption {
+  name: string;
+  quality: 'best' | 'good' | 'basic';
+  network: boolean;
+  locale: string;
+  rank: number;
+}
 
 export const TTS_LANG: Record<Lang, string> = {
   en: 'en-IN',
@@ -67,10 +84,44 @@ export const textToSpeech = {
   },
 
   /** Speak a reply (₹ amounts read as words). Resolves when finished or stopped. Never throws. */
+  /** Installed voices for a language, best first (empty when none / no engine). */
+  async voiceList(lang: Lang): Promise<VoiceOption[]> {
+    const n = getNative();
+    try {
+      return n ? await n.voiceList(TTS_LANG[lang]) : [];
+    } catch {
+      return [];
+    }
+  },
+
+  /** Opens the phone's "install voice data" screen. */
+  async installVoices(): Promise<boolean> {
+    const n = getNative();
+    try {
+      return n ? await n.installVoices() : false;
+    } catch {
+      return false;
+    }
+  },
+
+  onInterrupted(fn: () => void): Sub {
+    return DeviceEventEmitter.addListener('TextToSpeech.state', (e: { state?: string }) => {
+      if (e?.state === 'interrupted') {
+        fn();
+      }
+    });
+  },
+
   async speak(
     text: string,
     lang: Lang,
-    opts: { rate?: number } = {},
+    opts: {
+      rate?: number;
+      pitch?: number;
+      voice?: string;
+      allowNetwork?: boolean;
+      flush?: boolean;
+    } = {},
   ): Promise<SpeakResult> {
     const n = getNative();
     if (!n) {
@@ -83,7 +134,11 @@ export const textToSpeech = {
     try {
       const r = await n.speak(spoken, {
         language: TTS_LANG[lang] ?? 'en-IN',
-        rate: opts.rate,
+        rate: opts.rate ?? 0.95,
+        pitch: opts.pitch ?? 1.05,
+        voice: opts.voice,
+        allowNetwork: opts.allowNetwork ?? false,
+        flush: opts.flush ?? true,
       });
       return { spoken: true, completed: !!r?.completed };
     } catch (e) {
@@ -105,7 +160,9 @@ export const textToSpeech = {
       .catch(() => null);
   },
 
-  onState(fn: (e: { state: 'speaking' | 'idle'; id?: string }) => void): Sub {
+  onState(
+    fn: (e: { state: 'speaking' | 'idle' | 'interrupted'; id?: string }) => void,
+  ): Sub {
     return DeviceEventEmitter.addListener('TextToSpeech.state', fn);
   },
 };

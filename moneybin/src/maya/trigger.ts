@@ -4,7 +4,7 @@
  * words heard after "Maya": with an utterance Maya runs it straight away ("Maya, how much did I
  * spend today?" -> answer, no "How can I help?" first); without one she just starts listening.
  */
-export type MayaSource = 'tap' | 'alias' | 'payment' | 'wake';
+export type MayaSource = 'tap' | 'alias' | 'payment' | 'wake' | 'assist' | 'tile' | 'shortcut' | 'notification' | 'appbar';
 
 export interface MayaParams {
   /** Run this immediately (typed or heard). */
@@ -20,7 +20,15 @@ export interface MayaParams {
   context?: string;
 }
 
-const WAKE_RE = /^\s*(hey\s+|hi\s+|ok\s+|o\s+)?maya[\s,.:!-]*/i;
+// "Maya", "Hey/Hi/OK/Okay/Yo/Hello Maya" and the spellings an Indian accent produces in speech-to-text
+// (maaya, mayaa, mayya, maiya, maia, "ma ya"), also Telugu / Hindi script. Same rules as the Kotlin WakePhrase.
+const WAKE_RE =
+  /^\s*((hey|hi|ok|okay|o|yo|hello|hai|హే|హాయ్|ఓకే|హలో|हे|हाय|ओके|हेलो)[\s,]+)?(maya|maaya|mayaa|maayaa|mayya|maiya|maia|ma\s+ya|మాయ|మాయా|माया)(?![\p{L}\p{M}])[\s,.:!?-]*/iu;
+
+/** True when the text starts with the wake phrase (with or without a command after it). */
+export function startsWithWake(text: string): boolean {
+  return WAKE_RE.test(text);
+}
 
 /** Remove a leading "Maya," from what the wake trigger heard. */
 export function stripWakeWord(text: string): string {

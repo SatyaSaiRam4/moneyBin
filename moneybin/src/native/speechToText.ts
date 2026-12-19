@@ -18,7 +18,14 @@ export type SpeechErrorCode =
   | 'PERMISSION_BLOCKED'
   | 'LANG_UNAVAILABLE'
   | 'NETWORK'
+  | 'INTERRUPTED'
   | 'FAILED';
+
+export interface SpeechResult {
+  text: string;
+  confidence?: number;
+  alternatives: string[];
+}
 
 export class SpeechError extends Error {
   code: SpeechErrorCode;
@@ -33,9 +40,17 @@ type NativeSpeech = {
   isAvailable(): Promise<boolean>;
   start(options: {
     language: string;
+    mode?: 'offline' | 'auto' | 'online';
     preferOffline?: boolean;
     silenceMs?: number;
-  }): Promise<{ transcript: string }>;
+    noSpeechMs?: number;
+    autoDetect?: boolean;
+  }): Promise<{
+    transcript: string;
+    confidence?: number;
+    alternatives?: string[];
+  }>;
+  audioRoute(): Promise<{ headset: boolean; bluetooth: boolean }>;
   stop(): Promise<null>;
   cancel(): Promise<null>;
 };
@@ -61,6 +76,7 @@ const KNOWN: SpeechErrorCode[] = [
   'PERMISSION_BLOCKED',
   'LANG_UNAVAILABLE',
   'NETWORK',
+  'INTERRUPTED',
 ];
 
 /** Recognizer state for the "Microphone is on" indicator. */
@@ -84,6 +100,33 @@ export const speechToText = {
     lang: Lang,
     opts: { preferOffline?: boolean; silenceMs?: number } = {},
   ): Promise<string> {
+    return (await this.listen(lang, { silenceMs: opts.silenceMs })).text;
+  },
+
+  /** Headset / Bluetooth connected? (hands-free barge-in is only ever considered then) */
+  async audioRoute(): Promise<{ headset: boolean; bluetooth: boolean }> {
+    return (
+      (await native?.audioRoute().catch(() => null)) ?? {
+        headset: false,
+        bluetooth: false,
+      }
+    );
+  },
+
+  /**
+   * One listening turn: {text, confidence (undefined when the engine gives none), alternatives[]}.
+   * mode 'offline' = on the phone only (default); 'auto' = phone first, online pack as a fallback the
+   * user agreed to. Ends by itself after a short silence or ~8 s of nothing.
+   */
+  async listen(
+    lang: Lang,
+    opts: {
+      mode?: 'offline' | 'auto' | 'online';
+      silenceMs?: number;
+      noSpeechMs?: number;
+      autoDetect?: boolean;
+    } = {},
+  ): Promise<SpeechResult> {
     if (!native) {
       throw new SpeechError('UNAVAILABLE', 'Speech recognition unavailable');
     }
@@ -91,11 +134,20 @@ export const speechToText = {
       const r = await externalActivity.run(() =>
         native.start({
           language: SPEECH_LANG[lang] ?? 'en-IN',
-          preferOffline: opts.preferOffline ?? true,
-          silenceMs: opts.silenceMs ?? 1500,
+          mode: opts.mode ?? 'offline',
+          silenceMs: opts.silenceMs ?? 1300,
+          noSpeechMs: opts.noSpeechMs ?? 8000,
+          autoDetect: opts.autoDetect ?? false,
         }),
       );
-      return r.transcript.trim();
+      return {
+        text: r.transcript.trim(),
+        confidence:
+          typeof r.confidence === 'number' && r.confidence >= 0
+            ? r.confidence
+            : undefined,
+        alternatives: r.alternatives ?? [],
+      };
     } catch (e) {
       const code = (e as { code?: string })?.code as SpeechErrorCode;
       throw new SpeechError(
