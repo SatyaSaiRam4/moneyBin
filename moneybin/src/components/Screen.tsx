@@ -14,7 +14,7 @@ import { useRouteInfo } from '../navigation/RouteInfo';
 import { useT } from '../state/PrefsContext';
 import { useSession } from '../state/SessionContext';
 import {
-  MIN_TOUCH,
+  TOUCH,
   spacing,
   TAB_BAR_HEIGHT,
   type,
@@ -24,8 +24,7 @@ import {
 import type { Palette } from '../theme';
 import { Icon } from './Icon';
 import { AppBar } from './AppBar';
-import { guideLines, type GuideSpec } from './guide';
-import { InfoTip } from './InfoTip';
+import type { GuideSpec } from './guide';
 
 /** Bottom room for the tab bar (bar height + a little air); the phone's inset is added on top. */
 export const TAB_BAR_SPACE = TAB_BAR_HEIGHT + 16;
@@ -34,11 +33,11 @@ export const FAB_SPACE = 60 + 32;
 
 interface Props {
   title?: string;
-  /** Small uppercase line above the title. */
+  /** @deprecated v4: no eyebrow line (ignored). */
   eyebrow?: string;
-  /** One plain sentence that says what this screen is for ("Here you see every payment"). */
+  /** @deprecated v4: titles never have a subtitle line (ignored). */
   subtitle?: string;
-  /** A small ⓘ next to the title; tap it for 1–2 short lines of plain help (never opens by itself). */
+  /** @deprecated the ⓘ is gone (ignored). */
   guide?: GuideSpec;
   /** Show back button (pops the current stack) — or pass a handler. */
   back?: boolean | (() => void);
@@ -65,9 +64,6 @@ interface Props {
 
 export function Screen({
   title,
-  eyebrow,
-  subtitle,
-  guide,
   back,
   right,
   children,
@@ -101,18 +97,11 @@ export function Screen({
     (fabSpace ? FAB_SPACE : 0) +
     insets.bottom;
 
-  const tip = guide ? (
-    <InfoTip
-      lines={guideLines(guide, t)}
-      about={title}
-      testID={`guide-open-${guide.key}`}
-    />
-  ) : null;
   const header =
     isTabRoot || title || onBack || right ? (
       <View style={styles.header}>
         {isTabRoot ? (
-          <AppBar title={title ?? ''} onSearch={onSearch} tip={tip} />
+          <AppBar title={title ?? ''} onSearch={onSearch} />
         ) : (
           topBar
         )}
@@ -126,27 +115,21 @@ export function Screen({
               hitSlop={6}
               testID="screen-back"
             >
-              <Icon name="chevronLeft" size={18} color={colors.accent} />
-              <Text style={styles.backText}>{t('common.back')}</Text>
+              <Icon name="chevronLeft" size={20} color={colors.text} />
             </Pressable>
           ) : null}
           {isTabRoot && !right ? null : <View style={styles.flex} />}
           {right}
         </View>
-        {eyebrow ? <Text style={styles.eyebrow}>{eyebrow}</Text> : null}
         {title && !isTabRoot ? (
-          <View style={styles.titleRow}>
-            <Text
-              style={[styles.title, styles.titleText]}
-              accessibilityRole="header"
-              numberOfLines={3}
-            >
-              {title}
-            </Text>
-            {tip}
-          </View>
+          <Text
+            style={styles.title}
+            accessibilityRole="header"
+            numberOfLines={3}
+          >
+            {title}
+          </Text>
         ) : null}
-        {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
       </View>
     ) : null;
 
@@ -234,25 +217,20 @@ const makeStyles = (c: Palette) =>
     root: { flex: 1, backgroundColor: c.bg },
     flex: { flex: 1 },
     content: { paddingHorizontal: spacing.xl },
-    header: { paddingTop: spacing.xs, paddingBottom: spacing.lg },
+    header: { paddingTop: spacing.xs, paddingBottom: spacing.md },
     sticky: { paddingHorizontal: spacing.xl },
     headerRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      minHeight: MIN_TOUCH,
+      minHeight: TOUCH,
     },
     back: {
-      flexDirection: 'row',
-      minHeight: MIN_TOUCH,
-      paddingRight: spacing.lg,
+      width: TOUCH,
+      height: TOUCH,
+      marginLeft: -spacing.sm,
       alignItems: 'center',
       justifyContent: 'center',
     },
-    backText: { ...type.bodyStrong, color: c.accent, marginLeft: spacing.xs },
     pressed: { opacity: 0.7 },
-    eyebrow: { ...type.label, color: c.accent, marginTop: spacing.sm },
     title: { ...type.title, color: c.text, marginTop: spacing.xs },
-    titleRow: { flexDirection: 'row', alignItems: 'center' },
-    titleText: { flexShrink: 1 },
-    subtitle: { ...type.body, color: c.textMuted, marginTop: spacing.xs },
   });

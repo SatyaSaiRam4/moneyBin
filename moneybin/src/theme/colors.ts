@@ -56,7 +56,7 @@ export const pearl: Palette = {
   surface: '#FFFFFF',
   surface2: '#F5F6F8',
   surface3: '#ECEEF2',
-  border: '#E6E8EC',
+  border: '#E8EBEF',
   borderStrong: '#D3D7DE',
   accent: '#0A7458',
   accentSoft: '#E4F4EE',

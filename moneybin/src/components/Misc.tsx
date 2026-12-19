@@ -1,8 +1,8 @@
 import React from 'react';
 import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import {
-  MIN_TOUCH,
   radii,
+  ROW_HEIGHT,
   spacing,
   TAB_BAR_HEIGHT,
   type,
@@ -12,7 +12,8 @@ import {
 import type { Palette } from '../theme';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useT } from '../state/PrefsContext';
-import { Icon } from './Icon';
+import { Icon, type IconName } from './Icon';
+import { IconTile } from './Premium';
 
 export function SwitchRow({
   title,
@@ -20,22 +21,37 @@ export function SwitchRow({
   value,
   onValueChange,
   disabled,
+  icon,
+  glyph,
+  divider,
+  testID,
 }: {
   title: string;
+  /** @deprecated v4 rows have no second line; the switch state says it all. */
   subtitle?: string;
   value: boolean;
   onValueChange: (v: boolean) => void;
   disabled?: boolean;
+  icon?: IconName;
+  glyph?: string;
+  divider?: boolean;
+  testID?: string;
 }) {
   const styles = useStyles(makeStyles);
   const { colors } = useTheme();
   return (
-    <View style={styles.switchRow}>
+    <View style={[styles.switchRow, divider && styles.divider]}>
+      {icon || glyph ? (
+        <View style={styles.tileWrap}>
+          <IconTile icon={icon} glyph={glyph} />
+        </View>
+      ) : null}
       <View style={styles.flex}>
         <Text style={styles.title}>{title}</Text>
         {subtitle ? <Text style={styles.sub}>{subtitle}</Text> : null}
       </View>
       <Switch
+        testID={testID}
         value={value}
         onValueChange={onValueChange}
         disabled={disabled}
@@ -47,6 +63,7 @@ export function SwitchRow({
     </View>
   );
 }
+(SwitchRow as unknown as { isPremiumRow: boolean }).isPremiumRow = true;
 
 /** Label / value pair for detail screens. */
 export function KeyValue({
@@ -185,11 +202,15 @@ const makeStyles = (c: Palette) =>
     switchRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      minHeight: MIN_TOUCH + 12,
+      minHeight: ROW_HEIGHT,
       paddingVertical: spacing.sm,
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: c.border,
+      paddingHorizontal: spacing.lg,
     },
+    divider: {
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: c.border,
+    },
+    tileWrap: { marginRight: spacing.md },
     title: { ...type.body, color: c.text },
     sub: {
       ...type.caption,

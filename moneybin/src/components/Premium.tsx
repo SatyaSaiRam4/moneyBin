@@ -1,0 +1,479 @@
+import React from 'react';
+import {
+  ActivityIndicator,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
+import {
+  BUTTON_HEIGHT,
+  radii,
+  ROW_HEIGHT,
+  ROW_HEIGHT_COMPACT,
+  SECTION_GAP,
+  spacing,
+  TILE,
+  TOUCH,
+  type,
+  useStyles,
+  useTheme,
+} from '../theme';
+import type { Palette } from '../theme';
+import { Icon, type IconName } from './Icon';
+
+/**
+ * Design system v4 building blocks ("premium"): see moneybin/DESIGN_PREMIUM.md.
+ * Section (heading + card of rows) · Row · PrimaryButton · TextButton · StatCard · IconTile.
+ * SwitchRow lives in Misc.tsx, SegmentedTabs in SegmentedControl.tsx, Chip in Chip.tsx,
+ * BottomSheet in Sheet.tsx, EmptyState / Skeleton in States.tsx.
+ */
+
+/** 40×40 tile, 12 radius, `accentSoft`, holding a drawn icon or one emoji glyph. */
+export function IconTile({
+  icon,
+  glyph,
+  tone = 'accent',
+}: {
+  icon?: IconName;
+  glyph?: string;
+  tone?: 'accent' | 'danger';
+}) {
+  const styles = useStyles(makeStyles);
+  const { colors } = useTheme();
+  const danger = tone === 'danger';
+  return (
+    <View style={[styles.tile, danger && { backgroundColor: colors.moneyOutBg }]}>
+      {icon ? (
+        <Icon name={icon} size={20} color={danger ? colors.moneyOut : colors.accent} />
+      ) : (
+        <Text style={styles.tileGlyph} allowFontScaling={false}>
+          {glyph}
+        </Text>
+      )}
+    </View>
+  );
+}
+
+interface RowProps {
+  title: string;
+  icon?: IconName;
+  glyph?: string;
+  /** Any custom left element (an avatar). Replaces the tile. */
+  left?: React.ReactNode;
+  /** One short muted value on the right: "English", "On". Never a sentence. */
+  value?: string | null;
+  /** Anything custom on the right (a switch, a badge). */
+  right?: React.ReactNode;
+  onPress?: () => void;
+  /** Chevron shown when `onPress` is set unless this is false. */
+  chevron?: boolean;
+  danger?: boolean;
+  compact?: boolean;
+  /** A small accent dot after the title: "needs attention". */
+  dot?: boolean;
+  /** Draw the hairline above this row (Section sets it for every row but the first). */
+  divider?: boolean;
+  accessibilityLabel?: string;
+  testID?: string;
+}
+
+/** One list row: optional icon tile, title, optional single-line muted value, chevron. */
+export function Row({
+  title,
+  icon,
+  glyph,
+  left,
+  value,
+  right,
+  onPress,
+  chevron,
+  danger,
+  compact,
+  dot,
+  divider,
+  accessibilityLabel,
+  testID,
+}: RowProps) {
+  const styles = useStyles(makeStyles);
+  const { colors } = useTheme();
+  const showTile = !left && (icon || glyph);
+  const body = (
+    <>
+      {left ? (
+        <View style={styles.left}>{left}</View>
+      ) : showTile ? (
+        <View style={styles.left}>
+          <IconTile icon={icon} glyph={glyph} tone={danger ? 'danger' : 'accent'} />
+        </View>
+      ) : null}
+      <View style={styles.mid}>
+        <Text
+          style={[styles.rowTitle, danger && { color: colors.moneyOut }]}
+          numberOfLines={2}
+        >
+          {title}
+        </Text>
+      </View>
+      {dot ? <View style={styles.dot} accessibilityElementsHidden /> : null}
+      {value ? (
+        <Text style={styles.value} numberOfLines={1}>
+          {value}
+        </Text>
+      ) : null}
+      {right ? <View style={styles.right}>{right}</View> : null}
+      {onPress && chevron !== false ? (
+        <Icon name="chevronRight" size={14} color={colors.textMuted} />
+      ) : null}
+    </>
+  );
+  const rowStyle = [
+    styles.row,
+    compact && styles.rowCompact,
+    divider && styles.divider,
+  ];
+  if (!onPress) {
+    return (
+      <View
+        testID={testID}
+        style={rowStyle}
+        accessible
+        accessibilityLabel={accessibilityLabel ?? (value ? `${title}, ${value}` : title)}
+      >
+        {body}
+      </View>
+    );
+  }
+  return (
+    <Pressable
+      testID={testID}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? (value ? `${title}, ${value}` : title)}
+      style={({ pressed }) => [...rowStyle, pressed && styles.pressed]}
+    >
+      {body}
+    </Pressable>
+  );
+}
+(Row as unknown as { isPremiumRow: boolean }).isPremiumRow = true;
+
+/** A heading and ONE card holding its rows (hairlines are drawn between the rows). */
+export function Section({
+  title,
+  action,
+  onAction,
+  children,
+  style,
+  testID,
+}: {
+  title?: string;
+  action?: string;
+  onAction?: () => void;
+  children: React.ReactNode;
+  style?: StyleProp<ViewStyle>;
+  testID?: string;
+}) {
+  const styles = useStyles(makeStyles);
+  const items = React.Children.toArray(children).filter(Boolean);
+  return (
+    <View style={[styles.section, style]} testID={testID}>
+      {title ? (
+        <View style={styles.sectionHead}>
+          <Text style={styles.sectionTitle} accessibilityRole="header">
+            {title}
+          </Text>
+          {action && onAction ? (
+            <TextButton label={action} onPress={onAction} />
+          ) : null}
+        </View>
+      ) : null}
+      <View style={styles.card}>
+        {items.map((child, i) => {
+          if (
+            i > 0 &&
+            React.isValidElement(child) &&
+            (child.type as unknown as { isPremiumRow?: boolean }).isPremiumRow
+          ) {
+            return React.cloneElement(child as React.ReactElement<{ divider?: boolean }>, {
+              divider: true,
+            });
+          }
+          return child;
+        })}
+      </View>
+    </View>
+  );
+}
+
+/** The one primary button: 56 high, pill, emerald. */
+export function PrimaryButton({
+  label,
+  onPress,
+  icon,
+  loading,
+  disabled,
+  variant = 'primary',
+  style,
+  testID,
+  accessibilityHint,
+}: {
+  label: string;
+  onPress?: () => void;
+  icon?: IconName;
+  loading?: boolean;
+  disabled?: boolean;
+  /** soft = quiet pill (secondary), danger = red outline. */
+  variant?: 'primary' | 'soft' | 'danger';
+  style?: StyleProp<ViewStyle>;
+  testID?: string;
+  accessibilityHint?: string;
+}) {
+  const styles = useStyles(makeStyles);
+  const { colors } = useTheme();
+  const fg =
+    variant === 'primary'
+      ? colors.onAccent
+      : variant === 'danger'
+      ? colors.moneyOut
+      : colors.accent;
+  const inactive = disabled || loading;
+  return (
+    <Pressable
+      testID={testID}
+      onPress={inactive ? undefined : onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityHint={accessibilityHint}
+      accessibilityState={{ disabled: !!inactive, busy: !!loading }}
+      style={({ pressed }) => [
+        styles.primary,
+        variant === 'primary' && { backgroundColor: colors.accent },
+        variant === 'soft' && { backgroundColor: colors.accentSoft },
+        variant === 'danger' && {
+          borderWidth: 1,
+          borderColor: colors.moneyOut,
+        },
+        pressed && !inactive && styles.pressed,
+        disabled && styles.disabled,
+        style,
+      ]}
+    >
+      {loading ? (
+        <ActivityIndicator color={fg} />
+      ) : (
+        <View style={styles.btnRow}>
+          {icon ? (
+            <Icon name={icon} size={18} color={fg} style={styles.btnIcon} />
+          ) : null}
+          <Text style={[styles.btnLabel, { color: fg }]} numberOfLines={2}>
+            {label}
+          </Text>
+        </View>
+      )}
+    </Pressable>
+  );
+}
+
+/** A plain text action (no box). */
+export function TextButton({
+  label,
+  onPress,
+  danger,
+  disabled,
+  testID,
+  style,
+}: {
+  label: string;
+  onPress?: () => void;
+  danger?: boolean;
+  disabled?: boolean;
+  testID?: string;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const styles = useStyles(makeStyles);
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      testID={testID}
+      onPress={disabled ? undefined : onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: !!disabled }}
+      hitSlop={6}
+      style={({ pressed }) => [
+        styles.textBtn,
+        pressed && styles.pressed,
+        disabled && styles.disabled,
+        style,
+      ]}
+    >
+      <Text
+        style={[
+          styles.textBtnLabel,
+          { color: danger ? colors.moneyOut : colors.accent },
+        ]}
+      >
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+/** A number-first tile: Label (muted) over a big value. Put 2 in a row for a summary. */
+export function StatCard({
+  label,
+  value,
+  tone = 'text',
+  onPress,
+  style,
+  testID,
+}: {
+  label: string;
+  value: string;
+  tone?: 'text' | 'in' | 'out' | 'accent';
+  onPress?: () => void;
+  style?: StyleProp<ViewStyle>;
+  testID?: string;
+}) {
+  const styles = useStyles(makeStyles);
+  const { colors } = useTheme();
+  const color =
+    tone === 'in'
+      ? colors.moneyIn
+      : tone === 'out'
+      ? colors.moneyOut
+      : tone === 'accent'
+      ? colors.accent
+      : colors.text;
+  const inner = (
+    <>
+      <Text style={styles.statLabel} numberOfLines={1}>
+        {label}
+      </Text>
+      <Text
+        style={[styles.statValue, { color }]}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.7}
+      >
+        {value}
+      </Text>
+    </>
+  );
+  if (onPress) {
+    return (
+      <Pressable
+        testID={testID}
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={`${label}, ${value}`}
+        style={({ pressed }) => [styles.stat, pressed && styles.pressed, style]}
+      >
+        {inner}
+      </Pressable>
+    );
+  }
+  return (
+    <View
+      testID={testID}
+      style={[styles.stat, style]}
+      accessible
+      accessibilityLabel={`${label}, ${value}`}
+    >
+      {inner}
+    </View>
+  );
+}
+
+const makeStyles = (c: Palette) =>
+  StyleSheet.create({
+    tile: {
+      width: TILE,
+      height: TILE,
+      borderRadius: radii.tile,
+      backgroundColor: c.accentSoft,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    tileGlyph: { fontSize: 20, lineHeight: 26 },
+    row: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      minHeight: ROW_HEIGHT,
+      paddingVertical: spacing.sm,
+      paddingHorizontal: spacing.lg,
+    },
+    rowCompact: { minHeight: ROW_HEIGHT_COMPACT },
+    divider: {
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: c.border,
+    },
+    pressed: { opacity: 0.7 },
+    disabled: { opacity: 0.4 },
+    left: { marginRight: spacing.md },
+    mid: { flex: 1, minWidth: 0 },
+    rowTitle: { ...type.body, color: c.text },
+    value: {
+      ...type.body,
+      color: c.textMuted,
+      marginLeft: spacing.md,
+      marginRight: spacing.sm,
+      flexShrink: 1,
+      maxWidth: '45%',
+    },
+    right: { marginLeft: spacing.md, alignItems: 'flex-end' },
+    dot: {
+      width: 8,
+      height: 8,
+      borderRadius: 4,
+      backgroundColor: c.accent,
+      marginLeft: spacing.sm,
+      marginRight: spacing.xs,
+    },
+    section: { marginTop: SECTION_GAP },
+    sectionHead: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      minHeight: 32,
+      marginBottom: spacing.sm,
+    },
+    sectionTitle: { ...type.heading, color: c.text },
+    card: {
+      backgroundColor: c.surface,
+      borderRadius: radii.xl,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: c.border,
+      overflow: 'hidden',
+    },
+    primary: {
+      minHeight: BUTTON_HEIGHT,
+      borderRadius: radii.pill,
+      paddingHorizontal: spacing.xxl,
+      alignItems: 'center',
+      justifyContent: 'center',
+      alignSelf: 'stretch',
+    },
+    btnRow: { flexDirection: 'row', alignItems: 'center' },
+    btnIcon: { marginRight: spacing.sm },
+    btnLabel: { ...type.bodyStrong, textAlign: 'center' },
+    textBtn: {
+      minHeight: TOUCH,
+      justifyContent: 'center',
+      paddingHorizontal: spacing.sm,
+    },
+    textBtnLabel: { ...type.label },
+    stat: {
+      flex: 1,
+      backgroundColor: c.surface,
+      borderRadius: radii.xl,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: c.border,
+      padding: spacing.lg,
+    },
+    statLabel: { ...type.caption, color: c.textMuted },
+    statValue: { ...type.heading, marginTop: spacing.xs, fontVariant: ['tabular-nums'] },
+  });

@@ -1,6 +1,6 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
-import { MIN_TOUCH, radii, spacing, type, useStyles } from '../theme';
+import { radii, spacing, type, useStyles } from '../theme';
 import type { Palette } from '../theme';
 
 interface Props {
@@ -34,7 +34,6 @@ export function Chip({
       ]}
     >
       <Text style={[styles.text, selected && styles.textSel]}>
-        {selected ? '✓ ' : ''}
         {label}
       </Text>
     </Pressable>
@@ -44,19 +43,19 @@ export function Chip({
 const makeStyles = (c: Palette) =>
   StyleSheet.create({
     chip: {
-      minHeight: MIN_TOUCH - 6,
+      minHeight: 44,
       paddingHorizontal: spacing.lg,
       borderRadius: radii.pill,
       borderWidth: 1,
-      borderColor: c.surface2,
-      backgroundColor: c.surface2,
+      borderColor: c.border,
+      backgroundColor: c.surface,
       justifyContent: 'center',
       marginRight: spacing.sm,
       marginBottom: spacing.sm,
     },
-    compact: { minHeight: 44, paddingHorizontal: spacing.md },
+    compact: { minHeight: 36, paddingHorizontal: spacing.md },
     selected: { borderColor: c.accent, backgroundColor: c.accentSoft },
     pressed: { opacity: 0.75 },
-    text: { ...type.body, color: c.text },
-    textSel: { color: c.accent, fontWeight: '600' },
+    text: { ...type.label, color: c.text },
+    textSel: { color: c.accent },
   });

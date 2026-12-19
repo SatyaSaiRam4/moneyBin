@@ -16,12 +16,14 @@ export const radii = {
   sm: 10,
   md: 12,
   lg: 16,
-  /** Cards: 16 dp. */
-  xl: 16,
+  /** Cards: 20 dp (design system v4). */
+  xl: 20,
+  /** Icon tile (40×40): 12 dp. */
+  tile: 12,
   pill: 999,
 };
 
-/** Very soft card shadow (use with the palette's `shadow` colour). */
+/** Shadow: ONLY for the FAB and bottom sheets. Cards have none (hairline border instead). */
 export const softShadow = {
   shadowOpacity: 0.06,
   shadowRadius: 10,
@@ -29,8 +31,18 @@ export const softShadow = {
   elevation: 1,
 } as const;
 
-/** Height of one list row (circular avatar + two lines). */
+/** Height of one list row (design system v4): 64, compact 52. */
 export const ROW_HEIGHT = 64;
+export const ROW_HEIGHT_COMPACT = 52;
+/** Icon tile inside a row: 40×40, radius `radii.tile`, filled with `accentSoft`. */
+export const TILE = 40;
+/** Screen side padding and the gap between sections (design system v4). */
+export const SCREEN_PAD = 20;
+export const SECTION_GAP = 24;
+/** Smallest touch target (TalkBack minimum 48 dp). */
+export const TOUCH = 48;
+/** Primary button height (pill). */
+export const BUTTON_HEIGHT = 56;
 
 /**
  * Smallest touch target (dp). Simple-UI rule: every tappable thing is at least 56 dp tall/wide so
@@ -53,19 +65,23 @@ const serif = Platform.select({ ios: 'System', default: 'sans-serif-medium' });
  * use minHeight so text can grow with the phone's font size setting.
  */
 export const type = {
+  /** Display 34/40 semibold: the hero amount. */
   display: {
-    fontSize: 32,
+    fontSize: 34,
     lineHeight: 40,
-    fontWeight: '700',
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
   } as TextStyle,
+  /** Title 28/34 semibold: the screen title. */
   title: {
-    fontSize: 24,
-    lineHeight: 32,
-    fontWeight: '700',
+    fontSize: 28,
+    lineHeight: 34,
+    fontWeight: '600',
   } as TextStyle,
+  /** Heading 20/26 semibold: a section. */
   heading: {
     fontSize: 20,
-    lineHeight: 27,
+    lineHeight: 26,
     fontWeight: '600',
   } as TextStyle,
   amountHero: {
@@ -88,17 +104,19 @@ export const type = {
   } as TextStyle,
   /** A plain one-line sentence that explains a screen or a number. */
   lead: { fontSize: 18, lineHeight: 26 } as TextStyle,
-  body: { fontSize: 17, lineHeight: 25 } as TextStyle,
-  bodyStrong: { fontSize: 17, lineHeight: 25, fontWeight: '600' } as TextStyle,
+  /** Body 17/24 regular. */
+  body: { fontSize: 17, lineHeight: 24 } as TextStyle,
+  bodyStrong: { fontSize: 17, lineHeight: 24, fontWeight: '600' } as TextStyle,
   /** Label inside a big action button / tile. */
   button: { fontSize: 19, lineHeight: 26, fontWeight: '700' } as TextStyle,
   small: { fontSize: 16, lineHeight: 22 } as TextStyle,
-  caption: { fontSize: 15, lineHeight: 21 } as TextStyle,
+  /** Caption 13/18 regular muted: use sparingly, never smaller. */
+  caption: { fontSize: 13, lineHeight: 18 } as TextStyle,
   /** Section / field label. Sentence case (no ALL CAPS — harder to read). */
   label: {
     fontSize: 15,
     lineHeight: 20,
-    fontWeight: '600',
+    fontWeight: '500',
   } as TextStyle,
   serif,
 };
