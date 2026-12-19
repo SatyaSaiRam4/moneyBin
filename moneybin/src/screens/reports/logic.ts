@@ -1,3 +1,5 @@
+import type { AppSource } from '../../api/types';
+import type { TxnListFilter } from '../../navigation/routes';
 /** Pure helpers for the Reports tab: date ranges, budget colours, comparison, row -> Payments filter. */
 import type { SpendGroup } from '../../api/reportsApi';
 import {
@@ -159,8 +161,8 @@ export function paymentsFilter(
   key: string,
   range: { from: string; to: string },
   account: string,
-): Record<string, unknown> {
-  const f: Record<string, unknown> = {
+): TxnListFilter {
+  const f: TxnListFilter = {
     direction: 'out',
     from: range.from,
     to: range.to,
@@ -178,7 +180,7 @@ export function paymentsFilter(
   } else if (group === 'bank') {
     f.account_id = key;
   } else {
-    f.app_source = key;
+    f.app_source = key as AppSource;
   }
   return f;
 }

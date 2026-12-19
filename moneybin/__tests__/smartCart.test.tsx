@@ -469,7 +469,7 @@ describe('screens (demo mode)', () => {
     });
     await flush();
     const dash = allText(tree);
-    expect(dash).toContain('Shopping now');
+    expect(dash).toContain('Trips in progress');
     // four big tiles in a fixed order, then trips in progress, then past trips
     const order = [
       'Quick calculator',

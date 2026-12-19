@@ -1,4 +1,4 @@
-import type { Direction, TxnKind, TxnStatus } from '../api/types';
+import type { Direction, TxnKind, TxnStatus, AppSource } from '../api/types';
 import type { MayaParams } from '../maya/trigger';
 
 /** The five bottom tabs, in order. */
@@ -15,6 +15,13 @@ export interface TxnListFilter {
   status?: TxnStatus;
   kind?: TxnKind;
   needs_review?: boolean;
+  /** From a Reports row: the date range, and one category / person / bank account / app. */
+  from?: string;
+  to?: string;
+  category_id?: string;
+  person_id?: string;
+  account_id?: string;
+  app_source?: AppSource;
 }
 
 /** Route name -> params. */

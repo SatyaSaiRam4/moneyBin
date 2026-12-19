@@ -77,7 +77,7 @@ export function SpendingTab({
   const openRows = (row?: SpendRow) =>
     nav.push('Transactions', {
       filter: paymentsFilter(group, row?.key ?? 'none', r, account),
-    } as never);
+    });
 
   const cmp = rep ? compareSpend(rep.expense_paise, rep.previous.expense_paise) : null;
 

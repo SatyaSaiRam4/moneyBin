@@ -109,13 +109,31 @@ export function TransactionsScreen({ params }: ScreenProps<'Transactions'>) {
     params?.filter?.status,
   );
   const [kind, setKind] = useState<TxnKind | undefined>(params?.filter?.kind);
-  const [app, setApp] = useState<AppSource | undefined>();
+  const [app, setApp] = useState<AppSource | undefined>(
+    params?.filter?.app_source,
+  );
   const [range, setRange] = useState<DateRange>('all');
   const [category, setCategory] = useState<Category | null>(null);
   const [needsReview, setNeedsReview] = useState<boolean | undefined>(
     params?.filter?.needs_review,
   );
-  const [accountId, setAccountId] = useState<string | undefined>();
+  const [accountId, setAccountId] = useState<string | undefined>(
+    params?.filter?.account_id === 'cash'
+      ? 'none'
+      : params?.filter?.account_id,
+  );
+  // Set by a tapped Reports row: an exact date range and one person / category. "Clear" removes them.
+  const [fixed, setFixed] = useState<{
+    from?: string;
+    to?: string;
+    person_id?: string;
+    category_id?: string;
+  }>({
+    from: params?.filter?.from,
+    to: params?.filter?.to,
+    person_id: params?.filter?.person_id,
+    category_id: params?.filter?.category_id,
+  });
   const [limit, setLimit] = useState(50);
   const money = useMoneyText();
   const accounts = useQuery(api => api.listAccounts(), []);
@@ -133,9 +151,10 @@ export function TransactionsScreen({ params }: ScreenProps<'Transactions'>) {
       status,
       kind,
       app_source: app,
-      category_id: category?.id,
+      category_id: category?.id ?? fixed.category_id,
+      person_id: fixed.person_id,
       needs_review: needsReview,
-      ...rangeFor(range),
+      ...(range !== 'all' ? rangeFor(range) : { from: fixed.from, to: fixed.to }),
       limit,
       offset: 0,
     }),
@@ -148,6 +167,7 @@ export function TransactionsScreen({ params }: ScreenProps<'Transactions'>) {
       category,
       needsReview,
       range,
+      fixed,
       limit,
     ],
   );
@@ -158,13 +178,17 @@ export function TransactionsScreen({ params }: ScreenProps<'Transactions'>) {
   const activeCount =
     [direction, status, kind, app, category, needsReview, accountId].filter(
       v => v !== undefined && v !== null,
-    ).length + (range !== 'all' ? 1 : 0);
+    ).length +
+    (range !== 'all' || fixed.from || fixed.to ? 1 : 0) +
+    (fixed.person_id ? 1 : 0) +
+    (fixed.category_id && !category ? 1 : 0);
   // filters that live in the "More filters" sheet
   const moreCount = [status, kind, app, category, accountId].filter(
     v => v !== undefined && v !== null,
   ).length;
 
   const clearAll = () => {
+    setFixed({});
     setDirection(undefined);
     setStatus(undefined);
     setKind(undefined);
