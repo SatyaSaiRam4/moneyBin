@@ -196,7 +196,7 @@ The free tier would cost $0, but see the privacy caveat in §3, and its rate lim
 **Follow-ups** use the previous assistant turn's stored context (`ai_messages.meta`: intent, tool, filters, period; never text or amounts) with the existing 15-minute idle rule.
 
 ### The corpus
-- `Backend/tests/fixtures/maya_corpus.json`: **413 labelled utterances**, built by `Backend/scripts/maya_corpus_gen.py` (en 181, te 94, hi 103, mixed 35; 31 with realistic recognizer errors). Each row: text → expected `{intent, tool, args}` or a clarification slot. Rows marked `local` must also be understood by the phone's TypeScript router (`moneybin/__tests__/mayaCorpus.test.ts`).
+- `Backend/tests/fixtures/maya_corpus.json`: **421 labelled utterances**, built by `Backend/scripts/maya_corpus_gen.py` (en 187, te 95, hi 104, mixed 35; 31 with realistic recognizer errors; includes "never by voice" rows: payment requests, app lock, PIN, delete account). Each row: text → expected `{intent, tool, args}` or a clarification slot. Rows marked `local` must also be understood by the phone's TypeScript router (`moneybin/__tests__/mayaCorpus.test.ts`).
 - `Backend/tests/fixtures/maya_holdout.json`: **74 utterances written after the parser was tuned** and not used for tuning, to estimate accuracy honestly.
 - Tests: `Backend/tests/test_maya_brain.py` (parser accuracy per language ≥ 95 %, schema validity of every expected tool call, end-to-end behaviours below with a fake model and a real database), `moneybin/__tests__/mayaCorpus.test.ts` (local router).
 
@@ -204,9 +204,9 @@ The free tier would cost $0, but see the privacy caveat in §3, and its rate lim
 
 | Set | Rows | Parser exact match (intent + tool + args) |
 |---|---|---|
-| Corpus (used while building the parser) | 413 | 413 / 413 (en 181/181, te 94/94, hi 103/103, mixed 35/35, noisy 31/31) |
+| Corpus (used while building the parser) | 421 | 421 / 421 (en 187/187, te 95/95, hi 104/104, mixed 35/35, noisy 31/31) |
 | **Held-out set (first run, before any fix)** | 74 | **67 / 74 = 90.5 %** (7 misses: "how much did I get today", "show my pending dues" direction, "mujhe kis kis se paise lene hain", "I bought vegetables for 250 cash", "payments that need checking", "where is my money going", and **"mujhe loan chahiye" (I need a loan) wrongly became a dues query**) |
-| Held-out set after fixing those 7 | 74 | 74 / 74 (not an unbiased number any more) |
+| Held-out set after fixing those 7 | 74 | 74 / 74 (not an unbiased number any more; one "transfer 500 to Ravi" row was relabelled from *general* to *payment_request* when the refusal path was added) |
 
 **Be careful with these numbers.** The corpus was written by the same author as the parser, so 100 % on it only means the regression suite is green. The honest estimate is the **first held-out run, ≈ 90 %**, on quiet, short, clearly worded commands. The goal "≥ 95 % on the quiet supported-command set" is therefore **met on the corpus and not demonstrated on unseen sentences**. Real accuracy with real voices, accents, noise and the real model is **unmeasured**: it needs the owner's key (section 12) and the sheet in `docs/MAYA_DEVICE_TESTS.md`. Sentences the parser is unsure of fall through to Gemini instead of being guessed, which is the safe direction.
 

@@ -453,10 +453,16 @@ add("en", "Ramesh Naidu owes me 700", "add_due", "propose_money_due", {"person_n
 
 # ---------------- general / out of scope (must go to the model) ----------------
 for lg, tx in [("en", "should I invest in mutual funds"), ("en", "tell me a joke"), ("en", "what is inflation"),
-               ("hi", "mausam kaisa hai"), ("te", "nuvvu evaru"), ("en", "can you send 500 to Sagar on upi"),
-               ("en", "why was my spending high"), ("en", "give me tips to save money"),
+               ("hi", "mausam kaisa hai"), ("te", "nuvvu evaru"), ("en", "why was my spending high"), ("en", "give me tips to save money"),
                ("hi", "paise kaise bachayein"), ("te", "dabbu ela save cheyali")]:
     add(lg, tx, "general", None, {})
+
+# ---------------- never by voice ----------------
+add("en", "can you send 500 to Sagar on upi", "payment_request", None, {})
+for lg, tx in [("en", "turn off app lock"), ("en", "change my pin"), ("en", "delete my account"), ("en", "log out"),
+               ("hi", "mera password badlo"), ("te", "app lock off cheyyi"), ("en", "export my data"),
+               ("en", "unlock the app with my fingerprint")]:
+    add(lg, tx, "sensitive", "open_screen", {"screen": "Settings"}, local=False)
 
 if __name__ == "__main__":
     out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tests", "fixtures", "maya_corpus.json")

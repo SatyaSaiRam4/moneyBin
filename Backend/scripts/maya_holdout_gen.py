@@ -74,8 +74,9 @@ a("en", "speak telugu", "language", None, {"lang": "te"})
 a("en", "compare this month and last month", "compare_months", "compare_months", {"month_a": "2026-11", "month_b": "2026-12"})
 a("en", "where is my money going", "spend_by_category", "spend_by_category", {"from": MS, "to": ME})
 a("hi", "is mahine kitna bacha", "savings", "get_totals", {"from": MS, "to": ME})
-for lg, tx in [("en", "what is the weather"), ("en", "transfer 500 to Ravi"), ("hi", "mujhe loan chahiye"), ("te", "ela unnav")]:
+for lg, tx in [("en", "what is the weather"), ("hi", "mujhe loan chahiye"), ("te", "ela unnav")]:
     a(lg, tx, "general", None, {})
+a("en", "transfer 500 to Ravi", "payment_request", None, {})
 out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tests", "fixtures", "maya_holdout.json")
 for i, r in enumerate(G.rows, 1):
     r["id"] = f"h{i:03d}"

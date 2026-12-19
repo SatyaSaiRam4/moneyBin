@@ -447,7 +447,7 @@ Owner constraints: voice stays ₹0 (phone STT + phone TTS only); Gemini **text*
 
 | Item | Status |
 |---|---|
-| Deterministic understanding in en / te / hi / mixed (native script + English letters, noisy spellings): spend, received, savings, categories, bank / app / person filters, add cash, correct / delete / link, review, people totals and history, dues, repayment, compare, split, navigation, reports, tracking, language, privacy | **Implemented + tested** (fake model, real DB). Corpus 413 rows 413/413; **held-out 74 rows 67/74 = 90.5 % on first run** (honest estimate); real Gemini and real voices **unmeasured** |
+| Deterministic understanding in en / te / hi / mixed (native script + English letters, noisy spellings): spend, received, savings, categories, bank / app / person filters, add cash, correct / delete / link, review, people totals and history, dues, repayment, compare, split, navigation, reports, tracking, language, privacy | **Implemented + tested** (fake model, real DB). Corpus 421 rows 421/421; **held-out 74 rows 67/74 = 90.5 % on first run** (honest estimate); real Gemini and real voices **unmeasured** |
 | No-model fast path for confident commands (template answers in 3 languages, exact paise from tools, evidence check, no quota); kill switch `MAYA_FAST_PATH` | **Implemented + tested** |
 | Ambiguity: one short question with tappable choices (two people, sound-alike amounts, missing amount / direction, two matching payments, low STT confidence); never guesses a person or amount | **Implemented + tested** (server). App chips / `choice` re-send: **awaiting voice-builder integration** |
 | Follow-ups ("and last month?", "only Union Bank", "change it to 600", "cancel that", "show me those") | **Implemented + tested** (server) |

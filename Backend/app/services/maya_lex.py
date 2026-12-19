@@ -201,7 +201,7 @@ def parse_amount(tokens: list[str]) -> tuple[Optional[float], list[int]]:
         if tv is None:
             i += 1
             continue
-        j, total, cur, used, seen_mult = i, 0.0, 0.0, [], False
+        j, total, cur, used = i, 0.0, 0.0, []
         while j < n:
             v = _tok_value(tokens[j])
             if v is None:
@@ -213,7 +213,6 @@ def parse_amount(tokens: list[str]) -> tuple[Optional[float], list[int]]:
                 break
             kind, val = v
             if kind == "mult":
-                seen_mult = True
                 if val >= 1000:
                     total += (cur or 1) * val
                     cur = 0.0

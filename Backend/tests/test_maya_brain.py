@@ -9,7 +9,6 @@ import uuid
 from collections import defaultdict
 from datetime import date
 
-import pytest
 
 from app.services import maya_nlu, maya_tools
 from tests.test_maya import TAP, allow_ai, chat, tx  # noqa: F401  (fixtures: fake, user come from conftest / test_maya)
@@ -300,7 +299,7 @@ def test_a_yes_heard_right_after_maya_spoke_needs_a_tap(user):
     pid = _card(user)
     r = user.post(f"/v1/maya/actions/{pid}/confirm", json=voice(maya_speech_ended_ms_ago=300))
     assert r.status_code == 409 and r.json()["error"]["code"] == "needs_tap"
-    assert user.get(f"/v1/transactions").json()["items"] == []
+    assert user.get("/v1/transactions").json()["items"] == []
     ok = user.post(f"/v1/maya/actions/{pid}/confirm", json=voice(maya_speech_ended_ms_ago=4000, stt_confidence=0.95))
     assert ok.status_code == 200
     assert user.get("/v1/transactions").json()["items"][0]["amount_paise"] == 20000

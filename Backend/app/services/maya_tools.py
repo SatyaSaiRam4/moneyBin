@@ -29,7 +29,7 @@ from ..errors import AppError
 from ..models import Account, Category, MayaAction, Obligation, Person, SettlementAllocation, Transaction
 from . import ai_tools, analytics, finance, ledger
 from .ai_tools import ToolContext, ToolError, inr, match_category, match_persons, nice_date, tx_view
-from .common import audit, find_or_create_person, get_owned, obligation_outstanding, parse_bound, tx_snapshot
+from .common import audit, find_or_create_person, get_owned, parse_bound, tx_snapshot
 from .planning_db import learn_category
 from .transactions import create_transaction
 

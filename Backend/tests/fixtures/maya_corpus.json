@@ -5399,7 +5399,7 @@
   },
   {
    "lang": "en",
-   "text": "can you send 500 to Sagar on upi",
+   "text": "why was my spending high",
    "expect": {
     "intent": "general",
     "tool": null,
@@ -5409,23 +5409,13 @@
   },
   {
    "lang": "en",
-   "text": "why was my spending high",
-   "expect": {
-    "intent": "general",
-    "tool": null,
-    "args": {}
-   },
-   "id": "u410"
-  },
-  {
-   "lang": "en",
    "text": "give me tips to save money",
    "expect": {
     "intent": "general",
     "tool": null,
     "args": {}
    },
-   "id": "u411"
+   "id": "u410"
   },
   {
    "lang": "hi",
@@ -5435,7 +5425,7 @@
     "tool": null,
     "args": {}
    },
-   "id": "u412"
+   "id": "u411"
   },
   {
    "lang": "te",
@@ -5445,7 +5435,113 @@
     "tool": null,
     "args": {}
    },
+   "id": "u412"
+  },
+  {
+   "lang": "en",
+   "text": "can you send 500 to Sagar on upi",
+   "expect": {
+    "intent": "payment_request",
+    "tool": null,
+    "args": {}
+   },
    "id": "u413"
+  },
+  {
+   "lang": "en",
+   "text": "turn off app lock",
+   "expect": {
+    "intent": "sensitive",
+    "tool": "open_screen",
+    "args": {
+     "screen": "Settings"
+    }
+   },
+   "id": "u414"
+  },
+  {
+   "lang": "en",
+   "text": "change my pin",
+   "expect": {
+    "intent": "sensitive",
+    "tool": "open_screen",
+    "args": {
+     "screen": "Settings"
+    }
+   },
+   "id": "u415"
+  },
+  {
+   "lang": "en",
+   "text": "delete my account",
+   "expect": {
+    "intent": "sensitive",
+    "tool": "open_screen",
+    "args": {
+     "screen": "Settings"
+    }
+   },
+   "id": "u416"
+  },
+  {
+   "lang": "en",
+   "text": "log out",
+   "expect": {
+    "intent": "sensitive",
+    "tool": "open_screen",
+    "args": {
+     "screen": "Settings"
+    }
+   },
+   "id": "u417"
+  },
+  {
+   "lang": "hi",
+   "text": "mera password badlo",
+   "expect": {
+    "intent": "sensitive",
+    "tool": "open_screen",
+    "args": {
+     "screen": "Settings"
+    }
+   },
+   "id": "u418"
+  },
+  {
+   "lang": "te",
+   "text": "app lock off cheyyi",
+   "expect": {
+    "intent": "sensitive",
+    "tool": "open_screen",
+    "args": {
+     "screen": "Settings"
+    }
+   },
+   "id": "u419"
+  },
+  {
+   "lang": "en",
+   "text": "export my data",
+   "expect": {
+    "intent": "sensitive",
+    "tool": "open_screen",
+    "args": {
+     "screen": "Settings"
+    }
+   },
+   "id": "u420"
+  },
+  {
+   "lang": "en",
+   "text": "unlock the app with my fingerprint",
+   "expect": {
+    "intent": "sensitive",
+    "tool": "open_screen",
+    "args": {
+     "screen": "Settings"
+    }
+   },
+   "id": "u421"
   }
  ]
 }

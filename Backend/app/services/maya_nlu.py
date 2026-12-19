@@ -217,7 +217,6 @@ def analyze(text: str, people: list[str], today: date) -> Analysis:
                 if 0 <= j < len(toks) and re.fullmatch(r"\d{1,3}", toks[j]) and (t in DAYS_WORDS or 1 <= int(toks[j]) <= 31):
                     work[j] = "§"
     appmask: set[int] = set()
-    joined0 = " ".join(toks)
     for names in list(L.APPS.values()) + list(L.BANKS.values()):
         for n in names:
             nt = L.normalize(n).split()
@@ -705,7 +704,6 @@ def _parse(a: Analysis) -> Parsed:
 
     # ---- compare
     if "COMPARE" in c:
-        months = [d.month for d in [] ]
         named = [L.MONTH_NAMES[x] for x in t if x in L.MONTH_NAMES]
         today = a.today
         if len(named) >= 2:
@@ -715,7 +713,6 @@ def _parse(a: Analysis) -> Parsed:
         else:
             y, m = _prev_month(today)
             ma, mb = f"{y}-{m:02d}", f"{today.year}-{today.month:02d}"
-        del months
         return Parsed("compare_months", tool="compare_months", args={"month_a": ma, "month_b": mb},
                       confidence=0.9)
     if ("SAVINGS" in c or ("SAVE" in c and "HOWMUCH" in c)) and amount is None:

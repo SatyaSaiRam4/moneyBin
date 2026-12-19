@@ -948,8 +948,8 @@
    "id": "h071"
   },
   {
-   "lang": "en",
-   "text": "transfer 500 to Ravi",
+   "lang": "hi",
+   "text": "mujhe loan chahiye",
    "expect": {
     "intent": "general",
     "tool": null,
@@ -958,8 +958,8 @@
    "id": "h072"
   },
   {
-   "lang": "hi",
-   "text": "mujhe loan chahiye",
+   "lang": "te",
+   "text": "ela unnav",
    "expect": {
     "intent": "general",
     "tool": null,
@@ -968,10 +968,10 @@
    "id": "h073"
   },
   {
-   "lang": "te",
-   "text": "ela unnav",
+   "lang": "en",
+   "text": "transfer 500 to Ravi",
    "expect": {
-    "intent": "general",
+    "intent": "payment_request",
     "tool": null,
     "args": {}
    },
