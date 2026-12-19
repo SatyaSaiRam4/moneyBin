@@ -66,6 +66,12 @@ export interface RouteParams {
   SmartCart: undefined;
   CartSession: { id: string };
   CartPrices: { key?: string } | undefined;
+  // Smart Shopping modes (Quick Calculator, Speak your list, Scan the full bill)
+  ShopCalc: undefined;
+  /** cartId: add the spoken items to this cart; without it a new trip is started */
+  ShopVoice: { cartId?: string } | undefined;
+  /** cartId: complete this cart from its bill; without it a cart is made from the bill alone */
+  ShopBill: { cartId?: string } | undefined;
 }
 
 export type ReviewTab =

@@ -15,6 +15,7 @@ import type {
   Cart,
   CartItemUpsert,
   CartStatus,
+  EntryMode,
   MyProduct,
   PriceSource,
 } from '../api/cartTypes';
@@ -24,8 +25,10 @@ import type { BarcodeFormat } from '../utils/barcode';
 import {
   DEFAULT_WARN_PERCENT,
   safeTotals,
+  type BillOffer,
   type CartTotals,
   type CartUnit,
+  type ItemOffer,
 } from '../utils/cartMath';
 import { uuid } from '../utils/id';
 
@@ -48,6 +51,9 @@ export interface LocalItem {
   tax_inclusive: boolean;
   gst_bps: number | null;
   price_source: PriceSource | null;
+  /** Smart Shopping: the bill's line amount (wins over every other price) */
+  receipt_total_paise?: number | null;
+  offer?: ItemOffer | null;
   position: number;
   deleted: boolean;
   client_updated_at: string;
@@ -63,6 +69,9 @@ export interface LocalCart {
   status: CartStatus;
   started_at: string;
   client_updated_at: string;
+  /** how this trip was started (Quick Calculator, Speak your list, Scan products, Scan the bill) */
+  entry_mode?: EntryMode | null;
+  bill_offers?: BillOffer[];
   items: LocalItem[];
   /** header changed since the last successful sync */
   dirty: boolean;
@@ -121,6 +130,8 @@ export function toUpsert(it: LocalItem): CartItemUpsert {
     tax_inclusive: it.tax_inclusive,
     gst_bps: it.gst_bps,
     price_source: it.price_source,
+    receipt_total_paise: it.receipt_total_paise ?? null,
+    offer: it.offer ?? null,
     position: it.position,
     deleted: it.deleted,
     client_updated_at: it.client_updated_at,
@@ -138,6 +149,8 @@ export function fromServer(c: Cart): LocalCart {
     status: c.status,
     started_at: c.started_at,
     client_updated_at: c.client_updated_at,
+    entry_mode: c.entry_mode ?? null,
+    bill_offers: c.bill_offers ?? [],
     items: (c.items ?? []).map(i => ({
       id: i.id,
       name: i.name,
@@ -153,6 +166,8 @@ export function fromServer(c: Cart): LocalCart {
       tax_inclusive: i.tax_inclusive,
       gst_bps: i.gst_bps,
       price_source: i.price_source,
+      receipt_total_paise: i.receipt_total_paise ?? null,
+      offer: i.offer ?? null,
       position: i.position,
       deleted: i.deleted,
       client_updated_at: i.client_updated_at,
@@ -165,7 +180,7 @@ export function fromServer(c: Cart): LocalCart {
 }
 
 export function cartTotals(c: LocalCart): CartTotals {
-  return safeTotals(c.items, c.budget_paise, c.warn_percent);
+  return safeTotals(c.items, c.budget_paise, c.warn_percent, c.bill_offers ?? null);
 }
 
 /** Product key shared with the backend: `b:<barcode>` or `n:<lowercased name>`. */
@@ -320,6 +335,7 @@ export class CartStore {
     currency?: string;
     budget_paise?: number | null;
     warn_percent?: number;
+    entry_mode?: EntryMode | null;
   } = {}): LocalCart {
     const at = this.stamp();
     const cart: LocalCart = {
@@ -332,6 +348,8 @@ export class CartStore {
       status: 'active',
       started_at: at,
       client_updated_at: at,
+      entry_mode: opts.entry_mode ?? null,
+      bill_offers: [],
       items: [],
       dirty: true,
       dirtyItems: [],
@@ -345,7 +363,12 @@ export class CartStore {
 
   updateCart(
     id: string,
-    patch: Partial<Pick<LocalCart, 'store_name' | 'budget_paise' | 'warn_percent' | 'note' | 'currency'>>,
+    patch: Partial<
+      Pick<
+        LocalCart,
+        'store_name' | 'budget_paise' | 'warn_percent' | 'note' | 'currency' | 'entry_mode' | 'bill_offers'
+      >
+    >,
   ): LocalCart {
     return this.mutate(id, c => {
       Object.assign(c, patch);
@@ -400,6 +423,8 @@ export class CartStore {
         tax_inclusive: item.tax_inclusive ?? true,
         gst_bps: item.gst_bps ?? null,
         price_source: item.price_source ?? null,
+        receipt_total_paise: item.receipt_total_paise ?? null,
+        offer: item.offer ?? null,
         position,
         deleted: false,
         client_updated_at: this.stamp(),
@@ -554,6 +579,8 @@ export class CartStore {
               note: cart.note,
               started_at: cart.started_at,
               status: cart.status === 'cancelled' ? 'cancelled' : 'active',
+              entry_mode: cart.entry_mode ?? null,
+              bill_offers: cart.bill_offers ?? [],
               client_updated_at: cart.client_updated_at,
               items: cart.items.filter(i => sentItems.has(i.id)).map(toUpsert),
             });

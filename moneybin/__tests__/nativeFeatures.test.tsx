@@ -6,10 +6,11 @@ import ReactTestRenderer from 'react-test-renderer';
 import App from '../App';
 import { ApiError } from '../src/api/client';
 import type { Budget, Obligation } from '../src/api/types';
-import { en } from '../src/i18n/en';
+import { en, type StringKey as BaseKey } from '../src/i18n/en';
 import { hi } from '../src/i18n/hi';
 import { te } from '../src/i18n/te';
 import { translate, type StringKey } from '../src/i18n';
+import { PARTS } from '../src/i18n/parts';
 import { appLock, lockoutMs } from '../src/native/appLock';
 import { normalizePhone } from '../src/native/contactPicker';
 import { needsPdfPassword } from '../src/screens/import/ImportScreen';
@@ -30,7 +31,7 @@ const t = (k: StringKey, v?: Record<string, string | number>) =>
   translate('en', k, v);
 
 describe('translations', () => {
-  const keys = Object.keys(en) as StringKey[];
+  const keys = Object.keys(en) as BaseKey[];
   const holes = (s: string) => (s.match(/\{\w+\}/g) ?? []).sort().join(',');
   test.each([
     ['te', te],
@@ -39,6 +40,18 @@ describe('translations', () => {
     for (const k of keys) {
       expect(table[k]?.trim().length).toBeGreaterThan(0);
       expect([k, holes(table[k])]).toEqual([k, holes(en[k])]);
+    }
+  });
+  test.each(Object.entries(PARTS))('part "%s": te / hi cover every key with matching placeholders', (_n, part) => {
+    const partKeys = Object.keys(part.en) as (keyof typeof part.en)[];
+    expect(partKeys.length).toBeGreaterThan(0);
+    for (const k of partKeys) {
+      expect((en as Record<string, string>)[k]).toBeUndefined(); // parts never redefine a base key
+      for (const table of [part.te, part.hi]) {
+        expect(table[k]?.trim().length).toBeGreaterThan(0);
+        expect([k, holes(table[k])]).toEqual([k, holes(part.en[k])]);
+      }
+      expect(translate('en', k as StringKey)).toBe(part.en[k]);
     }
   });
   test('interpolates', () => {

@@ -1,9 +1,12 @@
-import { en, type StringKey } from './en';
+import { en, type StringKey as BaseKey } from './en';
 import { hi } from './hi';
+import { PART_TABLES, type PartKey } from './parts';
 import { te } from './te';
 
+/** Every UI string key: the base dictionaries plus the feature "parts" (src/i18n/parts). */
+export type StringKey = BaseKey | PartKey;
+
 export type Lang = 'en' | 'te' | 'hi';
-export type { StringKey };
 
 export const LANGUAGES: { code: Lang; label: string; native: string }[] = [
   { code: 'en', label: 'English', native: 'English' },
@@ -13,7 +16,12 @@ export const LANGUAGES: { code: Lang; label: string; native: string }[] = [
 
 export type Vars = Record<string, string | number>;
 
-const TABLES: Record<Lang, Record<StringKey, string>> = { en, te, hi };
+const TABLES: Record<Lang, Record<StringKey, string>> = {
+  en: { ...en, ...PART_TABLES.en },
+  te: { ...te, ...PART_TABLES.te },
+  hi: { ...hi, ...PART_TABLES.hi },
+};
+const EN = TABLES.en;
 
 /** Replace `{name}` placeholders. Unknown placeholders are left as-is. */
 export function interpolate(s: string, vars?: Vars): string {
@@ -26,8 +34,8 @@ export function interpolate(s: string, vars?: Vars): string {
 }
 
 export function translate(lang: Lang, key: StringKey, vars?: Vars): string {
-  const table = TABLES[lang] ?? en;
-  return interpolate(table[key] ?? en[key] ?? key, vars);
+  const table = TABLES[lang] ?? EN;
+  return interpolate(table[key] ?? EN[key] ?? key, vars);
 }
 
 /** Pick singular/plural key by count: `{base}.one` / `{base}.other`. */
