@@ -1,0 +1,1526 @@
+[
+ {
+  "id": "c001",
+  "bank": "UNION",
+  "sender": "AD-UNIONB",
+  "body": "A/c *8266 Credited for Rs:1.00 on 14-12-2026 10:21:33 by Mob Bk ref no 634812345678 Avl Bal Rs:1234.56.Never Share OTP/PIN/CVV-Union Bank of India",
+  "expect": {
+   "amount_paise": 100,
+   "direction": "in",
+   "account_suffix": "8266",
+   "bank_code": "UNION",
+   "reference": "634812345678",
+   "balance_paise": 123456,
+   "status": "success",
+   "txn_at": "2026-12-14T04:51:33.000Z"
+  }
+ },
+ {
+  "id": "c002",
+  "bank": "UNION",
+  "sender": "AD-UNIONB",
+  "body": "A/c *8266 Debited for Rs:250.00 on 13-12-2026 19:06:06 by Mob Bk ref no 634712345678 Avl Bal Rs:984.56.If not you, Call 1800222243 -Union Bank of India",
+  "expect": {
+   "amount_paise": 25000,
+   "direction": "out",
+   "account_suffix": "8266",
+   "bank_code": "UNION",
+   "reference": "634712345678",
+   "balance_paise": 98456,
+   "channel": "netbanking",
+   "txn_at": "2026-12-13T13:36:06.000Z"
+  }
+ },
+ {
+  "id": "c003",
+  "bank": "UNION",
+  "sender": "JM-UBOIIN",
+  "body": "Your A/c XX8266 is debited for Rs.500.00 thru UPI/P2M/634911223344/SWIGGY on 14-12-26. Avl Bal Rs.1,734.56 -Union Bank of India",
+  "expect": {
+   "amount_paise": 50000,
+   "direction": "out",
+   "account_suffix": "8266",
+   "bank_code": "UNION",
+   "reference": "634911223344",
+   "counterparty_raw": "SWIGGY",
+   "balance_paise": 173456,
+   "channel": "upi"
+  }
+ },
+ {
+  "id": "c004",
+  "bank": "UNION",
+  "sender": "AD-UNIONB",
+  "body": "Rs:2000.00 withdrawn at ATM UBIN0531234 from A/c *8266 on 12-12-2026 11:15:02. Avl Bal Rs:5,234.56 -Union Bank of India",
+  "expect": {
+   "amount_paise": 200000,
+   "direction": "out",
+   "account_suffix": "8266",
+   "kind_hint": "atm_withdrawal",
+   "channel": "atm",
+   "balance_paise": 523456
+  }
+ },
+ {
+  "id": "c005",
+  "bank": "UNION",
+  "sender": "AD-UNIONB",
+  "body": "Your UPI txn of Rs:300.00 from A/c *8266 to swiggy@icici failed on 14-12-2026. Ref no 634999887766 -Union Bank of India",
+  "expect": {
+   "amount_paise": 30000,
+   "direction": "out",
+   "status": "failed",
+   "upi_id": "swiggy@icici",
+   "reference": "634999887766",
+   "account_suffix": "8266"
+  }
+ },
+ {
+  "id": "c006",
+  "bank": "UNION",
+  "sender": "AD-UNIONB",
+  "body": "A/c *8266 Credited for Rs:300.00 on 14-12-2026 12:01:44 as reversal of UPI txn ref no 634999887766 Avl Bal Rs:1,534.56 -Union Bank of India",
+  "expect": {
+   "amount_paise": 30000,
+   "direction": "in",
+   "kind_hint": "reversal",
+   "status": "success",
+   "reference": "634999887766",
+   "balance_paise": 153456
+  }
+ },
+ {
+  "id": "c007",
+  "bank": "UNION",
+  "sender": "JD-UNIONB-S",
+  "body": "A/c *8266 Credited for Rs:45,000.00 on 01-12-2026 10:02:11 by NEFT-ACME TECH SALARY NOV ref no N335261234567 Avl Bal Rs:46,234.56 -Union Bank of India",
+  "expect": {
+   "amount_paise": 4500000,
+   "direction": "in",
+   "kind_hint": "salary",
+   "channel": "neft",
+   "reference": "N335261234567",
+   "balance_paise": 4623456
+  }
+ },
+ {
+  "id": "c008",
+  "bank": "UNION",
+  "sender": "JM-UBOIIN",
+  "body": "Your IMPS txn of Rs.1,000.00 from A/c *8266 to A/c XX4321 is pending. IMPS Ref No 634900011122 -Union Bank of India",
+  "expect": {
+   "amount_paise": 100000,
+   "direction": "out",
+   "status": "pending",
+   "channel": "imps",
+   "reference": "634900011122",
+   "account_suffix": "8266"
+  }
+ },
+ {
+  "id": "c009",
+  "bank": "UNION",
+  "sender": "AD-UNIONB",
+  "body": "Refund of Rs:149.00 credited to A/c *8266 on 10-12-2026 from AMAZON PAY. Ref no 634811110000 -Union Bank of India",
+  "expect": {
+   "amount_paise": 14900,
+   "direction": "in",
+   "kind_hint": "refund",
+   "counterparty_raw": "AMAZON PAY",
+   "reference": "634811110000"
+  }
+ },
+ {
+  "id": "c010",
+  "bank": "UNION",
+  "sender": "AD-UNIONB",
+  "body": "A/c *8266 Debited for Rs:99.00 on 14-12-2026 08:15:10 by UPI ref no 634855554444 Avl Bal Rs:1,135.56.Never Share OTP/PIN/CVV-Union Bank of India",
+  "expect": {
+   "amount_paise": 9900,
+   "direction": "out",
+   "reference": "634855554444",
+   "balance_paise": 113556,
+   "channel": "upi"
+  }
+ },
+ {
+  "id": "c011",
+  "bank": "UNION",
+  "sender": "JD-UNIONB-T",
+  "body": "A/c *8266 Credited for Rs:5,000.00 on 11-12-2026 09:12:45 by UPI/P2A/634511112222/PRIYA SHARMA Avl Bal Rs:6,234.56 -Union Bank of India",
+  "expect": {
+   "amount_paise": 500000,
+   "direction": "in",
+   "counterparty_raw": "PRIYA SHARMA",
+   "reference": "634511112222",
+   "account_suffix": "8266"
+  }
+ },
+ {
+  "id": "c012",
+  "bank": "UNION",
+  "sender": "Union Bank of India",
+  "body": "A/c *8266 Credited for Rs:1.00 on 14-12-2026 10:21:33 by Mob Bk ref no 634812345678 Avl Bal Rs:1234.56.Never Share OTP/PIN/CVV-Union Bank of India",
+  "expect": {
+   "amount_paise": 100,
+   "direction": "in",
+   "account_suffix": "8266",
+   "bank_code": "UNION",
+   "balance_paise": 123456
+  }
+ },
+ {
+  "id": "c013",
+  "bank": "UNION",
+  "sender": "AD-UNIONB",
+  "body": "A/c *8266 txn of Rs:750.00 on 14-12-2026 ref no 634800001111 -Union Bank of India",
+  "expect": {
+   "amount_paise": 75000,
+   "direction": "unknown",
+   "account_suffix": "8266",
+   "bank_code": "UNION",
+   "reference": "634800001111"
+  }
+ },
+ {
+  "id": "c014",
+  "bank": "UNION",
+  "sender": "AD-UNIONB",
+  "body": "A/c *8266 Debited for Rs.1.00/- on 14-12-2026 by UPI ref no 634800002222. Not you? Call 1800222243 -Union Bank of India",
+  "expect": {
+   "amount_paise": 100,
+   "direction": "out",
+   "account_suffix": "8266"
+  }
+ },
+ {
+  "id": "c015",
+  "bank": "UNION",
+  "sender": "AD-UNIONB",
+  "body": "Your OTP for Union Bank Mobile Banking login is 482913. Never share OTP/PIN/CVV-Union Bank of India",
+  "expect": null,
+  "reject_reason": "otp"
+ },
+ {
+  "id": "c016",
+  "bank": "UNION",
+  "sender": "AD-UNIONB",
+  "body": "Enter UPI PIN to approve Rs 500 collect request from flipkart@axisbank -Union Bank of India",
+  "expect": null,
+  "reject_reason": "otp"
+ },
+ {
+  "id": "c017",
+  "bank": "UNION",
+  "sender": "AD-UNIONB",
+  "body": "Dear Customer, Rs:1,499.00 will be debited from A/c *8266 on 15-12-2026 towards NACH mandate of LIC -Union Bank of India",
+  "expect": null,
+  "reject_reason": "mandate"
+ },
+ {
+  "id": "c018",
+  "bank": "UNION",
+  "sender": "AD-UNIONB",
+  "body": "Dear Customer, balance in your A/c *8266 is Rs:12,345.67 as on 14-12-2026 -Union Bank of India",
+  "expect": null,
+  "reject_reason": "balance only"
+ },
+ {
+  "id": "c019",
+  "bank": "SBI",
+  "sender": "VM-SBIUPI",
+  "body": "Dear UPI user A/C X1234 debited by 500.0 on date 12Dec26 trf to SURESH KUMAR Refno 634812340001. If not u? call 1800111109. -SBI",
+  "expect": {
+   "amount_paise": 50000,
+   "direction": "out",
+   "account_suffix": "1234",
+   "bank_code": "SBI",
+   "counterparty_raw": "SURESH KUMAR",
+   "reference": "634812340001"
+  }
+ },
+ {
+  "id": "c020",
+  "bank": "SBI",
+  "sender": "VM-SBIUPI",
+  "body": "Dear SBI User, your A/c X1234-credited by Rs.2500 on 13Dec26 transfer from PRIYA S Ref No 634812340002 -SBI",
+  "expect": {
+   "amount_paise": 250000,
+   "direction": "in",
+   "account_suffix": "1234",
+   "counterparty_raw": "PRIYA S",
+   "reference": "634812340002"
+  }
+ },
+ {
+  "id": "c021",
+  "bank": "SBI",
+  "sender": "VK-ATMSBI",
+  "body": "Dear Customer, Rs.2,000 withdrawn at SBI ATM S1AW000123 from A/cX1234 on 12Dec26 Transaction Number 4567. Available Balance Rs.10,000.50 -SBI",
+  "expect": {
+   "amount_paise": 200000,
+   "direction": "out",
+   "kind_hint": "atm_withdrawal",
+   "account_suffix": "1234",
+   "balance_paise": 1000050,
+   "channel": "atm"
+  }
+ },
+ {
+  "id": "c022",
+  "bank": "SBI",
+  "sender": "AD-SBIINB",
+  "body": "Your a/c no. XXXXXXXX1234 is credited by Rs.52,000.00 on 30-11-26 (NEFT SALARY NOV ACME LTD). Avl Bal Rs.60,500.00 -SBI",
+  "expect": {
+   "amount_paise": 5200000,
+   "direction": "in",
+   "kind_hint": "salary",
+   "channel": "neft",
+   "account_suffix": "1234",
+   "balance_paise": 6050000
+  }
+ },
+ {
+  "id": "c023",
+  "bank": "SBI",
+  "sender": "VM-SBIUPI",
+  "body": "Dear SBI UPI User, your transaction of Rs.750 to zomato@hdfcbank failed due to technical reasons. Ref No 634812340003. -SBI",
+  "expect": {
+   "amount_paise": 75000,
+   "direction": "out",
+   "status": "failed",
+   "upi_id": "zomato@hdfcbank",
+   "reference": "634812340003"
+  }
+ },
+ {
+  "id": "c024",
+  "bank": "SBI",
+  "sender": "AD-SBIINB",
+  "body": "Dear Customer, your NEFT of Rs 10,000.00 from A/c X1234 to RAVI TEJA is under process. Ref NEFT N349123456789 -SBI",
+  "expect": {
+   "amount_paise": 1000000,
+   "direction": "out",
+   "status": "pending",
+   "channel": "neft",
+   "counterparty_raw": "RAVI TEJA"
+  }
+ },
+ {
+  "id": "c025",
+  "bank": "SBI",
+  "sender": "VM-SBIUPI",
+  "body": "Dear Customer, Rs.750 credited to your A/c X1234 on 14Dec26 is reversal of failed UPI txn Ref No 634812340003 -SBI",
+  "expect": {
+   "amount_paise": 75000,
+   "direction": "in",
+   "kind_hint": "reversal",
+   "status": "success"
+  }
+ },
+ {
+  "id": "c026",
+  "bank": "SBI",
+  "sender": "JD-CBSSBI",
+  "body": "Your A/c X1234 credited with INR 1,250.00 on 01-12-26 towards interest. Avl Bal INR 61,750.00 -SBI",
+  "expect": {
+   "amount_paise": 125000,
+   "direction": "in",
+   "kind_hint": "interest",
+   "balance_paise": 6175000
+  }
+ },
+ {
+  "id": "c027",
+  "bank": "SBI",
+  "sender": "AD-SBIINB",
+  "body": "Rs 1,00,000.00 credited to your A/c XX1234 on 12-12-26 by RTGS from ACME LTD. UTR SBIN226346123456. -SBI",
+  "expect": {
+   "amount_paise": 10000000,
+   "direction": "in",
+   "channel": "rtgs",
+   "reference": "SBIN226346123456",
+   "counterparty_raw": "ACME LTD"
+  }
+ },
+ {
+  "id": "c028",
+  "bank": "SBI",
+  "sender": "VM-SBIUPI",
+  "body": "Rs.1.00/- credited to your A/c XX1234 by UPI. Ref no 634812340009 -SBI",
+  "expect": {
+   "amount_paise": 100,
+   "direction": "in",
+   "account_suffix": "1234",
+   "reference": "634812340009"
+  }
+ },
+ {
+  "id": "c029",
+  "bank": "SBI",
+  "sender": "VM-SBIUPI",
+  "body": "Rs 1,000.00 debited from A/c XX1234 on 12-12-26 to RAVI. SBI never asks for your OTP/PIN. -SBI",
+  "expect": {
+   "amount_paise": 100000,
+   "direction": "out",
+   "counterparty_raw": "RAVI"
+  }
+ },
+ {
+  "id": "c030",
+  "bank": "SBI",
+  "sender": "56161",
+  "body": "Rs 100 debited from A/c XX1234 on 12-12-26. Ref no 634812345010 -SBI",
+  "expect": {
+   "amount_paise": 10000,
+   "direction": "out",
+   "bank_code": "SBI",
+   "account_suffix": "1234"
+  }
+ },
+ {
+  "id": "c031",
+  "bank": "SBI",
+  "sender": "AD-SBIINB",
+  "body": "Dear Customer, INR 3,500.00 debited from A/c X1234 on 09-12-26 by cheque no 000123 clearing. Avl Bal INR 57,000.00 -SBI",
+  "expect": {
+   "amount_paise": 350000,
+   "direction": "out",
+   "channel": "cheque",
+   "balance_paise": 5700000
+  }
+ },
+ {
+  "id": "c032",
+  "bank": "SBI",
+  "sender": "VM-SBIUPI",
+  "body": "OTP for txn of Rs 5,000.00 at AMAZON on SBI Card ending 1234 is 482913. Do not share it with anyone. -SBI",
+  "expect": null,
+  "reject_reason": "otp"
+ },
+ {
+  "id": "c033",
+  "bank": "SBI",
+  "sender": "AD-SBIINB",
+  "body": "Get pre-approved personal loan upto Rs 5,00,000 in YONO. Apply now: https://sbi.co/x T&C",
+  "expect": null,
+  "reject_reason": "promo"
+ },
+ {
+  "id": "c034",
+  "bank": "SBI",
+  "sender": "AD-SBIINB",
+  "body": "Dear Customer, Available balance in your A/c X1234 is Rs.12,345.00 as on 12-12-2026. -SBI",
+  "expect": null,
+  "reject_reason": "balance only"
+ },
+ {
+  "id": "c035",
+  "bank": "SBI",
+  "sender": "VM-SBIUPI",
+  "body": "Dear SBI UPI User, Rs 500 collect request from merchant@sbi is pending for your approval -SBI",
+  "expect": null,
+  "reject_reason": "request"
+ },
+ {
+  "id": "c036",
+  "bank": "SBI",
+  "sender": "VM-SBIUPI",
+  "body": "Your UPI PIN has been changed successfully. If not done by you call 1800111109 -SBI",
+  "expect": null,
+  "reject_reason": "no amount"
+ },
+ {
+  "id": "c037",
+  "bank": "HDFC",
+  "sender": "AD-HDFCBK",
+  "body": "Sent Rs.500.00\nFrom HDFC Bank A/C *1234\nTo SURESH KUMAR\nOn 12/12/26\nRef 634812345001\nNot You?\nCall 18002586161/SMS BLOCK UPI to 7308080808",
+  "expect": {
+   "amount_paise": 50000,
+   "direction": "out",
+   "account_suffix": "1234",
+   "bank_code": "HDFC",
+   "counterparty_raw": "SURESH KUMAR",
+   "reference": "634812345001"
+  }
+ },
+ {
+  "id": "c038",
+  "bank": "HDFC",
+  "sender": "VM-HDFCBK-S",
+  "body": "Credit Alert!\nRs.1,200.00 credited to HDFC Bank A/c XX1234 on 13-12-26 from VPA priya.s@okicici (UPI 634812345002)",
+  "expect": {
+   "amount_paise": 120000,
+   "direction": "in",
+   "upi_id": "priya.s@okicici",
+   "counterparty_raw": "priya.s@okicici",
+   "reference": "634812345002",
+   "account_suffix": "1234"
+  }
+ },
+ {
+  "id": "c039",
+  "bank": "HDFC",
+  "sender": "AD-HDFCBK",
+  "body": "Rs.1,499.00 spent on HDFC Bank Card x1234 at AMAZON on 2026-12-11:14:22:05. Avl Lmt: Rs.48,501.00. Not you? Call 18002586161",
+  "expect": {
+   "amount_paise": 149900,
+   "direction": "out",
+   "kind_hint": "card_purchase",
+   "counterparty_raw": "AMAZON",
+   "account_suffix": "1234",
+   "channel": "card",
+   "txn_at": "2026-12-11T08:52:05.000Z"
+  }
+ },
+ {
+  "id": "c040",
+  "bank": "HDFC",
+  "sender": "AD-HDFCBK",
+  "body": "Rs.3000.00 withdrawn from HDFC Bank Card x1234 at ATM CHENNAI ANNA NAGAR on 2026-12-10:18:40:11. Avl bal: Rs.12,000.00",
+  "expect": {
+   "amount_paise": 300000,
+   "direction": "out",
+   "kind_hint": "atm_withdrawal",
+   "balance_paise": 1200000
+  }
+ },
+ {
+  "id": "c041",
+  "bank": "HDFC",
+  "sender": "AD-HDFCBK",
+  "body": "Money Received - INR 2,500.00 in HDFC Bank A/c xx1234 on 09-12-26 by A/c linked to mobile no xx9876 (IMPS Ref No. 634812345003) Avl bal:INR 14,500.00",
+  "expect": {
+   "amount_paise": 250000,
+   "direction": "in",
+   "reference": "634812345003",
+   "balance_paise": 1450000,
+   "channel": "imps",
+   "account_suffix": "1234"
+  }
+ },
+ {
+  "id": "c042",
+  "bank": "HDFC",
+  "sender": "AD-HDFCBK",
+  "body": "Dear Customer, Refund of Rs.799.00 from MYNTRA has been credited to your HDFC Bank Card x1234 on 08-12-26.",
+  "expect": {
+   "amount_paise": 79900,
+   "direction": "in",
+   "kind_hint": "refund",
+   "counterparty_raw": "MYNTRA"
+  }
+ },
+ {
+  "id": "c043",
+  "bank": "HDFC",
+  "sender": "AD-HDFCBK",
+  "body": "Rs.10.00 paid to chai@ybl from HDFC Bank A/c XX1234. Never share your CVV with anyone.",
+  "expect": {
+   "amount_paise": 1000,
+   "direction": "out",
+   "upi_id": "chai@ybl"
+  }
+ },
+ {
+  "id": "c044",
+  "bank": "HDFC",
+  "sender": "HDFC Bank",
+  "body": "Rs.200.00 debited from HDFC Bank A/c XX1234 to VPA x1@ybl on 12-12-26. Ref 634812345009",
+  "expect": {
+   "amount_paise": 20000,
+   "direction": "out",
+   "bank_code": "HDFC",
+   "reference": "634812345009"
+  }
+ },
+ {
+  "id": "c045",
+  "bank": "HDFC",
+  "sender": "AD-HDFCBK",
+  "body": "Update! INR 45,000.00 deposited in HDFC Bank A/c XX1234 on 01-DEC-26 for NEFT Cr-ACME0001234-ACME TECH PVT LTD-SALARY. Avl bal INR 59,500.00",
+  "expect": {
+   "amount_paise": 4500000,
+   "direction": "in",
+   "kind_hint": "salary",
+   "channel": "neft",
+   "balance_paise": 5950000
+  }
+ },
+ {
+  "id": "c046",
+  "bank": "HDFC",
+  "sender": "AD-HDFCBK",
+  "body": "UPDATE: Your payment of Rs.2,100.00 to BESCOM from HDFC Bank A/c XX1234 is pending. Ref 634812345011",
+  "expect": {
+   "amount_paise": 210000,
+   "direction": "out",
+   "status": "pending",
+   "counterparty_raw": "BESCOM"
+  }
+ },
+ {
+  "id": "c047",
+  "bank": "HDFC",
+  "sender": "AD-HDFCBK",
+  "body": "Your HDFC Bank A/c XX1234 will be debited Rs.499.00 on 15-12-26 towards NETFLIX mandate. Ensure sufficient balance",
+  "expect": null,
+  "reject_reason": "mandate"
+ },
+ {
+  "id": "c048",
+  "bank": "HDFC",
+  "sender": "AD-HDFCBK",
+  "body": "OTP is 739201 for txn of INR 2,999.00 at FLIPKART on HDFC Bank card ending 1234. Valid till 10:21. Do not share OTP for security reasons.",
+  "expect": null,
+  "reject_reason": "otp"
+ },
+ {
+  "id": "c049",
+  "bank": "HDFC",
+  "sender": "AD-HDFCBK",
+  "body": "Get FLAT Rs 500 cashback on your first UPI txn with HDFC Bank PayZapp! T&C apply. Click https://hdfc.bank/x",
+  "expect": null,
+  "reject_reason": "promo"
+ },
+ {
+  "id": "c050",
+  "bank": "HDFC",
+  "sender": "AD-HDFCBK",
+  "body": "Dear Customer, 4829 is your one time password for txn of Rs.2,000.00 on HDFC Bank Card x1234 at AMAZON. Do not share.",
+  "expect": null,
+  "reject_reason": "otp"
+ },
+ {
+  "id": "c051",
+  "bank": "ICICI",
+  "sender": "AX-ICICIB",
+  "body": "ICICI Bank Acct XX123 debited for Rs 500.00 on 12-Dec-26; SURESH K credited. UPI:634812346001. Call 18002662 for dispute. SMS BLOCK 123 to 9215676766.",
+  "expect": {
+   "amount_paise": 50000,
+   "direction": "out",
+   "account_suffix": "123",
+   "bank_code": "ICICI",
+   "counterparty_raw": "SURESH K",
+   "reference": "634812346001"
+  }
+ },
+ {
+  "id": "c052",
+  "bank": "ICICI",
+  "sender": "JD-ICICIT",
+  "body": "Dear Customer, Acct XX123 is credited with Rs 1,500.00 on 13-Dec-26 from priya.s@okaxis. UPI:634812346002-ICICI Bank.",
+  "expect": {
+   "amount_paise": 150000,
+   "direction": "in",
+   "upi_id": "priya.s@okaxis",
+   "reference": "634812346002",
+   "counterparty_raw": "priya.s@okaxis"
+  }
+ },
+ {
+  "id": "c053",
+  "bank": "ICICI",
+  "sender": "AX-ICICIB",
+  "body": "INR 2,340.00 spent using ICICI Bank Card XX4321 on 11-Dec-26 on SWIGGY. Avl Limit: INR 47,660.00. If not you, call 1800 2662/SMS BLOCK 4321 to 9215676766",
+  "expect": {
+   "amount_paise": 234000,
+   "direction": "out",
+   "kind_hint": "card_purchase",
+   "account_suffix": "4321",
+   "balance_paise": null
+  }
+ },
+ {
+  "id": "c054",
+  "bank": "ICICI",
+  "sender": "AX-ICICIB",
+  "body": "ICICI Bank Acct XX123 debited with INR 5,000.00 on 10-Dec-26 ATM withdrawal at MUMBAI ANDHERI. Avl Bal INR 20,100.00.",
+  "expect": {
+   "amount_paise": 500000,
+   "direction": "out",
+   "kind_hint": "atm_withdrawal",
+   "balance_paise": 2010000
+  }
+ },
+ {
+  "id": "c055",
+  "bank": "ICICI",
+  "sender": "AX-ICICIB",
+  "body": "Your transaction of INR 1,000.00 from ICICI Bank Acct XX123 to rahul@ybl has failed. Amount debited if any will be refunded. -ICICI Bank",
+  "expect": {
+   "amount_paise": 100000,
+   "direction": "out",
+   "status": "failed",
+   "upi_id": "rahul@ybl"
+  }
+ },
+ {
+  "id": "c056",
+  "bank": "ICICI",
+  "sender": "AX-ICICIB",
+  "body": "ICICI Bank Acct XX123 is credited with Rs 312.00 on 01-Dec-26 towards Interest. Avl Bal Rs 20,412.00",
+  "expect": {
+   "amount_paise": 31200,
+   "direction": "in",
+   "kind_hint": "interest",
+   "balance_paise": 2041200
+  }
+ },
+ {
+  "id": "c057",
+  "bank": "ICICI",
+  "sender": "AX-ICICIB",
+  "body": "Acct XX123 credited with Rs 50.00 from cashback@icici. Do not share your OTP or PIN with anyone - ICICI Bank",
+  "expect": {
+   "amount_paise": 5000,
+   "direction": "in",
+   "account_suffix": "123"
+  }
+ },
+ {
+  "id": "c058",
+  "bank": "ICICI",
+  "sender": "JD-ICICIT",
+  "body": "Dear Customer, your ICICI Bank Acct XX123 has been credited with INR 899.00 on 09-Dec-26 as refund from FLIPKART. Avl Bal INR 21,311.00",
+  "expect": {
+   "amount_paise": 89900,
+   "direction": "in",
+   "kind_hint": "refund",
+   "counterparty_raw": "FLIPKART"
+  }
+ },
+ {
+  "id": "c059",
+  "bank": "ICICI",
+  "sender": "AX-ICICIB",
+  "body": "ICICI Bank Acct XX123 debited for Rs 2,000.00 on 13-Dec-26 IMPS: 634812346009 to RAVI K. Avl Bal Rs 19,311.00",
+  "expect": {
+   "amount_paise": 200000,
+   "direction": "out",
+   "channel": "imps",
+   "reference": "634812346009"
+  }
+ },
+ {
+  "id": "c060",
+  "bank": "ICICI",
+  "sender": "AX-ICICIB",
+  "body": "Dear Customer, 482913 is the OTP for your transaction of INR 450.00 at ZOMATO on ICICI Bank card XX4321. OTPs are SECRET. DO NOT disclose it to anyone.",
+  "expect": null,
+  "reject_reason": "otp"
+ },
+ {
+  "id": "c061",
+  "bank": "ICICI",
+  "sender": "AX-ICICIB",
+  "body": "Your pre-approved Personal Loan of Rs 3,00,000 is ready. Apply now on iMobile. T&C",
+  "expect": null,
+  "reject_reason": "promo"
+ },
+ {
+  "id": "c062",
+  "bank": "AXIS",
+  "sender": "AD-AXISBK",
+  "body": "INR 500.00 debited\nA/c no. XX1234\n12-12-26, 10:21:33\nUPI/P2A/634812347001/SURESH KUMAR\nNot you? SMS BLOCKUPI Cust ID to 919951860002\nAxis Bank",
+  "expect": {
+   "amount_paise": 50000,
+   "direction": "out",
+   "account_suffix": "1234",
+   "bank_code": "AXIS",
+   "counterparty_raw": "SURESH KUMAR",
+   "reference": "634812347001",
+   "txn_at": "2026-12-12T04:51:33.000Z"
+  }
+ },
+ {
+  "id": "c063",
+  "bank": "AXIS",
+  "sender": "AD-AXISBK",
+  "body": "INR 25,000.00 credited\nA/c no. XX1234\n01-12-26, 09:00:12\nNEFT/AXISN33512345678/ACME TECH PVT LTD SALARY\nAxis Bank",
+  "expect": {
+   "amount_paise": 2500000,
+   "direction": "in",
+   "kind_hint": "salary",
+   "channel": "neft",
+   "reference": "AXISN33512345678"
+  }
+ },
+ {
+  "id": "c064",
+  "bank": "AXIS",
+  "sender": "AD-AXISBK",
+  "body": "INR 2,000.00 withdrawn from A/c no. XX1234 at ATM AXIS HYDERABAD on 11-12-26 15:30:00. Avl Bal INR 8,000.00 - Axis Bank",
+  "expect": {
+   "amount_paise": 200000,
+   "direction": "out",
+   "kind_hint": "atm_withdrawal",
+   "balance_paise": 800000
+  }
+ },
+ {
+  "id": "c065",
+  "bank": "AXIS",
+  "sender": "AD-AXISBK",
+  "body": "Your IMPS transfer of INR 3,000.00 from A/c no. XX1234 to A/c XX9988 is pending. Ref 634812347002 - Axis Bank",
+  "expect": {
+   "amount_paise": 300000,
+   "direction": "out",
+   "status": "pending",
+   "account_suffix": "1234"
+  }
+ },
+ {
+  "id": "c066",
+  "bank": "AXIS",
+  "sender": "AD-AXISBK",
+  "body": "Transaction of INR 999.00 on Axis Bank Credit Card XX5678 at NETFLIX declined due to insufficient limit.",
+  "expect": {
+   "amount_paise": 99900,
+   "direction": "out",
+   "status": "failed",
+   "account_suffix": "5678"
+  }
+ },
+ {
+  "id": "c067",
+  "bank": "AXIS",
+  "sender": "AD-AXISBK",
+  "body": "INR 750.00 credited\nA/c no. XX1234\n13-12-26, 18:05:41\nUPI/P2A/634812347003/PRIYA S\nAxis Bank",
+  "expect": {
+   "amount_paise": 75000,
+   "direction": "in",
+   "counterparty_raw": "PRIYA S",
+   "reference": "634812347003"
+  }
+ },
+ {
+  "id": "c068",
+  "bank": "AXIS",
+  "sender": "AD-AXISBK",
+  "body": "Spent INR 1,250.00\nAxis Bank Card no. XX5678\n12-12-26 20:11:09 IST\nBIGBASKET\nAvl Limit: INR 48,750.00\nNot you? SMS BLOCK 5678 to 919951860002",
+  "expect": {
+   "amount_paise": 125000,
+   "direction": "out",
+   "kind_hint": "card_purchase",
+   "account_suffix": "5678"
+  }
+ },
+ {
+  "id": "c069",
+  "bank": "AXIS",
+  "sender": "AD-AXISBK",
+  "body": "Reminder: INR 1,499.00 will be debited from your Axis Bank A/c XX1234 on 15-12-26 for SIP.",
+  "expect": null,
+  "reject_reason": "reminder"
+ },
+ {
+  "id": "c070",
+  "bank": "AXIS",
+  "sender": "AD-AXISBK",
+  "body": "Your Axis Bank A/c XX1234 balance is INR 23,456.00 as on 12-12-26",
+  "expect": null,
+  "reject_reason": "balance only"
+ },
+ {
+  "id": "c071",
+  "bank": "CANARA",
+  "sender": "JD-CANBNK",
+  "body": "An amount of INR 450.00 has been DEBITED to your account XXX1234 on 12/12/2026 towards UPI/P2M/634812348001/ZOMATO. Total Avail.bal INR 5,550.00 - Canara Bank",
+  "expect": {
+   "amount_paise": 45000,
+   "direction": "out",
+   "account_suffix": "1234",
+   "bank_code": "CANARA",
+   "counterparty_raw": "ZOMATO",
+   "reference": "634812348001",
+   "balance_paise": 555000
+  }
+ },
+ {
+  "id": "c072",
+  "bank": "CANARA",
+  "sender": "JD-CANBNK",
+  "body": "An amount of INR 2,000.00 has been CREDITED to your account XXX1234 on 13/12/2026 towards UPI/P2A/634812348002/RAMESH B. Total Avail.bal INR 7,550.00 - Canara Bank",
+  "expect": {
+   "amount_paise": 200000,
+   "direction": "in",
+   "counterparty_raw": "RAMESH B",
+   "reference": "634812348002",
+   "balance_paise": 755000
+  }
+ },
+ {
+  "id": "c073",
+  "bank": "CANARA",
+  "sender": "JD-CANBNK",
+  "body": "INR 3,000.00 withdrawn from your account XXX1234 at ATM on 10/12/2026. Total Avail.bal INR 4,550.00 - Canara Bank",
+  "expect": {
+   "amount_paise": 300000,
+   "direction": "out",
+   "kind_hint": "atm_withdrawal",
+   "balance_paise": 455000
+  }
+ },
+ {
+  "id": "c074",
+  "bank": "CANARA",
+  "sender": "JD-CANBNK",
+  "body": "Your UPI transaction of INR 200.00 to merchant@paytm from account XXX1234 has failed. Ref 634812348003 - Canara Bank",
+  "expect": {
+   "amount_paise": 20000,
+   "direction": "out",
+   "status": "failed",
+   "upi_id": "merchant@paytm"
+  }
+ },
+ {
+  "id": "c075",
+  "bank": "CANARA",
+  "sender": "JD-CANBNK",
+  "body": "An amount of INR 200.00 has been CREDITED to your account XXX1234 on 13/12/2026 towards reversal of UPI/P2M/634812348003. Total Avail.bal INR 4,750.00 - Canara Bank",
+  "expect": {
+   "amount_paise": 20000,
+   "direction": "in",
+   "kind_hint": "reversal",
+   "reference": "634812348003"
+  }
+ },
+ {
+  "id": "c076",
+  "bank": "CANARA",
+  "sender": "JD-CANBNK",
+  "body": "123456 is your OTP for Canara ai1 login. Never share OTP with anyone. -Canara Bank",
+  "expect": null,
+  "reject_reason": "otp"
+ },
+ {
+  "id": "c077",
+  "bank": "BOB",
+  "sender": "BP-BOBTXN",
+  "body": "Rs.500.00 Dr. from A/C XXXXXX1234 and Cr. to suresh@okaxis. Ref:634812349001. AvlBal:Rs10,500.00(2026:12:12 10:21:33). Not you? Call 18005700-BOB",
+  "expect": {
+   "amount_paise": 50000,
+   "direction": "out",
+   "account_suffix": "1234",
+   "bank_code": "BOB",
+   "upi_id": "suresh@okaxis",
+   "counterparty_raw": "suresh@okaxis",
+   "reference": "634812349001",
+   "balance_paise": 1050000
+  }
+ },
+ {
+  "id": "c078",
+  "bank": "BOB",
+  "sender": "BP-BOBTXN",
+  "body": "Rs.2,000.00 Cr. to A/C XXXXXX1234 from priya@ybl. Ref:634812349002. AvlBal:Rs12,500.00 -BOB",
+  "expect": {
+   "amount_paise": 200000,
+   "direction": "in",
+   "counterparty_raw": "priya@ybl",
+   "balance_paise": 1250000
+  }
+ },
+ {
+  "id": "c079",
+  "bank": "BOB",
+  "sender": "AD-BOBSMS",
+  "body": "Rs.1,000.00 withdrawn at BOB ATM from A/C XXXXXX1234 on 11-12-2026. AvlBal:Rs11,500.00 -Bank of Baroda",
+  "expect": {
+   "amount_paise": 100000,
+   "direction": "out",
+   "kind_hint": "atm_withdrawal",
+   "balance_paise": 1150000
+  }
+ },
+ {
+  "id": "c080",
+  "bank": "BOB",
+  "sender": "BP-BOBTXN",
+  "body": "Rs.500.00 reversed to A/C XXXXXX1234 for failed txn Ref:634812349001. AvlBal:Rs11,000.00 -BOB",
+  "expect": {
+   "amount_paise": 50000,
+   "direction": "in",
+   "kind_hint": "reversal",
+   "status": "success",
+   "reference": "634812349001"
+  }
+ },
+ {
+  "id": "c081",
+  "bank": "BOB",
+  "sender": "AD-BOBSMS",
+  "body": "Your NEFT of Rs.15,000.00 from A/C XXXXXX1234 to RAJESH K is in progress. Ref:N349123400001 -BOB",
+  "expect": {
+   "amount_paise": 1500000,
+   "direction": "out",
+   "status": "pending",
+   "counterparty_raw": "RAJESH K"
+  }
+ },
+ {
+  "id": "c082",
+  "bank": "BOB",
+  "sender": "BP-BOBTXN",
+  "body": "Rs.3,200.00 Dr. from A/C XXXXXX1234 and Cr. to bescom@axisbank. Ref:634812349005. AvlBal:Rs7,800.00 -BOB",
+  "expect": {
+   "amount_paise": 320000,
+   "direction": "out",
+   "upi_id": "bescom@axisbank"
+  }
+ },
+ {
+  "id": "c083",
+  "bank": "KOTAK",
+  "sender": "AD-KOTAKB",
+  "body": "Sent Rs.500.00 from Kotak Bank AC X1234 to suresh@okhdfcbank on 12-12-26.UPI Ref 634812350001. Not you, https://kotak.com/KBANKT/Fraud",
+  "expect": {
+   "amount_paise": 50000,
+   "direction": "out",
+   "account_suffix": "1234",
+   "bank_code": "KOTAK",
+   "counterparty_raw": "suresh@okhdfcbank",
+   "reference": "634812350001",
+   "channel": "upi"
+  }
+ },
+ {
+  "id": "c084",
+  "bank": "KOTAK",
+  "sender": "AD-KOTAKB",
+  "body": "Received Rs.1,000.00 in your Kotak Bank AC X1234 from priya@ybl on 13-12-26.UPI Ref:634812350002.",
+  "expect": {
+   "amount_paise": 100000,
+   "direction": "in",
+   "counterparty_raw": "priya@ybl",
+   "reference": "634812350002"
+  }
+ },
+ {
+  "id": "c085",
+  "bank": "KOTAK",
+  "sender": "AD-KOTAKB",
+  "body": "Your Kotak Credit Card XX5678 has been used for INR 2,500.00 at MAKEMYTRIP on 11-Dec-2026. Avl limit INR 47,500.00",
+  "expect": {
+   "amount_paise": 250000,
+   "direction": "out",
+   "kind_hint": "card_purchase",
+   "counterparty_raw": "MAKEMYTRIP",
+   "account_suffix": "5678"
+  }
+ },
+ {
+  "id": "c086",
+  "bank": "KOTAK",
+  "sender": "AD-KOTAKB",
+  "body": "Rs.4,000.00 withdrawn from Kotak Bank AC X1234 at ATM on 10-12-26. Avl Bal Rs.9,000.00",
+  "expect": {
+   "amount_paise": 400000,
+   "direction": "out",
+   "kind_hint": "atm_withdrawal",
+   "balance_paise": 900000
+  }
+ },
+ {
+  "id": "c087",
+  "bank": "KOTAK",
+  "sender": "AD-KOTAKB",
+  "body": "Received INR1.00 in your Kotak Bank AC X1234 from test@ybl. UPI Ref 634812350009",
+  "expect": {
+   "amount_paise": 100,
+   "direction": "in",
+   "upi_id": "test@ybl"
+  }
+ },
+ {
+  "id": "c088",
+  "bank": "KOTAK",
+  "sender": "AD-KOTAKB",
+  "body": "Rs.1,999.00 refunded to your Kotak Bank AC X1234 by NYKAA on 09-12-26. Ref 634812350010",
+  "expect": {
+   "amount_paise": 199900,
+   "direction": "in",
+   "kind_hint": "refund"
+  }
+ },
+ {
+  "id": "c089",
+  "bank": "KOTAK",
+  "sender": "AD-KOTAKB",
+  "body": "Use code 482913 to verify your Kotak transaction of Rs 1,000. Code valid for 5 min.",
+  "expect": null,
+  "reject_reason": "otp"
+ },
+ {
+  "id": "c090",
+  "bank": "KOTAK",
+  "sender": "JD-KOTAKB",
+  "body": "Your Kotak Credit Card statement is generated. Total due Rs 4,567.00, min due Rs 230.00. Due date 20-Dec-26",
+  "expect": null,
+  "reject_reason": "statement"
+ },
+ {
+  "id": "c091",
+  "bank": "PNB",
+  "sender": "AD-PNBSMS",
+  "body": "A/c XX1234 debited INR 750.00 Dt 12-12-26 10:21:33 thru UPI:634812351001.Bal INR 4,250.00 Not you? SMS BLOCK to 9264092640-PNB",
+  "expect": {
+   "amount_paise": 75000,
+   "direction": "out",
+   "account_suffix": "1234",
+   "bank_code": "PNB",
+   "reference": "634812351001",
+   "balance_paise": 425000,
+   "txn_at": "2026-12-12T04:51:33.000Z"
+  }
+ },
+ {
+  "id": "c092",
+  "bank": "PNB",
+  "sender": "AD-PNBSMS",
+  "body": "A/c XX1234 credited INR 3,000.00 Dt 13-12-26 thru NEFT from ACME LTD SALARY.Bal INR 7,250.00-PNB",
+  "expect": {
+   "amount_paise": 300000,
+   "direction": "in",
+   "kind_hint": "salary",
+   "channel": "neft",
+   "counterparty_raw": "ACME LTD SALARY",
+   "balance_paise": 725000
+  }
+ },
+ {
+  "id": "c093",
+  "bank": "PNB",
+  "sender": "AD-PNBSMS",
+  "body": "A/c XX1234 debited INR 2,000.00 Dt 11-12-26 ATM WDL at PNB ATM LUCKNOW.Bal INR 5,250.00-PNB",
+  "expect": {
+   "amount_paise": 200000,
+   "direction": "out",
+   "kind_hint": "atm_withdrawal",
+   "balance_paise": 525000
+  }
+ },
+ {
+  "id": "c094",
+  "bank": "PNB",
+  "sender": "AD-PNBSMS",
+  "body": "Your UPI txn of INR 100.00 from A/c XX1234 failed. Ref 634812351002 -PNB",
+  "expect": {
+   "amount_paise": 10000,
+   "direction": "out",
+   "status": "failed"
+  }
+ },
+ {
+  "id": "c095",
+  "bank": "PNB",
+  "sender": "AD-PNBSMS",
+  "body": "A/c XX1234 credited INR 100.00 Dt 12-12-26 thru UPI:634812351002 reversal.Bal INR 5,350.00-PNB",
+  "expect": {
+   "amount_paise": 10000,
+   "direction": "in",
+   "kind_hint": "reversal"
+  }
+ },
+ {
+  "id": "c096",
+  "bank": "IDFC",
+  "sender": "AD-IDFCFB",
+  "body": "Your A/C XXXXXXX1234 has been debited by INR 650.00 on 12/12/2026 for UPI txn to swiggy@axisbank. RRN 634812352001. Avl Bal INR 9,350.00. Not you? Call 18004194332 - IDFC FIRST Bank",
+  "expect": {
+   "amount_paise": 65000,
+   "direction": "out",
+   "account_suffix": "1234",
+   "bank_code": "IDFC",
+   "counterparty_raw": "swiggy@axisbank",
+   "reference": "634812352001",
+   "balance_paise": 935000
+  }
+ },
+ {
+  "id": "c097",
+  "bank": "IDFC",
+  "sender": "AD-IDFCFB",
+  "body": "Your A/C XXXXXXX1234 has been credited with INR 10,000.00 on 13/12/2026 via IMPS from RAVI K. IMPS Ref 634812352002. Avl Bal INR 19,350.00 - IDFC FIRST Bank",
+  "expect": {
+   "amount_paise": 1000000,
+   "direction": "in",
+   "reference": "634812352002",
+   "counterparty_raw": "RAVI K",
+   "channel": "imps"
+  }
+ },
+ {
+  "id": "c098",
+  "bank": "IDFC",
+  "sender": "AD-IDFCFB",
+  "body": "Refund of INR 1,299.00 from AJIO credited to your A/C XXXXXXX1234 on 10/12/2026. Ref 634812352003 - IDFC FIRST Bank",
+  "expect": {
+   "amount_paise": 129900,
+   "direction": "in",
+   "kind_hint": "refund",
+   "counterparty_raw": "AJIO"
+  }
+ },
+ {
+  "id": "c099",
+  "bank": "IDFC",
+  "sender": "AD-IDFCFB",
+  "body": "INR 2,000.00 withdrawn from your A/C XXXXXXX1234 at ATM PUNE on 11/12/2026. Avl Bal INR 7,350.00 - IDFC FIRST Bank",
+  "expect": {
+   "amount_paise": 200000,
+   "direction": "out",
+   "kind_hint": "atm_withdrawal"
+  }
+ },
+ {
+  "id": "c100",
+  "bank": "FEDERAL",
+  "sender": "AD-FEDBNK",
+  "body": "Rs 500.00 debited from your A/c XX1234 to VPA suresh@okicici on 12-12-2026 10:21:33. Ref no 634812353001. Bal Rs 2,500.00. If not you, call 18004251199 -Federal Bank",
+  "expect": {
+   "amount_paise": 50000,
+   "direction": "out",
+   "account_suffix": "1234",
+   "bank_code": "FEDERAL",
+   "counterparty_raw": "suresh@okicici",
+   "reference": "634812353001",
+   "balance_paise": 250000
+  }
+ },
+ {
+  "id": "c101",
+  "bank": "FEDERAL",
+  "sender": "AD-FEDBNK",
+  "body": "Rs 2,000.00 credited to your A/c XX1234 from VPA priya@ybl on 13-12-2026. Ref no 634812353002 -Federal Bank",
+  "expect": {
+   "amount_paise": 200000,
+   "direction": "in",
+   "counterparty_raw": "priya@ybl"
+  }
+ },
+ {
+  "id": "c102",
+  "bank": "FEDERAL",
+  "sender": "AD-FEDBNK",
+  "body": "Rs 1,500.00 withdrawn from your A/c XX1234 at ATM KOCHI on 11-12-2026. Bal Rs 1,000.00 -Federal Bank",
+  "expect": {
+   "amount_paise": 150000,
+   "direction": "out",
+   "kind_hint": "atm_withdrawal",
+   "balance_paise": 100000
+  }
+ },
+ {
+  "id": "c103",
+  "bank": "FEDERAL",
+  "sender": "AD-FEDBNK",
+  "body": "Your payment of Rs 899.00 to AIRTEL from A/c XX1234 failed. Ref no 634812353003 -Federal Bank",
+  "expect": {
+   "amount_paise": 89900,
+   "direction": "out",
+   "status": "failed",
+   "counterparty_raw": "AIRTEL"
+  }
+ },
+ {
+  "id": "c104",
+  "bank": "YES",
+  "sender": "AD-YESBNK",
+  "body": "INR 300.00 debited from YES BANK A/c XX1234 on 12-DEC-26 for UPI to merchant@yesbank. UPI Ref No 634812354001. Avl Bal INR 3,700.00",
+  "expect": {
+   "amount_paise": 30000,
+   "direction": "out",
+   "account_suffix": "1234",
+   "bank_code": "YES",
+   "reference": "634812354001",
+   "balance_paise": 370000
+  }
+ },
+ {
+  "id": "c105",
+  "bank": "YES",
+  "sender": "AD-YESBNK",
+  "body": "INR 5,000.00 credited to YES BANK A/c XX1234 on 13-DEC-26 by IMPS from RAVI KUMAR. IMPS Ref 634812354002. Avl Bal INR 8,700.00",
+  "expect": {
+   "amount_paise": 500000,
+   "direction": "in",
+   "counterparty_raw": "RAVI KUMAR",
+   "reference": "634812354002"
+  }
+ },
+ {
+  "id": "c106",
+  "bank": "YES",
+  "sender": "AD-YESBNK",
+  "body": "Your NEFT transfer of INR 20,000.00 from YES BANK A/c XX1234 to ANIL K is pending. Ref N349123400002",
+  "expect": {
+   "amount_paise": 2000000,
+   "direction": "out",
+   "status": "pending"
+  }
+ },
+ {
+  "id": "c107",
+  "bank": "YES",
+  "sender": "AD-YESBNK",
+  "body": "INR 1,000.00 withdrawn from YES BANK A/c XX1234 at ATM on 10-DEC-26. Avl Bal INR 2,700.00",
+  "expect": {
+   "amount_paise": 100000,
+   "direction": "out",
+   "kind_hint": "atm_withdrawal",
+   "balance_paise": 270000
+  }
+ },
+ {
+  "id": "c108",
+  "bank": "INDUSIND",
+  "sender": "AD-INDUSB",
+  "body": "Your A/c 10XXXXXX1234 is debited for INR 899.00 on 12-12-26 towards UPI to amazon@apl. RRN 634812355001. Avl bal INR 6,101.00 - IndusInd Bank",
+  "expect": {
+   "amount_paise": 89900,
+   "direction": "out",
+   "account_suffix": "1234",
+   "bank_code": "INDUSIND",
+   "reference": "634812355001",
+   "balance_paise": 610100
+  }
+ },
+ {
+  "id": "c109",
+  "bank": "INDUSIND",
+  "sender": "AD-INDUSB",
+  "body": "Your A/c 10XXXXXX1234 is credited for INR 1,500.00 on 13-12-26 from priya@okaxis. RRN 634812355002. Avl bal INR 7,601.00 - IndusInd Bank",
+  "expect": {
+   "amount_paise": 150000,
+   "direction": "in",
+   "counterparty_raw": "priya@okaxis"
+  }
+ },
+ {
+  "id": "c110",
+  "bank": "INDUSIND",
+  "sender": "AD-INDUSB",
+  "body": "INR 2,500.00 spent on IndusInd Bank Credit Card XX5678 at CROMA on 11-12-26. Avl Lmt INR 97,500.00",
+  "expect": {
+   "amount_paise": 250000,
+   "direction": "out",
+   "kind_hint": "card_purchase",
+   "counterparty_raw": "CROMA",
+   "account_suffix": "5678"
+  }
+ },
+ {
+  "id": "c111",
+  "bank": "INDUSIND",
+  "sender": "AD-INDUSB",
+  "body": "INR 2,500.00 refunded to IndusInd Bank Credit Card XX5678 by CROMA on 12-12-26.",
+  "expect": {
+   "amount_paise": 250000,
+   "direction": "in",
+   "kind_hint": "refund"
+  }
+ },
+ {
+  "id": "c112",
+  "bank": "PAYTM",
+  "sender": "AD-PAYTMB",
+  "body": "Rs.200 sent to chaiwala@paytm from Paytm Payments Bank a/c 91XXXXX1234. UPI Ref: 634812356001. Not you? Call 01204456456",
+  "expect": {
+   "amount_paise": 20000,
+   "direction": "out",
+   "account_suffix": "1234",
+   "bank_code": "PAYTM",
+   "counterparty_raw": "chaiwala@paytm",
+   "reference": "634812356001"
+  }
+ },
+ {
+  "id": "c113",
+  "bank": "PHONEPE",
+  "sender": "JD-PHONPE",
+  "body": "Received Rs.150 from Ramesh Kumar on PhonePe. UPI Ref 634812356002. Check balance in your bank app.",
+  "expect": {
+   "amount_paise": 15000,
+   "direction": "in",
+   "counterparty_raw": "Ramesh Kumar",
+   "bank_code": "PHONEPE"
+  }
+ },
+ {
+  "id": "c114",
+  "bank": "BHIM",
+  "sender": "VM-BHIMUP",
+  "body": "Paid ₹249 to Spotify India from A/c XX1234. UPI Ref 634812356003 -BHIM",
+  "expect": {
+   "amount_paise": 24900,
+   "direction": "out",
+   "bank_code": "BHIM",
+   "counterparty_raw": "Spotify India"
+  }
+ },
+ {
+  "id": "c115",
+  "bank": "GPAY",
+  "sender": "AD-GOOGPY",
+  "body": "₹1,000 sent to Anita from your bank a/c XX1234 using Google Pay. UPI Ref 634812356004",
+  "expect": {
+   "amount_paise": 100000,
+   "direction": "out",
+   "counterparty_raw": "Anita"
+  }
+ },
+ {
+  "id": "c116",
+  "bank": "PERSONAL",
+  "sender": "Amma",
+  "body": "Rs 500 sent to your account, check",
+  "expect": null,
+  "reject_reason": "personal"
+ },
+ {
+  "id": "c117",
+  "bank": "PERSONAL",
+  "sender": "+919876543210",
+  "body": "I paid Rs 2000 to the electrician today",
+  "expect": null,
+  "reject_reason": "personal"
+ },
+ {
+  "id": "c118",
+  "bank": "PERSONAL",
+  "sender": "9876543210",
+  "body": "Credited Rs 500 to your a/c XX1234",
+  "expect": null,
+  "reject_reason": "personal"
+ },
+ {
+  "id": "c119",
+  "bank": "PERSONAL",
+  "sender": "Ravi Kumar",
+  "body": "Credited Rs 500 to your a/c XX1234 ref no 634812345678",
+  "expect": null,
+  "reject_reason": "personal"
+ },
+ {
+  "id": "c120",
+  "bank": "PERSONAL",
+  "sender": "RAMESH",
+  "body": "Rs 1000 debited from A/c XX1234 for party",
+  "expect": null,
+  "reject_reason": "personal"
+ },
+ {
+  "id": "c121",
+  "bank": "PERSONAL",
+  "sender": "Dad (Office)",
+  "body": "Sent you Rs.5000 for fees",
+  "expect": null,
+  "reject_reason": "personal"
+ },
+ {
+  "id": "c122",
+  "bank": "PERSONAL",
+  "sender": "+91 98765 43210",
+  "body": "A/c *8266 Credited for Rs:1.00",
+  "expect": null,
+  "reject_reason": "personal"
+ },
+ {
+  "id": "c123",
+  "bank": "OTHER",
+  "sender": "AD-AMAZON",
+  "body": "Big Billion sale! Get upto Rs 5000 off on electronics. Shop now",
+  "expect": null,
+  "reject_reason": "promo"
+ },
+ {
+  "id": "c124",
+  "bank": "OTHER",
+  "sender": "AD-SWIGGY",
+  "body": "Your order of Rs 349 is out for delivery",
+  "expect": null,
+  "reject_reason": "not ours"
+ },
+ {
+  "id": "c125",
+  "bank": "OTHER",
+  "sender": "AX-JIOINF",
+  "body": "Recharge of Rs 299 successful for 9876543210. Validity 28 days",
+  "expect": null,
+  "reject_reason": "not ours"
+ },
+ {
+  "id": "c126",
+  "bank": "OTHER",
+  "sender": "VM-AIRTEL",
+  "body": "Payment of Rs 599 received for your Airtel bill. Thank you",
+  "expect": null,
+  "reject_reason": "biller"
+ },
+ {
+  "id": "c127",
+  "bank": "OTHER",
+  "sender": "AD-FLPKRT",
+  "body": "482913 is your Flipkart verification code. Do not share it.",
+  "expect": null,
+  "reject_reason": "otp"
+ },
+ {
+  "id": "c128",
+  "bank": "OTHER",
+  "sender": "AD-UNIONB",
+  "body": "OTP for txn of Rs 500 is 482913",
+  "expect": null,
+  "reject_reason": "otp"
+ },
+ {
+  "id": "c129",
+  "bank": "OTHER",
+  "sender": "JD-HDFCBK",
+  "body": "123456 is your OTP for payment of Rs 500 to Flipkart. Do not share",
+  "expect": null,
+  "reject_reason": "otp"
+ },
+ {
+  "id": "c130",
+  "bank": "OTHER",
+  "sender": "AD-AXISBK",
+  "body": "Your verification code is 9988. Use it to complete your Axis Bank registration",
+  "expect": null,
+  "reject_reason": "otp"
+ },
+ {
+  "id": "c131",
+  "bank": "OTHER",
+  "sender": "AD-ICICIB",
+  "body": "Use OTP 5521 to complete txn of INR 200.00 on ICICI Bank Card XX4321",
+  "expect": null,
+  "reject_reason": "otp"
+ },
+ {
+  "id": "c132",
+  "bank": "OTHER",
+  "sender": "VM-SBIUPI",
+  "body": "Your UPI PIN for A/c X1234 is set. Never share your PIN.",
+  "expect": null,
+  "reject_reason": "no amount"
+ },
+ {
+  "id": "c133",
+  "bank": "OTHER",
+  "sender": "AD-KOTAKB",
+  "body": "Congratulations! You are eligible for a credit card with limit upto Rs 2,00,000. Click to apply",
+  "expect": null,
+  "reject_reason": "promo"
+ },
+ {
+  "id": "c134",
+  "bank": "OTHER",
+  "sender": "AD-HDFCBK",
+  "body": "Your HDFC Bank Credit Card bill of Rs 12,345.00 is due on 20-12-26. Pay now to avoid charges",
+  "expect": null,
+  "reject_reason": "due"
+ }
+]

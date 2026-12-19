@@ -20,6 +20,7 @@ object PaymentPrompt {
       }
 
   fun onCaptured(context: Context, event: JSONObject) {
+    // Only confirmed money-out; "in" and "unknown" (needs review) never prompt.
     if (event.optString("direction") != "out") return
     if (event.optString("status") != "success") return
     val key = event.optString("event_key").ifBlank { return }

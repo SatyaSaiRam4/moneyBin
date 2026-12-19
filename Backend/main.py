@@ -14,6 +14,7 @@ from app.routers import planning
 
 
 from app.routers import accuracy, privacy
+from app.routers import devices
 from app.security import install_security
 from app.services.portability import run_startup_purge
 from connections import get_db
@@ -64,7 +65,7 @@ v1 = APIRouter(prefix="/v1")
 for module in (auth, basic, transactions, events, persons, obligations, imports, insights, exports, groups,
                planning):
     v1.include_router(module.router)
-for module in (accuracy, privacy):
+for module in (accuracy, privacy, devices):
     v1.include_router(module.router)
 app.include_router(v1)
 

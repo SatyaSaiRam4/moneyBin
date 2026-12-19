@@ -1,0 +1,437 @@
+"""Captured-payment ingest (Phase 1A): bank-account matching, duplicate merge + enrichment, self-transfers.
+
+Rules (see docs/CAPTURE.md):
+
+- Idempotent per ``event_key`` (unique on source_events).
+- Account matching uses (bank_code, account suffix). The last digits alone are never assumed unique:
+  two confirmed accounts with the same key -> unassigned + needs review. An unknown key creates ONE
+  pending "new account detected" record (asked once). Rejected accounts / accounts with tracking off
+  keep the event (state "skipped") but create no transaction; confirming / re-enabling replays them.
+- Merge into an existing transaction only on reliable evidence:
+    * same normalized reference + same direction + same amount, or
+    * same direction + amount within MERGE_WINDOW, compatible accounts, no conflicting references, and a
+      different capture channel (an SMS never merges with another SMS from the same app; two separate
+      real payments each send their own SMS). Never on amount alone; ambiguous -> review instead.
+  Later sources enrich empty fields and record what they filled (undone by "these are different").
+- Cross-device duplicates: ``transactions.ref_key`` ("<direction>:<REF>") is unique per owner.
+- Self-transfer: a debit on one confirmed own account + a credit of the same amount on a different
+  confirmed own account within SELF_TRANSFER_WINDOW (exactly one candidate) -> both legs kind
+  ``self_transfer``. Anything weaker is left to the suggestions inbox (transfers.py).
+"""
+
+from __future__ import annotations
+
+import re
+import uuid
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
+from typing import Optional
+
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from .. import schemas
+from ..models import Account, SourceEvent, Transaction, TransactionSource
+from . import ledger
+from .banks import bank_name, normalize_code
+from .transactions import add_source, create_transaction, match_person_by_alias
+
+MERGE_WINDOW = timedelta(minutes=3)
+DUPLICATE_WINDOW = timedelta(minutes=10)  # near-duplicates outside the merge rule -> review
+SELF_TRANSFER_WINDOW = timedelta(minutes=30)
+CAPTURE_SOURCES = ("notification", "sms")
+ENRICHABLE = ("counterparty_raw", "reference", "upi_id", "channel")
+
+
+@dataclass
+class Outcome:
+    tx: Optional[Transaction] = None
+    created: bool = False
+    merged: bool = False
+    skipped: bool = False
+    unsure: bool = False
+    new_account: bool = False
+    review: bool = False
+    extra: list[Transaction] = field(default_factory=list)
+
+
+def normalize_ref(ref: Optional[str]) -> Optional[str]:
+    if not ref:
+        return None
+    r = re.sub(r"[^A-Za-z0-9]", "", ref).upper()
+    return r or None
+
+
+def _root(db: Session, tx: Optional[Transaction]) -> Optional[Transaction]:
+    seen = 0
+    while tx is not None and tx.merged_into_id is not None and seen < 10:
+        tx = db.get(Transaction, tx.merged_into_id)
+        seen += 1
+    return tx
+
+
+def _channel_key(source: str, package_name: Optional[str], app_source: Optional[str]) -> str:
+    return f"{source}:{package_name or app_source or ''}"
+
+
+# ---------------- accounts ----------------
+def _accounts_for(db: Session, owner: uuid.UUID, code: str, suffix: str) -> list[Account]:
+    return list(db.execute(select(Account).where(
+        Account.owner_id == owner, Account.bank_code == code, Account.masked_suffix == suffix,
+    ).order_by(Account.created_at)).scalars())
+
+
+@dataclass
+class AccountMatch:
+    account: Optional[Account] = None  # the matched record (any state)
+    assign: Optional[Account] = None   # confirmed + unique -> transactions go here
+    state: str = "none"                # none | confirmed | ambiguous | pending | rejected
+    created: bool = False
+
+
+def match_account(db: Session, owner: uuid.UUID, ev: schemas.EventIn) -> AccountMatch:
+    code, suffix = normalize_code(ev.bank_code), ev.account_suffix
+    if not code or not suffix:
+        return AccountMatch()
+    accs = _accounts_for(db, owner, code, suffix)
+    confirmed = [a for a in accs if a.confirmation_state == "confirmed"]
+    if len(confirmed) == 1:
+        return AccountMatch(confirmed[0], confirmed[0], "confirmed")
+    if len(confirmed) > 1:
+        return AccountMatch(None, None, "ambiguous")
+    rejected = [a for a in accs if a.confirmation_state == "rejected"]
+    if rejected:
+        return AccountMatch(rejected[0], None, "rejected")
+    pending = [a for a in accs if a.confirmation_state == "pending"]
+    if pending:
+        return AccountMatch(pending[0], None, "pending")
+    name = bank_name(code, ev.bank_name) or code
+    acc = Account(
+        owner_id=owner, type="bank", label=f"{name} ••{suffix}"[:200], masked_number=f"XX{suffix}",
+        bank_code=code, masked_suffix=suffix, confirmation_state="pending", prompt_state="new",
+        detected_at=datetime.now(timezone.utc), source_device=ev.device,
+    )
+    db.add(acc)
+    db.flush()
+    return AccountMatch(acc, None, "pending", created=True)
+
+
+def _touch_account(acc: Account, ev: schemas.EventIn) -> None:
+    if ev.status == "success" and (acc.last_txn_at is None or ev.occurred_at > acc.last_txn_at):
+        acc.last_txn_at = ev.occurred_at
+    if ev.balance_paise is not None and (acc.reported_balance_at is None or ev.occurred_at >= acc.reported_balance_at):
+        acc.reported_balance_paise = ev.balance_paise
+        acc.reported_balance_at = ev.occurred_at
+    if acc.source_device is None and ev.device:
+        acc.source_device = ev.device
+
+
+# ---------------- merging ----------------
+def _source_keys(db: Session, tx: Transaction) -> set[str]:
+    keys = set()
+    for s in db.execute(select(TransactionSource).where(TransactionSource.transaction_id == tx.id)).scalars():
+        keys.add(_channel_key(s.source, s.package_name, s.app_source))
+    return keys
+
+
+def _accounts_compatible(tx: Transaction, assign: Optional[Account]) -> bool:
+    return tx.account_id is None or assign is None or tx.account_id == assign.id
+
+
+def _find_same_ref(db: Session, owner: uuid.UUID, ref: str) -> list[Transaction]:
+    rows = list(db.execute(select(Transaction).where(
+        Transaction.owner_id == owner, Transaction.reference.is_not(None),
+    ).where(Transaction.reference.ilike(f"%{ref[-6:]}%"))).unique().scalars())
+    out, seen = [], set()
+    for t in rows:
+        if normalize_ref(t.reference) != ref:
+            continue
+        r = _root(db, t)
+        if r is not None and r.id not in seen:
+            seen.add(r.id)
+            out.append(r)
+    return out
+
+
+def _window_candidates(db: Session, owner: uuid.UUID, ev: schemas.EventIn, ref: Optional[str],
+                       assign: Optional[Account]) -> list[Transaction]:
+    rows = db.execute(select(Transaction).where(
+        Transaction.owner_id == owner, Transaction.merged_into_id.is_(None),
+        Transaction.amount_paise == ev.amount_paise, Transaction.direction == ev.direction,
+        Transaction.source.in_(CAPTURE_SOURCES),
+        Transaction.occurred_at >= ev.occurred_at - MERGE_WINDOW,
+        Transaction.occurred_at <= ev.occurred_at + MERGE_WINDOW,
+    )).unique().scalars()
+    key = _channel_key(ev.source, ev.package_name, ev.app_source)
+    out = []
+    for t in rows:
+        if (t.status == "failed") != (ev.status == "failed"):
+            continue
+        if ref and t.reference and normalize_ref(t.reference) != ref:
+            continue  # conflicting references -> different payments
+        if not _accounts_compatible(t, assign):
+            continue
+        if key in _source_keys(db, t):
+            continue  # same channel twice is two messages -> two payments
+        out.append(t)
+    return out
+
+
+def _enrich(db: Session, tx: Transaction, ev: schemas.EventIn, ref: Optional[str], assign: Optional[Account],
+            se: SourceEvent) -> dict:
+    filled: dict = {}
+    values = {"counterparty_raw": ev.counterparty_raw, "reference": ev.reference.strip() if ev.reference else None,
+              "upi_id": ev.upi_id, "channel": ev.channel}
+    for f in ENRICHABLE:
+        if getattr(tx, f) is None and values[f]:
+            setattr(tx, f, values[f])
+            filled[f] = values[f]
+    if tx.account_id is None and assign is not None:
+        tx.account_id = assign.id
+        filled["account_id"] = str(assign.id)
+    if tx.status == "pending" and ev.status != "pending":
+        filled["status_from"] = tx.status
+        tx.status = ev.status
+    if tx.person_id is None and ev.counterparty_raw:
+        pid = match_person_by_alias(db, tx.owner_id, ev.upi_id or ev.counterparty_raw)
+        if pid is not None:
+            tx.person_id = pid
+            filled["person_id"] = str(pid)
+    if ref and tx.ref_key is None and "reference" in filled:
+        try:
+            with db.begin_nested():
+                tx.ref_key = f"{tx.direction}:{ref}"
+                db.flush()
+        except IntegrityError:
+            tx.ref_key = None
+    db.flush()
+    src = add_source(db, tx, source=ev.source, app_source=ev.app_source, reference=ev.reference,
+                     source_event_id=se.id)
+    src.package_name = ev.package_name
+    src.sender_header = ev.sender_header
+    src.enriched_fields = filled or None
+    se.transaction_id = tx.id
+    db.flush()
+    if "status_from" in filled or "person_id" in filled or "account_id" in filled:
+        ledger.sync_transaction(db, tx)
+    return filled
+
+
+def _kind_for(ev: schemas.EventIn) -> str:
+    if ev.direction == "in" and ev.kind_hint in ("refund", "reversal"):
+        return "refund"
+    return "unclassified"
+
+
+def _create(db: Session, owner: uuid.UUID, ev: schemas.EventIn, ref: Optional[str], assign: Optional[Account],
+            se: SourceEvent, review: bool) -> Transaction:
+    reference = ev.reference.strip() if ev.reference else None
+    pid = match_person_by_alias(db, owner, ev.upi_id) if ev.upi_id else None
+    pid = pid or match_person_by_alias(db, owner, ev.counterparty_raw)
+    candidate = None
+    if not review:
+        stmt = select(Transaction).where(
+            Transaction.owner_id == owner, Transaction.merged_into_id.is_(None),
+            Transaction.amount_paise == ev.amount_paise, Transaction.direction == ev.direction,
+            Transaction.occurred_at >= ev.occurred_at - DUPLICATE_WINDOW,
+            Transaction.occurred_at <= ev.occurred_at + DUPLICATE_WINDOW,
+        )
+        stmt = stmt.where(Transaction.counterparty_raw == ev.counterparty_raw) if ev.counterparty_raw \
+            else stmt.where(Transaction.counterparty_raw.is_(None))
+        candidate = db.execute(stmt.order_by(Transaction.occurred_at)).unique().scalars().first()
+    tx = create_transaction(
+        db, owner, amount_paise=ev.amount_paise, direction=ev.direction, occurred_at=ev.occurred_at,
+        source=ev.source, kind=_kind_for(ev), status=ev.status, person_id=pid, account_id=assign.id if assign else None,
+        reference=reference, counterparty_raw=ev.counterparty_raw, app_source=ev.app_source,
+        needs_review=review or pid is None or candidate is not None,
+        duplicate_candidate_of_id=candidate.id if candidate else None, source_event_id=se.id,
+    )
+    tx.upi_id = ev.upi_id
+    tx.channel = ev.channel
+    for s in tx.sources:
+        s.package_name = ev.package_name
+        s.sender_header = ev.sender_header
+    if ref:
+        tx.ref_key = f"{ev.direction}:{ref}"
+    db.flush()
+    se.transaction_id = tx.id
+    return tx
+
+
+def ingest(db: Session, owner: uuid.UUID, ev: schemas.EventIn, se: SourceEvent, *, replay: bool = False) -> Outcome:
+    """Apply one captured event. ``se`` is its (already flushed) SourceEvent."""
+    out = Outcome()
+    se.bank_code = normalize_code(ev.bank_code)
+    se.account_suffix = ev.account_suffix
+    m = match_account(db, owner, ev)
+    out.new_account = m.created
+    if m.account is not None and m.state != "rejected":
+        _touch_account(m.account, ev)
+    if m.state == "rejected" or (m.assign is not None and not m.assign.tracking_enabled):
+        se.state = "skipped"
+        out.skipped = True
+        return out
+    if ev.direction == "unknown":
+        se.state = "unsure"
+        out.unsure = True
+        return out
+    se.state = None
+    ref = normalize_ref(ev.reference)
+    review = m.state == "ambiguous"
+
+    # 1. same reference
+    if ref:
+        same = [t for t in _find_same_ref(db, owner, ref) if t.direction == ev.direction]
+        exact = [t for t in same if t.amount_paise == ev.amount_paise and _accounts_compatible(t, m.assign)]
+        if len(exact) >= 1:
+            _enrich(db, exact[0], ev, ref, m.assign, se)
+            out.tx, out.merged = exact[0], True
+            return out
+        if same:
+            review = True  # same reference but different amount/account: let the user look
+            ref = None     # do not claim the reference key
+
+    # 2. tight window on a different channel
+    cands = _window_candidates(db, owner, ev, ref, m.assign)
+    if len(cands) == 1:
+        _enrich(db, cands[0], ev, ref, m.assign, se)
+        out.tx, out.merged = cands[0], True
+        _self_transfer(db, cands[0], out)
+        return out
+    if len(cands) > 1:
+        review = True
+
+    # 3. new transaction (ref_key unique guards concurrent devices)
+    try:
+        with db.begin_nested():
+            tx = _create(db, owner, ev, ref, m.assign, se, review)
+    except IntegrityError:
+        same = [t for t in _find_same_ref(db, owner, ref) if t.direction == ev.direction] if ref else []
+        if not same:
+            raise
+        _enrich(db, same[0], ev, ref, m.assign, se)
+        out.tx, out.merged = same[0], True
+        return out
+    out.tx, out.created, out.review = tx, True, tx.needs_review
+    _self_transfer(db, tx, out)
+    return out
+
+
+# ---------------- self-transfers ----------------
+def _confirmed_own(db: Session, account_id: Optional[uuid.UUID]) -> bool:
+    if account_id is None:
+        return False
+    a = db.get(Account, account_id)
+    return a is not None and a.confirmation_state == "confirmed"
+
+
+def _self_transfer(db: Session, tx: Transaction, out: Optional[Outcome] = None) -> Optional[Transaction]:
+    if tx.kind != "unclassified" or tx.status != "success" or tx.merged_into_id is not None:
+        return None
+    if not _confirmed_own(db, tx.account_id) or tx.transfer_review is not None:
+        return None
+    other_dir = "in" if tx.direction == "out" else "out"
+    rows = [t for t in db.execute(select(Transaction).where(
+        Transaction.owner_id == tx.owner_id, Transaction.merged_into_id.is_(None), Transaction.id != tx.id,
+        Transaction.direction == other_dir, Transaction.amount_paise == tx.amount_paise,
+        Transaction.status == "success", Transaction.kind == "unclassified", Transaction.transfer_review.is_(None),
+        Transaction.account_id.is_not(None), Transaction.account_id != tx.account_id,
+        Transaction.occurred_at >= tx.occurred_at - SELF_TRANSFER_WINDOW,
+        Transaction.occurred_at <= tx.occurred_at + SELF_TRANSFER_WINDOW,
+    )).unique().scalars() if _confirmed_own(db, t.account_id)]
+    # a shared reference across legs narrows it down; otherwise exactly one candidate is required
+    ref = normalize_ref(tx.reference)
+    if ref and len(rows) > 1:
+        rows = [t for t in rows if normalize_ref(t.reference) == ref] or rows
+    if len(rows) != 1:
+        return None
+    peer = rows[0]
+    for a, b in ((tx, peer), (peer, tx)):
+        a.kind = "self_transfer"
+        a.transfer_review = "auto"
+        a.transfer_peer_id = b.id
+        a.needs_review = False if a.person_id is None and a.duplicate_candidate_of_id is None else a.needs_review
+    db.flush()
+    ledger.sync_transaction(db, tx)
+    ledger.sync_transaction(db, peer)
+    if out is not None:
+        out.extra.append(peer)
+    return peer
+
+
+# ---------------- replay / account decisions ----------------
+def replay_skipped(db: Session, owner: uuid.UUID, code: str, suffix: str) -> list[Transaction]:
+    """Turn events kept as "skipped" (rejected account / tracking off) into transactions."""
+    made = []
+    for se in db.execute(select(SourceEvent).where(
+            SourceEvent.owner_id == owner, SourceEvent.bank_code == code, SourceEvent.account_suffix == suffix,
+            SourceEvent.state == "skipped").order_by(SourceEvent.created_at)).scalars().all():
+        try:
+            ev = schemas.EventIn.model_validate(se.payload)
+        except Exception:  # noqa: BLE001 - malformed old payload stays skipped
+            continue
+        res = ingest(db, owner, ev, se, replay=True)
+        if res.tx is not None:
+            made.append(res.tx)
+    return made
+
+
+def assign_past(db: Session, acc: Account) -> list[Transaction]:
+    """After confirming an account: attach earlier unassigned captured transactions with its (bank, suffix)."""
+    if not acc.bank_code or not acc.masked_suffix:
+        return []
+    if len([a for a in _accounts_for(db, acc.owner_id, acc.bank_code, acc.masked_suffix)
+            if a.confirmation_state == "confirmed"]) != 1:
+        return []
+    done = []
+    for se in db.execute(select(SourceEvent).where(
+            SourceEvent.owner_id == acc.owner_id, SourceEvent.bank_code == acc.bank_code,
+            SourceEvent.account_suffix == acc.masked_suffix, SourceEvent.transaction_id.is_not(None))).scalars():
+        tx = _root(db, db.get(Transaction, se.transaction_id))
+        if tx is not None and tx.account_id is None:
+            tx.account_id = acc.id
+            done.append(tx)
+    db.flush()
+    for tx in done:
+        _self_transfer(db, tx)
+    return done
+
+
+def split_source(db: Session, tx: Transaction, src: TransactionSource) -> Transaction:
+    """"These are different": move one capture source out into its own transaction."""
+    se = db.get(SourceEvent, src.source_event_id) if src.source_event_id else None
+    if se is None:
+        raise ValueError("this source cannot be separated")
+    ev = schemas.EventIn.model_validate(se.payload)
+    if ev.direction == "unknown":
+        raise ValueError("this source cannot be separated")
+    for f, v in (src.enriched_fields or {}).items():
+        if f in ENRICHABLE and getattr(tx, f) == v:
+            setattr(tx, f, None)
+            if f == "reference":
+                tx.ref_key = None
+        elif f == "account_id" and str(tx.account_id) == v:
+            tx.account_id = None
+        elif f == "person_id" and str(tx.person_id) == v:
+            tx.person_id = None
+        elif f == "status_from":
+            tx.status = v
+    db.delete(src)
+    db.flush()
+    m = match_account(db, tx.owner_id, ev)
+    new = create_transaction(
+        db, tx.owner_id, amount_paise=ev.amount_paise, direction=ev.direction, occurred_at=ev.occurred_at,
+        source=ev.source, kind=_kind_for(ev), status=ev.status, account_id=m.assign.id if m.assign else None,
+        reference=ev.reference.strip() if ev.reference else None, counterparty_raw=ev.counterparty_raw,
+        app_source=ev.app_source, needs_review=False, source_event_id=se.id,
+    )
+    new.upi_id, new.channel = ev.upi_id, ev.channel
+    for s in new.sources:
+        s.package_name, s.sender_header = ev.package_name, ev.sender_header
+    se.transaction_id = new.id
+    if tx.duplicate_candidate_of_id == new.id:
+        tx.duplicate_candidate_of_id = None
+    db.flush()
+    ledger.sync_transaction(db, tx)
+    return new

@@ -62,7 +62,7 @@ def suggestions(db: Session, owner: uuid.UUID, now: Optional[datetime] = None, l
         Transaction.kind.notin_(SKIP_KINDS), Transaction.transfer_review.is_(None),
         Transaction.occurred_at >= now - timedelta(days=LOOKBACK_DAYS),
     ).order_by(Transaction.occurred_at.desc())).unique().scalars())
-    accounts = list(db.execute(select(Account).where(Account.owner_id == owner)).scalars())
+    accounts = list(db.execute(select(Account).where(Account.owner_id == owner, Account.confirmation_state == "confirmed")).scalars())
     acc_by_id = {a.id: a for a in accounts}
     has_card = any(a.type == "credit_card" for a in accounts)
     out: list[dict] = []

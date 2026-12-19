@@ -1183,3 +1183,55 @@ Written **before** the redesign, ticked after it. Legend: ✅ same screen · ➡
 | PH8 | Amounts masked in privacy mode (useMoney) | ✅ |
 
 Result: 20 / 20 features kept. 0 removed. 0 moved.
+
+---
+
+## Feature inventory — Phase 1A: bank SMS capture (new screens, nothing removed)
+
+### Is tracking working? (`src/screens/settings/TrackingScreens.tsx` › TrackingCheckScreen, route `TrackingCheck`)
+
+Reached from: Settings › "Is tracking working?" (1 tap) · Settings › Reminders and quiet time › big "Is tracking working?" button · Home › See more › "Reading payment messages: on" row · My bank accounts › top button.
+
+| # | Feature | Lives |
+|---|---|---|
+| T1 | Big main action "Send captured payments now" (uploads the phone queue in chunks of 100; one refused message never blocks the rest) | ✅ `track-sync` |
+| T2 | Check: permission to read payment messages (✓ / ! / ?) + big "Open notification access" when missing | ✅ `track-access`, `track-open-access` |
+| T3 | Check: message reader running (listener connected, when) + "Restart tracking" (asks Android to rebind) | ✅ `track-listener`, `track-restart` |
+| T4 | Check: last bank SMS seen; last payment-app alert seen | ✅ `track-last-sms` |
+| T5 | Check: last payment added, payments waiting on the phone, counts of personal / OTP messages skipped and messages not understood (counts only, never text) | ✅ `track-last-capture` |
+| T6 | Check: running in the background (battery saver) with a plain "why" and an optional "Let MoneyTrack run in background" button (not forced) | ✅ `track-battery`, `track-battery-btn` |
+| T7 | Check: your SMS app (friendly name) and whether bank SMS can be read from it | ✅ `track-sms-app` |
+| T8 | Privacy sentence: full message text is never kept; OTP and personal chats skipped | ✅ |
+| T9 | Check again · Open MoneyTrack's phone settings · My bank accounts | 🔽 More options (`track-more`) |
+| T10 | "Messages we could not fully read" — amount, bank ••digits, date; big "Money came in" / "Money went out", plus "Ignore" | ✅ `unsure-in-*`, `unsure-out-*`, `unsure-ignore-*` |
+| T11 | "How does this work?" 3-step guide (key `trackingCheck`) | ✅ |
+| T12 | Not Android: plain note; demo: "sample data" note | ✅ |
+
+### My bank accounts (`TrackingScreens.tsx` › BankAccountsScreen, route `BankAccounts`)
+
+Reached from: Settings › Your money setup › "My bank accounts" (1 tap) · Is tracking working? › More options.
+
+| # | Feature | Lives |
+|---|---|---|
+| BA1 | "Waiting for your answer": found accounts with "Add to my accounts" / "Not my account" / "Decide later" | ✅ `bank-add-*`, `bank-reject-*`, `bank-later-*` |
+| BA2 | Your accounts: bank, ••last digits, nickname, last payment date/time | ✅ |
+| BA3 | Last reported balance with "as reported in the SMS on …" (never "live balance"); hidden in Hide amounts mode | ✅ |
+| BA4 | Track payments from this account: on / off switch | ✅ |
+| BA5 | Change name (nickname) sheet | ✅ `bank-rename-*` |
+| BA6 | "Not my accounts (n)" with "This is my account — add it" | 🔽 `bank-rejected-more` |
+| BA7 | Phone the account was found on | ✅ |
+| BA8 | Empty state with "Is tracking working?" | ✅ `bank-empty` |
+| BA9 | "How does this work?" guide (key `bankAccounts`) | ✅ |
+
+### Home — found bank account card (`DetectedAccountsCard`)
+
+| # | Feature | Lives |
+|---|---|---|
+| H-1A | "New bank account found … Is this your account?" asked once, under "Add a payment"; same three choices; hidden after any answer | ✅ `bank-found-card` |
+
+### Payment detail — "Where this payment came from" (`src/screens/transactions/SourcesSection.tsx`)
+
+| # | Feature | Lives |
+|---|---|---|
+| S1 | Shown when one payment was joined from more than one record (bank SMS + app alert + statement): each record with sender / app, reference number, time | ✅ `detail-sources` |
+| S2 | "These are different" per record → plain confirm "Separate this record?" → its own payment | ✅ `source-split-*` |

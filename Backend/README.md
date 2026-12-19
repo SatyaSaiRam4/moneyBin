@@ -12,7 +12,8 @@ connections.py       engine, SessionLocal, Base, get_db
 app/models.py        SQLAlchemy models (each user table has owner_id)
 app/schemas.py       Pydantic v2 request/response models
 app/auth.py          access-token verification (own JWT, then legacy Supabase), current_user, profile seeding
-app/routers/auth.py  /v1/auth/* (signup, codes, login, Google, refresh, password reset)
+app/routers/auth.py  /v1/auth/* (signup, codes, login, Google, phone, refresh, password reset, reauth, identities)
+app/routers/devices.py /v1/devices (Your phones, capture ownership)
 app/errors.py        error shape {"error": {code, message, details}}
 app/services/        finance.py (pure money rules), ledger.py (obligations/FIFO),
                      csv_import.py, analytics.py, transactions.py, common.py,
@@ -21,7 +22,7 @@ app/services/        finance.py (pure money rules), ledger.py (obligations/FIFO)
                      cart_math.py (Smart Cart money rules), barcodes.py (GTIN checks),
                      product_lookup.py (Open Food Facts proxy + cache)
 app/routers/         endpoint modules
-alembic/             migrations (3b3493e3ef84 initial, b6865b828bba auth tables)
+alembic/             migrations (3b3493e3ef84 initial, b6865b828bba auth tables, 5e1f0b7c9a21 identities + phones)
 tests/               pytest suite
 ```
 
@@ -60,6 +61,9 @@ curl -H "X-Dev-User: 11111111-1111-1111-1111-111111111111" localhost:8000/v1/me
 | `CORS_ORIGINS` | no (default `*`) | A comma-separated list of allowed origins. |
 | `PRODUCT_LOOKUP_ENABLED` | no (default `true`) | Smart Cart barcode lookup through Open Food Facts. `false` → `GET /v1/products/{code}` answers `lookup:"disabled"` and makes no outbound calls (manual entry still works). |
 | `OFF_BASE_URL` | no (default `https://world.openfoodfacts.org`) | Open Food Facts base URL (e.g. the staging server for testing). Only the barcode is sent. No API key is needed. |
+| `SMS_PROVIDER` | no (default off) | Phone sign-in codes: `msg91`, `twilio`, or `console` (dev only, works only with `ALLOW_DEV_AUTH=true`, logs the code). Unset / incomplete keys → phone sign-in answers 503 `phone_not_configured` and `/v1/auth/config` reports `phone_enabled: false`. No paid service is used until keys are set. |
+| `MSG91_AUTH_KEY`, `MSG91_TEMPLATE_ID`, `MSG91_SENDER_ID` | for `SMS_PROVIDER=msg91` | MSG91 OTP flow API. The template must be DLT-approved with an OTP variable. Sender id optional. |
+| `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER` or `TWILIO_MESSAGING_SERVICE_SID` | for `SMS_PROVIDER=twilio` | Twilio Messages API. |
 | `PRODUCT_LOOKUP_PER_MIN` | no (default `30`) | Per-user barcode lookups per minute before 429 `rate_limited`. |
 
 With no email provider configured, signup, resend and password reset return 503 `email_send_failed`; `GET /v1/auth/config` reports `email_enabled: false`.
@@ -75,6 +79,9 @@ The backend owns accounts (see the Authentication section of `API_CONTRACT.md`).
 - Access tokens: HS256 JWT, `iss=moneytrack`, `aud=moneytrack-app`, 15 minutes. Refresh tokens: random, stored as sha256, 60 days, rotated on every use. Reusing a rotated token revokes its whole family. Password reset revokes all refresh tokens.
 - Codes: stored as HMAC-SHA256 (peppered with a key derived from `JWT_SECRET`), valid 10 minutes, 5 wrong tries, one per 60 s per email and purpose. Forgot/resend answer the same for unknown emails.
 - Login lockout: 10 consecutive wrong passwords lock the account for 15 minutes (429 `rate_limited`).
+- Linked sign-in ways (Phase 1B): `auth_identities` holds every Google account / email / phone of a profile, globally unique. Google sign-in finds the profile by Google `sub`, then by a verified email, else creates a new profile. Profiles are never merged. Phone codes use the same code machinery (HMAC, 10 min, 5 tries, 60 s resend, plus 5 per hour per number). A phone code alone does not open a profile that also has a verified Google account / email (second factor, or a 7-day cooling-off recovery).
+- Recent auth: sign-ins stamp `rat` in the access token; unlink / make primary / link / remove phone / capture switch / account deletion / full export need it within 5 minutes (`POST /v1/auth/reauth`). With `X-Dev-User`, requests count as recent unless `X-Dev-Stale-Auth: true`.
+- Phones: `X-Device-Install-Id` on sign-in authorizes the phone and ties the session to it; `DELETE /v1/devices/{id}` signs it out. Payment capture on a phone belongs to one profile.
 - `current_user` accepts `X-Dev-User` when `ALLOW_DEV_AUTH=true`, otherwise a bearer token: ours first, then legacy Supabase tokens.
 
 ## Migrations

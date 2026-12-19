@@ -49,7 +49,7 @@ export function SettingsScreen() {
     user?.name ||
     me.data?.profile.display_name ||
     (demo ? t('settings.demoUser') : t('settings.you'));
-  const email = user?.email ?? me.data?.email ?? null;
+  const email = user?.email ?? user?.phone ?? me.data?.email ?? null;
 
   const exportAll = async () => {
     if (!api) {
@@ -162,11 +162,15 @@ export function SettingsScreen() {
               label={
                 demo
                   ? t('settings.demoBadge')
-                  : user && !user.email_verified
+                  : user && user.email && !user.email_verified
                   ? t('account.notVerified')
                   : t('settings.signedIn')
               }
-              tone={demo || (user && !user.email_verified) ? 'warning' : 'in'}
+              tone={
+                demo || (user && user.email && !user.email_verified)
+                  ? 'warning'
+                  : 'in'
+              }
             />
           </View>
         </View>
@@ -182,6 +186,8 @@ export function SettingsScreen() {
                     .map(p =>
                       p === 'google'
                         ? t('account.providerGoogle')
+                        : p === 'phone'
+                        ? t('account.providerPhone')
                         : t('account.providerPassword'),
                     )
                     .join(' · ')}`
@@ -189,6 +195,12 @@ export function SettingsScreen() {
             }
             chevron
             onPress={() => nav.push('Account')}
+          />
+          <ListRow
+            title={t('phones.title')}
+            subtitle={t('phones.sub')}
+            chevron
+            onPress={() => nav.push('YourPhones')}
             divider={false}
           />
         </Card>
@@ -215,6 +227,12 @@ export function SettingsScreen() {
           }
           chevron
           onPress={() => nav.push('NotificationSettings')}
+        />
+        <ListRow
+          title={t('track.entry')}
+          subtitle={t('track.entrySub')}
+          chevron
+          onPress={() => nav.push('TrackingCheck')}
           divider={false}
         />
       </Card>
@@ -226,6 +244,12 @@ export function SettingsScreen() {
           subtitle={t('settings.accountsSub')}
           chevron
           onPress={() => nav.push('Accounts')}
+        />
+        <ListRow
+          title={t('bank.title')}
+          subtitle={t('bank.entrySub')}
+          chevron
+          onPress={() => nav.push('BankAccounts')}
         />
         <ListRow
           title={t('categories.title')}

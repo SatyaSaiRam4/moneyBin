@@ -60,7 +60,7 @@ Legend: ✅ Done · 🟡 Partly done · ⬜ Not started · 🔑 Needs a key/deci
 | A02 | Manual income/expense/transfer/cash entry | P0 | ✅ | Add-payment flow |
 | A03 | CSV import with preview, mapping, errors | P0 | ✅ | File picker (CSV/PDF) + paste fallback |
 | A04 | PDF statement import (incl. password) | P1 | ✅ | Text PDFs incl. password-protected (password never stored) |
-| A05 | Bank SMS parsing | P1 | ⬜ | Play policy restricts SMS permission |
+| A05 | Bank SMS parsing | P1 | ✅ 🟡 | Phase 1A: from SMS-app notifications (no READ_SMS). Needs a real-device test |
 | A06 | Account Aggregator bank integration | P3 | ⬜ | Needs partner/legal |
 | A07 | Normalize amount, date, direction, source, ref, counterparty, status | P0 | ✅ | |
 | A08 | Deduplicate notifications/imports, keep source evidence | P0 | ✅ | Same reference → one tx, two sources; near-matches go to review |
@@ -320,6 +320,32 @@ Goal: every screen understandable for non-technical and elderly users, **without
 
 ---
 
+## 8c. Phase 1A — bank SMS capture, bank accounts, dedupe, self-transfers
+
+Root causes of the missed Union Bank "A/c *8266 Credited for Rs:1.00 … Never Share OTP/PIN/CVV" SMS:
+1. SMS apps were not in the capture allowlist, so the notification was dropped unread.
+2. The OTP/PIN/CVV keyword filter rejected the security footer.
+3. The amount regex did not accept `Rs:1.00`, `INR1.00` or `Rs.1.00/-`.
+4. Google Messages puts the text in the messaging-style list (`EXTRA_MESSAGES`), which was never read.
+5. Event keys used the post time, so a re-posted notification became a new event.
+6. A batch over 500 queued events, or one invalid event, was rejected as a whole and blocked the queue for ever.
+
+| Item | Status |
+|---|---|
+| SMS apps in capture sources (Google/Samsung/AOSP/Motorola/OnePlus/Xiaomi Messages, Truecaller), `source:"sms"`, notification package kept apart from payment platform | ✅ implemented + JVM-tested · 🟡 awaiting real-device test |
+| Sender gate (DLT headers + extensible bank header table; contacts/numbers ignored before the body is read) | ✅ implemented + tested · 🟡 real titles shown by Google Messages / Truecaller to be confirmed |
+| OTP classifier (real OTPs rejected, warning footers stripped, mandates/requests/promos ignored) | ✅ implemented + tested |
+| Generic + per-bank parser (13 banks + UPI apps), `PARSER_VERSION` 2.0.0, 134-case corpus shared by JVM tests and backend tests (`Backend/tests/fixtures/bank_sms_corpus.json`) | ✅ implemented + tested |
+| Background reliability: boot / package-replaced rebind, reconnect on disconnect, encrypted queue | ✅ implemented · 🟡 awaiting real-device test (reboot, battery dialog on Android 17) |
+| "Is tracking working?" screen with fix-it buttons; unsure-message resolution | ✅ implemented + jest-tested · 🟡 awaiting real-device test |
+| Multiple bank accounts: (bank, suffix) matching, pending "new account" asked once (Add / Not my account / Decide later), rejected never asked again, tracking switch, SMS-reported balance, "My bank accounts" screen, Home prompt | ✅ implemented + tested |
+| Duplicate merge + enrichment (same ref, or ≤3 min different channel with no conflicting ref), sources recorded, "These are different" split, cross-device unique `ref_key` | ✅ implemented + tested |
+| Self-transfers between confirmed own accounts (auto, both legs kept, excluded from totals); weaker evidence stays a suggestion | ✅ implemented + tested |
+| Upload in chunks of 100, poison events isolated | ✅ implemented + tested |
+| Real Union Bank ₹1 SMS end-to-end on the Motorola Edge 60 Fusion | 🟡 awaiting real-device test |
+
+Migration: `bf87171b1f0f` (additive, revises Phase 1B `5e1f0b7c9a21`). Docs: `docs/CAPTURE.md`, `Backend/API_CONTRACT.md` › Phase 1A.
+
 ## 9. Known issues / limitations
 
 1. Google consent screen uses the shared project branding (Memo/MyApp project) — consider a separate MoneyTrack project before public launch.
@@ -345,6 +371,33 @@ Goal: every screen understandable for non-technical and elderly users, **without
 
 ---
 
+## Phase 1B: sign-in ways, mobile codes, your phones, capture ownership
+
+Migration **5e1f0b7c9a21** (after 35c291ee41ce). Details: "Phase 1B" section of `Backend/API_CONTRACT.md`.
+
+**How existing users move over (no data deleted):** the `users` row stays the primary profile (same id = same data). The migration adds `auth_identities` and copies in one email identity per user (verified only if the email was verified) and every Google link from `user_identities` (the old table is kept untouched). `users.email` becomes optional (phone-only profiles). `device_tokens` gains phone fields (old push-token rows kept, `authorized=true`, capture off until the phone registers). Downgrade copies new Google links back to `user_identities`.
+
+| Item | Status |
+|---|---|
+| Primary profile + `auth_identities` (google/email/phone, globally unique), backfill of existing users | Implemented + tested (migration test seeds old-shape rows, then upgrades) |
+| Login by any linked verified identity → same profile; several Google accounts on one profile | Implemented + tested |
+| Unrelated Google account → its own separate profile (no data visible) | Implemented + tested |
+| Link Google / email (code) / phone (code) while signed in; conflicts refused (409 `identity_in_use`), never merged | Implemented + tested |
+| Unlink (never the last verified way), make primary (primary email = `users.email`) | Implemented + tested |
+| Mobile number codes: `SmsSender` with MSG91, Twilio and dev `console` adapters, E.164 (+91 default), rate limits | Implemented + tested with the console adapter. **Blocked for real use: no SMS provider keys** (MSG91 needs a DLT-registered template; nothing paid is turned on). Without keys the API answers 503 `phone_not_configured` and the app hides phone sign-in |
+| Recycled-number protection (second factor or 7-day cooling-off; cancelled by any other sign-in). A mobile code is not proof of bank ownership | Implemented + tested |
+| Recent auth (5 min) for unlink, make primary, link, phone removal, capture switch, account deletion, full export; `POST /v1/auth/reauth` by password / code / linked Google | Implemented + tested. App: "Confirm it's you" sheet (app lock first, then server check). Awaiting real-device test |
+| Your phones: install id in secure store, `X-Device-Install-Id`, list / rename / remove (signs that phone out) | Implemented + tested (backend); app screen implemented, awaiting real-device test |
+| Capture ownership: one profile per phone; other profiles get capture OFF; moving it needs confirm + re-check; queued events tagged with owner profile; logout pauses upload (capture keeps queueing); backend rejects other-owner events and removed phones | Implemented + tested (backend pytest, jest, Kotlin unit test). Awaiting real-device test |
+| Audit rows: identity link/unlink/make_primary/phone recovery, device register/revoke/bind/unbind/moved-away | Implemented + tested |
+| Settings: "Your sign-in ways", "Your phones", "Account recovery" (en/te/hi) | Implemented; render-tested; awaiting real-device + native-speaker check |
+| Phone sign-in UI (number → code → second factor / recovery) | Implemented, shown only when `phone_enabled`; blocked on SMS keys for real use |
+| Release Google Sign-In | Code already uses the Web client id from `/v1/auth/config` as `serverClientId`, so debug and release builds both work. **Blocked on you:** add an Android OAuth client in Google Cloud for package `com.moneybin` with release SHA-1 `F9:65:95:EF:E9:C2:3E:A7:88:D8:62:55:A2:D8:68:6A:E2:00:13:9F` (same project as the Web client). Keep the Web client id in `GOOGLE_CLIENT_IDS` (no change needed on Render) |
+
+Notes: older app versions keep working (no install id → events still accepted). They will get `reauth_required` on account deletion / full export until updated. `tests/test_accuracy.py::test_delete_now_removes_user_and_tokens` now mints a recently-authenticated token (and checks a stale one is refused).
+
+---
+
 ## 10. What I need from you (keys / decisions)
 
 | # | Item | Where to find it | Unlocks |
@@ -358,6 +411,7 @@ Goal: every screen understandable for non-technical and elderly users, **without
 | 8 | `ATTACHMENTS_KEY` in Render | Run `python3 -c "import os,base64;print(base64.b64encode(os.urandom(32)).decode())"` | Receipt/voice vault encryption |
 | 9 | 2nd Google Android OAuth client with release SHA-1 `F9:65:95:EF:E9:C2:3E:A7:88:D8:62:55:A2:D8:68:6A:E2:00:13:9F` | Google Cloud → Credentials | Google sign-in in release APK |
 | 10 | Account Aggregator (bank link) | Needs a registered business (PAN/GSTIN) | Automatic bank statements — parked |
+| 11 | SMS provider for phone sign-in: `SMS_PROVIDER=msg91` + `MSG91_AUTH_KEY`, `MSG91_TEMPLATE_ID` (DLT-approved), `MSG91_SENDER_ID` — or Twilio keys | msg91.com (DLT registration) / twilio.com | Mobile number sign-in (Phase 1B); hidden until set |
 | 7 | Sentry DSN (optional) | sentry.io | Crash monitoring |
 
 ---
@@ -381,3 +435,4 @@ Goal: every screen understandable for non-technical and elderly users, **without
 | 12 Dec 2026 | Receipts with on-device OCR (A16), voice notes + dictation (C06), encrypted vault (F14); migration 736136cd0b18 tested on prod copy; APK kept at 58 MB (Play-services OCR). 157 backend + 121 app tests |
 | 12 Dec 2026 | Smart Cart — scan, track & save: barcode/QR scanner (CameraX + ML Kit), MRP OCR, Open Food Facts proxy, budgets, offline carts with idempotent sync, payment linking + duplicate-expense guard, bill reconciliation, price history; migration 35c291ee41ce; APK 59.07 MB (+1.12 MB). 230 backend + 220 app + 41 Android tests (real-device testing pending) |
 | 12 Dec 2026 | Simple UI redesign pass 1 + 2: every screen in plain words (en/te/hi) with guides, big main buttons, step-by-step forms and plain confirms; nothing removed (see FEATURE_INVENTORY.md). 271 app + 41 Android tests. Pending: real-phone, large-font/TalkBack and native-speaker checks |
+| 14 Dec 2026 | Phase 1B: linked sign-in ways (several Google accounts / emails / phones per profile, never merged), mobile codes (MSG91 / Twilio / dev console; off until keys), recent-auth re-check, Your phones, capture ownership with owner-tagged queue; migration 5e1f0b7c9a21 backfills every existing user. 247 backend + 280 app + 45 Android tests. Pending: SMS keys, release-SHA-1 OAuth client, real-device test |

@@ -138,7 +138,14 @@ class PaymentParserTest {
     assertNull(PaymentParser.parse("Use One Time Password 4321 to complete txn of ₹200"))
     assertNull(PaymentParser.parse("Enter UPI PIN to pay ₹100 to Rahul"))
     assertNull(PaymentParser.parse("Your verification code is 9988. ₹1 debited"))
-    assertNull(PaymentParser.parse("Never share your CVV. Rs 10 paid"))
+  }
+
+  @Test
+  fun securityFooterAloneIsNotAnOtp() {
+    // v2: a real payment that only carries a "never share" footer is captured.
+    val p = ok("Rs 10 paid to chai@ybl. Never share your CVV.")
+    assertEquals(1000L, p.amountPaise)
+    assertEquals(Direction.OUT, p.direction)
   }
 
   @Test
