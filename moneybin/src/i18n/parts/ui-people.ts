@@ -48,6 +48,12 @@ const ROWS = {
   'up.p.request': ['Request', 'అడగండి', 'माँगें'],
   'up.p.paidBack': ['Mark as paid back', 'తిరిగి ఇచ్చారని గుర్తించండి', 'वापस मिला लिखें'],
   'up.p.addPayment': ['Add payment', 'పేమెంట్ చేర్చండి', 'पेमेंट जोड़ें'],
+  'up.p.requestMsg': [
+    'Hi {n}, please send me {a}.',
+    'హాయ్ {n}, దయచేసి నాకు {a} పంపండి.',
+    'हाय {n}, कृपया मुझे {a} भेज दीजिए।',
+  ],
+  'up.p.moneyDetails': ['Loans and totals', 'అప్పులు, మొత్తాలు', 'उधार और कुल'],
   'up.p.details': ['Details', 'వివరాలు', 'विवरण'],
   'up.p.noChat': [
     'No payments with this person yet.',

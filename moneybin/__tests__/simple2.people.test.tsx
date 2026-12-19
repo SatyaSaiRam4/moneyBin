@@ -57,9 +57,11 @@ test('Person page: plain "who owes whom", big main action, rare options behind M
   await h.go('people', 'PersonDetail', { id: p.id });
   expect(h.text()).toContain('Everything between you and Sagar K.');
   expect(h.has('person-main-action')).toBe(true);
-  expect(h.text()).toContain('Money lent or borrowed');
+  expect(h.text()).toContain('Mark as paid back');
   expect(h.text()).not.toContain('Send a “paid back” page');
-  await h.press('person-more');
+  expect(h.text()).not.toContain('Money lent or borrowed');
+  await h.press('person-details');
+  expect(h.text()).toContain('Money lent or borrowed');
   expect(h.text()).toContain('Send a “paid back” page');
   expect(h.has('person-export')).toBe(true);
   expect(h.has('person-merge')).toBe(true);
