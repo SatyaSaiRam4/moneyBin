@@ -1,3 +1,4 @@
+import { showAccountChip } from '../../utils/accountChip';
 import React, { useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import type {
@@ -118,9 +119,7 @@ export function TransactionsScreen({ params }: ScreenProps<'Transactions'>) {
     params?.filter?.needs_review,
   );
   const [accountId, setAccountId] = useState<string | undefined>(
-    params?.filter?.account_id === 'cash'
-      ? 'none'
-      : params?.filter?.account_id,
+    params?.filter?.account_id === 'cash' ? 'none' : params?.filter?.account_id,
   );
   // Set by a tapped Reports row: an exact date range and one person / category. "Clear" removes them.
   const [fixed, setFixed] = useState<{
@@ -154,7 +153,9 @@ export function TransactionsScreen({ params }: ScreenProps<'Transactions'>) {
       category_id: category?.id ?? fixed.category_id,
       person_id: fixed.person_id,
       needs_review: needsReview,
-      ...(range !== 'all' ? rangeFor(range) : { from: fixed.from, to: fixed.to }),
+      ...(range !== 'all'
+        ? rangeFor(range)
+        : { from: fixed.from, to: fixed.to }),
       limit,
       offset: 0,
     }),
@@ -414,19 +415,21 @@ export function TransactionsScreen({ params }: ScreenProps<'Transactions'>) {
         subtitle={tr('tx.filter.moreSub')}
         onClose={() => setSheet(null)}
       >
-        <ListRow
-          title={
-            accountId
-              ? accountId === 'none'
-                ? tr('tx.app.cash')
-                : (accounts.data ?? []).find(a => a.id === accountId)?.label ??
-                  tr('tx.any')
-              : tr('tx.any')
-          }
-          subtitle={tr('up.pay.account')}
-          chevron
-          onPress={() => setSheet('account')}
-        />
+        {showAccountChip(accounts.data) ? (
+          <ListRow
+            title={
+              accountId
+                ? accountId === 'none'
+                  ? tr('tx.app.cash')
+                  : (accounts.data ?? []).find(a => a.id === accountId)
+                      ?.label ?? tr('tx.any')
+                : tr('tx.any')
+            }
+            subtitle={tr('up.pay.account')}
+            chevron
+            onPress={() => setSheet('account')}
+          />
+        ) : null}
         <ListRow
           title={status ? tr(`ui.status.${status}`) : tr('tx.any')}
           subtitle={tr('tx.status')}

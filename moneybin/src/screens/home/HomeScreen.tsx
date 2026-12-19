@@ -1,3 +1,4 @@
+import { showAccountChip } from '../../utils/accountChip';
 import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Account, Dashboard, Transaction } from '../../api/types';
@@ -278,20 +279,22 @@ function HomeBody({
           </View>
         </View>
 
-        <Pressable
-          onPress={() => setPicking(true)}
-          accessibilityRole="button"
-          accessibilityLabel={`${t('h3.pickAccount')}: ${
-            chosen ? bankTitle(chosen) : t('h3.allAccounts')
-          }`}
-          style={styles.chip}
-          testID="home-account-chip"
-        >
-          <Text style={styles.chipText} numberOfLines={1}>
-            {chosen ? bankTitle(chosen) : t('h3.allAccounts')}
-          </Text>
-          <Icon name="chevronDown" size={12} color={colors.textMuted} />
-        </Pressable>
+        {showAccountChip(accounts.data) ? (
+          <Pressable
+            onPress={() => setPicking(true)}
+            accessibilityRole="button"
+            accessibilityLabel={`${t('h3.pickAccount')}: ${
+              chosen ? bankTitle(chosen) : t('h3.allAccounts')
+            }`}
+            style={styles.chip}
+            testID="home-account-chip"
+          >
+            <Text style={styles.chipText} numberOfLines={1}>
+              {chosen ? bankTitle(chosen) : t('h3.allAccounts')}
+            </Text>
+            <Icon name="chevronDown" size={12} color={colors.textMuted} />
+          </Pressable>
+        ) : null}
       </Card>
 
       <View style={styles.actions}>
