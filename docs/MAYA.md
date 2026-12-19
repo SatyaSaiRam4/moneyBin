@@ -372,3 +372,19 @@ It prints pass-rate per language and per intent, noisy-speech rows, latency p50 
 - **Voice: ₹0 recurring.** On-phone recognition and on-phone TTS. No audio leaves the phone.
 - **Text model** (unchanged in kind): one model question ≈ 7,000 input + 450 output tokens. Strong model `gemini-3.8-flash`: about **$0.007** per question through 31 Dec 2026 and **$0.014** from 1 Jan 2027. Fast model `gemini-3.5-flash-lite`: about **$0.0032**.
 - **What changed:** most everyday commands no longer reach the model at all. If (assumption, **not measured**) a third of a typical user's 3 daily commands still need the model, that is ≈ 30 model questions a month ≈ **$0.1–0.4 per active user per month** depending on the tier mix and the January price change. The extra cost of this change is **₹0 for voice** and **lower** for text than the old estimate in section 6, which assumed every question used the model.
+
+## First-open diagnosis and fixes ("Maya was not opening first")
+
+Causes found in code (no phone was connected, so nothing below is measured on a device yet):
+
+1. **Listening waited for the network.** `MayaScreen` started the mic only after `getAiHistory()` and the consent query finished; on a cold Render server that is up to ~50 s. Now the mic starts in the mount effect; history loads in the background and never replaces a new chat.
+2. **Consent gate.** A full card blocked the first screen and every server turn was refused client-side. Now no client check: the server answers simple turns without the model and returns 403 only for model turns; the app then shows one compact sheet with one "Allow" button and re-runs that same turn. Privacy text lives in the sheet.
+3. **Cold start only warmed when Maya opened.** `warmMaya()` (`src/maya/warm.ts`) now runs when the app opens and on return to foreground (`NativeBridges`): server ping (once per 4 min), `SpeechToTextModule.prepare()` (pre-creates one recogniser, dropped after 90 s), `TextToSpeechModule.init()` (engine started early).
+4. **Deep link with a payment waited on the network** before opening Maya; now it races a 1.2 s limit and opens anyway.
+5. **No offline speech pack** (default is on-device only) ended in a dead-end message; now one button "Allow online listening" turns it on and retries. A blocked mic is one line + "Open settings". After "Allow" on the permission prompt the native `start()` continues into listening by itself.
+6. Opening from a deep link while the app is locked no longer opens the microphone.
+7. "One moment…" shows in the status pill after 1.5 s; "Add ₹200 food" now works on the phone.
+
+UI: empty state = Maya + one line + 4 chips; pill composer (field + round mic / Send); 20 px bubbles; compact Yes · No · Change card; quiet status pill; no subtitle, no ⓘ.
+
+Callable by the notification builder: `useMaya(...)` (`startListening(source)`, `handleUtterance`, `confirm`, `decline`), `warmMaya(api)` and `warmServer(api)` from `src/maya/warm.ts`; open Maya with `nav.push('Maya', { listen: true, source })`.
