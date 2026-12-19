@@ -25,7 +25,8 @@ export * from './Monogram';
 // Simple UI building blocks (see moneybin/DESIGN_SIMPLE.md)
 export * from './BigActionButton';
 export * from './ActionTile';
-export * from './HowItWorks';
+export * from './guide';
+export * from './InfoTip';
 export * from './Steps';
 export * from './Plain';
 export * from './MenuRow';

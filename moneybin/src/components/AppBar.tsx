@@ -21,9 +21,12 @@ export function useUnreadCount(): number {
 export function AppBar({
   title,
   onSearch,
+  tip,
 }: {
   title: string;
   onSearch?: () => void;
+  /** An <InfoTip> shown right after the title. */
+  tip?: React.ReactNode;
 }) {
   const nav = useNav();
   const t = useT();
@@ -43,14 +46,17 @@ export function AppBar({
       >
         <Avatar name={name ?? t('shell.you')} size={40} />
       </Pressable>
-      <Text
-        style={styles.title}
-        accessibilityRole="header"
-        numberOfLines={1}
-        maxFontSizeMultiplier={1.3}
-      >
-        {title}
-      </Text>
+      <View style={styles.titleWrap}>
+        <Text
+          style={styles.title}
+          accessibilityRole="header"
+          numberOfLines={1}
+          maxFontSizeMultiplier={1.3}
+        >
+          {title}
+        </Text>
+        {tip}
+      </View>
       {onSearch ? (
         <Pressable
           onPress={onSearch}
@@ -100,7 +106,13 @@ const makeStyles = (c: Palette) =>
       justifyContent: 'center',
       alignItems: 'flex-start',
     },
-    title: { ...type.title, color: c.text, flex: 1, marginLeft: spacing.xs },
+    titleWrap: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      marginLeft: spacing.xs,
+    },
+    title: { ...type.title, color: c.text, flexShrink: 1 },
     icon: {
       minHeight: MIN_TOUCH,
       minWidth: MIN_TOUCH,
