@@ -93,7 +93,7 @@ function Vault({ usage }: { usage: AttachmentUsage }) {
 
   return (
     <>
-      <Card variant="gold">
+      <Card>
         <Text style={[type.caption, { color: colors.textMuted }]}>
           {t('vault.storage')}
         </Text>

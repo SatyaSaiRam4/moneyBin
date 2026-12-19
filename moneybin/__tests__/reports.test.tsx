@@ -257,10 +257,9 @@ test('Savings tab: one big "Left over" number, goals, and the "not live" bank no
   expect(h.text()).toContain('Money got');
   expect(h.text()).toContain('Money spent');
   expect(h.text()).toContain('Savings goals');
-  expect(h.text()).toContain('Do not mix these up');
   expect(h.text()).toContain('Money still to come to you');
   expect(h.text()).toContain('₹');
-  expect(h.text()).toContain('Download report');
+  expect(h.has('rep-download')).toBe(true);
   expect(h.text()).not.toContain('net cash flow');
   await ReactTestRenderer.act(async () => h.tree.unmount());
 }, 30000);

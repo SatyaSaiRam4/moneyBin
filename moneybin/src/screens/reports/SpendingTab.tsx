@@ -289,6 +289,9 @@ function BudgetSection() {
                     <Text style={[type.body, { color: colors.text }]}>{of}</Text>
                   </View>
                   <ProgressBar progress={limit ? b.spent_paise / limit : 0} height={6} color={color} />
+                  {st !== 'ok' ? (
+                    <Text style={[type.caption, { color }]}>{state}</Text>
+                  ) : null}
                 </Pressable>
               );
             })}

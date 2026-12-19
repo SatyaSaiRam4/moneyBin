@@ -124,7 +124,7 @@ function Detail({ t }: { t: Transaction }) {
 
   return (
     <>
-      <Card variant="gold" style={styles.hero}>
+      <Card style={styles.hero}>
         <Text style={[type.label, { color: colors.textMuted }]}>
           {t.direction === 'in'
             ? tr('detail.receivedFrom')

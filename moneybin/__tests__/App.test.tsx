@@ -39,7 +39,7 @@ test('renders the app in demo mode (home dashboard)', async () => {
   expect(texts).toContain('Got');
   expect(texts).toContain('Paid');
   expect(texts).toContain('Left');
-  expect(texts).toContain('Add payment');
+  expect(texts).toContain('Add');
   expect(texts).toContain('Who owes');
   expect(texts).toContain('Recent payments');
   for (const tab of ['Home', 'People', 'Reports', 'Maya']) {

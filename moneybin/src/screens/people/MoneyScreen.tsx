@@ -83,7 +83,7 @@ function MoneyTab({ side }: { side: 'receive' | 'pay' }) {
       <QueryView query={list}>
         {d => (
           <>
-            <Card variant="gold" style={styles.mt}>
+            <Card style={styles.mt}>
               <Text style={[type.title, { color: colors.text }]}>
                 {t(side === 'receive' ? 'mn.recv.total' : 'mn.pay.total', {
                   amount: money(d.total_outstanding_paise),
@@ -449,7 +449,7 @@ function RegularTab() {
       <Text style={[type.lead, styles.mt, { color: colors.textMuted }]}>{t('mn.reg.sub')}</Text>
       <QueryView query={pay}>
         {d => (
-          <Card variant="gold" style={styles.mt}>
+          <Card style={styles.mt}>
             <Text style={[type.bodyStrong, { color: colors.text }]}>
               {t('mn.reg.dueSoon', { amount: money(d.regular_due_soon_paise) })}
             </Text>

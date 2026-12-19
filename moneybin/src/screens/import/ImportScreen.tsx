@@ -247,12 +247,10 @@ export function ImportScreen() {
             step={1}
             total={TOTAL}
             title={t('import.pickTitle')}
-            subtitle={t('import.pickHint')}
           />
           <BigActionButton
             glyph="📄"
             label={t('import.chooseFile')}
-            hint={t('import.chooseFileHint')}
             onPress={chooseFile}
             loading={picking2 || busy}
             testID="import-choose-file"
@@ -331,7 +329,6 @@ export function ImportScreen() {
             step={2}
             total={TOTAL}
             title={t('import.mapTitle')}
-            subtitle={t('import.mapIntro')}
           />
           <Card padded={false} style={styles.listCard}>
             {MAPPING_FIELDS.map((f, i) => {
@@ -397,9 +394,6 @@ export function ImportScreen() {
                   />
                 ))}
               </View>
-              <Text style={[type.caption, { color: colors.textMuted }]}>
-                {t('import.accountHint')}
-              </Text>
             </MoreOptions>
           ) : null}
           {error ? <ErrorState error={error} onRetry={upload} compact /> : null}
@@ -447,7 +441,6 @@ export function ImportScreen() {
             step={3}
             total={TOTAL}
             title={t('import.checkTitle')}
-            subtitle={t('import.checkHint')}
           />
           <View style={styles.statRow}>
             <Stat label={t('import.rows')} value={job.row_count} />

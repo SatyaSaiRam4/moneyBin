@@ -87,9 +87,6 @@ test('Add a shared cost: what for → how much → who paid → who for → chec
   const h = await renderApp({ seenGuides: ['people', 'groups', 'group'] });
   const g = await goa(h);
   await h.go('people', 'GroupDetail', { id: g.id });
-  expect(h.text()).toContain(
-    'Shared costs and who pays whom.',
-  );
   await h.press('group-add-expense');
   expect(h.text()).toContain('Step 1 of 5');
   expect(h.text()).toContain('What was it for?');

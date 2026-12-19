@@ -105,7 +105,7 @@ export function ReceiptReadCard({
   };
 
   return (
-    <Card variant="gold" style={styles.card}>
+    <Card style={styles.card}>
       <View style={styles.head}>
         <Icon name="check" size={16} color={colors.gold} />
         <Text style={[type.bodyStrong, styles.headText, { color: colors.goldLight }]}>

@@ -179,7 +179,6 @@ function GroupBody({
       {g.archived && <InfoNote tone="warning" text={t('grp.page.closed')} />}
 
       <Card
-        variant="gold"
         style={styles.mt}
         accessibilityLabel={
           bal > 0
