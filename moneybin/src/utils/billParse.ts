@@ -7,7 +7,7 @@
  * the app shows it for review. Money is integer paise; quantity milli-units.
  */
 import { parseAmountToPaise, parseReceipt } from './receiptParse';
-import { divHalfUp, type CartUnit } from './cartMath';
+import { divHalfUp, type CartTotals, type CartUnit } from './cartMath';
 
 export type BillLineReason = 'math_mismatch' | 'amount_only' | 'joined_lines';
 
@@ -332,5 +332,34 @@ export function compareEstimate(
   return {
     difference_paise: d,
     kind: d === 0 ? 'same' : d > 0 ? 'more' : backedUp ? 'saved' : 'less',
+  };
+}
+
+/** Same as the backend's bill_check: planned vs actual for a cart (null when there's no bill). */
+export function billCheck(
+  t: CartTotals,
+  billTotal: number | null,
+): {
+  planned_paise: number;
+  actual_paise: number;
+  difference_paise: number;
+  kind: 'same' | 'more' | 'saved' | 'less';
+  planned_is_estimate: boolean;
+} | null {
+  if (billTotal === null && !t.receipt_line_count) {
+    return null;
+  }
+  const actual = billTotal ?? t.total_paise;
+  const backed =
+    t.receipt_line_count > 0 ||
+    t.offer_discount_paise > 0 ||
+    t.bill_offers.some(b => b.status === 'applied');
+  const c = compareEstimate(t.planned_total_paise, actual, backed);
+  return {
+    planned_paise: t.planned_total_paise,
+    actual_paise: actual,
+    difference_paise: c.difference_paise,
+    kind: c.kind,
+    planned_is_estimate: t.is_estimate,
   };
 }

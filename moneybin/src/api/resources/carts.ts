@@ -42,6 +42,8 @@ export const cartsResource = (http: HttpClient): CartsApi => ({
     http.request(`/v1/carts/${id}/link`, { method: 'DELETE' }),
   reconcileCart: (id, body) =>
     http.request(`/v1/carts/${id}/reconcile`, { method: 'POST', body }),
+  applyBill: (id, body) =>
+    http.request(`/v1/carts/${id}/apply-bill`, { method: 'POST', body, timeoutMs: 30000 }),
   lookupProduct: (code, format) =>
     http.request(`/v1/products/${encodeURIComponent(code)}`, {
       query: { format: format ?? undefined },
