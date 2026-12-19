@@ -13,7 +13,6 @@ import com.moneybin.media.TextToSpeechModule
 import com.moneybin.notify.LocalNotifyModule
 import com.moneybin.pickers.ContactPickerModule
 import com.moneybin.pickers.DocumentPickerModule
-import com.moneybin.scan.SmartScanModule
 
 /** Registers MoneyTrack's legacy (interop-layer) native modules. */
 class MoneyTrackPackage : BaseReactPackage() {
@@ -31,7 +30,6 @@ class MoneyTrackPackage : BaseReactPackage() {
         SpeechToTextModule.NAME -> SpeechToTextModule(reactContext)
         TextToSpeechModule.NAME -> TextToSpeechModule(reactContext)
         ReceiptOcrModule.NAME -> ReceiptOcrModule(reactContext)
-        SmartScanModule.NAME -> SmartScanModule(reactContext)
         else -> null
       }
 
@@ -48,7 +46,6 @@ class MoneyTrackPackage : BaseReactPackage() {
             SpeechToTextModule.NAME to SpeechToTextModule::class.java.name,
             TextToSpeechModule.NAME to TextToSpeechModule::class.java.name,
             ReceiptOcrModule.NAME to ReceiptOcrModule::class.java.name,
-            SmartScanModule.NAME to SmartScanModule::class.java.name,
         )
         .associate { (name, cls) ->
           name to
