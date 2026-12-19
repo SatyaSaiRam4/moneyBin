@@ -154,7 +154,7 @@ export function SavingsTab({
                   <ProgressBar
                     progress={p}
                     height={10}
-                    color={p >= 1 ? colors.moneyIn : colors.gold}
+                    color={p >= 1 ? colors.moneyIn : colors.accent}
                   />
                 </View>
                 {p >= 1 ? (

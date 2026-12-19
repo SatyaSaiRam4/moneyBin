@@ -245,7 +245,7 @@ export function DownloadSheet({
             <Text style={[type.body, { color: colors.text }]}>
               {t('rep.dl.has', { n: made.count })}
             </Text>
-            <Text style={[type.bodyStrong, styles.mtXs, { color: colors.gold }]}>
+            <Text style={[type.bodyStrong, styles.mtXs, { color: colors.accent }]}>
               {t('rep.dl.included')}
             </Text>
             {made.includes.map(line => (

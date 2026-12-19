@@ -91,7 +91,7 @@ export function SpendingTab({
           style={styles.stepBtn}
           testID="rep-earlier"
         >
-          <Text style={[type.button, { color: colors.gold }]}>{t('rep.m.earlier')}</Text>
+          <Text style={[type.button, { color: colors.accent }]}>{t('rep.m.earlier')}</Text>
         </Pressable>
         <Text style={[type.heading, styles.stepLabel, { color: colors.text }]}>
           {monthName}
@@ -104,7 +104,7 @@ export function SpendingTab({
           style={[styles.stepBtn, !later && styles.off]}
           testID="rep-later"
         >
-          <Text style={[type.button, { color: colors.gold }]}>{t('rep.m.later')}</Text>
+          <Text style={[type.button, { color: colors.accent }]}>{t('rep.m.later')}</Text>
         </Pressable>
       </View>
 
