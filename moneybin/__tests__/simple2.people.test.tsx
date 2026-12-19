@@ -13,7 +13,7 @@ jest.useFakeTimers();
 test('People has a small ⓘ (not an auto-open guide) and one big "Add a person" button', async () => {
   const h = await renderApp();
   await h.go('people', 'People');
-  expect(h.text()).toContain('See who owes you money and whom you owe.');
+  expect(h.text()).toContain('Who owes you, and whom you owe.');
   expect(h.text()).not.toContain('How does this work?');
   await h.press('guide-open-people');
   expect(h.text()).toContain('Tap a name to see what you gave and got.');

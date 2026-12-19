@@ -50,7 +50,7 @@ test('Settings rows open one clear screen each; the old features are still insid
   const h = await renderApp();
   await h.go('settings', 'Settings');
   const opens: [string, string[]][] = [
-    ['settings-tracking', ['Turn on 4 things once']],
+    ['settings-tracking', ['One tap turns on tracking']],
     ['settings-appearance', ['Match phone', 'Language']],
     ['settings-privacy', ['Lock the app', 'Hide amounts', 'Delete my account', 'Save my payments as a file (CSV)', 'What you allowed']],
     ['settings-alerts', ['Quiet time', 'Kinds of alerts']],

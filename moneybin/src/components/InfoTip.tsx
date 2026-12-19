@@ -17,7 +17,7 @@ import {
 } from 'react-native';
 import type { StringKey } from '../i18n';
 import { usePrefs } from '../state/PrefsContext';
-import { radii, spacing, useStyles, useTheme } from '../theme';
+import { radii, spacing, useStyles } from '../theme';
 import type { Palette } from '../theme';
 import { guideLines, type GuideSpec } from './guide';
 
@@ -64,7 +64,6 @@ export function InfoTip({
   testID,
 }: InfoTipProps) {
   const styles = useStyles(makeStyles);
-  const { colors } = useTheme();
   const { t } = usePrefs();
   const { width, height } = useWindowDimensions();
   const ref = useRef<HostInstance>(null);

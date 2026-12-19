@@ -271,7 +271,6 @@ export function TransactionsScreen({ params }: ScreenProps<'Transactions'>) {
     <View style={styles.flex}>
       <Screen
         title={tr('tx.title')}
-        subtitle={tr('tx.sub')}
         guide={{
           key: 'transactions',
           steps: [

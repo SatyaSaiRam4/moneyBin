@@ -66,24 +66,12 @@ const ROWS = {
 
   // ---- Set up tracking (wizard)
   'setup.title': ['Set up tracking', 'ట్రాకింగ్ సెటప్', 'ट्रैकिंग सेटअप'],
-  'setup.sub': [
-    'Turn on 4 things once. Then MoneyTrack notes your payments for you.',
-    'ఒక్కసారి 4 విషయాలు ఆన్ చేయండి. తర్వాత MoneyTrack మీ పేమెంట్లను తానే రాస్తుంది.',
-    'एक बार 4 चीज़ें चालू करें। फिर MoneyTrack आपके पेमेंट खुद लिख लेगा।',
-  ],
+  'setup.sub': ["One tap turns on tracking.", "ఒక్క నొక్కుతో ట్రాకింగ్ ఆన్ అవుతుంది.", "एक टैप से ट्रैकिंग चालू।"],
   'setup.why1': ["MoneyTrack reads bank messages to note payments for you.", "చెల్లింపులు నమోదు చేయడానికి MoneyTrack బ్యాంకు మెసేజ్‌లు చదువుతుంది.", "MoneyTrack पेमेंट दर्ज करने के लिए बैंक मैसेज पढ़ता है।"],
-  'setup.why2': [
-    'It never reads personal chats or OTP codes. Your messages stay safe.',
-    'పర్సనల్ చాట్‌లు, OTP కోడ్‌లు అస్సలు చదవదు. మీ మెసేజ్‌లు సురక్షితం.',
-    'यह निजी चैट या OTP कभी नहीं पढ़ता। आपके मैसेज सुरक्षित रहते हैं।',
-  ],
+  'setup.why2': ["Personal chats and OTPs are never read.", "వ్యక్తిగత చాట్లు, OTPలు ఎప్పుడూ చదవం.", "निजी चैट और OTP कभी नहीं पढ़ते।"],
   'setup.btn': ['Turn everything on', 'అన్నీ ఆన్ చేయండి', 'सब कुछ चालू करें'],
   'setup.btnLeft': ['Turn on what is left', 'మిగిలినవి ఆన్ చేయండి', 'जो बचा है वो चालू करें'],
-  'setup.btnHint': [
-    'A few phone screens will open. Tap Allow on each one.',
-    'కొన్ని ఫోన్ స్క్రీన్లు తెరుచుకుంటాయి. ప్రతిదానిలో Allow నొక్కండి.',
-    'फ़ोन की कुछ स्क्रीन खुलेंगी। हर एक में Allow दबाइए।',
-  ],
+  'setup.btnHint': ["Tap Allow on each phone screen.", "ప్రతి ఫోన్ స్క్రీన్‌లో Allow నొక్కండి.", "हर फ़ोन स्क्रीन पर Allow दबाइए।"],
   'setup.working': [
     'Working… follow the phone screen',
     'జరుగుతోంది… ఫోన్ స్క్రీన్ చూడండి',
@@ -129,17 +117,9 @@ const ROWS = {
     'ఫోన్ “Restricted setting” అంటోందా?',
     'फ़ोन “Restricted setting” बोल रहा है?',
   ],
-  'setup.restrictedBody': [
-    'This happens when an app is not installed from the Play Store. Open App info, tap the ⋮ menu, choose “Allow restricted settings”, then come back and try again.',
-    'Play Store నుండి కాకుండా ఇన్‌స్టాల్ చేసిన యాప్‌లకు ఇలా జరుగుతుంది. యాప్ ఇన్ఫో తెరిచి, ⋮ మెనూ నొక్కి, “Allow restricted settings” ఎంచుకుని, తిరిగి వచ్చి మళ్లీ ప్రయత్నించండి.',
-    'Play Store के बाहर से इंस्टॉल किए ऐप में ऐसा होता है। ऐप इन्फो खोलिए, ⋮ मेन्यू दबाइए, “Allow restricted settings” चुनिए, फिर लौटकर दोबारा कोशिश कीजिए।',
-  ],
+  'setup.restrictedBody': ["Open App info › ⋮ menu › “Allow restricted settings”, then try again.", "App info › ⋮ మెనూ › “Allow restricted settings” తెరిచి, మళ్లీ ప్రయత్నించండి.", "App info › ⋮ मेन्यू › “Allow restricted settings” खोलिए, फिर कोशिश कीजिए।"],
   'setup.openAppInfo': ['Open app info', 'యాప్ ఇన్ఫో తెరవండి', 'ऐप इन्फो खोलें'],
-  'setup.mic': [
-    'The microphone for Maya is asked the first time you talk to Maya.',
-    'మాయతో మొదటిసారి మాట్లాడినప్పుడు మైక్ అడుగుతాము.',
-    'माया से पहली बार बात करते समय माइक पूछा जाएगा।',
-  ],
+  'setup.mic': ["Maya asks for the microphone when you first talk.", "మొదటిసారి మాట్లాడినప్పుడు మాయ మైక్రోఫోన్ అడుగుతుంది.", "पहली बार बोलने पर माया माइक्रोफ़ोन माँगती है।"],
   'setup.notAndroid': [
     'Automatic tracking works on Android phones. You can still add payments by hand.',
     'ఆటోమేటిక్ ట్రాకింగ్ Android ఫోన్లలో పని చేస్తుంది. మీరు చేతితో పేమెంట్లు చేర్చవచ్చు.',

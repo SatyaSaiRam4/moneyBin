@@ -81,7 +81,7 @@ async function renderLogin(auth: AuthClient) {
 test('Sign in: plain subtitle, one big sign-in button and "Try with sample data"', async () => {
   const tree = await renderLogin(fakeAuth());
   const t = text(tree);
-  expect(t).toContain('Sign in to see all your money in one place.');
+  expect(t).toContain('Your money, in one place.');
   expect(t).toContain('Try with sample data');
   expect(byId(tree, 'explore-demo')).toBeTruthy();
   expect(byId(tree, 'signin-submit')).toBeTruthy();

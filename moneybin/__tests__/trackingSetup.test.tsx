@@ -132,7 +132,7 @@ describe('wizard', () => {
     const w = await renderWizard(f.deps);
     const t = w.text();
     expect(t).toContain('reads bank messages to note payments');
-    expect(t).toContain('never reads personal chats or OTP');
+    expect(t).toContain('Personal chats and OTPs are never read');
     expect(t).toContain('Turn everything on');
     for (const k of SETUP_STEPS) {
       expect(w.has(`setup-step-${k}`)).toBe(true);

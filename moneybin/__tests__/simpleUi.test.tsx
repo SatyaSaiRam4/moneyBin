@@ -15,7 +15,6 @@ import {
   SuccessPanel,
   TileGrid,
 } from '../src/components';
-import { secureStore } from '../src/native/secureStore';
 import { PrefsProvider } from '../src/state/PrefsContext';
 import { ThemeProvider } from '../src/theme';
 import { MIN_TOUCH, BIG_TOUCH, type } from '../src/theme/tokens';
