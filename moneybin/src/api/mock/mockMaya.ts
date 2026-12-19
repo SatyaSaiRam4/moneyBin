@@ -143,7 +143,7 @@ export function createMockMaya(
           },
           disclaimer: AI_DISCLAIMER,
         };
-        const intent = routeIntent(text);
+        const intent = routeIntent(text, { withPeople: true });
         if (intent?.type === 'addCash') {
           const fields: MayaProposalFields = {
             amount_paise: intent.amountPaise,

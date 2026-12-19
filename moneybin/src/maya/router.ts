@@ -261,7 +261,7 @@ function purposeOf(s: string): string | undefined {
   return undefined;
 }
 
-function moneyIntent(s: string): MayaIntent | null {
+function moneyIntent(s: string, withPeople: boolean): MayaIntent | null {
   // Local recording only for clear digit amounts ("500", "₹2,500", "2k"). Amounts said in words, repayments,
   // banks and periods go to the backend, which parses them properly (never guess an amount).
   if (
@@ -278,7 +278,7 @@ function moneyIntent(s: string): MayaIntent | null {
   for (const re of RECEIVED_PATTERNS) {
     const m = s.match(re);
     if (m) {
-      if (cleanName(m[1])) {
+      if (!withPeople && cleanName(m[1])) {
         return null; // a person: the backend knows the user's people (two Ramesh? it asks which)
       }
       return {
@@ -293,7 +293,7 @@ function moneyIntent(s: string): MayaIntent | null {
   for (const re of PAID_PATTERNS) {
     const m = s.match(re);
     if (m) {
-      if (cleanName(m[1])) {
+      if (!withPeople && cleanName(m[1])) {
         return null;
       }
       return {
@@ -326,7 +326,14 @@ function moneyIntent(s: string): MayaIntent | null {
 }
 
 /** Route one utterance. null = not a simple command (ask the backend). */
-export function routeIntent(text: string): MayaIntent | null {
+/**
+ * `opts.withPeople` is only for the offline DEMO backend (src/api/mock), which has no person resolution of its own.
+ * The real app leaves it off: commands that name a person go to the server, which knows the user's people.
+ */
+export function routeIntent(
+  text: string,
+  opts?: { withPeople?: boolean },
+): MayaIntent | null {
   const s = normalize(text);
   if (!s) {
     return null;
@@ -370,7 +377,7 @@ export function routeIntent(text: string): MayaIntent | null {
   }
 
   // record money (needs an amount)
-  const money = moneyIntent(s);
+  const money = moneyIntent(s, !!opts?.withPeople);
   if (money) {
     return money;
   }
