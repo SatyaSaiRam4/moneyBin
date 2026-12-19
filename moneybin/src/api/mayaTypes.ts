@@ -7,7 +7,9 @@ export type MayaActionKind =
   | 'correct_transaction'
   | 'link_person'
   | 'create_person'
-  | 'add_due';
+  | 'add_due'
+  | 'delete_transaction'
+  | 'record_repayment';
 
 /** Structured fields of a proposal; the app builds the question in the user's language from these. */
 export interface MayaProposalFields {
@@ -48,12 +50,51 @@ export type MayaFallbackReason =
   | 'limit'
   | 'timeout';
 
+/** What the speech recognizer knows. Send it for spoken messages (not for typed ones). */
+export interface MayaStt {
+  /** 0..1 from SpeechRecognizer EXTRA_CONFIDENCE_SCORES (omit if the phone gives none) */
+  confidence?: number;
+  /** other hypotheses from EXTRA_RESULTS, best first */
+  alternatives?: { text: string; confidence?: number }[];
+}
+
+/** The user tapped a choice of an earlier clarification: send the ORIGINAL text again with the choice. */
+export interface MayaChoice {
+  slot:
+    | 'person'
+    | 'amount'
+    | 'amount_choice'
+    | 'direction'
+    | 'payment'
+    | 'count'
+    | 'heard';
+  value: unknown;
+}
+
 export interface MayaChatRequest {
   text: string;
   conversation_id?: UUID;
   lang: Lang;
   context?: { transaction_id?: UUID };
+  /** a fresh id per user turn (8-64 chars); a spoken "yes" must come from a different turn than the card */
+  client_turn_id?: string;
+  stt?: MayaStt;
+  choice?: MayaChoice;
 }
+
+export interface MayaClarification {
+  slot: string;
+  /** tappable choices; `value` goes back in `choice.value` */
+  choices: { label: string; value: unknown }[];
+}
+
+/** An action for the app itself (language, privacy, stop). */
+export type MayaCommand =
+  | { type: 'language'; lang: Lang }
+  | { type: 'privacy'; on: boolean }
+  | { type: 'stop' };
+
+export type MayaPlan = 'free' | 'premium';
 
 export interface MayaChatResponse {
   conversation_id: UUID;
@@ -65,20 +106,44 @@ export interface MayaChatResponse {
   navigate?: { screen: string; params?: Record<string, unknown> } | null;
   tools_used: string[];
   fallback?: { reason: MayaFallbackReason; offline_commands: string[] } | null;
+  /** ask ONE short question; show `choices` as buttons (never guess) */
+  clarification?: MayaClarification | null;
+  /** fast = answered without the AI model, local = simple command, llm = model, clarify = a question back */
+  route?: 'fast' | 'local' | 'llm' | 'clarify';
+  intent?: string;
+  command?: MayaCommand | null;
+  model?: string | null;
   session_reset: boolean;
   timings: {
     backend_ms: number;
     tool_ms: number;
     llm_ms: number;
     llm_calls: number;
+    nlu_ms?: number;
+    total_ms?: number;
   };
-  usage: {
-    requests_today: number;
-    request_limit: number;
-    tokens_today: number;
-    token_limit: number;
-  };
+  usage: MayaUsage;
   disclaimer: string;
+}
+
+export interface MayaUsage {
+  requests_today: number;
+  request_limit: number;
+  tokens_today: number;
+  token_limit: number;
+  plan?: MayaPlan;
+  requests_remaining?: number;
+  tokens_remaining?: number;
+}
+
+/** How a card was confirmed. A spoken "yes" is never trusted on its own: see docs/MAYA.md. */
+export interface MayaConfirmMeta {
+  source?: 'tap' | 'voice';
+  /** unique per user turn, different from the turn that made the card */
+  clientTurnId?: string;
+  /** voice only: ms since Maya's own speech ended (omit if she was not speaking) */
+  mayaSpeechEndedMsAgo?: number;
+  sttConfidence?: number;
 }
 
 export interface MayaChanges {
@@ -112,6 +177,9 @@ export interface MayaApi {
     id: UUID,
     idempotencyKey: string,
     changes?: MayaChanges,
+    meta?: MayaConfirmMeta,
   ): Promise<MayaAction>;
   mayaCancel(id: UUID): Promise<MayaAction>;
+  /** plan ('free' | 'premium') and the remaining Maya quota */
+  mayaUsage(): Promise<MayaUsage>;
 }

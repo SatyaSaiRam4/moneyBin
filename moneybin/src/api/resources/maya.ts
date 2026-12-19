@@ -14,6 +14,9 @@ export const mayaResource = (http: HttpClient): MayaApi => ({
         conversation_id: body.conversation_id ?? null,
         lang: body.lang,
         context: body.context ?? null,
+        client_turn_id: body.client_turn_id ?? null,
+        stt: body.stt ?? null,
+        choice: body.choice ?? null,
       },
       // the server stops its own model work at MAYA_DEADLINE_S (25 s); the rest covers a cold start
       timeoutMs: 80000,
@@ -24,14 +27,24 @@ export const mayaResource = (http: HttpClient): MayaApi => ({
       body,
       timeoutMs: 70000,
     }),
-  mayaConfirm: (id, idempotencyKey, changes) =>
+  mayaConfirm: (id, idempotencyKey, changes, meta) =>
     http.request(`/v1/maya/actions/${id}/confirm`, {
       method: 'POST',
-      body: { idempotency_key: idempotencyKey, changes: changes ?? null },
+      body: {
+        idempotency_key: idempotencyKey,
+        changes: changes ?? null,
+        // the server requires these; a tap is the default so existing callers stay correct
+        source: meta?.source ?? 'tap',
+        client_turn_id:
+          meta?.clientTurnId ?? `tap-${idempotencyKey}`.slice(0, 64),
+        maya_speech_ended_ms_ago: meta?.mayaSpeechEndedMsAgo ?? null,
+        stt_confidence: meta?.sttConfidence ?? null,
+      },
       timeoutMs: 70000,
       // safe to retry: the idempotency key makes a repeated Yes a no-op
       retries: 2,
     }),
+  mayaUsage: () => http.request('/v1/maya/usage'),
   mayaCancel: id =>
     http.request(`/v1/maya/actions/${id}/cancel`, { method: 'POST' }),
 });

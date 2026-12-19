@@ -105,6 +105,17 @@ export function createMockMaya(
         db_ms: 0,
       })),
 
+    mayaUsage: () =>
+      respond(() => ({
+        requests_today: 0,
+        request_limit: 50,
+        tokens_today: 0,
+        token_limit: 200000,
+        plan: 'free' as const,
+        requests_remaining: 50,
+        tokens_remaining: 200000,
+      })),
+
     mayaChat: async body => {
       const local = await respond<MayaChatResponse | null>(() => {
         if (!consented()) {

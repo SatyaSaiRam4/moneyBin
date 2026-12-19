@@ -8,7 +8,6 @@
  */
 import type { Lang } from '../i18n';
 import { asciiDigits, parseAmountPaise } from './numbers';
-import { parseShoppingCommand, type ShoppingCommand } from './shoppingBridge';
 
 /** Screens Maya can open (subset of RouteParams; must match backend maya_tools.SCREENS). */
 export type MayaScreenName =
@@ -23,7 +22,11 @@ export type MayaScreenName =
   | 'Reports'
   | 'Review'
   | 'Settings'
-  | 'SmartCart'
+  | 'Money'
+  | 'Accounts'
+  | 'Categories'
+  | 'Help'
+  | 'TrackingCheck'
   | 'Vault'
   | 'Import'
   | 'Health'
@@ -46,7 +49,7 @@ export type MayaIntent =
     }
   | { type: 'needsReview' }
   | { type: 'reviewWalkthrough' }
-  | { type: 'shopping'; command: ShoppingCommand }
+  | { type: 'greeting' }
   | { type: 'stop' };
 
 /** Lowercase, ASCII digits, no punctuation except ₹ and digits' commas. */
@@ -65,14 +68,18 @@ const has = (s: string, re: RegExp) => re.test(s);
 const STOP_RE =
   /^(stop|stop it|stop talking|be quiet|quiet|cancel|aagu|aapu|aapandi|ఆపు|ఆగు|ఆపండి|ruko|ruk jao|bas|bas karo|रुको|बस|चुप)$/;
 
+const GREETING_RE =
+  /^(hi|hii|hello|hey|namaste|namaskaram|hi maya|hello maya|hey maya|maya|నమస్కారం|నమస్తే|మాయ|नमस्ते|माया)$/;
+
 const OPEN_RE =
   /\b(open|show|go to|goto|take me to|display|chupinchu|choopinchu|teruvu|tiruvu|kholo|khol do|dikhao|dikha do|le chalo)\b|చూపించు|చూపు|తెరువు|తెరవండి|ఓపెన్|खोलो|खोलें|दिखाओ|दिखाएं|ओपन/;
 
 const SCREEN_WORDS: [RegExp, MayaScreenName][] = [
-  [
-    /\b(smart cart|shopping cart|shopping list|cart)\b|కార్ట్|कार्ट/,
-    'SmartCart',
-  ],
+  [/\b(dues|udhar|money to receive|money to pay)\b|ఉద్దెర|उधार/, 'Money'],
+  [/\b(accounts?|banks?)\b|ఖాతాలు|खाते/, 'Accounts'],
+  [/\b(categories)\b|వర్గాలు|कैटेगरी/, 'Categories'],
+  [/\b(help|support)\b|సహాయం|मदद/, 'Help'],
+  [/\b(tracking( check)?)\b|ట్రాకింగ్|ट्रैकिंग/, 'TrackingCheck'],
   [
     /\b(people|persons|contacts|friends|manushulu|log)\b|మనుషులు|వ్యక్తులు|लोग|लोगों/,
     'People',
@@ -285,6 +292,10 @@ export function routeIntent(text: string): MayaIntent | null {
     return { type: 'stop' };
   }
 
+  if (GREETING_RE.test(s)) {
+    return { type: 'greeting' };
+  }
+
   // language
   const langHit = LANGS.find(([re]) => re.test(s));
   if (langHit && (has(s, LANG_WORD_RE) || has(s, SPEAK_IN_RE))) {
@@ -307,12 +318,6 @@ export function routeIntent(text: string): MayaIntent | null {
   }
   if (has(s, REVIEW_RE) && !has(s, OPEN_RE)) {
     return { type: 'needsReview' };
-  }
-
-  // shopping (delegated to the Smart Cart voice parser when it is available)
-  const shop = parseShoppingCommand(s);
-  if (shop) {
-    return { type: 'shopping', command: shop };
   }
 
   // record money (needs an amount)

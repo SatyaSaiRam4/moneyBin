@@ -73,7 +73,6 @@ export const mayaEn = {
   'maya.privacy.on': 'Privacy mode is on. Amounts are hidden.',
   'maya.privacy.off': 'Privacy mode is off. Amounts are shown.',
   'maya.opening': 'Opening it now.',
-  'maya.shop.opening': 'Opening Smart Cart.',
   'maya.undo': '↶ Undo',
   'maya.undone': 'Undone.',
 
@@ -239,7 +238,6 @@ export const mayaTe: Record<MayaKey, string> = {
   'maya.privacy.on': 'ప్రైవసీ మోడ్ ఆన్. మొత్తాలు దాచబడ్డాయి.',
   'maya.privacy.off': 'ప్రైవసీ మోడ్ ఆఫ్. మొత్తాలు కనిపిస్తాయి.',
   'maya.opening': 'ఇప్పుడే తెరుస్తున్నాను.',
-  'maya.shop.opening': 'స్మార్ట్ కార్ట్ తెరుస్తున్నాను.',
   'maya.undo': '↶ వెనక్కి',
   'maya.undone': 'వెనక్కి తీసుకున్నాను.',
 
@@ -392,7 +390,6 @@ export const mayaHi: Record<MayaKey, string> = {
   'maya.privacy.on': 'प्राइवेसी मोड चालू है। रकम छिपी हुई है।',
   'maya.privacy.off': 'प्राइवेसी मोड बंद है। रकम दिख रही है।',
   'maya.opening': 'अभी खोल रही हूँ।',
-  'maya.shop.opening': 'स्मार्ट कार्ट खोल रही हूँ।',
   'maya.undo': '↶ वापस लें',
   'maya.undone': 'वापस ले लिया।',
 

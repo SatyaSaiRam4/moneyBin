@@ -25,7 +25,6 @@ import {
   type ReviewState,
 } from '../../maya/reviewSession';
 import { routeIntent, type MayaIntent } from '../../maya/router';
-import { runShoppingCommand } from '../../maya/shoppingBridge';
 import { StageTimer, formatTimings, type Timings } from '../../maya/timings';
 import { SpeechError, speechToText } from '../../native/speechToText';
 import { textToSpeech } from '../../native/textToSpeech';
@@ -371,15 +370,8 @@ export function useMaya(deps: MayaDeps) {
         }
         case 'reviewWalkthrough':
           return startReviewWalk(timer);
-        case 'shopping': {
-          const res = await runShoppingCommand(intent.command);
-          if (res) {
-            return say(res.reply, { undo: res.undo }, timer);
-          }
-          await say(t('maya.shop.opening'), {}, timer);
-          d.nav.push('SmartCart');
-          return;
-        }
+        case 'greeting':
+          return say(t('maya.greeting'), {}, timer);
         case 'addCash': {
           timer.start('backend_ms');
           const action = await d.api!.mayaPropose({

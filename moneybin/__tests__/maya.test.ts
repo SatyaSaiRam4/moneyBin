@@ -22,7 +22,6 @@ import {
   type ReviewItem,
 } from '../src/maya/reviewSession';
 import { routeIntent } from '../src/maya/router';
-import { registerShoppingVoice } from '../src/maya/shoppingBridge';
 import { StageTimer, formatTimings } from '../src/maya/timings';
 import { initialUtterance, mayaParams, stripWakeWord } from '../src/maya/trigger';
 import { textToSpeech } from '../src/native/textToSpeech';
@@ -45,7 +44,7 @@ describe('local intent router', () => {
     ['settings kholo', { type: 'navigate', screen: 'Settings' }],
     ['మనుషులు చూపించు', { type: 'navigate', screen: 'People' }],
     ['लेनदेन दिखाओ', { type: 'navigate', screen: 'Transactions' }],
-    ['open smart cart', { type: 'navigate', screen: 'SmartCart' }],
+    ['open dues', { type: 'navigate', screen: 'Money' }],
     // language
     ['change language to Telugu', { type: 'language', lang: 'te' }],
     ['telugu lo matladu', { type: 'language', lang: 'te' }],
@@ -107,22 +106,6 @@ describe('local intent router', () => {
     expect(routeIntent(text)).toBeNull();
   });
 
-  test('shopping: fallback parser, then the registered Smart Cart parser', () => {
-    expect(routeIntent('add 2 milk to cart')).toEqual({
-      type: 'shopping',
-      command: { op: 'add', item: 'milk', quantity: 2, text: 'add 2 milk to cart' },
-    });
-    expect(routeIntent('cart total')).toMatchObject({ type: 'shopping', command: { op: 'total' } });
-    registerShoppingVoice({
-      parse: t => (t.includes('paalu') ? { op: 'add', item: 'paalu', text: t } : null),
-      run: async () => ({ reply: 'ok' }),
-    });
-    expect(routeIntent('cart lo paalu veyyi')).toMatchObject({
-      type: 'shopping',
-      command: { op: 'add', item: 'paalu' },
-    });
-    registerShoppingVoice(null);
-  });
 });
 
 // ---------------- numbers & speech ----------------
