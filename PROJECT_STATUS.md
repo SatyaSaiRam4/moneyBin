@@ -540,3 +540,13 @@ for the Reports builder to replace. Light theme is the default; dark is "Night";
 `prefs.theme = 'system'`. Needs a real-device check: the 4-step "Turn everything on" sequence
 (system screens, return detection, "Restricted setting" help on sideloaded builds).
 | 19 Dec 2026 | UI v3: white Pearl theme, five tabs, simple Home/Settings, one-tap tracking setup, chat-style People/Maya, Reports (2 tabs). 592 app + 457 backend + 70 Android tests |
+
+## Maya voice 2.0 (19 Dec 2026) — hands-free conversation, voice quality, Hey Maya, assistant
+
+Cost stays ₹0 (Android SpeechRecognizer + Google TTS + Vosk, all free). Details and measurements: `docs/MAYA.md` §8.
+
+- **Implemented + automated-tested:** conversation state machine and runner (46 jest cases: every transition, interruption, TTS-complete ordering, mic lifecycle), stop/cancel/wait/repeat/yes/no words in en/te/hi, echo filter, OTP/lock/privacy speech guards, Settings → Maya, app-bar mic on Home/People/Reports, `MayaAvatar` (one file), first-run hook (`firstRun.ts`, false), Kotlin pure logic (wake phrase, silence tracker, sentence splitter, voice ranking, energy gate).
+- **Implemented, awaiting real-device test:** STT upgrade (confidence, alternatives, consent-gated online fallback, language detection, focus handling), TTS upgrade (voice list/preview, sentence queue, audio focus, install-voice link), Vosk wake-word foreground service + model download + disclosure, default-assistant integration, Quick Settings tile, app shortcut, payment-notification "Ask Maya" action.
+- **Partial:** background "Hey Maya" opens a tap-to-talk notification when the app is closed (Android blocks opening the app from a service); the grammar carries only the phrase, so a command in the same breath works in the app but not from the background service.
+- **Blocked / not built (honest):** hands-free voice barge-in while Maya speaks (needs echo cancellation tested on hardware; tap-to-interrupt works), headless answers with the app closed, restart after reboot/force-stop (Android forbids).
+- **Measured:** release APK 59.9 → 77.8 MB (Vosk arm64 + v7a libs; model downloaded on demand, ≈38 MB). Vosk on synthetic voices: 40/40 plain phrases accepted, 0/60 false accepts with the shipped short-segment rule (PC only). Phone CPU/battery: **awaiting device**.
