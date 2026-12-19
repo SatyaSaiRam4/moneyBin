@@ -79,8 +79,16 @@ def test_purpose_on_a_merged_second_alert(user):
     assert tx_of(user, tid)["purpose"] == "travel"
 
 
+def _known_person_paid(user, key, **kw):
+    """A payment to a confirmed person: the 'what for' question is asked straight away (one centre item)."""
+    p = user.post("/v1/persons", json={"display_name": "Boset"}).json()
+    assert user.post(f"/v1/persons/{p['id']}/identities", json={"kind": "name_alias", "value": "BOSET"}
+                     ).status_code == 201
+    return post(user, sms(key, **kw))["transactions"][0]["id"]
+
+
 def test_centre_item_once_per_payment_and_closes_from_the_note(user):
-    tid = post(user, sms("c1"))["transactions"][0]["id"]
+    tid = _known_person_paid(user, "c1")
     post(user, sms("c1"))  # re-upload: same event
     items = centre(user)
     assert len(items) == 1 and items[0]["action_state"] == "needed"
@@ -91,7 +99,7 @@ def test_centre_item_once_per_payment_and_closes_from_the_note(user):
 
 
 def test_centre_item_closes_when_purpose_is_set_on_another_screen(user):
-    tid = post(user, sms("c2"))["transactions"][0]["id"]
+    tid = _known_person_paid(user, "c2")
     assert centre(user)[0]["action_state"] == "needed"
     assert user.patch(f"/v1/transactions/{tid}", json={"purpose": "gift"}).status_code == 200
     assert centre(user)[0]["action_state"] == "done"
@@ -126,7 +134,7 @@ def test_note_validation(user):
 
 def test_maya_card_for_the_payment_then_confirm(user):
     user.post("/v1/categories", json={"name": "Food"})
-    tid = post(user, sms("y1"))["transactions"][0]["id"]
+    tid = _known_person_paid(user, "y1")
     r = user.post("/v1/maya/payment-note", json={"event_key": "y1", "text": "dinner", "lang": "en"})
     assert r.status_code == 201, r.text
     p = r.json()

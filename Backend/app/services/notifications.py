@@ -155,7 +155,7 @@ def repayment_alert(db: Session, owner: uuid.UUID, tx: Transaction, m) -> Option
 def on_transaction(db: Session, owner: uuid.UUID, tx: Transaction) -> list[Notification]:
     """Alerts for one NEW captured transaction. Each is keyed by ``txn:<id>:<type>`` so a transaction
     never alerts twice (re-sent events, merges and retries are harmless)."""
-    from . import payment_notes, questions, repayments  # local import: these modules use this one
+    from . import questions, repayments  # local import: these modules use this one
 
     made: list[Notification] = []
     if tx.status == "success" and tx.merged_into_id is None:
@@ -164,13 +164,6 @@ def on_transaction(db: Session, owner: uuid.UUID, tx: Transaction) -> list[Notif
                    entity_type="transaction", entity_id=tx.id)
         if n:
             made.append(n)
-        # one "What was it for?" item per payment (same key family as the purpose question's alert, so the two
-        # never double up); it closes from ANY place the payment gets its purpose (see payment_notes)
-        if not payment_notes.purpose_known(tx) and tx.kind not in ("self_transfer",):
-            n = notify(db, owner, "missing_purpose", dedupe_key=f"txn:{tx.id}:missing_purpose",
-                       params=_tx_params(tx), entity_type="transaction", entity_id=tx.id, action_needed=True)
-            if n:
-                made.append(n)
         for q in questions.on_new_transaction(db, owner, tx):
             n = question_alert(db, owner, tx, q)
             if n:

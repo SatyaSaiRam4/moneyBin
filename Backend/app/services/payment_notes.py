@@ -112,10 +112,13 @@ def sweep_missing_purpose(db: Session, owner: uuid.UUID) -> int:
     """Close "What was it for?" items whose payment got its purpose somewhere else (edit screen, Maya, rules)."""
     rows = list(db.execute(select(Notification).where(
         Notification.owner_id == owner, Notification.type == "missing_purpose",
-        Notification.entity_type == "transaction", Notification.resolved_at.is_(None))).scalars())
+        Notification.dedupe_key.like("txn:%:missing_purpose"), Notification.resolved_at.is_(None))).scalars())
     done = 0
     for n in rows:
-        tx = db.get(Transaction, n.entity_id) if n.entity_id else None
+        try:
+            tx = db.get(Transaction, uuid.UUID(str((n.params or {}).get("transaction_id"))))
+        except ValueError:
+            tx = None
         if tx is None or not finance.counts(tx) or purpose_known(tx):
             now = finance_now()
             n.resolved_at, n.action_state, n.read_at = now, "done", n.read_at or now
