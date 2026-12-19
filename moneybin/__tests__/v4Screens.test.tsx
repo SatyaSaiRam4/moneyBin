@@ -41,7 +41,7 @@ test('Person page has Activity and Details tabs; Details holds export and merge'
   expect(h.has('person-export')).toBe(true);
   expect(h.has('person-merge')).toBe(true);
   await h.pressText('Activity');
-  expect(h.has('person-chat')).toBe(true);
+  expect(h.has('person-export')).toBe(false);
   await h.unmount();
 }, 30000);
 

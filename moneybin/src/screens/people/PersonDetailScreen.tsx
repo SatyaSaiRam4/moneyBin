@@ -14,7 +14,6 @@ import {
   InfoNote,
   ListRow,
   LoadingSkeleton,
-  MoreOptions,
   PlainEmptyState,
   ProgressBar,
   QueryView,

@@ -33,7 +33,6 @@ type Tab = 'receive' | 'pay' | 'regular';
 
 export function MoneyScreen({ params }: ScreenProps<'Money'>) {
   const t = useT();
-  const { colors } = useTheme();
   const [tab, setTab] = useState<Tab>(params?.tab ?? 'receive');
   return (
     <Screen
