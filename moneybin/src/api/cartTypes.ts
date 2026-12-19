@@ -5,15 +5,16 @@
  */
 import type { ISODateTime, UUID } from './types';
 import type { BarcodeFormat } from '../utils/barcode';
-import type { CartTotals, CartUnit } from '../utils/cartMath';
+import type {
+  BillOffer,
+  CartTotals,
+  CartUnit,
+  ItemOffer,
+  PriceSource,
+} from '../utils/cartMath';
 
 export type CartStatus = 'active' | 'completed' | 'cancelled';
-export type PriceSource =
-  | 'manual'
-  | 'mrp_scan'
-  | 'shelf_scan'
-  | 'last_price'
-  | 'receipt';
+export type { PriceSource, ItemOffer, BillOffer };
 
 export interface CartItem {
   id: UUID;

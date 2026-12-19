@@ -23,7 +23,18 @@ def test_invalid_vectors(vec):
 
 @pytest.mark.parametrize("vec", VECTORS["carts"], ids=[v["name"] for v in VECTORS["carts"]])
 def test_cart_vectors(vec):
-    assert cm.totals(vec["items"], vec["budget_paise"], vec["warn_percent"]) == vec["out"]
+    assert cm.totals(vec["items"], vec["budget_paise"], vec["warn_percent"], vec.get("bill_offers")) == vec["out"]
+
+
+@pytest.mark.parametrize("vec", VECTORS["bill_invalid"], ids=[v["name"] for v in VECTORS["bill_invalid"]])
+def test_bill_invalid_vectors(vec):
+    with pytest.raises(cm.CartMathError):
+        cm.validate_bill_offer(vec["offer"])
+
+
+def test_price_source_rank_order():
+    r = cm.PRICE_SOURCE_RANK
+    assert r["receipt"] < r["shelf_scan"] == r["store"] < r["offer"] < r["manual"] == r["last_price"] < r["mrp"]
 
 
 def test_div_half_up():
