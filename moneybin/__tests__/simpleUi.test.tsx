@@ -1,7 +1,6 @@
 /**
  * Simple UI building blocks (see DESIGN_SIMPLE.md): big buttons, tiles, step header/buttons,
- * plain empty states, "More options", success panel, and the "How does this work?" guide that
- * opens by itself once and is remembered on the phone.
+ * plain empty states, "More options", success panel,.
  */
 import React from 'react';
 import { Text } from 'react-native';
@@ -9,7 +8,6 @@ import ReactTestRenderer from 'react-test-renderer';
 import {
   ActionTile,
   BigActionButton,
-  HowItWorks,
   MoreOptions,
   PlainEmptyState,
   StepButtons,
@@ -18,7 +16,7 @@ import {
   TileGrid,
 } from '../src/components';
 import { secureStore } from '../src/native/secureStore';
-import { PrefsProvider, usePrefs } from '../src/state/PrefsContext';
+import { PrefsProvider } from '../src/state/PrefsContext';
 import { ThemeProvider } from '../src/theme';
 import { MIN_TOUCH, BIG_TOUCH, type } from '../src/theme/tokens';
 
@@ -66,22 +64,6 @@ async function render(el: React.ReactElement, initial?: object): Promise<R> {
     );
   });
   return r;
-}
-
-const GUIDE = {
-  key: 'demo',
-  autoOpen: true,
-  steps: [
-    { glyph: '1️⃣', text: 'First you tap the big button.' },
-    { glyph: '2️⃣', text: 'Then you type the amount.' },
-    { glyph: '3️⃣', text: 'Then you save it.' },
-  ],
-};
-
-let seenProbe: string[] = [];
-function SeenProbe() {
-  seenProbe = usePrefs().prefs.seenGuides;
-  return null;
 }
 
 describe('simple UI sizes', () => {
@@ -209,62 +191,5 @@ describe('PlainEmptyState / MoreOptions / SuccessPanel', () => {
     const r = await render(<SuccessPanel title="Saved" sentence="You paid ₹500 to Ravi." />);
     expect(allText(r)).toContain('Saved');
     expect(allText(r)).toContain('You paid ₹500 to Ravi.');
-  });
-});
-
-describe('"How does this work?" guide', () => {
-  beforeEach(async () => {
-    await secureStore.removeItem('mt.prefs.v1');
-  });
-
-  test('opens by itself on the first visit, is remembered, and can be reopened', async () => {
-    // First visit (prefs loaded from the phone): opens by itself.
-    let r = await render(
-      <>
-        <HowItWorks guide={GUIDE} />
-        <SeenProbe />
-      </>,
-    );
-    expect(allText(r)).toContain('First you tap the big button.');
-    expect(allText(r)).toContain('Got it');
-    expect(seenProbe).toEqual([]);
-
-    await press(r, 'guide-got-it');
-    expect(allText(r)).not.toContain('First you tap the big button.');
-    expect(seenProbe).toEqual(['demo']);
-    const saved = JSON.parse((await secureStore.getItem('mt.prefs.v1')) ?? '{}');
-    expect(saved.seenGuides).toEqual(['demo']);
-    r.unmount();
-
-    // Next visit (app restarted): does not open by itself.
-    r = await render(
-      <>
-        <HowItWorks guide={GUIDE} />
-        <SeenProbe />
-      </>,
-    );
-    expect(allText(r)).not.toContain('First you tap the big button.');
-    expect(allText(r)).toContain('How does this work?');
-
-    // …but the button always opens it again, and closing does not add it twice.
-    await press(r, 'guide-open-demo');
-    expect(allText(r)).toContain('First you tap the big button.');
-    await press(r, 'guide-got-it');
-    expect(allText(r)).not.toContain('First you tap the big button.');
-    expect(seenProbe).toEqual(['demo']);
-  });
-
-  test('a guide without autoOpen stays closed until asked', async () => {
-    const r = await render(<HowItWorks guide={{ ...GUIDE, key: 'quiet', autoOpen: false }} />);
-    expect(allText(r)).not.toContain('First you tap the big button.');
-    await press(r, 'guide-open-quiet');
-    expect(allText(r)).toContain('First you tap the big button.');
-  });
-
-  test('another guide is still shown after one was seen', async () => {
-    const r = await render(<HowItWorks guide={{ ...GUIDE, key: 'other' }} />, {
-      seenGuides: ['demo'],
-    });
-    expect(allText(r)).toContain('First you tap the big button.');
   });
 });

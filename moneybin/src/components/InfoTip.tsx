@@ -71,6 +71,7 @@ export function InfoTip({
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [anchor, setAnchor] = useState<Anchor | null>(null);
   const [open, setOpen] = useState(false);
+  const [placed, setPlaced] = useState(false);
 
   const text = (lines ?? (tipKeys ?? []).map(k => t(k))).filter(Boolean);
 
@@ -88,18 +89,20 @@ export function InfoTip({
     if (!text.length) {
       return;
     }
-    const go = (a: Anchor | null) => {
-      setAnchor(a);
-      setOpen(true);
-      clear();
-      timer.current = setTimeout(() => setOpen(false), TIP_AUTO_CLOSE_MS);
-    };
+    // Open at once (the bubble stays invisible until we know where the icon is), then measure.
+    setPlaced(false);
+    setOpen(true);
+    clear();
+    timer.current = setTimeout(() => setOpen(false), TIP_AUTO_CLOSE_MS);
     const node = ref.current;
     if (node && typeof node.measureInWindow === 'function') {
-      node.measureInWindow((x, y, w, h) => go({ x, y, w, h }));
-    } else {
-      go(null);
+      node.measureInWindow((x, y, w, h) => {
+        setAnchor({ x, y, w, h });
+        setPlaced(true);
+      });
     }
+    // If the phone never answers, show the bubble in a safe default place.
+    setTimeout(() => setPlaced(true), 150);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [text.join('|')]);
   useEffect(() => clear, []);
@@ -120,7 +123,7 @@ export function InfoTip({
   const arrowLeft = Math.max(14, Math.min(cx - left - 6, bubbleW - 26));
 
   const label = about
-    ? t('tip.about', { what: about })
+    ? t('tip.aboutLabel', { what: about })
     : t('tip.more');
 
   return (
@@ -156,7 +159,11 @@ export function InfoTip({
           testID="info-tip-backdrop"
         >
           <View
-            style={[styles.bubble, place, { left, width: bubbleW }]}
+            style={[
+              styles.bubble,
+              place,
+              { left, width: bubbleW, opacity: placed ? 1 : 0 },
+            ]}
             accessibilityLiveRegion="polite"
             testID="info-tip-bubble"
           >
