@@ -1,7 +1,7 @@
 """maya core: proposed actions (confirm-before-mutate) + token counters on ai_usage
 
 Revision ID: d7e3a91c5b20
-Revises: 35c291ee41ce
+Revises: bf87171b1f0f
 Create Date: 2026-12-14 10:00:00
 
 """
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 
 revision: str = 'd7e3a91c5b20'
-down_revision: Union[str, Sequence[str], None] = '35c291ee41ce'
+down_revision: Union[str, Sequence[str], None] = 'bf87171b1f0f'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
