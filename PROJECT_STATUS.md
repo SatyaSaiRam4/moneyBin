@@ -186,6 +186,27 @@ Legend: ✅ Done · 🟡 Partly done · ⬜ Not started · 🔑 Needs a key/deci
 
 ---
 
+### G+. Smart Shopping upgrade (spec §10, §11, §33.5)
+
+Migration `c7a3e9d5b210` (revises `bf87171b1f0f`, cart tables only). Gates (19 Dec 2026): Backend pytest 398 ✅ · alembic upgrade → downgrade -1 → upgrade + `alembic check` clean · App Jest 408 ✅ (42 suites) · `tsc` clean · ESLint 0 errors · Android JUnit 70 ✅ · `assembleRelease` ✅ (57.07 MB; the worktree build is debug-signed: no keystore in the worktree).
+
+| Item | Status | Notes |
+|---|---|---|
+| Four mode tiles on Smart Cart (Quick calculator, Speak your list, Scan products, Scan the full bill) | ✅ implemented + tested | `SmartCartScreen` tiles; "Scan products" opens the continuous scanner right after the trip is created |
+| Quick Calculator: keypad, running total, +, ×qty, −discount, %, bill discount, undo, edit/remove line, typed expression, save calculations, turn into cart items | ✅ implemented + tested | `utils/calcParse.ts` (recursive-descent, no eval; exact paise), `QuickCalcScreen`; offline (saved on the phone) |
+| Voice shopping parser `parseShoppingUtterance(text, lang)` (en / te / hi numbers, ₹/rupees/rs, each/x/wala, remove, % discount, total, undo) | ✅ implemented + tested | `utils/shoppingVoice.ts`; ₹620 → ₹600 → ₹880 and Scenario 5 (₹560) tested; unclear prices are asked, never guessed |
+| Speak your list screen (on-device dictation, typed fallback, low-risk ops apply with Undo) | ✅ implemented + tested · 🟡 awaiting device test | Real dictation in Telugu / Hindi needs a phone |
+| MRP vs shop price; price priority receipt > store > offer > manual > MRP (estimate); savings only for confirmed prices | ✅ implemented + tested | Both `cart_math` twins + shared vectors; item sheet shows MRP and shop price, row tags "Estimate from MRP" / "From the bill" |
+| Offers: %, flat, BOGO, Buy 2 for ₹X, Buy 3 Get 1, quantity price, bill %, bill ₹, coupon (one per bill), membership (only when confirmed); never twice; incomplete → asks | ✅ implemented + tested | Item offers in the item sheet; "Discounts on the whole bill" sheet in the trip |
+| Continuous scanning (camera stays open, debounce, on-camera tray, Done returns batch; shelf-price / offer label OCR → `mrpParse` / `offerParse`) | ✅ implemented + tested (JVM + jest) · 🟡 awaiting device test | `BatchDebouncer` 2.5 s; a barcode never sets the shop price; label offers stay unconfirmed; review sheet before adding. Single-scan API unchanged |
+| Full bill scanner: store, date, lines (qty, unit price, MRP, amount), discounts, taxes, total; uncertain lines for review; create/complete a cart; payment linking via existing candidates + duplicate check | ✅ implemented + tested · 🟡 awaiting device test | `utils/billParse.ts`, `BillScanScreen`, `POST /v1/carts/{id}/apply-bill` (never creates a payment) |
+| Estimated vs actual: "saved" only when bill lines or a confirmed offer back it | ✅ implemented + tested | `bill_check.kind` saved / less / more / same |
+| Price history hidden from main navigation, reached from an item's "Past prices" | ✅ implemented + tested | Route `CartPrices` and data kept |
+| Strings in `src/i18n/parts/shopping*.ts` (en / te / hi), parts merged in `i18n/index.ts`, parity test covers parts | ✅ | Telugu / Hindi need a native-speaker read |
+| Demo mode samples (BOGO item, MRP-only estimate, a cart made from a bill) | ✅ | |
+
+**Real-device testing pending:** continuous scanning in a real aisle (debounce window, tray at large fonts, torch, TalkBack), label OCR from the live camera, real printed bills (DMart / Ratnadeep / kirana layouts) through ML Kit OCR, Telugu / Hindi dictation accuracy for shopping phrases, bill photo upload + payment linking with real captured payments.
+
 ## 4. Screens (blueprint §11)
 
 | Screen | Status |
@@ -436,3 +457,4 @@ Notes: older app versions keep working (no install id → events still accepted)
 | 12 Dec 2026 | Smart Cart — scan, track & save: barcode/QR scanner (CameraX + ML Kit), MRP OCR, Open Food Facts proxy, budgets, offline carts with idempotent sync, payment linking + duplicate-expense guard, bill reconciliation, price history; migration 35c291ee41ce; APK 59.07 MB (+1.12 MB). 230 backend + 220 app + 41 Android tests (real-device testing pending) |
 | 12 Dec 2026 | Simple UI redesign pass 1 + 2: every screen in plain words (en/te/hi) with guides, big main buttons, step-by-step forms and plain confirms; nothing removed (see FEATURE_INVENTORY.md). 271 app + 41 Android tests. Pending: real-phone, large-font/TalkBack and native-speaker checks |
 | 14 Dec 2026 | Phase 1B: linked sign-in ways (several Google accounts / emails / phones per profile, never merged), mobile codes (MSG91 / Twilio / dev console; off until keys), recent-auth re-check, Your phones, capture ownership with owner-tagged queue; migration 5e1f0b7c9a21 backfills every existing user. 247 backend + 280 app + 45 Android tests. Pending: SMS keys, release-SHA-1 OAuth client, real-device test |
+| 19 Dec 2026 | Smart Shopping upgrade: four modes (Quick calculator, Speak your list, continuous product scanning, full bill scan), MRP vs shop price with price priority, item and bill offers (no double discounts), apply-bill + planned vs actual; migration c7a3e9d5b210. 398 backend + 408 app + 70 Android tests (real-device testing pending) |
