@@ -48,7 +48,8 @@ def create_obligation(body: schemas.ObligationIn, user: CurrentUser = Depends(cu
         opened_at = origin.occurred_at
     ob = Obligation(owner_id=user.user_id, person_id=body.person_id, direction=body.direction,
                     principal_paise=body.principal_paise, due_date=body.due_date, note=body.note,
-                    origin_transaction_id=body.origin_transaction_id, state="open", auto_created=False)
+                    origin_transaction_id=body.origin_transaction_id, state="open", auto_created=False,
+                    category=body.category)
     if opened_at:
         ob.opened_at = opened_at
     db.add(ob)
@@ -72,6 +73,8 @@ def patch_obligation(oid: uuid.UUID, body: schemas.ObligationPatch, user: Curren
         ob.due_date = data["due_date"]
     if "note" in data:
         ob.note = data["note"]
+    if "category" in data:
+        ob.category = data["category"]
     if data.get("state"):
         target = _STATE_ACTIONS.get(data["state"], data["state"])
         if target == "written_off":

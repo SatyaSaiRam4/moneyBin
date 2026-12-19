@@ -12,7 +12,7 @@ from .. import schemas
 from ..auth import CurrentUser, current_user
 from ..errors import AppError, conflict, not_found
 from ..models import SourceEvent, Transaction
-from ..services import capture
+from ..services import capture, notifications
 from ..services.banks import bank_name
 from ..services.common import audit, tx_out
 from .devices import DEVICE_HEADER, check_event_device
@@ -34,6 +34,8 @@ def ingest_batch(body: schemas.EventsBatchIn, request: Request, user: CurrentUse
     counts = {"accepted": 0, "duplicates": 0, "needs_review": 0, "skipped": 0, "new_accounts": 0}
     out: list[Transaction] = []
     seen: set = set()
+    created_txs: list[Transaction] = []
+    unsure_events: list[SourceEvent] = []
 
     def emit(tx):
         if tx is not None and tx.id not in seen:
@@ -59,15 +61,19 @@ def ingest_batch(body: schemas.EventsBatchIn, request: Request, user: CurrentUse
             counts["skipped"] += 1
         elif res.unsure:
             counts["needs_review"] += 1
+            unsure_events.append(se)
         elif res.merged:
             counts["duplicates"] += 1
         elif res.created:
             counts["accepted"] += 1
+            created_txs.append(res.tx)
             counts["needs_review"] += int(res.review)
         emit(res.tx)
         for extra in res.extra:
             emit(extra)
 
+    # Phase 2: alerts + "who was this?" questions + repayment suggestions (best effort, deduplicated)
+    notifications.on_ingest(db, owner, created_txs, unsure_events, counts["new_accounts"])
     db.commit()
     for tx in out:
         db.refresh(tx)

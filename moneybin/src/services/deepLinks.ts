@@ -9,6 +9,10 @@ export type DeepLink =
   | { type: 'budgets' }
   | { type: 'recurring' }
   | { type: 'review' }
+  | { type: 'notifications' }
+  | { type: 'needs-answer' }
+  | { type: 'money' }
+  | { type: 'maya'; context?: string }
   | { type: 'join'; token: string }
   | { type: 'unknown'; url: string };
 
@@ -84,6 +88,14 @@ export function parseDeepLink(url: string): DeepLink {
       return { type: 'recurring' };
     case 'review':
       return { type: 'review' };
+    case 'notifications':
+      return { type: 'notifications' };
+    case 'needs-answer':
+      return { type: 'needs-answer' };
+    case 'money':
+      return { type: 'money' };
+    case 'maya':
+      return { type: 'maya', context: q.context || undefined };
     case 'join':
       return id ? { type: 'join', token: id } : { type: 'unknown', url };
   }

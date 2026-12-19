@@ -9,7 +9,7 @@ from typing import Optional
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from ..models import PersonAlias, Transaction, TransactionSource
+from ..models import PersonAlias, PersonIdentity, Transaction, TransactionSource
 from . import ledger
 
 
@@ -18,6 +18,15 @@ def match_person_by_alias(db: Session, owner_id: uuid.UUID, counterparty_raw: Op
     if not counterparty_raw or not counterparty_raw.strip():
         return None
     value = counterparty_raw.strip().lower()
+    # Phase 2: CONFIRMED identities (UPI id or exact name) come first
+    ident = db.execute(
+        select(PersonIdentity.person_id).where(
+            PersonIdentity.owner_id == owner_id, PersonIdentity.kind.in_(("upi_id", "name_alias")),
+            PersonIdentity.value.in_((value.replace(" ", ""), " ".join(value.split()))),
+        ).order_by(PersonIdentity.kind, PersonIdentity.created_at)
+    ).first()
+    if ident:
+        return ident[0]
     row = db.execute(
         select(PersonAlias.person_id).where(
             PersonAlias.owner_id == owner_id,

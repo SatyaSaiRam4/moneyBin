@@ -43,6 +43,8 @@ interface Props {
   sticky?: React.ReactNode;
   /** Reserve room at the bottom for a floating action button. */
   fabSpace?: boolean;
+  /** App bar shown above the header (Settings · MoneyTrack · bell). */
+  topBar?: React.ReactNode;
 }
 
 export function Screen({
@@ -60,6 +62,7 @@ export function Screen({
   tabBarSpace = true,
   sticky,
   fabSpace = false,
+  topBar,
 }: Props) {
   const styles = useStyles(makeStyles);
   const { colors } = useTheme();
@@ -75,6 +78,7 @@ export function Screen({
   const header =
     title || onBack || right || guide ? (
       <View style={styles.header}>
+        {topBar}
         <View style={styles.headerRow}>
           {onBack ? (
             <Pressable

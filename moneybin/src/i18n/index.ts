@@ -27,6 +27,8 @@ const TABLES: Record<Lang, Record<StringKey, string>> = {
   hi: merge(baseHi, 'hi'),
 };
 
+const EN_TABLE = TABLES.en;
+
 /** Replace `{name}` placeholders. Unknown placeholders are left as-is. */
 export function interpolate(s: string, vars?: Vars): string {
   if (!vars) {
@@ -39,7 +41,7 @@ export function interpolate(s: string, vars?: Vars): string {
 
 export function translate(lang: Lang, key: StringKey, vars?: Vars): string {
   const table = TABLES[lang] ?? en;
-  return interpolate(table[key] ?? en[key] ?? key, vars);
+  return interpolate(table[key] ?? EN_TABLE[key] ?? key, vars);
 }
 
 /** Pick singular/plural key by count: `{base}.one` / `{base}.other`. */

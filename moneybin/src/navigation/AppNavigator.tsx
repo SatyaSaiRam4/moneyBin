@@ -8,6 +8,10 @@ import { GroupDetailScreen } from '../screens/groups/GroupDetailScreen';
 import { GroupJoinHandler } from '../screens/groups/JoinGroupSheet';
 import { ImportScreen } from '../screens/import/ImportScreen';
 import type { StartAction } from '../screens/onboarding/Onboarding';
+import { MoneyScreen } from '../screens/people/MoneyScreen';
+import { NeedsAnswerScreen } from '../screens/people/NeedsAnswerScreen';
+import { NotificationsScreen } from '../screens/people/NotificationsScreen';
+import { NotificationTypesScreen } from '../screens/people/NotificationTypesScreen';
 import { PeopleScreen } from '../screens/people/PeopleScreen';
 import { PersonDetailScreen } from '../screens/people/PersonDetailScreen';
 import { BudgetsScreen, GoalsScreen } from '../screens/plan/BudgetsGoals';
@@ -129,6 +133,10 @@ const SCREENS: ScreenMap = {
   SmartCart: SmartCartScreen,
   CartSession: CartScreen,
   CartPrices: PriceHistoryScreen,
+  Notifications: NotificationsScreen,
+  NotificationTypes: NotificationTypesScreen,
+  NeedsAnswer: NeedsAnswerScreen,
+  Money: MoneyScreen,
 };
 
 const TAB_ORDER: TabKey[] = [

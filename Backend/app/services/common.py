@@ -67,6 +67,7 @@ def tx_out(tx: Transaction) -> schemas.TransactionOut:
         client_id=tx.client_id,
         upi_id=tx.upi_id,
         channel=tx.channel,
+        purpose=tx.purpose,
     )
 
 
@@ -99,6 +100,9 @@ def obligation_out(ob: Obligation) -> schemas.ObligationOut:
         created_at=ob.created_at,
         counterparty_status=ob.counterparty_status,
         counterparty_note=ob.counterparty_note,
+        category=ob.category,
+        is_overdue=bool(ob.due_date and ob.state in finance.ACTIVE_OBLIGATION_STATES
+                        and ob.due_date < finance.today_ist() and obligation_outstanding(ob) > 0),
     )
 
 

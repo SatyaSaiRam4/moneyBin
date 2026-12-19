@@ -42,6 +42,7 @@ import {
   UpcomingDuesCard,
   useMoneyText,
 } from '../insights/widgets';
+import { AppHeaderBar } from '../people/AppHeaderBar';
 import { DetectedAccountsCard } from '../settings/TrackingScreens';
 import { useCaptureStatus } from '../shared/hooks';
 import { usePendingSyncCount } from '../../services/useOfflineSync';
@@ -65,6 +66,7 @@ export function HomeScreen() {
 
   return (
     <Screen
+      topBar={<AppHeaderBar />}
       eyebrow={eyebrow}
       title={`${greetingText(t)}${name ? `, ${name}` : ''}`}
       subtitle={t('home.sub')}
@@ -198,7 +200,7 @@ function HomeBody({ d, month }: { d: Dashboard; month: string }) {
             in: money(d.receivable_paise),
             out: money(d.payable_paise),
           })}
-          onPress={() => nav.switchTab('people')}
+          onPress={() => nav.push('Money')}
           testID="home-tile-owes"
         />
         <ActionTile

@@ -16,6 +16,8 @@ export interface MayaParams {
   source?: MayaSource;
   /** Old Ask links: { question } */
   question?: string;
+  /** Notification Centre "Ask Maya": the notification id (Maya opens; not yet used to pre-fill). */
+  context?: string;
 }
 
 const WAKE_RE = /^\s*(hey\s+|hi\s+|ok\s+|o\s+)?maya[\s,.:!-]*/i;

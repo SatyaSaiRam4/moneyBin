@@ -450,6 +450,27 @@ Migration **d7e3a91c5b20** (after bf87171b1f0f). Endpoints: "Maya" section of `B
 - **Release APK:** `cd moneybin/android && ./gradlew :app:assembleRelease` → `app/build/outputs/apk/release/app-release.apk` → `adb install -r <apk>`.
 - **API reference:** `Backend/API_CONTRACT.md` · Backend setup: `Backend/README.md`.
 
+
+---
+
+## Phase 2 — people, answers, Money to receive / pay, alerts (19 Dec 2026)
+
+Migration `c2a9d4e7f101` (after `bf87171b1f0f`). Details: `Backend/API_CONTRACT.md` → "Phase 2".
+
+| Item | Status |
+|---|---|
+| Confirmed payment identities (`person_identities`), auto-link by UPI id / exact name only, similar name = suggestion, no "previous person" guess, learning from answers / person edit | ✅ implemented + tested |
+| Needs-your-answer questions (who / what for / which way), ordered queue, idempotent answer, skip, batch answers bound to their own transaction, reminders stop after N (default 3) | ✅ implemented + tested |
+| Person profile (totals, identities, apps, purposes, groups, repayments, look-alikes), explicit merge (identities move; unmerge restores) | ✅ implemented + tested (backend); app screen 🟡 awaiting device test |
+| Money to receive / Money to pay lists, categories, overdue / completed, partial + multiple repayments | ✅ backend tested; app screens awaiting device test |
+| Repayment suggestions → confirm / reject / undo (no second transaction, no double counting) | ✅ implemented + tested |
+| "Regular payments" tab | 🟡 partial: tab shows what is due and opens the existing Bills & EMIs / Subscriptions / Coming up screens; the old entries in Plan still exist too (nothing removed) |
+| Notification Centre (bell with unread badge, list, read / read-all, inline answer, confirm / reject, Ask Maya link + stub screen, alert choices) | ✅ backend tested; app 🟡 awaiting device test |
+| Server alerts from ingest, matcher and `POST /notifications/check`; local Android alerts on app open, privacy-safe text | 🟡 partial: due / overdue / EMI / bill / question reminders / stale phone are produced; group, budget, goal, sync and security alerts have types but no producer yet |
+| Firebase push | ⛔ blocked: needs a Firebase project + key; nothing fake was built. Alerts reach the phone only when the app is opened |
+| Maya screen | ⬜ other agent; `moneytrack://maya?context=<alert id>` opens a stub |
+| Tests | 382 backend (+22), 307 app (+12), tsc clean, eslint 0 errors |
+
 ## 12. Change log
 
 | Date | Change |
@@ -463,3 +484,4 @@ Migration **d7e3a91c5b20** (after bf87171b1f0f). Endpoints: "Maya" section of `B
 | 12 Dec 2026 | Smart Cart — scan, track & save: barcode/QR scanner (CameraX + ML Kit), MRP OCR, Open Food Facts proxy, budgets, offline carts with idempotent sync, payment linking + duplicate-expense guard, bill reconciliation, price history; migration 35c291ee41ce; APK 59.07 MB (+1.12 MB). 230 backend + 220 app + 41 Android tests (real-device testing pending) |
 | 12 Dec 2026 | Simple UI redesign pass 1 + 2: every screen in plain words (en/te/hi) with guides, big main buttons, step-by-step forms and plain confirms; nothing removed (see FEATURE_INVENTORY.md). 271 app + 41 Android tests. Pending: real-phone, large-font/TalkBack and native-speaker checks |
 | 14 Dec 2026 | Phase 1B: linked sign-in ways (several Google accounts / emails / phones per profile, never merged), mobile codes (MSG91 / Twilio / dev console; off until keys), recent-auth re-check, Your phones, capture ownership with owner-tagged queue; migration 5e1f0b7c9a21 backfills every existing user. 247 backend + 280 app + 45 Android tests. Pending: SMS keys, release-SHA-1 OAuth client, real-device test |
+| 19 Dec 2026 | Phase 2: confirmed identities, Needs-your-answer, Money to receive / pay with repayment matching, Notification Centre (push blocked on Firebase). Migration c2a9d4e7f101 |

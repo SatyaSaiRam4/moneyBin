@@ -41,6 +41,7 @@ import {
   routeEvent,
 } from './mockCapture';
 import { createMockDevices } from './mockDevices';
+import { createMockPeople } from './mockPeople';
 
 export interface MockOptions {
   latencyMs?: number;
@@ -996,6 +997,7 @@ export function createMockApi(opts: MockOptions = {}): Api & { db: MockDb } {
     ...createMockCapture(db, now, respond),
     ...createMockDevices(now, respond),
     ...createMockMaya(db, respond, () => full),
+    ...createMockPeople(db, now, respond),
     groups: createMockGroupsApi(db, now, latency),
   };
   const full = withAccuracyMock(withMockPlanning(api, latency), db, {

@@ -47,6 +47,7 @@ import { ShareLedgerButton } from '../groups/ShareLedgerButton';
 import { useMoneyText } from '../insights/widgets';
 import { ConfirmSheet, PersonPickerSheet } from '../shared/Pickers';
 import { PersonAccuracySection } from './PersonAccuracy';
+import { PersonProfileExtras } from './PersonProfileExtras';
 
 type Range = 'all' | '30d' | '90d' | 'year';
 const RANGES: Range[] = ['all', '30d', '90d', 'year'];
@@ -509,6 +510,8 @@ function Body({
           </Card>
 
           <PersonAccuracySection person={p} range={r} />
+
+          <PersonProfileExtras person={p} range={r} />
 
           <Button
             label={t('person.export')}

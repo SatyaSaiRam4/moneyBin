@@ -53,6 +53,7 @@ import type { AccuracyApi } from './accuracyTypes';
 import type { AttachmentsApi } from './attachmentTypes';
 import type { CartsApi } from './cartTypes';
 import type { CaptureApi } from './captureTypes';
+import type { PeopleApi } from './peopleTypes';
 import type {
   Device,
   DeviceRegister,
@@ -232,3 +233,6 @@ export interface Api extends DevicesApi {}
 /** Maya, the voice assistant (src/api/mayaTypes.ts), is part of Api. */
  
 export interface Api extends MayaApi {}
+/** People, questions, Money to receive / pay, repayment matching, Notification Centre (src/api/peopleTypes.ts). */
+ 
+export interface Api extends PeopleApi {}
