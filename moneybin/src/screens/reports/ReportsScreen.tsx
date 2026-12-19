@@ -1,8 +1,7 @@
 import React, { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { AccountFilter } from '../../api/reportsApi';
 import {
-  BigActionButton,
   ListRow,
   Screen,
   SegmentedControl,
@@ -45,31 +44,37 @@ export function ReportsScreen() {
   const [more, setMore] = useState(false);
   const accounts = useQuery(api => api.listAccounts(), []);
 
-  const guide =
-    tab === 'save'
-      ? {
-          key: 'reports-save',
-          steps: [
-            { glyph: '💰', text: t('rep.s.guide.1') },
-            { glyph: '📅', text: t('rep.s.guide.2') },
-            { glyph: '🐷', text: t('rep.s.guide.3') },
-          ],
-        }
-      : {
-          key: 'reports-spent',
-          steps: [
-            { glyph: '📅', text: t('rep.w.guide.1') },
-            { glyph: '🧭', text: t('rep.w.guide.2') },
-            { glyph: '👆', text: t('rep.w.guide.3') },
-          ],
-        };
-
   return (
     <Screen
       title={t('rep.title')}
-      guide={guide}
       refreshing={accounts.refreshing}
       onRefresh={accounts.refetch}
+      right={
+        <View style={styles.headBtns}>
+          <Pressable
+            onPress={() => setDownload(true)}
+            accessibilityRole="button"
+            accessibilityLabel={t('rep.dl.button')}
+            style={styles.headBtn}
+            testID="rep-download"
+          >
+            <Text style={styles.headGlyph} allowFontScaling={false}>
+              ⬇
+            </Text>
+          </Pressable>
+          <Pressable
+            onPress={() => setMore(true)}
+            accessibilityRole="button"
+            accessibilityLabel={t('rep.more')}
+            style={styles.headBtn}
+            testID="rep-more"
+          >
+            <Text style={styles.headGlyph} allowFontScaling={false}>
+              ⋯
+            </Text>
+          </Pressable>
+        </View>
+      }
     >
       <SegmentedControl
         options={[
@@ -96,23 +101,6 @@ export function ReportsScreen() {
         <SpendingTab range={range} onRange={setRange} account={account} />
       )}
 
-      <View style={styles.actions}>
-        <BigActionButton
-          glyph="⬇️"
-          label={t('rep.dl.button')}
-          hint={t('rep.dl.hint')}
-          onPress={() => setDownload(true)}
-          testID="rep-download"
-        />
-        <ListRow
-          title={`🧰 ${t('rep.more')}`}
-          subtitle={t('rep.moreSub')}
-          chevron
-          onPress={() => setMore(true)}
-          accessibilityLabel={t('rep.more')}
-        />
-      </View>
-
       <DownloadSheet
         visible={download}
         onClose={() => setDownload(false)}
@@ -122,14 +110,12 @@ export function ReportsScreen() {
         visible={more}
         onClose={() => setMore(false)}
         title={t('rep.more')}
-        subtitle={t('rep.moreSub')}
         tall
       >
         {MORE_TOOLS.map(m => (
           <ListRow
             key={m.route}
             title={`${m.glyph} ${t(m.title)}`}
-            subtitle={m.sub ? t(m.sub) : undefined}
             chevron
             onPress={() => {
               setMore(false);
@@ -145,5 +131,13 @@ export function ReportsScreen() {
 
 const styles = StyleSheet.create({
   filters: { marginVertical: spacing.md },
-  actions: { marginTop: spacing.xl, gap: spacing.md },
+  headBtns: { flexDirection: 'row' },
+  headBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headGlyph: { fontSize: 22, lineHeight: 26 },
 });

@@ -3,7 +3,6 @@ import { StyleSheet, Text, View } from 'react-native';
 import type { AccountFilter, SavingsReport } from '../../api/reportsApi';
 import type { Goal } from '../../api/types';
 import {
-  InfoTip,
   AmountText,
   BigActionButton,
   Button,
@@ -50,7 +49,6 @@ export function SavingsTab({
 
   const rep = q.data;
   const goalList = goals.data ?? [];
-  const reached = goalList.filter(g => g.saved_paise >= g.target_paise).length;
   const goalsSaved = goalList.reduce((s, g) => s + g.saved_paise, 0);
 
   return (
@@ -68,64 +66,54 @@ export function SavingsTab({
         <>
           <Hero rep={rep} />
           <Months rep={rep} />
-          <SectionHeader title={t('rep.s.separate')} />
-          <Card>
-            <View style={styles.labelRow}>
-              <Text style={[type.bodyStrong, { color: colors.text }]}>
+          <Card style={styles.mtSm}>
+            <View style={styles.kv}>
+              <Text style={[type.body, { color: colors.textMuted }]}>
                 {t('rep.s.saved')}
               </Text>
-              <InfoTip tipKeys={['tip.goalSaved']} about={t('rep.s.saved')} />
+              <AmountText paise={goalsSaved} size="md" decimals="never" />
             </View>
-            <AmountText paise={goalsSaved} size="large" decimals="never" />
-            <Text style={[type.caption, { color: colors.textMuted }]}>
-              {t('rep.s.savedHint')}
-            </Text>
-          </Card>
-          <Card style={styles.mtSm}>
-            <View style={styles.labelRow}>
-              <Text style={[type.bodyStrong, { color: colors.text }]}>
+            <View style={styles.kv}>
+              <Text style={[type.body, { color: colors.textMuted }]}>
                 {t('rep.s.expected')}
               </Text>
-              <InfoTip tipKeys={['tip.toReceive']} about={t('rep.s.expected')} />
-            </View>
-            <AmountText paise={rep.expected_paise} size="large" decimals="never" />
-            <Text style={[type.caption, { color: colors.textMuted }]}>
-              {t('rep.s.expectedHint')}
-            </Text>
-          </Card>
-          <Card style={styles.mtSm}>
-            <View style={styles.labelRow}>
-              <Text style={[type.bodyStrong, { color: colors.text }]}>
-                {t('rep.s.banks')}
-              </Text>
-              <InfoTip tipKeys={['tip.bankBalance']} about={t('rep.s.banks')} />
+              <AmountText paise={rep.expected_paise} size="md" decimals="never" />
             </View>
             {rep.bank_balances.length === 0 ? (
-              <Text style={[type.body, { color: colors.textMuted }]}>
-                {t('rep.s.noBanks')}
-              </Text>
+              <View style={styles.kv}>
+                <Text style={[type.body, { color: colors.textMuted }]}>
+                  {t('rep.s.banks')}
+                </Text>
+                <Text style={[type.body, { color: colors.textMuted }]}>—</Text>
+              </View>
             ) : (
               rep.bank_balances.map(b => (
-                <Text
+                <View
                   key={b.account_id}
-                  style={[type.body, styles.mtXs, { color: colors.text }]}
-                >
-                  {t('rep.s.bankRow', {
+                  style={styles.kv}
+                  accessible
+                  accessibilityLabel={t('rep.s.bankRow', {
                     label: b.label,
                     amount: money(b.balance_paise ?? 0),
                     date: b.as_of ? formatDayKey(istDayKey(b.as_of), true) : '—',
                   })}
-                </Text>
+                >
+                  <Text style={[type.body, { color: colors.textMuted }]}>
+                    {b.label}
+                  </Text>
+                  <AmountText
+                    paise={b.balance_paise ?? 0}
+                    size="md"
+                    decimals="never"
+                  />
+                </View>
               ))
             )}
-            <Text style={[type.caption, styles.mtXs, { color: colors.textMuted }]}>
-              {t('rep.s.banksHint')}
-            </Text>
           </Card>
         </>
       ) : null}
 
-      <SectionHeader title={t('rep.g.title')} tipKeys={['tip.goals']} />
+      <SectionHeader title={t('rep.g.title')} />
       {goals.loading ? (
         <LoadingSkeleton hero={false} rows={2} />
       ) : goals.error && !goals.data ? (
@@ -142,18 +130,15 @@ export function SavingsTab({
         />
       ) : (
         <>
-          <Text style={[type.body, styles.mb, { color: colors.textMuted }]}>
-            {t('rep.g.done', { done: reached, n: goalList.length })}
-          </Text>
           {goalList.map(g => {
             const p = g.target_paise ? g.saved_paise / g.target_paise : 0;
             const pct = Math.round(p * 100);
             return (
               <Card key={g.id} style={styles.mb}>
-                <Text style={[type.heading, { color: colors.text }]}>
+                <Text style={[type.bodyStrong, { color: colors.text }]}>
                   {g.name}
                 </Text>
-                <Text style={[type.body, { color: colors.text }]}>
+                <Text style={[type.caption, { color: colors.textMuted }]}>
                   {t('rep.g.of', {
                     saved: money(g.saved_paise),
                     target: money(g.target_paise),
@@ -175,7 +160,8 @@ export function SavingsTab({
                 <View style={styles.row}>
                   <View style={styles.flex}>
                     <Button
-                      label={`💰 ${t('rep.g.add')}`}
+                      label={t('rep.g.add')}
+                      size="sm"
                       onPress={() => setAdding(g)}
                       accessibilityHint={t('rep.g.addA11y', { name: g.name })}
                       testID={`rep-goal-add-${g.id}`}
@@ -184,7 +170,8 @@ export function SavingsTab({
                   <View style={styles.gap} />
                   <View style={styles.flex}>
                     <Button
-                      label={`✏️ ${t('rep.g.change')}`}
+                      label={t('rep.g.change')}
+                      size="sm"
                       variant="outline"
                       onPress={() => setEditing(g)}
                       accessibilityHint={t('rep.g.changeA11y', { name: g.name })}
@@ -219,7 +206,7 @@ function Hero({ rep }: { rep: SavingsReport }) {
   const pct = rep.savings_percent;
   return (
     <>
-      <Card variant="gold">
+      <Card>
         <View
           accessible
           accessibilityLabel={t('rep.s.leftA11y', {
@@ -228,10 +215,9 @@ function Hero({ rep }: { rep: SavingsReport }) {
           })}
         >
           <View style={styles.labelRow}>
-            <Text style={[type.lead, { color: colors.textMuted }]}>
+            <Text style={[type.caption, { color: colors.textMuted }]}>
               {t('rep.s.left')}
             </Text>
-            <InfoTip tipKeys={['tip.leftOver']} about={t('rep.s.left')} />
           </View>
           <AmountText
             paise={Math.abs(left)}
@@ -239,11 +225,11 @@ function Hero({ rep }: { rep: SavingsReport }) {
             size="hero"
             decimals="never"
           />
-          <Text style={[type.body, { color: colors.textMuted }]}>
-            {left < 0
-              ? t('rep.s.leftNeg', { amount: money(-left) })
-              : t('rep.s.leftSub')}
-          </Text>
+          {left < 0 ? (
+            <Text style={[type.caption, { color: colors.textMuted }]}>
+              {t('rep.s.leftNeg', { amount: money(-left) })}
+            </Text>
+          ) : null}
         </View>
         <View style={[styles.row, styles.mtSm]}>
           <View style={styles.flex}>
@@ -259,28 +245,19 @@ function Hero({ rep }: { rep: SavingsReport }) {
             <AmountText paise={rep.expense_paise} direction="out" size="md" decimals="never" />
           </View>
         </View>
-      </Card>
-      <Card style={styles.mtSm}>
-        {pct === null ? (
-          <Text style={[type.body, { color: colors.text }]}>
-            {t('rep.s.pctNone')}
-          </Text>
-        ) : (
-          <>
-            <View style={styles.labelRow}>
-              <Text style={[type.bodyStrong, styles.flex, { color: colors.text }]}>
-                {t('rep.s.pct', { pct })}
-              </Text>
-              <InfoTip tipKeys={['tip.savePct']} about={t('rep.s.pct', { pct })} />
-            </View>
+        {pct === null ? null : (
+          <View style={styles.mtSm}>
+            <Text style={[type.caption, { color: colors.textMuted }]}>
+              {t('rep.s.pct', { pct })}
+            </Text>
             <View style={styles.mtXs}>
               <ProgressBar
                 progress={Math.max(0, pct) / 100}
-                height={10}
+                height={8}
                 color={pct >= 20 ? colors.moneyIn : colors.warning}
               />
             </View>
-          </>
+          </View>
         )}
       </Card>
     </>
@@ -300,13 +277,10 @@ function Months({ rep }: { rep: SavingsReport }) {
     <>
       <SectionHeader title={t('rep.s.months')} />
       <Card>
-        <Text style={[type.caption, { color: colors.textMuted }]}>
-          {t('rep.s.monthsSub')}
-        </Text>
         {rep.months.map(m => (
           <View
             key={m.month}
-            style={styles.mtSm}
+            style={styles.mo}
             accessible
             accessibilityLabel={t('rep.s.monthRow', {
               month: monthLabel(m.month),
@@ -314,17 +288,14 @@ function Months({ rep }: { rep: SavingsReport }) {
               spent: money(m.expense_paise),
             })}
           >
-            <Text style={[type.bodyStrong, { color: colors.text }]}>
-              {monthLabel(m.month)}
+            <Text style={[type.caption, styles.moName, { color: colors.textMuted }]}>
+              {monthLabel(m.month).split(' ')[0].slice(0, 3)}
             </Text>
-            <Text style={[type.caption, { color: colors.moneyIn }]}>
-              {t('rep.s.got')}: {money(m.income_paise)}
-            </Text>
-            <ProgressBar progress={m.income_paise / max} height={8} color={colors.moneyIn} />
-            <Text style={[type.caption, styles.mtXs, { color: colors.moneyOut }]}>
-              {t('rep.s.spent')}: {money(m.expense_paise)}
-            </Text>
-            <ProgressBar progress={m.expense_paise / max} height={8} color={colors.moneyOut} />
+            <View style={styles.flex}>
+              <ProgressBar progress={m.income_paise / max} height={6} color={colors.moneyIn} />
+              <View style={styles.mtXs} />
+              <ProgressBar progress={m.expense_paise / max} height={6} color={colors.moneyOut} />
+            </View>
           </View>
         ))}
       </Card>
@@ -396,4 +367,12 @@ const styles = StyleSheet.create({
   mb: { marginBottom: spacing.md },
   mtSm: { marginTop: spacing.sm },
   mtXs: { marginTop: spacing.xs },
+  kv: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    minHeight: 40,
+  },
+  mo: { flexDirection: 'row', alignItems: 'center', marginTop: spacing.sm },
+  moName: { width: 40 },
 });

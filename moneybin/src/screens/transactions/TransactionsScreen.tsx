@@ -22,7 +22,7 @@ import {
   Screen,
   Sheet,
   SwitchRow,
-  TextField,
+  SearchBar,
   TxnRow,
 } from '../../components';
 import type { StringKey } from '../../i18n';
@@ -202,19 +202,10 @@ export function TransactionsScreen({ params }: ScreenProps<'Transactions'>) {
 
   const sticky = (
     <View>
-      <TextField
+      <SearchBar
         value={q}
         onChangeText={setQ}
         placeholder={tr('tx.search')}
-        left={
-          <Icon
-            name="search"
-            size={18}
-            color={colors.textMuted}
-            style={styles.searchIcon}
-          />
-        }
-        style={styles.search}
         testID="txn-search"
       />
       <ScrollView
@@ -242,6 +233,20 @@ export function TransactionsScreen({ params }: ScreenProps<'Transactions'>) {
           selected={range !== 'all'}
           onPress={() => setSheet('date')}
         />
+        {showAccountChip(accounts.data) ? (
+          <Chip
+            label={`${
+              accountId
+                ? accountId === 'none'
+                  ? tr('tx.app.cash')
+                  : (accounts.data ?? []).find(a => a.id === accountId)
+                      ?.label ?? tr('up.pay.account')
+                : tr('up.pay.account')
+            } ▾`}
+            selected={!!accountId}
+            onPress={() => setSheet('account')}
+          />
+        ) : null}
         <Chip
           label={tr('up.pay.needs')}
           selected={!!needsReview}
@@ -271,14 +276,6 @@ export function TransactionsScreen({ params }: ScreenProps<'Transactions'>) {
     <View style={styles.flex}>
       <Screen
         title={tr('tx.title')}
-        guide={{
-          key: 'transactions',
-          steps: [
-            { glyph: '🔍', text: tr('tx.guide.1') },
-            { glyph: '👆', text: tr('tx.guide.2') },
-            { glyph: '＋', text: tr('tx.guide.3') },
-          ],
-        }}
         sticky={sticky}
         fabSpace
         refreshing={query.refreshing}
@@ -383,15 +380,6 @@ export function TransactionsScreen({ params }: ScreenProps<'Transactions'>) {
                     </View>
                   );
                 })}
-                <Text
-                  style={[
-                    type.small,
-                    styles.count,
-                    { color: colors.textMuted },
-                  ]}
-                >
-                  {tr('tx.showing', { n: items.length, total: page.total })}
-                </Text>
                 {page.total > page.items.length ? (
                   <BigActionButton
                     label={tr('tx.loadMore')}

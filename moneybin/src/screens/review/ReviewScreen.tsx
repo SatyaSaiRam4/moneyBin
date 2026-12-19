@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type {
   DuplicateCandidate,
   ReviewInbox,
@@ -76,20 +76,14 @@ export function ReviewScreen({ params }: ScreenProps<'Review'>) {
     <Screen
       back
       title={t('review.title')}
-      subtitle={t('review.sub')}
-      guide={{
-        key: 'review',
-        autoOpen: false,
-        steps: [
-          { glyph: '👆', text: t('review.guide.1') },
-          { glyph: '👀', text: t('review.guide.2') },
-          { glyph: '✅', text: t('review.guide.3') },
-        ],
-      }}
       refreshing={inbox.refreshing}
       onRefresh={inbox.refetch}
     >
-      <View style={styles.tabs}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.tabs}
+      >
         {shown.map(x => {
           const n = count(x.field);
           const label = tabLabel(t, x.key);
@@ -128,7 +122,7 @@ export function ReviewScreen({ params }: ScreenProps<'Review'>) {
               : t('review.moreTabs')
           }
         />
-      </View>
+      </ScrollView>
       {tab === 'transfers' ? <TransfersTab /> : null}
       {tab === 'statements' ? <StatementsTab /> : null}
       {tab === 'transfers' || tab === 'statements' ? null : (
@@ -451,7 +445,7 @@ function Duplicates({ list }: { list: DuplicateCandidate[] }) {
       {list.map(d => {
         const { a, b, reason } = d;
         return (
-          <Card key={`${a.id}-${b.id}`} style={styles.mb} variant="gold">
+          <Card key={`${a.id}-${b.id}`} style={styles.mb}>
             <Badge label={t('review.dupBadge')} tone="warning" />
             <Text style={[type.body, styles.mtSm, { color: colors.textMuted }]}>
               {reason}
@@ -657,7 +651,6 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   tabs: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
     gap: spacing.sm,
     marginBottom: spacing.md,
   },

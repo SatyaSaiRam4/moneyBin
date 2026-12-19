@@ -56,16 +56,6 @@ export function VaultScreen(_props: ScreenProps<'Vault'>) {
     <Screen
       back
       title={t('vault.title')}
-      subtitle={t('vault.sub')}
-      guide={{
-        key: 'vault',
-        autoOpen: false,
-        steps: [
-          { glyph: '🧾', text: t('vault.guide.1') },
-          { glyph: '⏳', text: t('vault.guide.2') },
-          { glyph: '🗑', text: t('vault.guide.3') },
-        ],
-      }}
       tabBarSpace
     >
       <QueryView query={usage}>{u => <Vault usage={u} />}</QueryView>
@@ -103,7 +93,7 @@ function Vault({ usage }: { usage: AttachmentUsage }) {
 
   return (
     <>
-      <Card variant="gold">
+      <Card>
         <Text style={[type.caption, { color: colors.textMuted }]}>
           {t('vault.storage')}
         </Text>

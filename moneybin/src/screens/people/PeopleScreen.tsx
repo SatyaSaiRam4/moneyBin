@@ -10,7 +10,7 @@ import {
   LoadingSkeleton,
   PlainEmptyState,
   Screen,
-  TextField,
+  SearchBar,
 } from '../../components';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNav } from '../../navigation/NavContext';
@@ -159,21 +159,12 @@ export function PeopleScreen() {
   );
   const pendingQ = questions.data?.length ?? 0;
 
-  const guide = {
-    key: 'people',
-    autoOpen: true,
-    steps: [
-      { glyph: '👤', text: t('people.guide.1') },
-      { glyph: '👆', text: t('people.guide.2') },
-      { glyph: '🤝', text: t('people.guide.3') },
-    ],
-  };
 
   const toggle = <PeopleGroupsToggle value={section} onChange={setSection} />;
 
   if (section === 'groups') {
     return (
-      <Screen title={t('people.title')} subtitle={t('people.groupsSub')}>
+      <Screen title={t('people.title')}>
         {toggle}
         <GroupsSection />
       </Screen>
@@ -183,8 +174,6 @@ export function PeopleScreen() {
   return (
     <Screen
       title={t('people.title')}
-      subtitle={t('people.sub')}
-      guide={guide}
       fabSpace
       refreshing={persons.refreshing}
       onRefresh={() => {
@@ -222,40 +211,45 @@ export function PeopleScreen() {
       <Pressable
         onPress={() => nav.push('Money')}
         accessibilityRole="button"
-        accessibilityLabel={t('up.moneyRow')}
+        accessibilityLabel={t('v4.mn.a11y', {
+          a: money(totals.receive),
+          b: money(totals.pay),
+        })}
         testID="people-money-row"
-        style={[styles.row, { borderBottomColor: colors.border }]}
+        style={[
+          styles.stats,
+          { backgroundColor: colors.surface, borderColor: colors.border },
+        ]}
       >
-        <View style={[styles.moneyIcon, { backgroundColor: colors.goldMuted }]}>
-          <Text style={type.heading}>₹</Text>
+        <View style={styles.flex}>
+          <Text style={[type.caption, { color: colors.textMuted }]}>
+            {t('v4.mn.get')}
+          </Text>
+          <Text
+            style={[styles.statNum, { color: colors.moneyIn }]}
+            numberOfLines={1}
+          >
+            {money(totals.receive)}
+          </Text>
         </View>
         <View style={styles.flex}>
-          <Text style={[type.body, { color: colors.text }]}>
-            {t('up.moneyRow')}
-          </Text>
           <Text style={[type.caption, { color: colors.textMuted }]}>
-            {t('up.moneyRowSub', {
-              a: money(totals.receive),
-              b: money(totals.pay),
-            })}
+            {t('v4.mn.owe')}
+          </Text>
+          <Text
+            style={[styles.statNum, { color: colors.moneyOut }]}
+            numberOfLines={1}
+          >
+            {money(totals.pay)}
           </Text>
         </View>
-        <Text style={[type.heading, { color: colors.textMuted }]}>›</Text>
+        <Icon name="chevronRight" size={18} color={colors.textMuted} />
       </Pressable>
-      <TextField
-        label={t('up.search')}
+      <SearchBar
         value={q}
         onChangeText={setQ}
         placeholder={t('up.search')}
         testID="people-search"
-        left={
-          <Icon
-            name="search"
-            size={18}
-            color={colors.textMuted}
-            style={styles.icon}
-          />
-        }
       />
       <View style={styles.chips}>
         {(
@@ -330,11 +324,11 @@ export function PeopleScreen() {
                 accessibilityLabel={`${name}. ${sub}${amt ? `. ${amt.text}` : ''}`}
                 style={[styles.row, { borderBottomColor: colors.border }]}
               >
-                <Avatar name={name} size={52} />
+                <Avatar name={name} size={40} />
                 <View style={[styles.flex, styles.mid]}>
                   <Text
                     style={[type.body, { color: colors.text }]}
-                    numberOfLines={2}
+                    numberOfLines={1}
                   >
                     {name}
                   </Text>
@@ -374,7 +368,7 @@ export function PeopleScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', marginBottom: spacing.md },
+  chips: { flexDirection: 'row', marginTop: spacing.md, marginBottom: spacing.sm },
   chipGap: { marginRight: spacing.sm, marginBottom: spacing.sm },
   icon: { marginRight: spacing.sm },
   banner: {
@@ -389,20 +383,22 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    minHeight: 72,
+    minHeight: 64,
     paddingVertical: spacing.sm,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   mid: { marginHorizontal: spacing.md },
   amt: { maxWidth: 130, textAlign: 'right' },
-  moneyIcon: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
+  stats: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: spacing.md,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 20,
+    padding: spacing.lg,
+    marginBottom: spacing.md,
+    gap: spacing.md,
   },
+  statNum: { ...type.amount, fontSize: 22, lineHeight: 28 },
   fab: {
     position: 'absolute',
     right: spacing.lg,

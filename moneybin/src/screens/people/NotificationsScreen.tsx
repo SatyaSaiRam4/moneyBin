@@ -33,15 +33,6 @@ export function NotificationsScreen() {
     <Screen
       back
       title={t('nc.title')}
-      subtitle={t('nc.sub')}
-      guide={{
-        key: 'alerts',
-        steps: [
-          { glyph: '📩', text: t('nc.guide.1') },
-          { glyph: '👆', text: t('nc.guide.2') },
-          { glyph: '✅', text: t('nc.guide.3') },
-        ],
-      }}
       refreshing={list.refreshing}
       onRefresh={list.refetch}
     >

@@ -3,11 +3,9 @@ import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Account, Dashboard, Transaction } from '../../api/types';
 import {
-  InfoTip,
   AmountText,
   Card,
   DateGroupHeader,
-  Fab,
   Icon,
   InfoNote,
   ListRow,
@@ -44,7 +42,7 @@ import {
 import { useMoneyText } from '../insights/widgets';
 import { DetectedAccountsCard, bankTitle } from '../settings/TrackingScreens';
 
-const RECENT_MAX = 15;
+const RECENT_MAX = 6;
 
 /**
  * Home, kept light: this month in one card (Got / Paid / Left), four quick actions, a banner only
@@ -62,7 +60,6 @@ export function HomeScreen() {
       <Screen
         title="MoneyTrack"
         onSearch={() => nav.push('Transactions')}
-        fabSpace
         refreshing={dash.refreshing}
         onRefresh={dash.refetch}
       >
@@ -79,15 +76,8 @@ export function HomeScreen() {
         </QueryView>
         <DemoNote />
       </Screen>
-      <HomeFab />
     </>
   );
-}
-
-function HomeFab() {
-  const nav = useNav();
-  const { t } = usePrefs();
-  return <Fab label={t('h3.fab')} onPress={() => nav.openAddPayment()} />;
 }
 
 function DemoNote() {
@@ -189,21 +179,21 @@ function HomeBody({
     {
       key: 'add',
       icon: 'plus',
-      label: t('h3.act.add'),
+      label: t('v4.home.add'),
       onPress: () => nav.openAddPayment(),
       testID: 'home-add',
     },
     {
       key: 'owes',
       icon: 'swap',
-      label: t('h3.act.owes'),
+      label: t('v4.home.owes'),
       onPress: () => nav.switchTab('people'),
       testID: 'home-tile-owes',
     },
     {
       key: 'maya',
       icon: 'mic',
-      label: t('h3.act.maya'),
+      label: t('v4.home.maya'),
       onPress: () => nav.switchTab('maya'),
       testID: 'home-ask',
     },
@@ -237,6 +227,23 @@ function HomeBody({
             <Icon name="chevronRight" size={16} color={colors.text} />
           </Pressable>
           <View style={styles.flex} />
+
+            {showAccountChip(accounts.data) ? (
+            <Pressable
+              onPress={() => setPicking(true)}
+              accessibilityRole="button"
+              accessibilityLabel={`${t('h3.pickAccount')}: ${
+                chosen ? bankTitle(chosen) : t('h3.allAccounts')
+              }`}
+              style={styles.chip}
+              testID="home-account-chip"
+            >
+              <Text style={styles.chipText} numberOfLines={1}>
+                {chosen ? bankTitle(chosen) : t('h3.allAccounts')}
+              </Text>
+              <Icon name="chevronDown" size={12} color={colors.textMuted} />
+            </Pressable>
+          ) : null}
           <Pressable
             onPress={() => update({ privacyMode: !hidden })}
             accessibilityRole="switch"
@@ -245,60 +252,47 @@ function HomeBody({
             style={styles.eye}
             testID="home-privacy"
           >
-            <Text style={styles.eyeText}>
-              {hidden
-                ? `👁 ${t('home.showAmounts')}`
-                : `🙈 ${t('home.hideAmounts')}`}
+            <Text style={styles.eyeText} allowFontScaling={false}>
+              {hidden ? '👁' : '🙈'}
             </Text>
           </Pressable>
         </View>
 
-        <View style={styles.cols} accessible accessibilityLabel={summaryA11y}>
-          <View style={styles.col}>
-            <Text style={styles.colLabel}>{t('h3.got')}</Text>
-            <AmountText paise={got} direction="in" size="md" decimals="never" />
-          </View>
-          <View style={styles.col}>
-            <Text style={styles.colLabel}>{t('h3.paid')}</Text>
-            <AmountText
-              paise={paid}
-              direction="out"
-              size="md"
-              decimals="never"
-            />
-          </View>
-          <View style={styles.col}>
-            <View style={styles.labelRow}>
-              <Text style={styles.colLabel}>{t('h3.left')}</Text>
-              <InfoTip tipKeys={['tip.homeSummary']} about={t('h3.left')} />
+        <View accessible accessibilityLabel={summaryA11y} style={styles.hero}>
+          <Text style={styles.colLabel}>{t('v4.home.left')}</Text>
+          <AmountText
+            paise={left}
+            size="hero"
+            showPlus
+            arrow={false}
+            decimals="never"
+            color={colors.text}
+            style={styles.heroNum}
+          />
+          <View style={styles.pills}>
+            <View style={[styles.pill, { backgroundColor: colors.accentSoft }]}>
+              <Text style={styles.pillLabel}>↓ {t('h3.got')}</Text>
+              <AmountText
+                paise={got}
+                direction="in"
+                size="sm"
+                arrow={false}
+                decimals="never"
+              />
             </View>
-            <AmountText
-              paise={left}
-              size="md"
-              showPlus
-              arrow={false}
-              decimals="never"
-              color={colors.text}
-            />
+            <View style={[styles.pill, { backgroundColor: colors.surface2 }]}>
+              <Text style={styles.pillLabel}>↑ {t('h3.paid')}</Text>
+              <AmountText
+                paise={paid}
+                direction="out"
+                size="sm"
+                arrow={false}
+                decimals="never"
+              />
+            </View>
           </View>
         </View>
 
-        {showAccountChip(accounts.data) ? (
-          <Pressable
-            onPress={() => setPicking(true)}
-            accessibilityRole="button"
-            accessibilityLabel={`${t('h3.pickAccount')}: ${
-              chosen ? bankTitle(chosen) : t('h3.allAccounts')
-            }`}
-            style={styles.chip}
-            testID="home-account-chip"
-          >
-            <Text style={styles.chipText} numberOfLines={1}>
-              {chosen ? bankTitle(chosen) : t('h3.allAccounts')}
-            </Text>
-            <Icon name="chevronDown" size={12} color={colors.textMuted} />
-          </Pressable>
-        ) : null}
       </Card>
 
       <View style={styles.actions}>
@@ -325,24 +319,17 @@ function HomeBody({
         <Pressable
           onPress={() => nav.push('NeedsAnswer')}
           accessibilityRole="button"
-          accessibilityLabel={`${t(
+          accessibilityLabel={t(
             pending === 1 ? 'h3.answer.one' : 'h3.answer.other',
             { n: pending },
-          )}. ${t('h3.answer.btn')}`}
+          )}
           style={styles.banner}
           testID="home-answers"
         >
-          <Text style={styles.bannerGlyph} allowFontScaling={false}>
-            ❓
+          <Text style={[styles.bannerTitle, styles.flex]} numberOfLines={1}>
+            {t('v4.home.answer', { n: pending })}
           </Text>
-          <View style={styles.flex}>
-            <Text style={styles.bannerTitle}>
-              {t(pending === 1 ? 'h3.answer.one' : 'h3.answer.other', {
-                n: pending,
-              })}
-            </Text>
-            <Text style={styles.bannerSub}>{t('h3.answer.btn')} ›</Text>
-          </View>
+          <Text style={styles.bannerTitle}>›</Text>
         </Pressable>
       ) : null}
 
@@ -370,7 +357,6 @@ function HomeBody({
         <PlainEmptyState
           glyph="🧾"
           title={accountId ? t('h3.noneThisMonth') : t('home.noPayments')}
-          body={accountId ? t('h3.accountNote') : t('home.noPaymentsBody')}
           actionLabel={accountId ? undefined : t('home.addPayment')}
           actionGlyph="＋"
           onAction={accountId ? undefined : () => nav.openAddPayment()}
@@ -426,6 +412,18 @@ const makeStyles = (c: Palette) =>
     flex: { flex: 1 },
     dim: { opacity: 0.4 },
     summary: { paddingVertical: spacing.lg },
+    hero: { marginTop: spacing.sm },
+    heroNum: { fontSize: 34, lineHeight: 40, fontWeight: '600' },
+    pills: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
+    pill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.sm,
+      borderRadius: radii.pill,
+    },
+    pillLabel: { ...type.caption, color: c.textMuted },
     monthRow: { flexDirection: 'row', alignItems: 'center' },
     monthBtn: {
       width: 44,
@@ -452,10 +450,8 @@ const makeStyles = (c: Palette) =>
     chip: {
       flexDirection: 'row',
       alignItems: 'center',
-      alignSelf: 'flex-start',
       minHeight: 44,
-      marginTop: spacing.lg,
-      paddingHorizontal: spacing.lg,
+      paddingHorizontal: spacing.md,
       borderRadius: radii.pill,
       backgroundColor: c.surface2,
       gap: spacing.sm,
@@ -470,13 +466,13 @@ const makeStyles = (c: Palette) =>
     action: {
       flex: 1,
       alignItems: 'center',
-      minHeight: MIN_TOUCH + 28,
+      minHeight: MIN_TOUCH + 20,
       paddingHorizontal: 2,
     },
     actionMedal: {
-      width: 56,
-      height: 56,
-      borderRadius: 28,
+      width: 48,
+      height: 48,
+      borderRadius: 14,
       backgroundColor: c.accentSoft,
       alignItems: 'center',
       justifyContent: 'center',
@@ -490,9 +486,9 @@ const makeStyles = (c: Palette) =>
     banner: {
       flexDirection: 'row',
       alignItems: 'center',
-      minHeight: MIN_TOUCH + 8,
+      minHeight: 52,
       marginTop: spacing.lg,
-      padding: spacing.lg,
+      paddingHorizontal: spacing.lg,
       borderRadius: radii.lg,
       backgroundColor: c.warningBg,
     },

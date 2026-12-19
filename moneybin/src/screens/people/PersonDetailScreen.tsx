@@ -14,7 +14,6 @@ import {
   InfoNote,
   ListRow,
   LoadingSkeleton,
-  MoreOptions,
   PlainEmptyState,
   ProgressBar,
   QueryView,
@@ -80,15 +79,6 @@ export function PersonDetailScreen({ params }: ScreenProps<'PersonDetail'>) {
     <Screen
       back
       title={name ?? t('person.title')}
-      subtitle={name ? t('person.sub', { name }) : undefined}
-      guide={{
-        key: 'person',
-        steps: [
-          { glyph: '🤝', text: t('person.guide.1') },
-          { glyph: '💰', text: t('person.guide.2') },
-          { glyph: '📋', text: t('person.guide.3') },
-        ],
-      }}
       refreshing={summary.refreshing}
       onRefresh={summary.refetch}
     >
@@ -132,6 +122,7 @@ function Body({
     display_name: string;
   } | null>(null);
   const [exporting, setExporting] = useState(false);
+  const [tab, setTab] = useState<'activity' | 'details'>('activity');
   const kindLabel = (k: string) => {
     const key = `ui.kind.${k}`;
     const v = t(key as StringKey);
@@ -290,28 +281,20 @@ function Body({
   return (
     <>
       <View style={styles.hero}>
-        <Avatar name={name} size={72} />
+        <Avatar name={name} size={56} />
         {p.note ? (
           <Text style={[type.body, styles.center, { color: colors.textMuted }]}>
             {p.note}
           </Text>
         ) : null}
         <Text
-          style={[type.title, styles.center, { color: sentenceColor }]}
+          style={[type.heading, styles.center, { color: sentenceColor }]}
           testID={
             net > 0 ? 'person-owes-you' : net < 0 ? 'person-you-owe' : undefined
           }
           accessibilityRole="header"
         >
           {sentence}
-        </Text>
-        <Text style={[type.caption, { color: colors.textMuted }]}>
-          {t(
-            s.transaction_count === 1
-              ? 'person.count.one'
-              : 'person.count.other',
-            { n: s.transaction_count },
-          )}
         </Text>
       </View>
       <View style={styles.actRow}>
@@ -344,6 +327,19 @@ function Body({
         />
       ) : null}
 
+      <SegmentedControl<'activity' | 'details'>
+        accessibilityLabel={t('v4.pd.tabs')}
+        value={tab}
+        onChange={setTab}
+        options={[
+          { value: 'activity', label: t('v4.pd.activity') },
+          { value: 'details', label: t('v4.pd.details') },
+        ]}
+      />
+      <View style={styles.mtSm} />
+
+      {tab === 'activity' ? (
+        <>
       {history.loading ? (
         <LoadingSkeleton hero={false} rows={4} />
       ) : history.error && !history.data ? (
@@ -433,21 +429,25 @@ function Body({
         </View>
       )}
 
-      <View style={styles.mt}>
-        <MoreOptions
-          label={t('up.p.details')}
-          openLabel={t('up.p.details')}
-          testID="person-details"
-        >
+        </>
+      ) : null}
+
+      {tab === 'details' ? (
+        <View>
+          <Text style={[type.caption, { color: colors.textMuted }]}>
+            {t(
+              s.transaction_count === 1
+                ? 'person.count.one'
+                : 'person.count.other',
+              { n: s.transaction_count },
+            )}
+          </Text>
           <Button
             label={t('person.edit')}
             variant="outline"
             onPress={() => setSheet('edit')}
             testID="person-edit"
           />
-          <Text style={[type.bodyStrong, styles.mt, { color: colors.text }]}>
-            {t('person.otherActions')}
-          </Text>
           <View style={styles.mtSm}>
             <TileGrid>
               {actions
@@ -457,7 +457,7 @@ function Body({
                     key={a.key}
                     glyph={a.glyph}
                     title={a.label}
-                    subtitle={a.hint}
+                    
                     onPress={pay[a.key]}
                     testID={a.testID}
                   />
@@ -539,9 +539,6 @@ function Body({
             >
               {t('person.diffWarn')}
             </Text>
-            <Text style={[type.caption, { color: colors.textMuted }]}>
-              {t('person.diffWhy')}
-            </Text>
           </Card>
 
           {s.by_kind.length ? (
@@ -573,11 +570,6 @@ function Body({
             actionLabel={t('common.add')}
             onAction={() => setSheet('alias')}
           />
-          <Text
-            style={[type.caption, styles.mbSm, { color: colors.textMuted }]}
-          >
-            {t('person.aliasesHint')}
-          </Text>
           <Card padded={false} style={styles.listCard}>
             {p.aliases.length === 0 ? (
               <Text
@@ -635,11 +627,6 @@ function Body({
             testID="person-export"
             style={styles.mtSm}
           />
-          <Text
-            style={[type.caption, styles.mtSm, { color: colors.textMuted }]}
-          >
-            {t('person.exportNote')}
-          </Text>
           <ShareLedgerButton personId={p.id} name={name} />
           <Button
             label={t('person.merge')}
@@ -648,8 +635,8 @@ function Body({
             style={styles.mtSm}
             testID="person-merge"
           />
-        </MoreOptions>
-      </View>
+        </View>
+      ) : null}
 
       <AliasSheet
         visible={sheet === 'alias'}
@@ -1049,14 +1036,14 @@ function EditPersonSheet({
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  hero: { alignItems: 'center', marginBottom: spacing.lg },
+  hero: { alignItems: 'center', marginBottom: spacing.md },
   center: { textAlign: 'center', marginTop: spacing.sm },
   actRow: { flexDirection: 'row', marginBottom: spacing.lg },
   act: {
     flex: 1,
-    minHeight: 76,
+    minHeight: 64,
     marginHorizontal: spacing.xs,
-    borderRadius: 16,
+    borderRadius: 20,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',

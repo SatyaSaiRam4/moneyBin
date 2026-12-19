@@ -7,7 +7,6 @@ import {
   Button,
   Card,
   ErrorState,
-  GuideTip,
   ListRow,
   LoadingSkeleton,
   PlainEmptyState,
@@ -83,18 +82,6 @@ export function GroupsSection() {
 
   return (
     <View>
-      <GuideTip
-        about={t('grp.list.guideBtn')}
-        style={styles.tipLeft}
-        guide={{
-          key: 'groups',
-          steps: [
-            { glyph: '👨‍👩‍👧', text: t('grp.list.guide.1') },
-            { glyph: '🧾', text: t('grp.list.guide.2') },
-            { glyph: '🤝', text: t('grp.list.guide.3') },
-          ],
-        }}
-      />
       <View style={[styles.summary, styles.mt]}>
         <Card
           style={styles.flex}

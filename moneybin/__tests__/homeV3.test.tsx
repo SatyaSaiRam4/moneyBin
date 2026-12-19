@@ -10,7 +10,7 @@ jest.useFakeTimers();
 test('Home is light: summary, 3 actions, recent payments; the heavy cards are gone', async () => {
   const h = await renderApp({}, 'light');
   const t = h.text();
-  for (const w of ['Got', 'Paid', 'Left', 'All accounts', 'Add payment', 'Who owes', 'Ask Maya', 'Recent payments', 'Today']) {
+  for (const w of ['Got', 'Paid', 'Left over', 'Add', 'Who owes', 'Maya', 'Recent payments', 'Today']) {
     expect(t).toContain(w);
   }
   for (const gone of ['Bills coming up', 'Daily spending', 'Top categories', 'Scan & shop', 'Shopping cart', 'What do you want to do?', 'Records ']) {
@@ -20,7 +20,7 @@ test('Home is light: summary, 3 actions, recent payments; the heavy cards are go
   await h.unmount();
 }, 30000);
 
-test('quick actions go to the right tabs; the floating button adds a payment', async () => {
+test('quick actions go to the right tabs; the Add action opens a payment', async () => {
   const h = await renderApp({}, 'light');
   await h.press('home-tile-owes');
   expect(h.nav.tab).toBe('people');
@@ -28,7 +28,7 @@ test('quick actions go to the right tabs; the floating button adds a payment', a
   await h.press('home-ask');
   expect(h.nav.tab).toBe('maya');
   await h.press('tab-home');
-  await h.press('fab');
+  await h.press('home-add');
   expect(h.nav.addPayment).not.toBeNull();
   await h.unmount();
 }, 30000);
@@ -38,7 +38,7 @@ test('the banner shows only when a payment needs an answer and opens the questio
   const pending = (await h.settle(h.api.listQuestions())).length;
   expect(h.has('home-answers')).toBe(pending > 0);
   if (pending > 0) {
-    expect(h.text()).toMatch(/payments? needs? your answer/);
+    expect(h.text()).toMatch(/to answer/);
     await h.press('home-answers');
     const home = h.nav.stacks.home;
     expect(home[home.length - 1].name).toBe('NeedsAnswer');

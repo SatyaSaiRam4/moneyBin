@@ -9,7 +9,6 @@ import {
   type ObligationCategory,
 } from '../../api/peopleTypes';
 import {
-  InfoTip,
   Badge,
   BigActionButton,
   Card,
@@ -34,21 +33,11 @@ type Tab = 'receive' | 'pay' | 'regular';
 
 export function MoneyScreen({ params }: ScreenProps<'Money'>) {
   const t = useT();
-  const { colors } = useTheme();
   const [tab, setTab] = useState<Tab>(params?.tab ?? 'receive');
   return (
     <Screen
       back
       title={t('mn.title')}
-      subtitle={t('mn.sub')}
-      guide={{
-        key: 'money2',
-        steps: [
-          { glyph: '📥', text: t('mn.guide.1') },
-          { glyph: '📤', text: t('mn.guide.2') },
-          { glyph: '🤝', text: t('mn.guide.3') },
-        ],
-      }}
     >
       <SegmentedControl<Tab>
         accessibilityLabel={t('mn.a11y')}
@@ -60,17 +49,6 @@ export function MoneyScreen({ params }: ScreenProps<'Money'>) {
           { value: 'regular', label: t('mn.tab.regular') },
         ]}
       />
-      {tab !== 'regular' ? (
-        <View style={styles.tipRow}>
-          <Text style={[type.bodyStrong, { color: colors.text }]}>
-            {t(tab === 'receive' ? 'mn.tab.receive' : 'mn.tab.pay')}
-          </Text>
-          <InfoTip
-            tipKeys={[tab === 'receive' ? 'tip.toReceive' : 'tip.toPay']}
-            about={t(tab === 'receive' ? 'mn.tab.receive' : 'mn.tab.pay')}
-          />
-        </View>
-      ) : null}
       {tab === 'regular' ? <RegularTab /> : <MoneyTab key={tab} side={tab} />}
     </Screen>
   );
@@ -104,7 +82,7 @@ function MoneyTab({ side }: { side: 'receive' | 'pay' }) {
       <QueryView query={list}>
         {d => (
           <>
-            <Card variant="gold" style={styles.mt}>
+            <Card style={styles.mt}>
               <Text style={[type.title, { color: colors.text }]}>
                 {t(side === 'receive' ? 'mn.recv.total' : 'mn.pay.total', {
                   amount: money(d.total_outstanding_paise),
@@ -470,7 +448,7 @@ function RegularTab() {
       <Text style={[type.lead, styles.mt, { color: colors.textMuted }]}>{t('mn.reg.sub')}</Text>
       <QueryView query={pay}>
         {d => (
-          <Card variant="gold" style={styles.mt}>
+          <Card style={styles.mt}>
             <Text style={[type.bodyStrong, { color: colors.text }]}>
               {t('mn.reg.dueSoon', { amount: money(d.regular_due_soon_paise) })}
             </Text>

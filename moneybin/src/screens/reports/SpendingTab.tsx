@@ -130,8 +130,8 @@ export function SpendingTab({
         <ErrorState error={q.error} onRetry={q.reload} />
       ) : rep ? (
         <>
-          <Card variant="gold">
-            <Text style={[type.lead, { color: colors.textMuted }]}>
+          <Card>
+            <Text style={[type.caption, { color: colors.textMuted }]}>
               {t('rep.w.total')}
             </Text>
             <AmountText paise={rep.expense_paise} direction="out" size="hero" decimals="never" />
@@ -183,12 +183,7 @@ export function SpendingTab({
                       {money(row.total_paise)} · {row.percent}%
                     </Text>
                   </View>
-                  <ProgressBar progress={row.total_paise / maxRow} height={8} />
-                  <Text style={[type.caption, { color: colors.textMuted }]}>
-                    {row.count === 1
-                      ? t('rep.w.count1')
-                      : t('rep.w.count', { n: row.count })}
-                  </Text>
+                  <ProgressBar progress={row.total_paise / maxRow} height={6} />
                 </Pressable>
               ))}
             </Card>
@@ -198,7 +193,7 @@ export function SpendingTab({
             <>
               <SectionHeader title={t('rep.w.biggest')} />
               <Card>
-                {rep.biggest.map((b, i) => (
+                {rep.biggest.slice(0, 3).map((b, i) => (
                   <Pressable
                     key={b.id}
                     onPress={() => nav.push('TransactionDetail', { id: b.id })}
@@ -234,10 +229,7 @@ function BudgetSection() {
   const list = q.data ?? [];
   return (
     <>
-      <SectionHeader title={t('rep.b.title')} tipKeys={['tip.limit']} />
-      <Text style={[type.body, styles.mbSm, { color: colors.textMuted }]}>
-        {t('rep.b.sub')}
-      </Text>
+      <SectionHeader title={t('rep.b.title')} />
       <BudgetAlertBanner max={3} />
       {q.loading ? (
         <LoadingSkeleton hero={false} rows={2} />
@@ -296,15 +288,14 @@ function BudgetSection() {
                     </Text>
                     <Text style={[type.body, { color: colors.text }]}>{of}</Text>
                   </View>
-                  <ProgressBar progress={limit ? b.spent_paise / limit : 0} height={10} color={color} />
-                  <Text style={[type.bodyStrong, { color }]}>{state}</Text>
+                  <ProgressBar progress={limit ? b.spent_paise / limit : 0} height={6} color={color} />
+                  {st !== 'ok' ? (
+                    <Text style={[type.caption, { color }]}>{state}</Text>
+                  ) : null}
                 </Pressable>
               );
             })}
           </Card>
-          <Text style={[type.caption, styles.mtXs, { color: colors.textMuted }]}>
-            {t('rep.b.note')}
-          </Text>
           <View style={styles.mtSm}>
             <BigActionButton
               glyph="＋"
