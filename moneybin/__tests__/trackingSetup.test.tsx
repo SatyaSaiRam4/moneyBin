@@ -131,7 +131,7 @@ describe('wizard', () => {
     const f = fakeDeps({});
     const w = await renderWizard(f.deps);
     const t = w.text();
-    expect(t).toContain('reads bank messages and payment alerts');
+    expect(t).toContain('reads bank messages to note payments');
     expect(t).toContain('never reads personal chats or OTP');
     expect(t).toContain('Turn everything on');
     for (const k of SETUP_STEPS) {

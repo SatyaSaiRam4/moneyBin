@@ -71,11 +71,7 @@ const ROWS = {
     'ఒక్కసారి 4 విషయాలు ఆన్ చేయండి. తర్వాత MoneyTrack మీ పేమెంట్లను తానే రాస్తుంది.',
     'एक बार 4 चीज़ें चालू करें। फिर MoneyTrack आपके पेमेंट खुद लिख लेगा।',
   ],
-  'setup.why1': [
-    'MoneyTrack reads bank messages and payment alerts on your phone to note your payments for you.',
-    'MoneyTrack మీ ఫోన్‌లోని బ్యాంక్ మెసేజ్‌లు, పేమెంట్ అలర్ట్‌లు చదివి మీ పేమెంట్లను రాస్తుంది.',
-    'MoneyTrack आपके फ़ोन के बैंक मैसेज और पेमेंट अलर्ट पढ़कर आपके पेमेंट लिख लेता है।',
-  ],
+  'setup.why1': ["MoneyTrack reads bank messages to note payments for you.", "చెల్లింపులు నమోదు చేయడానికి MoneyTrack బ్యాంకు మెసేజ్‌లు చదువుతుంది.", "MoneyTrack पेमेंट दर्ज करने के लिए बैंक मैसेज पढ़ता है।"],
   'setup.why2': [
     'It never reads personal chats or OTP codes. Your messages stay safe.',
     'పర్సనల్ చాట్‌లు, OTP కోడ్‌లు అస్సలు చదవదు. మీ మెసేజ్‌లు సురక్షితం.',
