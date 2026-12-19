@@ -490,7 +490,7 @@ describe('screens (demo mode)', () => {
     }
     expect(dash).not.toContain('Prices I paid before'); // price history is no longer on the dashboard
     expect(dash).toContain('Ratnadeep Supermarket');
-    expect(dash).toContain('Past shopping trips');
+    expect(dash).toContain('Past trips');
     expect(dash).toContain('DMart');
     expect(dash).toContain('More Supermarket');
 

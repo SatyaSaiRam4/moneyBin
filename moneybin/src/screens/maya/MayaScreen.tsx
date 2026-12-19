@@ -63,6 +63,7 @@ import {
   ConfirmCard,
   DebugPanel,
   MayaBubble,
+  MayaStatus,
   MicButton,
   ReviewBar,
   UserBubble,
@@ -303,7 +304,7 @@ export function MayaScreen({ params }: { params?: MayaParams }) {
       }
     >
       <KeyboardAvoidingView
-        style={styles.flex}
+        style={[styles.flex, styles.chatBg]}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <ScrollView
@@ -475,29 +476,6 @@ export function MayaScreen({ params }: { params?: MayaParams }) {
           ) : null}
           {!historyLoaded ? <Skeleton height={60} /> : null}
 
-          {!busy && !review && (empty || items.length < 3) ? (
-            <>
-              <SectionHeader title={t('maya.try')} />
-              <View style={styles.chips}>
-                {tryList.map(s => (
-                  <Pressable
-                    key={s}
-                    onPress={() => maya.handleUtterance(s)}
-                    accessibilityRole="button"
-                    accessibilityLabel={t('maya.trySay', { q: s })}
-                    style={({ pressed }) => [
-                      styles.suggestion,
-                      pressed && styles.pressed,
-                    ]}
-                  >
-                    <Text style={[type.body, { color: colors.text }]}>
-                      💬 {s}
-                    </Text>
-                  </Pressable>
-                ))}
-              </View>
-            </>
-          ) : null}
           {__DEV__ ? <DebugPanel timings={maya.timings} /> : null}
         </ScrollView>
 
@@ -514,25 +492,31 @@ export function MayaScreen({ params }: { params?: MayaParams }) {
               {t('maya.err.offline')}
             </Text>
           ) : null}
-          <View style={styles.micRow}>
-            <MicButton phase={phase} micOn={maya.micOn} onPress={maya.listen} />
-            {busy ? (
-              <Pressable
-                onPress={maya.stopAll}
-                accessibilityRole="button"
-                accessibilityLabel={t('maya.stopA11y')}
-                style={({ pressed }) => [
-                  styles.stop,
-                  pressed && styles.pressed,
-                ]}
-                testID="maya-stop"
-              >
-                <Text style={[type.button, { color: colors.text }]}>
-                  {t('maya.stop')}
-                </Text>
-              </Pressable>
-            ) : null}
-          </View>
+          {!busy && !review && empty ? (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.chips}
+              keyboardShouldPersistTaps="handled"
+              testID="maya-suggestions"
+            >
+              {tryList.slice(0, 4).map(s => (
+                <Pressable
+                  key={s}
+                  onPress={() => maya.handleUtterance(s)}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('maya.trySay', { q: s })}
+                  style={({ pressed }) => [
+                    styles.suggestion,
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <Text style={[type.body, { color: colors.text }]}>{s}</Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+          ) : null}
+          <MayaStatus phase={phase} micOn={maya.micOn} />
           <View style={styles.inputRow}>
             <TextInput
               value={text}
@@ -549,23 +533,37 @@ export function MayaScreen({ params }: { params?: MayaParams }) {
               editable={phase !== 'thinking'}
               testID="ai-input"
             />
-            <Pressable
-              onPress={() => send(text)}
-              disabled={!text.trim() || phase === 'thinking'}
-              accessibilityRole="button"
-              accessibilityLabel={t('maya.sendA11y')}
-              accessibilityState={{
-                disabled: !text.trim() || phase === 'thinking',
-              }}
-              style={[
-                styles.send,
-                (!text.trim() || phase === 'thinking') && styles.sendOff,
-              ]}
-              testID="ai-send"
-            >
-              <Icon name="arrowUp" size={18} color={colors.onGold} />
-              <Text style={styles.sendText}>{t('maya.send')}</Text>
-            </Pressable>
+            {busy ? (
+              <Pressable
+                onPress={maya.stopAll}
+                accessibilityRole="button"
+                accessibilityLabel={t('maya.stopA11y')}
+                style={({ pressed }) => [
+                  styles.stop,
+                  pressed && styles.pressed,
+                ]}
+                testID="maya-stop"
+              >
+                <Text style={[type.button, { color: colors.text }]}>
+                  {t('maya.stop')}
+                </Text>
+              </Pressable>
+            ) : null}
+            {text.trim() ? (
+              <Pressable
+                onPress={() => send(text)}
+                disabled={phase === 'thinking'}
+                accessibilityRole="button"
+                accessibilityLabel={t('maya.sendA11y')}
+                accessibilityState={{ disabled: phase === 'thinking' }}
+                style={[styles.send, phase === 'thinking' && styles.sendOff]}
+                testID="ai-send"
+              >
+                <Icon name="arrowUp" size={22} color={colors.onGold} />
+              </Pressable>
+            ) : (
+              <MicButton phase={phase} onPress={maya.listen} />
+            )}
           </View>
         </View>
       </KeyboardAvoidingView>
@@ -576,6 +574,7 @@ export function MayaScreen({ params }: { params?: MayaParams }) {
 const makeStyles = (c: Palette) =>
   StyleSheet.create({
     flex: { flex: 1 },
+    chatBg: { backgroundColor: c.surface2 },
     scroll: { paddingHorizontal: spacing.xl, paddingBottom: spacing.lg },
     mtL: { marginTop: spacing.xl },
     mtS: { marginTop: spacing.sm },
@@ -591,8 +590,8 @@ const makeStyles = (c: Palette) =>
     },
     chips: {
       flexDirection: 'row',
-      flexWrap: 'wrap',
-      marginTop: spacing.sm,
+      alignItems: 'center',
+      paddingBottom: spacing.sm,
       gap: spacing.sm,
     },
     suggestion: {
@@ -622,19 +621,12 @@ const makeStyles = (c: Palette) =>
       paddingTop: spacing.sm,
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: c.border,
-      backgroundColor: c.bg,
+      backgroundColor: c.surface,
     },
     offline: { marginBottom: spacing.xs },
-    micRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: spacing.lg,
-      marginBottom: spacing.sm,
-    },
     stop: {
       minHeight: MIN_TOUCH,
-      minWidth: MIN_TOUCH + 40,
+      marginLeft: spacing.sm,
       paddingHorizontal: spacing.lg,
       borderRadius: radii.pill,
       borderWidth: 1,
@@ -652,23 +644,21 @@ const makeStyles = (c: Palette) =>
       paddingHorizontal: spacing.lg,
       paddingTop: spacing.md,
       paddingBottom: spacing.md,
-      borderRadius: radii.lg,
+      borderRadius: radii.pill,
       borderWidth: StyleSheet.hairlineWidth,
-      borderColor: c.hairlineGold,
+      borderColor: c.borderStrong,
       backgroundColor: c.surface,
     },
     send: {
-      minWidth: MIN_TOUCH + 24,
-      minHeight: MIN_TOUCH + 4,
-      borderRadius: radii.lg,
+      width: MIN_TOUCH + 4,
+      height: MIN_TOUCH + 4,
+      borderRadius: (MIN_TOUCH + 4) / 2,
       marginLeft: spacing.sm,
-      paddingHorizontal: spacing.md,
       backgroundColor: c.gold,
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
       gap: spacing.xs,
     },
-    sendText: { ...type.button, color: c.onGold },
     sendOff: { opacity: 0.4 },
   });
