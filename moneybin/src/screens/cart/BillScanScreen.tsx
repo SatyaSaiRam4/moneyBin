@@ -11,7 +11,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { ApplyBillResult, Cart } from '../../api/cartTypes';
 import { ApiError } from '../../api/client';
-import { compareBill } from '../../api/mock/mockCarts';
+import { compareBill } from '../../utils/billMatch';
 import {
   BigActionButton,
   Button,
@@ -147,7 +147,7 @@ export function BillScanScreen({ params }: ScreenProps<'ShopBill'>) {
   }, [local, serverCart]);
   const currency = local?.currency ?? serverCart?.currency ?? 'INR';
 
-  const useText = (raw: string | null) => {
+  const readBillText = (raw: string | null) => {
     const b = parseShoppingBill(raw);
     if (!b.lines.length) {
       setError(t('shop.bill.nothing'));
@@ -164,7 +164,7 @@ export function BillScanScreen({ params }: ScreenProps<'ShopBill'>) {
     setError(null);
     try {
       if (demo) {
-        useText(DEMO_BILL_TEXT);
+        readBillText(DEMO_BILL_TEXT);
         return;
       }
       const img = pick
@@ -184,7 +184,7 @@ export function BillScanScreen({ params }: ScreenProps<'ShopBill'>) {
       if (raw) {
         setText(raw);
       }
-      useText(raw);
+      readBillText(raw);
     } catch (e) {
       setReading(false);
       setError(errorMessage(e));
@@ -338,7 +338,7 @@ export function BillScanScreen({ params }: ScreenProps<'ShopBill'>) {
             glyph="🔍"
             label={t('shop.bill.read')}
             variant="secondary"
-            onPress={() => useText(text)}
+            onPress={() => readBillText(text)}
             disabled={!text.trim()}
             style={styles.mtSm}
             testID="bill-read"
