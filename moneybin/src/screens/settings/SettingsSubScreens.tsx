@@ -927,6 +927,16 @@ export function HelpScreen({ params }: ScreenProps<'Help'>) {
           />
         </Card>
       )}
+      <Card padded={false} style={styles.aboutCard}>
+        <ListRow
+          title={t('set3.help.about')}
+          subtitle={t('about.version', { v: APP_VERSION })}
+          chevron
+          onPress={() => nav.push('About')}
+          divider={false}
+          testID="help-about"
+        />
+      </Card>
     </Screen>
   );
 }
@@ -981,6 +991,7 @@ export function AboutScreen() {
 }
 
 const styles = StyleSheet.create({
+  aboutCard: { paddingHorizontal: spacing.lg, marginTop: spacing.xl },
   sysCard: { marginBottom: spacing.md },
   flex: { flex: 1 },
   row: { flexDirection: 'row' },

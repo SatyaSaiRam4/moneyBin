@@ -15,6 +15,7 @@ interface Props {
   divider?: boolean;
   danger?: boolean;
   onLongPress?: () => void;
+  testID?: string;
 }
 
 export function ListRow({
@@ -28,6 +29,7 @@ export function ListRow({
   divider = true,
   danger,
   onLongPress,
+  testID,
 }: Props) {
   const styles = useStyles(makeStyles);
   const { colors } = useTheme();
@@ -56,6 +58,7 @@ export function ListRow({
   if (!onPress) {
     return (
       <View
+        testID={testID}
         style={[styles.row, divider && styles.divider]}
         accessible
         accessibilityLabel={accessibilityLabel}
@@ -66,6 +69,7 @@ export function ListRow({
   }
   return (
     <Pressable
+      testID={testID}
       onPress={onPress}
       onLongPress={onLongPress}
       accessibilityRole="button"

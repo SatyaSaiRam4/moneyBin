@@ -1,29 +1,28 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import type { Dashboard } from '../../api/types';
+import type { Account, Dashboard, Transaction } from '../../api/types';
 import {
-  ActionTile,
   AmountText,
-  BarChart,
-  BigActionButton,
-  BreakdownList,
   Card,
-  EmptyState,
+  DateGroupHeader,
+  Fab,
   Icon,
   InfoNote,
-  MoreOptions,
+  ListRow,
+  Medal,
   PlainEmptyState,
-  ProgressRing,
   QueryView,
   Screen,
   SectionHeader,
-  TileGrid,
+  Sheet,
   TxnRow,
+  type IconName,
 } from '../../components';
+import { monthName } from '../../i18n/format';
 import { useNav } from '../../navigation/NavContext';
+import { useData } from '../../state/DataContext';
 import { usePrefs } from '../../state/PrefsContext';
 import { useSession } from '../../state/SessionContext';
-import { useData } from '../../state/DataContext';
 import { useQuery } from '../../state/useQuery';
 import {
   MIN_TOUCH,
@@ -34,137 +33,249 @@ import {
   useTheme,
 } from '../../theme';
 import type { Palette } from '../../theme';
-import type { StringKey } from '../../i18n';
-import { greetingText, longToday, monthName, relTime } from '../../i18n/format';
-import { istDayKey, istMonthKey } from '../../utils/date';
 import {
-  BudgetAlertBanner,
-  UpcomingDuesCard,
-  useMoneyText,
-} from '../insights/widgets';
-import { AppHeaderBar } from '../people/AppHeaderBar';
-import { DetectedAccountsCard } from '../settings/TrackingScreens';
-import { useCaptureStatus } from '../shared/hooks';
-import { usePendingSyncCount } from '../../services/useOfflineSync';
-import { HomeCartCard } from '../cart/HomeCartCard';
+  istDayKey,
+  istMonthKey,
+  monthRange,
+  shiftMonth,
+} from '../../utils/date';
+import { useMoneyText } from '../insights/widgets';
+import { DetectedAccountsCard, bankTitle } from '../settings/TrackingScreens';
+
+const RECENT_MAX = 15;
 
 /**
- * Home = "What do you want to do?": this month in one sentence, one big "Add a payment" button,
- * big labelled tiles for the main jobs, then the budget and recent payments. Everything that was
- * on Home before is still here; the charts and record checks sit behind "See more".
+ * Home, kept light: this month in one card (Got / Paid / Left), four quick actions, a banner only
+ * when something needs an answer, then the latest payments grouped by day. Everything else moved
+ * to the Reports tab or Settings.
  */
 export function HomeScreen() {
   const nav = useNav();
-  const { prefs, update, t } = usePrefs();
-  const styles = useStyles(makeStyles);
-  const month = istMonthKey();
+  const [month, setMonth] = useState(istMonthKey());
+  const [accountId, setAccountId] = useState<string | null>(null);
   const dash = useQuery(api => api.getDashboard(month), [month]);
-  const me = useQuery(api => api.getMe(), []);
-  const name = me.data?.profile.display_name;
-  const eyebrow = longToday(t);
-  const hidden = prefs.privacyMode;
-
-  return (
-    <Screen
-      topBar={<AppHeaderBar />}
-      eyebrow={eyebrow}
-      title={`${greetingText(t)}${name ? `, ${name}` : ''}`}
-      subtitle={t('home.sub')}
-      guide={{
-        key: 'home',
-        // don't pop the guide over the Add payment flow opened from onboarding
-        autoOpen: !nav.addPayment,
-        steps: [
-          { glyph: '✍️', text: t('home.guide.1') },
-          { glyph: '👆', text: t('home.guide.2') },
-          { glyph: '🙈', text: t('home.guide.3') },
-        ],
-      }}
-      refreshing={dash.refreshing}
-      onRefresh={dash.refetch}
-      right={
-        <Pressable
-          onPress={() => update({ privacyMode: !hidden })}
-          accessibilityRole="switch"
-          accessibilityLabel={t('home.privacyA11y')}
-          accessibilityState={{ checked: hidden }}
-          style={({ pressed }) => [
-            styles.privacy,
-            hidden && styles.privacyOn,
-            pressed && styles.pressed,
-          ]}
-          testID="home-privacy"
-        >
-          <Text style={styles.privacyGlyph} allowFontScaling={false}>
-            {hidden ? '👁' : '🙈'}
-          </Text>
-          <Text style={styles.privacyText}>
-            {hidden ? t('home.showAmounts') : t('home.hideAmounts')}
-          </Text>
-        </Pressable>
-      }
-    >
-      <QueryView query={dash}>
-        {d => <HomeBody d={d} month={month} />}
-      </QueryView>
-    </Screen>
-  );
-}
-
-function HomeBody({ d, month }: { d: Dashboard; month: string }) {
-  const nav = useNav();
-  const { t, prefs } = usePrefs();
-  const { colors } = useTheme();
-  const styles = useStyles(makeStyles);
-  const { hiddenIds } = useData();
-  const { api } = useSession();
-  const capture = useCaptureStatus();
-  const health = useQuery(a => a.getTransactionHealth(), []);
-  const pendingSync = usePendingSyncCount();
-  const money = useMoneyText();
-  const today = istDayKey(new Date());
-
-  const budgetTotal = d.budget_total_paise;
-  const spentRatio = budgetTotal ? d.budget_spent_paise / budgetTotal : 0;
-  const remaining = d.budget_remaining_paise ?? 0;
-  const recent = d.recent.filter(x => !hiddenIds.has(x.id));
-  const summaryA11y = prefs.privacyMode
-    ? t('home.summaryHiddenA11y')
-    : t('home.summaryA11y', {
-        spent: money(d.expense_paise),
-        got: money(d.income_paise),
-        left: money(d.cash_flow_paise),
-      });
 
   return (
     <>
-      {/* This month in one sentence */}
-      <Card variant="gold" style={styles.hero}>
-        <View accessible accessibilityLabel={summaryA11y}>
-          <Text style={styles.label}>
-            {t('home.monthTitle', { month: monthName(t, month) })}
+      <Screen
+        title="MoneyTrack"
+        onSearch={() => nav.push('Transactions')}
+        fabSpace
+        refreshing={dash.refreshing}
+        onRefresh={dash.refetch}
+      >
+        <QueryView query={dash}>
+          {d => (
+            <HomeBody
+              d={d}
+              month={month}
+              setMonth={setMonth}
+              accountId={accountId}
+              setAccountId={setAccountId}
+            />
+          )}
+        </QueryView>
+        <DemoNote />
+      </Screen>
+      <HomeFab />
+    </>
+  );
+}
+
+function HomeFab() {
+  const nav = useNav();
+  const { t } = usePrefs();
+  return <Fab label={t('h3.fab')} onPress={() => nav.openAddPayment()} />;
+}
+
+function DemoNote() {
+  const { api } = useSession();
+  const { t } = usePrefs();
+  return api?.mode === 'demo' ? (
+    <InfoNote tone="gold" text={t('home.demoNote')} />
+  ) : null;
+}
+
+function HomeBody({
+  d,
+  month,
+  setMonth,
+  accountId,
+  setAccountId,
+}: {
+  d: Dashboard;
+  month: string;
+  setMonth: (m: string) => void;
+  accountId: string | null;
+  setAccountId: (id: string | null) => void;
+}) {
+  const nav = useNav();
+  const { t, prefs, update } = usePrefs();
+  const { colors } = useTheme();
+  const styles = useStyles(makeStyles);
+  const { hiddenIds } = useData();
+  const money = useMoneyText();
+  const [picking, setPicking] = useState(false);
+  const accounts = useQuery(api => api.listAccounts(), []);
+  const questions = useQuery(api => api.listQuestions().catch(() => []), []);
+  const pending = questions.data?.length ?? 0;
+  const thisMonth = istMonthKey();
+  const range = monthRange(month);
+  // With one bank account picked, the totals and list come from that account's payments only.
+  const filtered = useQuery(
+    api =>
+      accountId
+        ? api.listTransactions({ from: range.from, to: range.to, limit: 500 })
+        : Promise.resolve(null),
+    [accountId, month],
+  );
+
+  const chosen: Account | undefined = accounts.data?.find(
+    a => a.id === accountId,
+  );
+
+  const { got, paid, recent } = useMemo(() => {
+    if (accountId && filtered.data) {
+      const mine = filtered.data.items.filter(
+        x => x.account_id === accountId && x.status === 'success',
+      );
+      return {
+        got: mine
+          .filter(x => x.direction === 'in')
+          .reduce((n, x) => n + x.amount_paise, 0),
+        paid: mine
+          .filter(x => x.direction === 'out')
+          .reduce((n, x) => n + x.amount_paise, 0),
+        recent: filtered.data.items.filter(x => x.account_id === accountId),
+      };
+    }
+    return { got: d.income_paise, paid: d.expense_paise, recent: d.recent };
+  }, [accountId, filtered.data, d]);
+
+  const shown = recent.filter(x => !hiddenIds.has(x.id)).slice(0, RECENT_MAX);
+  const groups = useMemo(() => {
+    const out: { day: string; items: Transaction[] }[] = [];
+    for (const x of shown) {
+      const day = istDayKey(x.occurred_at);
+      const last = out[out.length - 1];
+      if (last && last.day === day) {
+        last.items.push(x);
+      } else {
+        out.push({ day, items: [x] });
+      }
+    }
+    return out;
+  }, [shown]);
+
+  const left = got - paid;
+  const hidden = prefs.privacyMode;
+  const summaryA11y = hidden
+    ? t('home.summaryHiddenA11y')
+    : t('h3.summaryA11y', {
+        got: money(got),
+        paid: money(paid),
+        left: money(left),
+      });
+
+  const actions: {
+    key: string;
+    icon: IconName;
+    label: string;
+    onPress: () => void;
+    testID: string;
+  }[] = [
+    {
+      key: 'add',
+      icon: 'plus',
+      label: t('h3.act.add'),
+      onPress: () => nav.openAddPayment(),
+      testID: 'home-add',
+    },
+    {
+      key: 'shop',
+      icon: 'cart',
+      label: t('h3.act.shop'),
+      onPress: () => nav.switchTab('shopping'),
+      testID: 'home-act-shop',
+    },
+    {
+      key: 'owes',
+      icon: 'swap',
+      label: t('h3.act.owes'),
+      onPress: () => nav.switchTab('people'),
+      testID: 'home-tile-owes',
+    },
+    {
+      key: 'maya',
+      icon: 'mic',
+      label: t('h3.act.maya'),
+      onPress: () => nav.switchTab('maya'),
+      testID: 'home-ask',
+    },
+  ];
+
+  return (
+    <>
+      <Card style={styles.summary}>
+        <View style={styles.monthRow}>
+          <Pressable
+            onPress={() => setMonth(shiftMonth(month, -1))}
+            accessibilityRole="button"
+            accessibilityLabel={t('h3.prevMonth')}
+            style={styles.monthBtn}
+            testID="home-month-prev"
+          >
+            <Icon name="chevronLeft" size={16} color={colors.text} />
+          </Pressable>
+          <Text style={styles.monthText} accessibilityRole="header">
+            {monthName(t, month)}
           </Text>
-          <Text style={styles.lead}>{t('home.youSpent')}</Text>
-          <AmountText
-            paise={d.expense_paise}
-            size="hero"
-            arrow={false}
-            decimals="never"
-            color={colors.text}
-          />
-          <View style={styles.heroRow}>
-            <Text style={styles.heroKey}>{t('home.youReceived')}</Text>
+          <Pressable
+            onPress={() => setMonth(shiftMonth(month, 1))}
+            disabled={month >= thisMonth}
+            accessibilityRole="button"
+            accessibilityLabel={t('h3.nextMonth')}
+            accessibilityState={{ disabled: month >= thisMonth }}
+            style={[styles.monthBtn, month >= thisMonth && styles.dim]}
+            testID="home-month-next"
+          >
+            <Icon name="chevronRight" size={16} color={colors.text} />
+          </Pressable>
+          <View style={styles.flex} />
+          <Pressable
+            onPress={() => update({ privacyMode: !hidden })}
+            accessibilityRole="switch"
+            accessibilityLabel={t('home.privacyA11y')}
+            accessibilityState={{ checked: hidden }}
+            style={styles.eye}
+            testID="home-privacy"
+          >
+            <Text style={styles.eyeText}>
+              {hidden
+                ? `👁 ${t('home.showAmounts')}`
+                : `🙈 ${t('home.hideAmounts')}`}
+            </Text>
+          </Pressable>
+        </View>
+
+        <View style={styles.cols} accessible accessibilityLabel={summaryA11y}>
+          <View style={styles.col}>
+            <Text style={styles.colLabel}>{t('h3.got')}</Text>
+            <AmountText paise={got} direction="in" size="md" decimals="never" />
+          </View>
+          <View style={styles.col}>
+            <Text style={styles.colLabel}>{t('h3.paid')}</Text>
             <AmountText
-              paise={d.income_paise}
-              direction="in"
+              paise={paid}
+              direction="out"
               size="md"
               decimals="never"
             />
           </View>
-          <View style={styles.heroRow}>
-            <Text style={styles.heroKey}>{t('home.leftOver')}</Text>
+          <View style={styles.col}>
+            <Text style={styles.colLabel}>{t('h3.left')}</Text>
             <AmountText
-              paise={d.cash_flow_paise}
+              paise={left}
               size="md"
               showPlus
               arrow={false}
@@ -172,415 +283,219 @@ function HomeBody({ d, month }: { d: Dashboard; month: string }) {
               color={colors.text}
             />
           </View>
-          <Text style={styles.caption}>{t('home.confirmedOnly')}</Text>
         </View>
+
+        <Pressable
+          onPress={() => setPicking(true)}
+          accessibilityRole="button"
+          accessibilityLabel={`${t('h3.pickAccount')}: ${
+            chosen ? bankTitle(chosen) : t('h3.allAccounts')
+          }`}
+          style={styles.chip}
+          testID="home-account-chip"
+        >
+          <Text style={styles.chipText} numberOfLines={1}>
+            {chosen ? bankTitle(chosen) : t('h3.allAccounts')}
+          </Text>
+          <Icon name="chevronDown" size={12} color={colors.textMuted} />
+        </Pressable>
       </Card>
 
-      {/* The one main action */}
-      <BigActionButton
-        label={t('home.addPayment')}
-        hint={t('home.addHint')}
-        icon="plus"
-        onPress={() => nav.openAddPayment()}
-        testID="home-add"
-        style={styles.mainAction}
-      />
+      <View style={styles.actions}>
+        {actions.map(a => (
+          <Pressable
+            key={a.key}
+            onPress={a.onPress}
+            accessibilityRole="button"
+            accessibilityLabel={a.label}
+            style={({ pressed }) => [styles.action, pressed && styles.dim]}
+            testID={a.testID}
+          >
+            <View style={styles.actionMedal}>
+              <Icon name={a.icon} size={24} color={colors.accent} />
+            </View>
+            <Text style={styles.actionText} maxFontSizeMultiplier={1.3}>
+              {a.label}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
 
-      {/* Phase 1A: a bank account found from SMS — asked once */}
+      {pending > 0 ? (
+        <Pressable
+          onPress={() => nav.push('NeedsAnswer')}
+          accessibilityRole="button"
+          accessibilityLabel={`${t(
+            pending === 1 ? 'h3.answer.one' : 'h3.answer.other',
+            { n: pending },
+          )}. ${t('h3.answer.btn')}`}
+          style={styles.banner}
+          testID="home-answers"
+        >
+          <Text style={styles.bannerGlyph} allowFontScaling={false}>
+            ❓
+          </Text>
+          <View style={styles.flex}>
+            <Text style={styles.bannerTitle}>
+              {t(pending === 1 ? 'h3.answer.one' : 'h3.answer.other', {
+                n: pending,
+              })}
+            </Text>
+            <Text style={styles.bannerSub}>{t('h3.answer.btn')} ›</Text>
+          </View>
+        </Pressable>
+      ) : null}
+
       <DetectedAccountsCard />
 
-      {/* The main jobs */}
-      <SectionHeader title={t('home.whatToDo')} />
-      <TileGrid>
-        <HomeCartCard />
-        <ActionTile
-          glyph="🤝"
-          title={t('home.tile.owes')}
-          subtitle={t('home.tile.owesSub', {
-            in: money(d.receivable_paise),
-            out: money(d.payable_paise),
-          })}
-          onPress={() => nav.push('Money')}
-          testID="home-tile-owes"
-        />
-        <ActionTile
-          glyph="📊"
-          title={t('home.tile.where')}
-          subtitle={t('home.tile.whereSub')}
-          onPress={() => nav.pushInTab('plan', 'Reports')}
-          testID="home-tile-where"
-        />
-        <ActionTile
-          glyph="🎙"
-          title={t('home.tile.ask')}
-          subtitle={t('home.tile.askSub')}
-          onPress={() => nav.push('Maya', { source: 'tap' })}
-          testID="home-ask"
-        />
-        <ActionTile
-          glyph="📋"
-          title={t('home.tile.all')}
-          subtitle={t('home.tile.allSub')}
-          onPress={() => nav.switchTab('transactions')}
-          testID="home-tile-all"
-        />
-        <ActionTile
-          glyph="✅"
-          title={t('home.tile.check')}
-          subtitle={
-            d.review_count > 0
-              ? t(
-                  d.review_count === 1
-                    ? 'home.tile.checkSub.one'
-                    : 'home.tile.checkSub.other',
-                  { n: d.review_count },
-                )
-              : t('home.tile.checkOk')
-          }
-          highlight={d.review_count > 0}
-          onPress={() => nav.push('Review')}
-          testID="home-tile-check"
-        />
-      </TileGrid>
-
-      <BudgetAlertBanner />
-
-      {/* Budget in words */}
-      <SectionHeader title={t('home.budgetTitle')} />
-      <Card
-        style={styles.budgetCard}
-        onPress={() => nav.pushInTab('plan', 'Budgets')}
-        accessibilityLabel={`${t('home.budgetTitle')}. ${
-          budgetTotal
-            ? remaining < 0
-              ? t('home.budgetOver', {
-                  over: money(-remaining),
-                  total: money(budgetTotal),
-                })
-              : t('home.budgetLeft', {
-                  left: money(remaining),
-                  total: money(budgetTotal),
-                })
-            : t('home.budgetNone')
-        }`}
-      >
-        <ProgressRing
-          size={84}
-          thickness={7}
-          progress={budgetTotal ? spentRatio : 0}
-          color={
-            spentRatio > 1
-              ? colors.moneyOut
-              : spentRatio > 0.8
-              ? colors.warning
-              : colors.gold
-          }
-          accessibilityLabel={
-            budgetTotal
-              ? t('home.budgetA11y', { pct: Math.round(spentRatio * 100) })
-              : t('home.noBudgetSet')
-          }
-        >
-          <Text style={styles.ringPct} maxFontSizeMultiplier={1.2}>
-            {budgetTotal ? `${Math.round(spentRatio * 100)}%` : '—'}
-          </Text>
-        </ProgressRing>
-        <View style={styles.budgetText}>
-          <Text style={styles.budgetLine}>
-            {budgetTotal
-              ? remaining < 0
-                ? t('home.budgetOver', {
-                    over: money(-remaining),
-                    total: money(budgetTotal),
-                  })
-                : t('home.budgetLeft', {
-                    left: money(remaining),
-                    total: money(budgetTotal),
-                  })
-              : t('home.budgetNone')}
-          </Text>
-          <Text style={styles.tapHint}>{t('home.budgetTap')}</Text>
-        </View>
-        <Icon name="chevronRight" size={16} color={colors.textMuted} />
-      </Card>
-
-      {/* Recent */}
       <SectionHeader
         title={t('home.recent')}
         actionLabel={t('common.seeAll')}
-        onAction={() => nav.switchTab('transactions')}
+        onAction={() => nav.push('Transactions')}
       />
-      {recent.length ? (
-        <Card padded={false} style={styles.listCard}>
-          {recent.map(x => (
-            <TxnRow
-              key={x.id}
-              t={x}
-              onPress={() => nav.push('TransactionDetail', { id: x.id })}
-            />
-          ))}
-        </Card>
-      ) : (
-        <Card>
-          <PlainEmptyState
-            glyph="🧾"
-            title={t('home.noPayments')}
-            body={t('home.noPaymentsBody')}
-            actionLabel={t('home.addPayment')}
-            actionGlyph="＋"
-            onAction={() => nav.openAddPayment()}
-          />
-        </Card>
+      {groups.length ? (
+        groups.map(g => (
+          <View key={g.day}>
+            <DateGroupHeader dayKey={g.day} />
+            {g.items.map(x => (
+              <TxnRow
+                key={x.id}
+                t={x}
+                onPress={() => nav.push('TransactionDetail', { id: x.id })}
+              />
+            ))}
+          </View>
+        ))
+      ) : filtered.loading && accountId ? null : (
+        <PlainEmptyState
+          glyph="🧾"
+          title={accountId ? t('h3.noneThisMonth') : t('home.noPayments')}
+          body={accountId ? t('h3.accountNote') : t('home.noPaymentsBody')}
+          actionLabel={accountId ? undefined : t('home.addPayment')}
+          actionGlyph="＋"
+          onAction={accountId ? undefined : () => nav.openAddPayment()}
+        />
       )}
 
-      {/* Less-used things: still here, one tap away */}
-      <MoreOptions
-        label={t('home.seeMore')}
-        openLabel={t('home.seeLess')}
-        testID="home-see-more"
+      <Sheet
+        visible={picking}
+        onClose={() => setPicking(false)}
+        title={t('h3.pickAccount')}
       >
-        <SectionHeader
-          title={t('home.dues')}
-          actionLabel={t('home.forecast')}
-          onAction={() => nav.pushInTab('plan', 'Forecast')}
+        <ListRow
+          title={t('h3.allAccounts')}
+          left={<Medal glyph="🏦" />}
+          right={
+            accountId === null ? (
+              <Icon name="check" size={18} color={colors.accent} />
+            ) : undefined
+          }
+          onPress={() => {
+            setAccountId(null);
+            setPicking(false);
+          }}
+          testID="home-account-all"
         />
-        <UpcomingDuesCard limit={3} />
-
-        <SectionHeader title={t('home.dailySpend')} />
-        <Card>
-          {d.daily_spend.some(x => x.total_paise > 0) ? (
-            <BarChart
-              data={d.daily_spend.map(x => ({
-                key: x.date,
-                label: String(Number(x.date.slice(8))),
-                value: x.total_paise,
-              }))}
-              highlightKey={today}
-            />
-          ) : (
-            <EmptyState
-              compact
-              icon="plan"
-              title={t('home.noSpending')}
-              body={t('home.noSpendingBody')}
-            />
-          )}
-        </Card>
-
-        <SectionHeader
-          title={t('home.topCategories')}
-          actionLabel={t('home.reports')}
-          onAction={() => nav.pushInTab('plan', 'Reports')}
-        />
-        <Card>
-          {d.top_categories.length ? (
-            <BreakdownList
-              rows={d.top_categories.map(c => ({
-                key: c.category_id ?? c.name,
-                label: c.name,
-                value: c.total_paise,
-              }))}
-            />
-          ) : (
-            <EmptyState compact icon="plan" title={t('home.noCategories')} />
-          )}
-        </Card>
-
-        <SectionHeader title={t('home.accuracy')} />
-        <Card padded={false}>
-          <AccuracyRow
-            label={
-              d.review_count > 0
-                ? t(
-                    d.review_count === 1
-                      ? 'home.toReview.one'
-                      : 'home.toReview.other',
-                    { n: d.review_count },
-                  )
-                : t('home.nothingToReview')
+        {(accounts.data ?? []).map(a => (
+          <ListRow
+            key={a.id}
+            title={bankTitle(a)}
+            subtitle={
+              a.masked_suffix ? `•• ${a.masked_suffix}` : a.masked_number
             }
-            detail={
-              d.review_count > 0 ? t('home.reviewDetail') : t('home.complete')
+            left={<Medal glyph={a.type === 'cash' ? '💵' : '🏦'} />}
+            right={
+              accountId === a.id ? (
+                <Icon name="check" size={18} color={colors.accent} />
+              ) : undefined
             }
-            tone={d.review_count > 0 ? 'warning' : 'ok'}
-            onPress={() => nav.push('Review')}
+            onPress={() => {
+              setAccountId(a.id);
+              setPicking(false);
+            }}
+            testID={`home-account-${a.id}`}
           />
-          <AccuracyRow
-            label={
-              health.data
-                ? t('home.healthScore', {
-                    score: health.data.score,
-                    grade: t(`health.grade.${health.data.grade}` as StringKey),
-                  })
-                : t('home.health')
-            }
-            detail={t('home.healthDetail')}
-            tone={!health.data || health.data.score >= 75 ? 'ok' : 'warning'}
-            onPress={() => nav.push('Health')}
-          />
-          {pendingSync > 0 ? (
-            <AccuracyRow
-              label={t(
-                pendingSync === 1
-                  ? 'home.pendingSync.one'
-                  : 'home.pendingSync.other',
-                { n: pendingSync },
-              )}
-              detail={t('home.pendingSyncDetail')}
-              tone="warning"
-            />
-          ) : null}
-          <AccuracyRow
-            label={t('home.lastSync', { when: relTime(t, d.last_sync_at) })}
-            detail={
-              api?.mode === 'demo' ? t('home.demoNoSync') : t('home.syncDetail')
-            }
-            tone={d.last_sync_at ? 'ok' : 'warning'}
-          />
-          <AccuracyRow
-            label={
-              capture.status === 'granted'
-                ? t('home.captureOn')
-                : capture.status === 'unsupported'
-                ? t('home.captureUnavailable')
-                : t('home.captureOff')
-            }
-            detail={
-              capture.status === 'granted'
-                ? t('home.captureOnDetail')
-                : capture.status === 'unsupported'
-                ? t('home.captureUnavailableDetail')
-                : t('home.captureOffDetail')
-            }
-            tone={capture.status === 'granted' ? 'ok' : 'warning'}
-            onPress={
-              capture.status === 'denied'
-                ? () => nav.pushInTab('settings', 'NotificationSettings')
-                : capture.status === 'granted'
-                ? () => nav.pushInTab('settings', 'TrackingCheck')
-                : undefined
-            }
-            last
-          />
-        </Card>
-      </MoreOptions>
-
-      {api?.mode === 'demo' ? (
-        <InfoNote tone="gold" text={t('home.demoNote')} />
-      ) : null}
+        ))}
+      </Sheet>
     </>
-  );
-}
-
-function AccuracyRow({
-  label,
-  detail,
-  tone,
-  onPress,
-  last,
-}: {
-  label: string;
-  detail: string;
-  tone: 'ok' | 'warning';
-  onPress?: () => void;
-  last?: boolean;
-}) {
-  const { colors } = useTheme();
-  const styles = useStyles(makeStyles);
-  const content = (
-    <>
-      <Text
-        style={[
-          styles.accMark,
-          { color: tone === 'ok' ? colors.moneyIn : colors.warning },
-        ]}
-      >
-        {tone === 'ok' ? '✓' : '!'}
-      </Text>
-      <View style={styles.flex}>
-        <Text style={[type.body, { color: colors.text }]}>{label}</Text>
-        <Text style={[type.caption, { color: colors.textMuted }]}>
-          {detail}
-        </Text>
-      </View>
-      {onPress ? (
-        <Icon name="chevronRight" size={14} color={colors.textMuted} />
-      ) : null}
-    </>
-  );
-  const style = [styles.accRow, !last && styles.accDivider];
-  return onPress ? (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={`${label}. ${detail}`}
-      style={style}
-    >
-      {content}
-    </Pressable>
-  ) : (
-    <View style={style} accessible accessibilityLabel={`${label}. ${detail}`}>
-      {content}
-    </View>
   );
 }
 
 const makeStyles = (c: Palette) =>
   StyleSheet.create({
     flex: { flex: 1 },
-    hero: { paddingVertical: spacing.xl },
-    label: { ...type.label, color: c.gold, marginBottom: spacing.xs },
-    lead: { ...type.lead, color: c.textMuted },
-    caption: { ...type.caption, color: c.textMuted, marginTop: spacing.md },
-    heroRow: {
-      flexDirection: 'row',
+    dim: { opacity: 0.4 },
+    summary: { paddingVertical: spacing.lg },
+    monthRow: { flexDirection: 'row', alignItems: 'center' },
+    monthBtn: {
+      width: 44,
+      height: 44,
+      borderRadius: 22,
       alignItems: 'center',
-      justifyContent: 'space-between',
-      marginTop: spacing.sm,
-      paddingTop: spacing.sm,
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderTopColor: c.border,
+      justifyContent: 'center',
     },
-    heroKey: { ...type.body, color: c.text, flexShrink: 1 },
-    mainAction: { marginTop: spacing.lg },
-    budgetCard: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      paddingVertical: spacing.lg,
-    },
-    ringPct: { ...type.bodyStrong, color: c.text },
-    budgetText: { flex: 1, marginHorizontal: spacing.lg },
-    budgetLine: { ...type.lead, color: c.text },
-    tapHint: { ...type.caption, color: c.textMuted, marginTop: spacing.xs },
-    privacy: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      minHeight: MIN_TOUCH - 8,
-      paddingHorizontal: spacing.md,
-      borderRadius: radii.pill,
-      borderWidth: 1,
-      borderColor: c.borderStrong,
-    },
-    privacyOn: { borderColor: c.gold, backgroundColor: c.goldMuted },
-    pressed: { opacity: 0.7 },
-    privacyGlyph: { fontSize: 18, marginRight: spacing.xs },
-    privacyText: { ...type.small, fontWeight: '600', color: c.text },
-    accRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      padding: spacing.lg,
-      minHeight: MIN_TOUCH + 12,
-    },
-    accDivider: {
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: c.border,
-    },
-    accMark: {
+    monthText: {
       ...type.bodyStrong,
-      fontSize: 20,
-      width: 24,
-      marginRight: spacing.sm,
-      textAlign: 'center',
+      color: c.text,
+      marginHorizontal: spacing.xs,
     },
-    listCard: { paddingHorizontal: spacing.lg },
+    eye: {
+      minHeight: 44,
+      justifyContent: 'center',
+      paddingHorizontal: spacing.sm,
+    },
+    eyeText: { ...type.caption, color: c.accent, fontWeight: '600' },
+    cols: { flexDirection: 'row', marginTop: spacing.md },
+    col: { flex: 1, paddingRight: spacing.sm },
+    colLabel: { ...type.caption, color: c.textMuted, marginBottom: 2 },
+    chip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      alignSelf: 'flex-start',
+      minHeight: 44,
+      marginTop: spacing.lg,
+      paddingHorizontal: spacing.lg,
+      borderRadius: radii.pill,
+      backgroundColor: c.surface2,
+      gap: spacing.sm,
+    },
+    chipText: {
+      ...type.small,
+      color: c.text,
+      fontWeight: '600',
+      flexShrink: 1,
+    },
+    actions: { flexDirection: 'row', marginTop: spacing.lg },
+    action: {
+      flex: 1,
+      alignItems: 'center',
+      minHeight: MIN_TOUCH + 28,
+      paddingHorizontal: 2,
+    },
+    actionMedal: {
+      width: 56,
+      height: 56,
+      borderRadius: 28,
+      backgroundColor: c.accentSoft,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    actionText: {
+      ...type.small,
+      color: c.text,
+      textAlign: 'center',
+      marginTop: spacing.xs,
+    },
+    banner: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      minHeight: MIN_TOUCH + 8,
+      marginTop: spacing.lg,
+      padding: spacing.lg,
+      borderRadius: radii.lg,
+      backgroundColor: c.warningBg,
+    },
+    bannerGlyph: { fontSize: 24, marginRight: spacing.md },
+    bannerTitle: { ...type.bodyStrong, color: c.warning },
+    bannerSub: { ...type.small, color: c.warning, marginTop: 2 },
   });

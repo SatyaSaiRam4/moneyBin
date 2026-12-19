@@ -28,3 +28,4 @@ export * from './ActionTile';
 export * from './HowItWorks';
 export * from './Steps';
 export * from './Plain';
+export * from './MenuRow';

@@ -19,6 +19,7 @@ import {
   Button,
   Card,
   InfoNote,
+  ListRow,
   MoreOptions,
   PlainEmptyState,
   QueryView,
@@ -176,7 +177,8 @@ export function useTrackingDiagnostics(): {
 
 // ---------------- "Is tracking working?" ----------------
 
-export function TrackingCheckScreen() {
+/** The "Is tracking working?" checks (no screen frame): used as the Details part of Set up tracking. */
+export function TrackingDetails() {
   const { t } = usePrefs();
   const { api } = useSession();
   const { show } = useToast();
@@ -289,19 +291,7 @@ export function TrackingCheckScreen() {
     .pop();
 
   return (
-    <Screen
-      back
-      title={t('track.title')}
-      subtitle={t('track.sub')}
-      guide={{
-        key: 'trackingCheck',
-        steps: [
-          { glyph: '👀', text: t('track.guide.1') },
-          { glyph: '🔧', text: t('track.guide.2') },
-          { glyph: '🔁', text: t('track.guide.3') },
-        ],
-      }}
-    >
+    <>
       {demo ? <InfoNote tone="gold" text={t('track.demo')} /> : null}
       {!supported ? (
         <InfoNote tone="warning" text={t('track.notAndroid')} />
@@ -496,6 +486,27 @@ export function TrackingCheckScreen() {
       )}
 
       <UnsureSection />
+    </>
+  );
+}
+
+export function TrackingCheckScreen() {
+  const { t } = usePrefs();
+  return (
+    <Screen
+      back
+      title={t('track.title')}
+      subtitle={t('track.sub')}
+      guide={{
+        key: 'trackingCheck',
+        steps: [
+          { glyph: '👀', text: t('track.guide.1') },
+          { glyph: '🔧', text: t('track.guide.2') },
+          { glyph: '🔁', text: t('track.guide.3') },
+        ],
+      }}
+    >
+      <TrackingDetails />
     </Screen>
   );
 }
@@ -794,6 +805,34 @@ export function BankAccountsScreen() {
           );
         }}
       </QueryView>
+
+      {/* Everything money-related that used to sit in Settings */}
+      <MoreOptions label={t('set3.bank.more')} testID="bank-more">
+        <Card padded={false} style={styles.moreCard}>
+          <ListRow
+            title={t('accounts.title')}
+            subtitle={t('settings.accountsSub')}
+            chevron
+            onPress={() => nav.push('Accounts')}
+          />
+          <ListRow
+            title={t('categories.title')}
+            chevron
+            onPress={() => nav.push('Categories')}
+          />
+          <ListRow
+            title={t('settings.importCsv')}
+            chevron
+            onPress={() => nav.push('Import')}
+          />
+          <ListRow
+            title={t('settings.reviewInbox')}
+            chevron
+            onPress={() => nav.push('Review')}
+            divider={false}
+          />
+        </Card>
+      </MoreOptions>
       <RenameSheet account={renaming} onClose={() => setRenaming(null)} />
     </Screen>
   );
@@ -949,6 +988,7 @@ function RenameSheet({
 
 const styles = StyleSheet.create({
   line: { marginTop: spacing.md },
+  moreCard: { paddingHorizontal: spacing.lg, marginTop: spacing.sm },
   lineHead: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
   mark: { fontSize: 22, fontWeight: '700', minWidth: 24 },
   flex: { flex: 1 },

@@ -12,7 +12,8 @@ import type { ThemeName } from '../theme';
 
 export interface Prefs {
   language: Lang;
-  theme: ThemeName;
+  /** 'system' follows the phone's light / dark setting. */
+  theme: ThemeName | 'system';
   privacyMode: boolean;
   onboarded: boolean;
   appLock: boolean;

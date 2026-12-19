@@ -8,6 +8,7 @@ import React, { useState } from 'react';
 import {
   ActivityIndicator,
   StatusBar,
+  useColorScheme,
   StyleSheet,
   Text,
   View,
@@ -52,8 +53,10 @@ function App({ initialSession, initialPrefs }: AppProps) {
 
 function Themed() {
   const { prefs } = usePrefs();
+  const scheme = useColorScheme();
+  const name = prefs.theme === 'system' ? (scheme === 'dark' ? 'dark' : 'light') : prefs.theme;
   return (
-    <ThemeProvider name={prefs.theme}>
+    <ThemeProvider name={name}>
       <Root />
     </ThemeProvider>
   );
@@ -69,8 +72,8 @@ function Root() {
   if (!prefsReady || !sessionReady) {
     content = (
       <View style={[styles.splash, { backgroundColor: colors.bg }]}>
-        <Text style={[type.display, { color: colors.gold }]}>MoneyTrack</Text>
-        <ActivityIndicator color={colors.gold} style={styles.spinner} />
+        <Text style={[type.display, { color: colors.accent }]}>MoneyTrack</Text>
+        <ActivityIndicator color={colors.accent} style={styles.spinner} />
       </View>
     );
   } else if (!session || !prefs.onboarded) {
@@ -78,7 +81,7 @@ function Root() {
       <Onboarding
         key={session ? 'in' : 'out'}
         initialStep={
-          !session ? (prefs.onboarded ? 'login' : 'welcome') : 'privacy'
+          !session ? (prefs.onboarded ? 'login' : 'welcome') : 'tracking'
         }
         onFinish={action => {
           setStartAction(action);

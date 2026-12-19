@@ -1,11 +1,10 @@
 import React from 'react';
-import { Text, View } from 'react-native';
-import { Card, ListRow, Screen } from '../../components';
+import { Card, ListRow, Medal, Screen } from '../../components';
 import { useNav } from '../../navigation/NavContext';
 import type { RouteName } from '../../navigation/routes';
 import { usePrefs } from '../../state/PrefsContext';
 import type { StringKey } from '../../i18n';
-import { spacing, useTheme } from '../../theme';
+import { spacing } from '../../theme';
 
 /**
  * Reports tab — TEMPORARY hub. The Reports builder replaces this file (keep the export name
@@ -28,7 +27,7 @@ export function ReportsScreen() {
           <ListRow
             key={l.route}
             title={t(l.label)}
-            left={<RowGlyph glyph={l.glyph} />}
+            left={<Medal glyph={l.glyph} />}
             chevron
             divider={i < LINKS.length - 1}
             onPress={() => (nav.push as (n: RouteName) => void)(l.route)}
@@ -36,26 +35,5 @@ export function ReportsScreen() {
         ))}
       </Card>
     </Screen>
-  );
-}
-
-
-function RowGlyph({ glyph }: { glyph: string }) {
-  const { colors } = useTheme();
-  return (
-    <View
-      style={{
-        width: 44,
-        height: 44,
-        borderRadius: 22,
-        backgroundColor: colors.accentSoft,
-        alignItems: 'center',
-        justifyContent: 'center',
-      }}
-    >
-      <Text style={{ fontSize: 22 }} allowFontScaling={false}>
-        {glyph}
-      </Text>
-    </View>
   );
 }

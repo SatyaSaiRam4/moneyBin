@@ -3,7 +3,6 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { ApiError } from '../../api/client';
 import {
   BigActionButton,
-  Card,
   HowItWorks,
   InfoNote,
   StepButtons,
@@ -350,7 +349,6 @@ function SignIn({
   onPhone?: () => void;
 }) {
   const styles = useStyles(makeStyles);
-  const { colors } = useTheme();
   const t = useT();
   const { signIn, signInWithGoogle, startDemo } = useSession();
   const [password, setPassword] = useState('');
@@ -409,18 +407,6 @@ function SignIn({
         {t('auth.welcomeBack')}
       </Text>
       <Text style={styles.p}>{t('auth.signInSub')}</Text>
-      <View style={styles.guide}>
-        <HowItWorks
-          guide={{
-            key: 'signin',
-            steps: [
-              { glyph: '✉️', text: t('au.guide.1') },
-              { glyph: '❓', text: t('au.guide.2') },
-              { glyph: '🆕', text: t('au.guide.3') },
-            ],
-          }}
-        />
-      </View>
       {notice ? <InfoNote tone="gold" text={notice} /> : null}
 
       {showGoogle ? (
@@ -494,27 +480,11 @@ function SignIn({
         />
       </View>
 
-      <Card style={styles.demoCard}>
-        <Text style={[type.heading, { color: colors.text }]}>
-          {t('auth.justLooking')}
-        </Text>
-        <Text
-          style={[
-            type.small,
-            { color: colors.textMuted, marginTop: spacing.xs },
-          ]}
-        >
-          {t('login.demoSub')}
-        </Text>
-        <BigActionButton
-          glyph="👀"
-          label={t('login.demo')}
-          variant="secondary"
-          onPress={startDemo}
-          style={styles.mtL}
-          testID="explore-demo"
-        />
-      </Card>
+      <LinkText
+        label={t('login3.demo')}
+        onPress={startDemo}
+        testID="explore-demo"
+      />
     </>
   );
 }
