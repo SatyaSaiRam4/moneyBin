@@ -166,7 +166,7 @@ export function BudgetAlertBanner({ max = 2 }: { max?: number }) {
         return (
           <Pressable
             key={a.budget_id}
-            onPress={() => nav.pushInTab('plan', 'Budgets')}
+            onPress={() => nav.push('Budgets')}
             accessibilityRole="button"
             accessibilityLabel={`${head}. ${t('ins.alert.a11y', {
               message: mask(a.message),
@@ -244,7 +244,7 @@ export function UpcomingDuesCard({ limit = 4 }: { limit?: number }) {
         <ListRow
           title={t('ins.dues.none')}
           subtitle={t('ins.dues.noneSub')}
-          onPress={() => nav.pushInTab('plan', 'Recurring')}
+          onPress={() => nav.push('Recurring')}
           chevron
           divider={false}
         />
@@ -273,13 +273,13 @@ export function UpcomingDuesCard({ limit = 4 }: { limit?: number }) {
                 <DueBadge x={x} />
               </View>
             }
-            onPress={() => nav.pushInTab('plan', 'UpcomingDues')}
+            onPress={() => nav.push('UpcomingDues')}
             divider={i < arr.length - 1}
           />
         );
       })}
       <Pressable
-        onPress={() => nav.pushInTab('plan', 'UpcomingDues')}
+        onPress={() => nav.push('UpcomingDues')}
         accessibilityRole="button"
         accessibilityLabel={t('ins.dues.seeAll', {
           amount: money(d.total_paise),

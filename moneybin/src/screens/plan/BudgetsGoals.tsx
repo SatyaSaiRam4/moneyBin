@@ -232,7 +232,7 @@ const B_TOTAL = 6;
  * what for → name → how much → month or week → when to warn → check → saved.
  * Changing an existing limit opens straight on the check step.
  */
-function BudgetSheet({
+export function BudgetSheet({
   budget,
   onClose,
 }: {
@@ -766,7 +766,7 @@ function addMonthsKey(months: number): string {
  * New savings goal, one question per step:
  * kind → name → amount → by when → (monthly amount, for yearly costs) → check → done.
  */
-function GoalCreateSheet({
+export function GoalCreateSheet({
   visible,
   onClose,
 }: {
@@ -1063,7 +1063,7 @@ function GoalCreateSheet({
   );
 }
 
-function ContributeSheet({
+export function ContributeSheet({
   goal,
   onClose,
 }: {
