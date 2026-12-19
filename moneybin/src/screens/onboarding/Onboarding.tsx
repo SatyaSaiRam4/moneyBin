@@ -10,20 +10,20 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BigActionButton, Chip, Icon, Monogram } from '../../components';
+import { Chip, Icon, Monogram, PrimaryButton } from '../../components';
 import { LANGUAGES } from '../../i18n';
 import { usePrefs } from '../../state/PrefsContext';
 import { useSession } from '../../state/SessionContext';
 import { AuthFlow } from '../auth/AuthFlow';
 import { TrackingWizard } from '../settings/TrackingWizard';
-import { MIN_TOUCH, spacing, type, useStyles, useTheme } from '../../theme';
+import { spacing, TOUCH, type, useStyles, useTheme } from '../../theme';
 import type { Palette } from '../../theme';
 
 /** Kept for the app shell: onboarding no longer asks "how do you want to start". */
 export type StartAction = 'manual' | 'import' | 'sample';
 type Step = 'welcome' | 'login' | 'tracking';
 
-/** Welcome (3 short points) → sign in → "Set up tracking" (one button) → Home. */
+/** Welcome (logo, one line, language chips, Get started) → sign in → "Set up tracking" (one button) → Home. */
 export function Onboarding({
   initialStep,
   onFinish,
@@ -73,8 +73,7 @@ export function Onboarding({
             style={({ pressed }) => [styles.backBtn, pressed && styles.pressed]}
             testID="onb-back"
           >
-            <Icon name="chevronLeft" size={18} color={colors.accent} />
-            <Text style={styles.backText}>{t('common.back')}</Text>
+            <Icon name="chevronLeft" size={20} color={colors.text} />
           </Pressable>
         ) : (
           <View style={styles.backSpace} />
@@ -88,14 +87,15 @@ export function Onboarding({
           ]}
           keyboardShouldPersistTaps="handled"
         >
-          {step === 'welcome' ? <Welcome onNext={() => setStep('login')} /> : null}
+          {step === 'welcome' ? (
+            <Welcome onNext={() => setStep('login')} />
+          ) : null}
           {step === 'login' ? <AuthFlow /> : null}
           {step === 'tracking' ? (
             <>
               <Text style={styles.h1} accessibilityRole="header">
-                {t('setup.title')}
+                {t('v4.tracking')}
               </Text>
-              <Text style={styles.p}>{t('setup.sub')}</Text>
               <TrackingWizard
                 onDone={() => onFinish(null)}
                 onLater={() => onFinish(null)}
@@ -111,28 +111,14 @@ export function Onboarding({
 function Welcome({ onNext }: { onNext: () => void }) {
   const styles = useStyles(makeStyles);
   const { prefs, update, t } = usePrefs();
-  const points = [
-    ['✍️', t('welcome3.p1')],
-    ['🤝', t('welcome3.p2')],
-    ['🔒', t('welcome3.p3')],
-  ];
+  const insets = useSafeAreaInsets();
   return (
     <View style={styles.welcome}>
       <Monogram size={88} />
       <Text style={styles.brand} accessibilityRole="header">
         MoneyTrack
       </Text>
-      <Text style={styles.tagline}>{t('brand.tagline')}</Text>
-      <View style={styles.points}>
-        {points.map(([g, s]) => (
-          <View key={s} style={styles.point} accessible accessibilityLabel={s}>
-            <Text style={styles.pointGlyph} allowFontScaling={false}>
-              {g}
-            </Text>
-            <Text style={styles.pointText}>{s}</Text>
-          </View>
-        ))}
-      </View>
+      <Text style={styles.tagline}>{t('welcome3.p1')}</Text>
       <View style={styles.langs}>
         {LANGUAGES.map(l => (
           <Chip
@@ -143,12 +129,11 @@ function Welcome({ onNext }: { onNext: () => void }) {
           />
         ))}
       </View>
-      <BigActionButton
+      <PrimaryButton
         label={t('welcome3.cta')}
-        glyph="👉"
         onPress={onNext}
         testID="welcome-begin"
-        style={styles.cta}
+        style={[styles.cta, { marginBottom: insets.bottom }]}
       />
     </View>
   );
@@ -162,45 +147,41 @@ const makeStyles = (c: Palette) =>
       flexDirection: 'row',
       alignItems: 'center',
       paddingHorizontal: spacing.xl,
-      minHeight: MIN_TOUCH,
+      minHeight: TOUCH,
     },
     backBtn: {
-      flexDirection: 'row',
-      minHeight: MIN_TOUCH - 8,
-      paddingRight: spacing.lg,
+      width: TOUCH,
+      height: TOUCH,
+      marginLeft: -spacing.sm,
       alignItems: 'center',
+      justifyContent: 'center',
     },
-    backText: { ...type.bodyStrong, color: c.accent, marginLeft: spacing.xs },
-    backSpace: { minHeight: MIN_TOUCH - 8 },
+    backSpace: { minHeight: TOUCH },
     pressed: { opacity: 0.7 },
     content: {
       flexGrow: 1,
       paddingHorizontal: spacing.xxl,
       paddingTop: spacing.lg,
     },
-    welcome: { flex: 1, alignItems: 'center', paddingTop: spacing.xl },
-    brand: { ...type.display, color: c.text, marginTop: spacing.xl },
+    welcome: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingTop: spacing.xl,
+    },
+    brand: { ...type.title, color: c.text, marginTop: spacing.xl },
     tagline: {
-      ...type.lead,
+      ...type.body,
       color: c.textMuted,
       textAlign: 'center',
       marginTop: spacing.sm,
     },
-    points: { alignSelf: 'stretch', marginTop: spacing.xxl },
-    point: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      paddingVertical: spacing.sm,
-    },
-    pointGlyph: { fontSize: 28, lineHeight: 34, marginRight: spacing.md },
-    pointText: { ...type.lead, color: c.text, flex: 1 },
     langs: {
       flexDirection: 'row',
       flexWrap: 'wrap',
       justifyContent: 'center',
-      marginTop: spacing.xl,
+      marginTop: spacing.xxl,
     },
-    cta: { marginTop: spacing.xl, alignSelf: 'stretch' },
+    cta: { marginTop: spacing.xxl, alignSelf: 'stretch' },
     h1: { ...type.title, color: c.text, marginBottom: spacing.sm },
-    p: { ...type.body, color: c.textMuted, marginBottom: spacing.lg },
   });

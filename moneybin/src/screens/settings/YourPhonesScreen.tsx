@@ -111,10 +111,7 @@ export function YourPhonesScreen() {
   const name = (d: Device) => d.name || d.model || t('phones.aPhone');
 
   return (
-    <Screen
-      back
-      title={t('phones.title')}
-    >
+    <Screen back title={t('phones.title')}>
       {capture?.serverOwner === 'other_profile' ? (
         <InfoNote tone="gold" text={t('phones.otherOwnerNote')} />
       ) : null}
@@ -145,7 +142,9 @@ export function YourPhonesScreen() {
             />
           </View>
           {d.last_seen_at ? (
-            <Text style={[type.small, styles.mtXs, { color: colors.textMuted }]}>
+            <Text
+              style={[type.small, styles.mtXs, { color: colors.textMuted }]}
+            >
               {t('phones.lastUsed', {
                 date: new Date(d.last_seen_at).toLocaleDateString(),
               })}
@@ -296,5 +295,10 @@ const styles = StyleSheet.create({
   mb: { marginBottom: spacing.md },
   mtXs: { marginTop: spacing.xs },
   mtS: { marginTop: spacing.md },
-  badges: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.sm },
+  badges: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+    marginTop: spacing.sm,
+  },
 });

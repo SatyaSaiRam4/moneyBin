@@ -131,10 +131,16 @@ export function AccountScreen() {
       <Card style={styles.profile}>
         <Avatar name={user.name || user.email || user.phone || '?'} size={56} />
         <View style={styles.profileText}>
-          <Text style={[type.heading, { color: colors.text }]} numberOfLines={1}>
+          <Text
+            style={[type.heading, { color: colors.text }]}
+            numberOfLines={1}
+          >
             {user.name || t('account.noName')}
           </Text>
-          <Text style={[type.body, { color: colors.textMuted }]} numberOfLines={1}>
+          <Text
+            style={[type.body, { color: colors.textMuted }]}
+            numberOfLines={1}
+          >
             {user.email ?? user.phone ?? ''}
           </Text>
         </View>
@@ -161,7 +167,13 @@ export function AccountScreen() {
             key={p}
             glyph={p === 'google' ? '🅖' : p === 'phone' ? '📞' : '✉️'}
             title={PROVIDER_LABEL[p] ? t(PROVIDER_LABEL[p]) : p}
-            value={p === 'phone' ? user.phone ?? undefined : p === 'google' ? undefined : user.email ?? undefined}
+            value={
+              p === 'phone'
+                ? user.phone ?? undefined
+                : p === 'google'
+                ? undefined
+                : user.email ?? undefined
+            }
           />
         ))}
       </Section>

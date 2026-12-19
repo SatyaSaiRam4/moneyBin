@@ -4,13 +4,7 @@
  * about a newly found account. Plain words, big labelled buttons (DESIGN_SIMPLE.md).
  */
 import React, { useCallback, useEffect, useState } from 'react';
-import {
-  AppState,
-  Platform,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { AppState, Platform, StyleSheet, Text, View } from 'react-native';
 import type { Account, Direction, UnsureEvent } from '../../api/types';
 import {
   BottomSheet,
@@ -33,7 +27,10 @@ import {
 import { useIsFocused } from '../../navigation/focus';
 import { useNav } from '../../navigation/NavContext';
 import { smsInbox } from '../../native/smsInbox';
-import { kickCaptureSync, syncCapturedEvents } from '../../services/captureSync';
+import {
+  kickCaptureSync,
+  syncCapturedEvents,
+} from '../../services/captureSync';
 import { useData } from '../../state/DataContext';
 import { usePrefs } from '../../state/PrefsContext';
 import { useSession } from '../../state/SessionContext';
@@ -218,9 +215,15 @@ export function TrackingDetails() {
 
   return (
     <>
-      {demo ? <Text style={[styles.caption, { color: colors.textMuted }]}>{t('track.demo')}</Text> : null}
+      {demo ? (
+        <Text style={[styles.caption, { color: colors.textMuted }]}>
+          {t('track.demo')}
+        </Text>
+      ) : null}
       {!supported ? (
-        <Text style={[styles.caption, { color: colors.textMuted }]}>{t('track.notAndroid')}</Text>
+        <Text style={[styles.caption, { color: colors.textMuted }]}>
+          {t('track.notAndroid')}
+        </Text>
       ) : (
         <>
           <Section>
@@ -519,7 +522,9 @@ function FoundAccountCard({ account }: { account: Account }) {
           {t('bank.found')}
         </Text>
         <Text style={[type.body, styles.mtXs, { color: colors.textMuted }]}>
-          {`${account.bank_name ?? account.label} ${maskedTail(account)}`.trim()}
+          {`${account.bank_name ?? account.label} ${maskedTail(
+            account,
+          )}`.trim()}
         </Text>
         <DecisionButtons account={account} />
       </Card>
@@ -637,7 +642,10 @@ export function BankAccountsScreen() {
                       value={on}
                       onValueChange={v =>
                         mutate(
-                          x => x.updateAccount(openNow.id, { tracking_enabled: v }),
+                          x =>
+                            x.updateAccount(openNow.id, {
+                              tracking_enabled: v,
+                            }),
                           { success: t('bank.saved') },
                         )
                       }
@@ -722,7 +730,11 @@ function RenameSheet({
     setName(account?.nickname ?? '');
   }, [account]);
   return (
-    <BottomSheet visible={!!account} onClose={onClose} title={t('bank.renameTitle')}>
+    <BottomSheet
+      visible={!!account}
+      onClose={onClose}
+      title={t('bank.renameTitle')}
+    >
       <TextField
         label={t('bank.renameLabel')}
         value={name}
@@ -765,7 +777,11 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginTop: spacing.sm,
   },
-  btnRow: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.md },
+  btnRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+  },
   half: { flex: 1 },
   unsure: { padding: spacing.lg },
   unsureLine: { ...type.body, marginBottom: spacing.md },

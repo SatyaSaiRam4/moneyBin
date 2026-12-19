@@ -59,10 +59,16 @@ export function SettingsScreen() {
       >
         <Avatar name={displayName} size={56} />
         <View style={styles.profileText}>
-          <Text style={[type.heading, { color: colors.text }]} numberOfLines={2}>
+          <Text
+            style={[type.heading, { color: colors.text }]}
+            numberOfLines={2}
+          >
             {displayName}
           </Text>
-          <Text style={[type.body, { color: colors.textMuted }]} numberOfLines={1}>
+          <Text
+            style={[type.body, { color: colors.textMuted }]}
+            numberOfLines={1}
+          >
             {demo ? t('set3.demoName') : contact ?? '—'}
           </Text>
         </View>
@@ -125,7 +131,9 @@ export function SettingsScreen() {
       <Pressable
         onPress={() => setSheet('signout')}
         accessibilityRole="button"
-        accessibilityLabel={demo ? t('account.leaveDemo') : t('account.signOut')}
+        accessibilityLabel={
+          demo ? t('account.leaveDemo') : t('account.signOut')
+        }
         style={styles.signout}
         testID="settings-signout"
       >

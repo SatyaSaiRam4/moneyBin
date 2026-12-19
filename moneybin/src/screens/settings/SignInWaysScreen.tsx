@@ -96,7 +96,6 @@ export function SignInWaysScreen() {
       ? t('ways.kindEmail')
       : t('ways.kindPhone');
 
-
   if (!real) {
     return (
       <Screen back title={t('ways.title')}>
@@ -217,10 +216,7 @@ export function SignInWaysScreen() {
               return;
             }
             try {
-              changed(
-                await auth.unlinkIdentity(target.id),
-                t('ways.removed'),
-              );
+              changed(await auth.unlinkIdentity(target.id), t('ways.removed'));
             } finally {
               setConfirmRemove(null);
             }

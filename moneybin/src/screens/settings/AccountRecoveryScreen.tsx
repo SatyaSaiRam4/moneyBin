@@ -1,6 +1,12 @@
 import React from 'react';
 import { StyleSheet, Text } from 'react-native';
-import { BigActionButton, Card, InfoNote, Screen, SectionHeader } from '../../components';
+import {
+  BigActionButton,
+  Card,
+  InfoNote,
+  Screen,
+  SectionHeader,
+} from '../../components';
 import type { StringKey } from '../../i18n';
 import { useNav } from '../../navigation/NavContext';
 import { usePrefs } from '../../state/PrefsContext';
@@ -20,10 +26,7 @@ export function AccountRecoveryScreen() {
   const { colors } = useTheme();
   const nav = useNav();
   return (
-    <Screen
-      back
-      title={t('recovery.title')}
-    >
+    <Screen back title={t('recovery.title')}>
       <BigActionButton
         glyph="🔑"
         label={t('recovery.addWays')}

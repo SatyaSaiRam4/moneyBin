@@ -56,10 +56,7 @@ export function SecurityScreen() {
   };
 
   return (
-    <Screen
-      back
-      title={t('security.title')}
-    >
+    <Screen back title={t('security.title')}>
       {!prefs.appLock ? (
         <BigActionButton
           glyph="🔒"
