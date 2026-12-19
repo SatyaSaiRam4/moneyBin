@@ -137,7 +137,7 @@ describe('wizard', () => {
     for (const k of SETUP_STEPS) {
       expect(w.has(`setup-step-${k}`)).toBe(true);
     }
-    expect(t).toContain('microphone for Maya is asked the first time');
+    expect(t).toContain('Maya asks for the microphone when you first talk');
     expect(w.has('setup-all-on')).toBe(false);
   });
 
