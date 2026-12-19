@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { Cart } from '../../api/cartTypes';
 import {
+  ActionTile,
   Badge,
   BigActionButton,
   Card,
@@ -18,6 +19,7 @@ import {
   StepButtons,
   StepHeader,
   TextField,
+  TileGrid,
 } from '../../components';
 import { useNav } from '../../navigation/NavContext';
 import { cartStore, cartTotals, type LocalCart } from '../../services/cartStore';
@@ -67,14 +69,38 @@ export function SmartCartScreen() {
       refreshing={history.refreshing}
       onRefresh={history.refetch}
     >
-      <BigActionButton
-        label={t('cart.start')}
-        hint={t('cart.startHint')}
-        glyph="🛒"
-        onPress={() => setCreating(true)}
-        testID="cart-start"
-        style={styles.mb}
-      />
+      <SectionHeader title={t('shop.modes.title')} />
+      <TileGrid>
+        <ActionTile
+          glyph="📷"
+          title={t('shop.mode.scan')}
+          subtitle={t('shop.mode.scanSub')}
+          onPress={() => setCreating(true)}
+          testID="cart-start"
+        />
+        <ActionTile
+          glyph="🧮"
+          title={t('shop.mode.calc')}
+          subtitle={t('shop.mode.calcSub')}
+          onPress={() => nav.push('ShopCalc')}
+          testID="shop-mode-calc"
+        />
+        <ActionTile
+          glyph="🎙"
+          title={t('shop.mode.voice')}
+          subtitle={t('shop.mode.voiceSub')}
+          onPress={() => nav.push('ShopVoice')}
+          testID="shop-mode-voice"
+        />
+        <ActionTile
+          glyph="🧾"
+          title={t('shop.mode.bill')}
+          subtitle={t('shop.mode.billSub')}
+          onPress={() => nav.push('ShopBill')}
+          testID="shop-mode-bill"
+        />
+      </TileGrid>
+      <View style={styles.mb} />
       <InfoNote text={t('cart.notSpending')} />
 
       {active.length ? (
@@ -86,11 +112,8 @@ export function SmartCartScreen() {
         </>
       ) : null}
 
-      <SectionHeader
-        title={t('cart.history')}
-        actionLabel={t('cart.priceHistory')}
-        onAction={() => nav.push('CartPrices')}
-      />
+      {/* Price history is reached from an item's "Past prices" link (kept as a route, not in the main menu). */}
+      <SectionHeader title={t('cart.history')} />
       {history.loading ? (
         <LoadingSkeleton rows={3} />
       ) : history.error && !history.data ? (
@@ -114,22 +137,12 @@ export function SmartCartScreen() {
         />
       )}
 
-      <BigActionButton
-        label={t('cart.priceHistory')}
-        hint={t('cart.priceHistorySub')}
-        glyph="📈"
-        variant="secondary"
-        onPress={() => nav.push('CartPrices')}
-        style={styles.mtLg}
-        testID="cart-prices"
-      />
-
       <NewCartSheet
         visible={creating}
         onClose={() => setCreating(false)}
         onCreate={c => {
           setCreating(false);
-          nav.push('CartSession', { id: c.id });
+          nav.push('CartSession', { id: c.id, startScan: true });
         }}
       />
     </Screen>
@@ -365,7 +378,6 @@ const makeStyles = (c: Palette) =>
     flex: { flex: 1 },
     mb: { marginBottom: spacing.md },
     mtSm: { marginTop: spacing.sm },
-    mtLg: { marginTop: spacing.xl },
     rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
     cardTitle: { ...type.bodyStrong, fontSize: 19, color: c.text },
     muted: { ...type.small, color: c.textMuted, marginTop: 2 },

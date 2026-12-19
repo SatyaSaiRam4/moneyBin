@@ -407,7 +407,11 @@ describe('screens (demo mode)', () => {
     await flush();
     const dash = allText(tree);
     expect(dash).toContain('Shopping now');
-    expect(dash).toContain('Start a new shopping trip');
+    expect(dash).toContain('How do you want to shop today?');
+    for (const mode of ['Quick calculator', 'Speak your list', 'Scan products', 'Scan the full bill']) {
+      expect(dash).toContain(mode);
+    }
+    expect(dash).not.toContain('Prices I paid before'); // price history is no longer on the dashboard
     expect(dash).toContain('Ratnadeep Supermarket');
     expect(dash).toContain('Past shopping trips');
     expect(dash).toContain('DMart');
@@ -421,6 +425,10 @@ describe('screens (demo mode)', () => {
     const text = allText(tree);
     expect(text).toContain('Amul Butter');
     expect(text).toContain('Price needed');
+    // Smart Shopping samples: MRP-only estimate and a confirmed Buy 1 Get 1
+    expect(text).toContain('Estimate from MRP');
+    expect(text).toContain('Offer: Buy 1, get 1 free');
+    expect(tree.root.findAllByProps({ testID: 'cart-bar-estimate' }).length).toBeGreaterThan(0);
     expect(tree.root.findAllByProps({ testID: 'cart-bar' }).length).toBeGreaterThan(0);
     expect(tree.root.findAllByProps({ testID: 'tab-home' })).toHaveLength(0); // tab bar hidden
     expect(tree.root.findAllByProps({ testID: 'cart-budget-note' }).length).toBeGreaterThan(0);

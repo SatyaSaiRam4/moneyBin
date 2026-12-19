@@ -64,7 +64,8 @@ export interface RouteParams {
   Vault: undefined;
   // Smart Cart — scan, track & save
   SmartCart: undefined;
-  CartSession: { id: string };
+  /** startScan: open the continuous scanner right away ("Scan products" mode) */
+  CartSession: { id: string; startScan?: boolean };
   CartPrices: { key?: string } | undefined;
   // Smart Shopping modes (Quick Calculator, Speak your list, Scan the full bill)
   ShopCalc: undefined;

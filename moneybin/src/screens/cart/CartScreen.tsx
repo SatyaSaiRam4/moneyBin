@@ -1,4 +1,4 @@
-import React, { memo, useCallback, useMemo, useRef, useState } from 'react';
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Cart, ProductLookup } from '../../api/cartTypes';
@@ -17,10 +17,16 @@ import {
 import type { StringKey } from '../../i18n';
 import { useNav } from '../../navigation/NavContext';
 import type { ScreenProps } from '../../navigation/routes';
-import { smartScan, ScanError, type ScanLabels } from '../../native/smartScan';
+import {
+  smartScan,
+  ScanError,
+  type BatchScanLabels,
+  type ScanLabels,
+} from '../../native/smartScan';
 import {
   cartStore,
   cartTotals,
+  productKey,
   type LocalCart,
   type LocalItem,
   type NewItem,
@@ -33,12 +39,19 @@ import { errorMessage, useMutate, useQuery } from '../../state/useQuery';
 import { MIN_TOUCH, radii, spacing, type, useStyles, useTheme } from '../../theme';
 import type { Palette } from '../../theme';
 import { classifyScan, ScanGate, type BarcodeFormat, type ScanKind } from '../../utils/barcode';
-import { formatQty, safeLineTotal, stepQty } from '../../utils/cartMath';
+import { batchToRows, type BatchRow } from '../../utils/batchItems';
+import { formatQty, isValidItem, line, stepQty, type LineResult } from '../../utils/cartMath';
 import type { MrpReading } from '../../utils/mrpParse';
 import { ConfirmSheet } from '../shared/Pickers';
 import { BudgetBar, CartAmount, budgetColor, useMoney } from './CartWidgets';
 import { BillSheet, FinishSheet } from './FinishSheet';
 import { ItemSheet, type ItemDraft } from './ItemSheet';
+import { BatchReviewSheet, BillOffersSheet, offerText } from './ShopSheets';
+
+/** Line maths that never throws (invalid items show as needing a price). */
+function lineInfo(item: LocalItem): LineResult | null {
+  return isValidItem(item) ? line(item) : null;
+}
 
 // ---------------- item row (memoised; grows with the font size) ----------------
 interface RowProps {
@@ -54,21 +67,38 @@ const ItemRow = memo(function ItemRowImpl({ item, currency, readOnly, onEdit, on
   const { colors } = useTheme();
   const { t } = usePrefs();
   const money = useMoney();
-  const total = safeLineTotal(item);
+  const ln = lineInfo(item);
+  const total = ln?.line_total_paise ?? 0;
   const qty = formatQty(item.qty_milli, item.unit);
-  const priced = item.unit_price_paise !== null;
+  const priced = !!ln?.priced;
+  const shownPrice = item.unit_price_paise ?? item.mrp_paise;
   const per = t(`cart.per.${item.unit}` as StringKey);
-  const sub = priced
-    ? `${item.unit === 'pc' ? `${qty} × ` : `${qty} · `}${money(item.unit_price_paise!, currency)}${
-        item.unit === 'pc' ? '' : per
-      }`
-    : qty;
-  const tag =
-    !priced
-      ? t('cart.needsPrice')
-      : item.price_source && item.price_source !== 'manual'
-      ? t(`cart.src.${item.price_source}` as StringKey)
-      : null;
+  const sub =
+    priced && shownPrice !== null && ln?.price_source !== 'receipt'
+      ? `${item.unit === 'pc' ? `${qty} × ` : `${qty} · `}${money(shownPrice, currency)}${
+          item.unit === 'pc' ? '' : per
+        }`
+      : qty;
+  const tag = !priced
+    ? t('cart.needsPrice')
+    : ln?.price_source === 'receipt'
+      ? t('shop.tag.receipt')
+      : ln?.estimate
+        ? t('shop.tag.estimate')
+        : item.price_source && item.price_source !== 'manual'
+          ? t(`cart.src.${item.price_source}` as StringKey)
+          : null;
+  const warnTag = !priced || !!ln?.estimate;
+  const offerLine = item.offer
+    ? ln?.offer_status === 'needs_confirm'
+      ? t('shop.tag.offerCheck', { offer: offerText(t, item.offer) })
+      : ln?.offer_status === 'not_met'
+        ? t('shop.tag.offerNotMet', { offer: offerText(t, item.offer) })
+        : ln?.offer_status === 'applied'
+          ? t('shop.tag.offer', { offer: offerText(t, item.offer) })
+          : null
+    : null;
+  const saved = ln && ln.savings_vs_mrp_paise > 0 ? ln.savings_vs_mrp_paise : 0;
   return (
     <View style={styles.row}>
       <Pressable
@@ -89,8 +119,23 @@ const ItemRow = memo(function ItemRowImpl({ item, currency, readOnly, onEdit, on
           </Text>
           <Text style={styles.sub}>{sub}</Text>
           {tag ? (
-            <Text style={[styles.tag, { color: priced ? colors.gold : colors.warning }]}>
-              {priced ? tag : `⚠ ${tag}`}
+            <Text style={[styles.tag, { color: warnTag ? colors.warning : colors.gold }]}>
+              {warnTag ? `⚠ ${tag}` : tag}
+            </Text>
+          ) : null}
+          {offerLine ? (
+            <Text
+              style={[
+                styles.tag,
+                { color: ln?.offer_status === 'applied' ? colors.gold : colors.warning },
+              ]}
+            >
+              {offerLine}
+            </Text>
+          ) : null}
+          {saved ? (
+            <Text style={[styles.tag, { color: colors.gold }]}>
+              {t('shop.tag.saved', { amount: money(saved, currency) })}
             </Text>
           ) : null}
         </View>
@@ -141,7 +186,7 @@ export function CartScreen({ params }: ScreenProps<'CartSession'>) {
   const local = useLocalCart(params.id);
   const { api } = useSession();
   if (local && local.status === 'active') {
-    return <ActiveCart cart={local} />;
+    return <ActiveCart cart={local} startScan={!!params.startScan} />;
   }
   if (!api) {
     return null;
@@ -151,7 +196,7 @@ export function CartScreen({ params }: ScreenProps<'CartSession'>) {
 
 type QrInfo = Exclude<ScanKind, { kind: 'product' } | { kind: 'invalid' }>;
 
-function ActiveCart({ cart }: { cart: LocalCart }) {
+function ActiveCart({ cart, startScan }: { cart: LocalCart; startScan: boolean }) {
   const styles = useStyles(makeStyles);
   const { colors } = useTheme();
   const { t } = usePrefs();
@@ -176,6 +221,8 @@ function ActiveCart({ cart }: { cart: LocalCart }) {
   const [finishing, setFinishing] = useState(false);
   const [billCart, setBillCart] = useState<Cart | null>(null);
   const [doneMessage, setDoneMessage] = useState<string | null>(null);
+  const [batchRows, setBatchRows] = useState<BatchRow[] | null>(null);
+  const [billOffersOpen, setBillOffersOpen] = useState(false);
   const sheetOpen = !!editing || !!draft;
   const canScan = smartScan.isSupported();
 
@@ -189,6 +236,26 @@ function ActiveCart({ cart }: { cart: LocalCart }) {
       capture: t('cart.scan.capture'),
       torch: t('cart.scan.torch'),
       close: t('cart.scan.close'),
+      permissionDenied: t('cart.scan.permDenied'),
+    }),
+    [t],
+  );
+
+  const batchLabels: BatchScanLabels = useMemo(
+    () => ({
+      titleBatch: t('shop.batch.title'),
+      hintBatch: t('shop.batch.hint'),
+      cancel: t('shop.batch.cancel'),
+      done: t('shop.batch.done'),
+      readLabel: t('shop.batch.readLabel'),
+      readingLabel: t('shop.batch.readingLabel'),
+      labelAdded: t('shop.batch.labelAdded'),
+      labelFailed: t('shop.batch.labelFailed'),
+      remove: t('shop.batch.remove'),
+      oneMore: t('shop.batch.oneMore'),
+      emptyTray: t('shop.batch.emptyTray'),
+      added: t('shop.batch.added'),
+      torch: t('shop.batch.torch'),
       permissionDenied: t('cart.scan.permDenied'),
     }),
     [t],
@@ -367,6 +434,85 @@ function ActiveCart({ cart }: { cart: LocalCart }) {
     [canScan, handleCode, labels, sheetOpen, show, t],
   );
 
+  /** "Scan products": the camera stays open; everything scanned comes back at once to be checked. */
+  const runBatch = useCallback(async () => {
+    if (!canScan) {
+      runScan('barcode');
+      return;
+    }
+    try {
+      const granted = await smartScan.ensureCameraPermission({
+        title: t('cart.scan.permTitle'),
+        message: t('cart.scan.permBody'),
+        ok: t('common.continue'),
+        cancel: t('common.cancel'),
+      });
+      if (!granted) {
+        runScan('barcode'); // shows the photo fallback
+        return;
+      }
+      const entries = await smartScan.scanBatch(batchLabels);
+      if (!entries) {
+        return;
+      }
+      const valid = entries.filter(
+        e => e.kind === 'label' || classifyScan(e.value, e.format).kind === 'product',
+      );
+      setBatchRows(
+        batchToRows(valid, code => {
+          const p = cartStore.product(code);
+          return p ? { name: p.name, unit: p.unit, last_price_paise: p.last_price_paise } : null;
+        }),
+      );
+    } catch (e) {
+      const code = e instanceof ScanError ? e.code : 'FAILED';
+      if (code === 'UNSUPPORTED' || code === 'NO_CAMERA') {
+        runScan('barcode');
+      } else {
+        show({ message: t('cart.scan.failed', { msg: errorMessage(e) }), tone: 'error' });
+      }
+    }
+  }, [batchLabels, canScan, runScan, show, t]);
+
+  const addBatch = (rows: BatchRow[]) => {
+    const added: string[] = [];
+    for (const r of rows) {
+      const it = cartStore.addItem(cart.id, {
+        name: r.name ?? (r.barcode ? t('shop.batch.unknown', { code: r.barcode }) : t('cart.noStore')),
+        barcode: r.barcode,
+        barcode_format: r.format,
+        unit: r.unit,
+        qty_milli: r.unit === 'pc' ? r.count * 1000 : 1000,
+        unit_price_paise: r.unit_price_paise,
+        mrp_paise: r.mrp_paise,
+        price_source: r.unit_price_paise === null ? null : r.price_source,
+        offer: r.offer,
+      });
+      if (r.barcode) {
+        gate.current.check(r.barcode);
+      }
+      added.push(it.id);
+    }
+    setBatchRows(null);
+    const n = added.length;
+    show({
+      message: n === 1 ? t('shop.batch.addedToast.one') : t('shop.batch.addedToast.other', { n }),
+      actionLabel: t('cart.undo'),
+      onAction: () => added.forEach(id => cartStore.deleteItem(cart.id, id)),
+      durationMs: 6000,
+    });
+  };
+
+  const started = useRef(false);
+  useEffect(() => {
+    if (startScan && !started.current) {
+      started.current = true;
+      if (canScan) {
+        runBatch();
+      }
+    }
+  }, [startScan, canScan, runBatch]);
+
   const save = (value: NewItem, opts: { next: boolean }) => {
     if (editing) {
       cartStore.updateItem(cart.id, editing.id, value);
@@ -480,6 +626,27 @@ function ActiveCart({ cart }: { cart: LocalCart }) {
         windowSize={9}
         removeClippedSubviews
         contentContainerStyle={styles.listContent}
+        ListHeaderComponent={
+          <View style={styles.moreWays}>
+            <BigActionButton
+              glyph="🎙"
+              label={t('shop.cart.speak')}
+              hint={t('shop.cart.speakHint')}
+              variant="secondary"
+              onPress={() => nav.push('ShopVoice', { cartId: cart.id })}
+              style={[styles.flex, styles.mr]}
+              testID="cart-speak"
+            />
+            <BigActionButton
+              glyph="🏷"
+              label={t('shop.cart.billDiscounts')}
+              variant="secondary"
+              onPress={() => setBillOffersOpen(true)}
+              style={styles.flex}
+              testID="cart-bill-offers"
+            />
+          </View>
+        }
         ListEmptyComponent={
           <PlainEmptyState
             glyph="🛒"
@@ -499,6 +666,32 @@ function ActiveCart({ cart }: { cart: LocalCart }) {
             {totals.unpriced_count === 1
               ? t('cart.unpriced.one')
               : t('cart.unpriced.other', { n: totals.unpriced_count })}
+          </Text>
+        ) : null}
+        {totals.is_estimate ? (
+          <Text style={[type.small, styles.unpriced, { color: colors.warning }]} testID="cart-bar-estimate">
+            ⚠ {t('shop.bar.estimate')}
+          </Text>
+        ) : null}
+        {totals.needs_confirm_count ? (
+          <Text style={[type.small, styles.unpriced, { color: colors.warning }]}>
+            {totals.needs_confirm_count === 1
+              ? t('shop.bar.offers.one')
+              : t('shop.bar.offers.other', { n: totals.needs_confirm_count })}
+          </Text>
+        ) : null}
+        {totals.savings_vs_mrp_paise > 0 || totals.bill_discount_paise > 0 ? (
+          <Text style={[type.small, styles.unpriced, { color: colors.gold }]} testID="cart-bar-savings">
+            {[
+              totals.savings_vs_mrp_paise > 0
+                ? t('shop.bar.savings', { amount: money(totals.savings_vs_mrp_paise, currency) })
+                : null,
+              totals.bill_discount_paise > 0
+                ? t('shop.bar.billDiscount', { amount: money(totals.bill_discount_paise, currency) })
+                : null,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
           </Text>
         ) : null}
         <View style={styles.barRow}>
@@ -534,7 +727,7 @@ function ActiveCart({ cart }: { cart: LocalCart }) {
         <BigActionButton
           label={t('cart.scan')}
           glyph="📷"
-          onPress={() => runScan('barcode')}
+          onPress={() => (canScan ? runBatch() : runScan('barcode'))}
           style={styles.mtSm}
           testID="cart-scan"
         />
@@ -582,6 +775,24 @@ function ActiveCart({ cart }: { cart: LocalCart }) {
         onScanPrice={() => runScan('mrp')}
         onSave={save}
         onRemove={editing ? () => remove(editing) : undefined}
+        onPastPrices={(barcode, name) => {
+          closeSheet();
+          nav.push('CartPrices', { key: productKey(barcode, name) });
+        }}
+      />
+
+      <BatchReviewSheet
+        rows={batchRows}
+        currency={currency}
+        onClose={() => setBatchRows(null)}
+        onAdd={addBatch}
+      />
+      <BillOffersSheet
+        visible={billOffersOpen}
+        cart={cart}
+        totals={totals}
+        onClose={() => setBillOffersOpen(false)}
+        onChange={offers => cartStore.updateCart(cart.id, { bill_offers: offers })}
       />
 
       <Sheet
@@ -887,6 +1098,7 @@ const makeStyles = (c: Palette) =>
     pad: { paddingHorizontal: spacing.xl },
     mb: { marginBottom: spacing.md },
     mr: { marginRight: spacing.sm },
+    moreWays: { flexDirection: 'row', marginBottom: spacing.md },
     mtSm: { marginTop: spacing.sm },
     pressed: { opacity: 0.7 },
     listContent: { paddingHorizontal: spacing.xl, paddingBottom: spacing.xl },
