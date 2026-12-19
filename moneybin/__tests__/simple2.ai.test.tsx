@@ -89,9 +89,11 @@ test('Maya: a cash payment needs a Yes; No saves nothing; Change edits the amoun
     ),
   ).toBe(true);
 
-  await say(h, 'Sagar naku 500 pampinchadu');
-  expect(h.text()).toContain('Should I record ₹500 as received from Sagar?');
-  expect(h.text()).toContain('Sagar is new — they will be added to People.');
+  // a command with a person goes through the backend (it knows the user's people), which needs Maya allowed
+  await h.press('ai-allow');
+  await say(h, 'Mohan naku 500 pampinchadu');
+  expect(h.text()).toContain('Should I record ₹500 as received from Mohan?');
+  expect(h.text()).toContain('Mohan is new — they will be added to People.');
   await h.press('maya-no');
   expect(h.text()).toContain('Not saved');
   expect(db(h).transactions.length).toBe(before + 1);

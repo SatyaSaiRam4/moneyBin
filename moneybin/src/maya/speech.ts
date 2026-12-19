@@ -106,15 +106,24 @@ function below100(n: number, lang: SpeechLang): string {
     if (n < 20) {
       return TE_ONES[n];
     }
-    return n % 10 ? `${TE_TENS[Math.floor(n / 10)]} ${TE_ONES[n % 10]}` : TE_TENS[n / 10];
+    return n % 10
+      ? `${TE_TENS[Math.floor(n / 10)]} ${TE_ONES[n % 10]}`
+      : TE_TENS[n / 10];
   }
   if (n < 20) {
     return EN_ONES[n];
   }
-  return n % 10 ? `${EN_TENS[Math.floor(n / 10)]}-${EN_ONES[n % 10]}` : EN_TENS[n / 10];
+  return n % 10
+    ? `${EN_TENS[Math.floor(n / 10)]}-${EN_ONES[n % 10]}`
+    : EN_TENS[n / 10];
 }
 
-type Units = { hundred: [string, string]; thousand: [string, string]; lakh: [string, string]; crore: [string, string] };
+type Units = {
+  hundred: [string, string];
+  thousand: [string, string];
+  lakh: [string, string];
+  crore: [string, string];
+};
 // [singular form used with "one"/1, plural/unit form used after a number]
 const UNITS: Record<SpeechLang, Units> = {
   en: {
@@ -137,7 +146,12 @@ const UNITS: Record<SpeechLang, Units> = {
   },
 };
 
-function part(n: number, unit: [string, string], lang: SpeechLang, big?: boolean): string {
+function part(
+  n: number,
+  unit: [string, string],
+  lang: SpeechLang,
+  big?: boolean,
+): string {
   if (n === 1) {
     return unit[0];
   }
@@ -339,14 +353,24 @@ function speakYear(y: number, lang: SpeechLang): string {
   return numberToWords(y, lang);
 }
 
-function speakDate(day: number, month: number, year: number | null, lang: SpeechLang): string {
+function speakDate(
+  day: number,
+  month: number,
+  year: number | null,
+  lang: SpeechLang,
+): string {
   const d = lang === 'en' ? ordinalEn(day) : numberToWords(day, lang);
   const m = MONTHS[lang][month - 1];
   const y = year ? ` ${speakYear(year, lang)}` : '';
   return `${d} ${m}${y}`;
 }
 
-function speakTime(h: number, min: number, ap: string | undefined, lang: SpeechLang): string {
+function speakTime(
+  h: number,
+  min: number,
+  ap: string | undefined,
+  lang: SpeechLang,
+): string {
   let hour = h;
   let period = (ap ?? '').toLowerCase();
   if (!period) {
@@ -356,12 +380,19 @@ function speakTime(h: number, min: number, ap: string | undefined, lang: SpeechL
     hour = 12;
   }
   const hw = numberToWords(hour, lang);
-  const mw = min === 0 ? '' : min < 10 ? (lang === 'en' ? `oh ${numberToWords(min, 'en')}` : numberToWords(min, lang)) : numberToWords(min, lang);
+  const mw =
+    min === 0
+      ? ''
+      : min < 10
+      ? lang === 'en'
+        ? `oh ${numberToWords(min, 'en')}`
+        : numberToWords(min, lang)
+      : numberToWords(min, lang);
   const pm = period === 'pm';
   if (lang === 'en') {
     return `${hw}${mw ? ` ${mw}` : ''} ${pm ? 'p m' : 'a m'}`;
   }
-  const part =
+  const dayPart =
     lang === 'te'
       ? pm
         ? hour >= 4 && hour < 12
@@ -375,7 +406,9 @@ function speakTime(h: number, min: number, ap: string | undefined, lang: SpeechL
         ? 'रात'
         : 'दोपहर'
       : 'सुबह';
-  return `${part} ${hw}${mw ? ` ${mw}` : ''}${lang === 'te' ? ' గంటలకు' : ' बजे'}`;
+  return `${dayPart} ${hw}${mw ? ` ${mw}` : ''}${
+    lang === 'te' ? ' గంటలకు' : ' बजे'
+  }`;
 }
 
 // Abbreviations / names read letter by letter or as people say them.
@@ -427,7 +460,22 @@ const MONTH_RE =
 
 function monthIndex(name: string): number {
   const k = name.slice(0, 3).toLowerCase();
-  return ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'].indexOf(k) + 1;
+  return (
+    [
+      'jan',
+      'feb',
+      'mar',
+      'apr',
+      'may',
+      'jun',
+      'jul',
+      'aug',
+      'sep',
+      'oct',
+      'nov',
+      'dec',
+    ].indexOf(k) + 1
+  );
 }
 
 /**
@@ -437,8 +485,16 @@ export function toSpeech(text: string, lang: SpeechLang = 'en'): string {
   let s = text;
   // money: "-₹500", "₹-500", "−₹ 1,500.50", "Rs. 2,500", "INR 100"
   s = s.replace(
-    new RegExp(`(?:(?<!\\w)(${NEG}))?${CURRENCY}\\s?(${NEG})?\\s?${AMOUNT}`, 'g'),
-    (m: string, n1: string | undefined, n2: string | undefined, num: string) => {
+    new RegExp(
+      `(?:(?<!\\w)(${NEG}))?${CURRENCY}\\s?(${NEG})?\\s?${AMOUNT}`,
+      'g',
+    ),
+    (
+      m: string,
+      n1: string | undefined,
+      n2: string | undefined,
+      num: string,
+    ) => {
       const paise = digitsToPaise(num);
       if (paise === null) {
         return m;
@@ -448,39 +504,67 @@ export function toSpeech(text: string, lang: SpeechLang = 'en'): string {
   );
   // "500 rupees", "1,500 रुपये", "500 రూపాయలు": speak the number, keep the unit word that is already there
   s = s.replace(
-    new RegExp(`(${NEG})?${AMOUNT}(?=\\s?(?:rupees?|रुपये|रुपए|रुपया|రూపాయలు|రూపాయి)(?![A-Za-z]))`, 'gi'),
+    new RegExp(
+      `(${NEG})?${AMOUNT}(?=\\s?(?:rupees?|रुपये|रुपए|रुपया|రూపాయలు|రూపాయి)(?![A-Za-z]))`,
+      'gi',
+    ),
     (m: string, neg: string | undefined, num: string) => {
       if (num.includes('.')) {
         return m;
       }
       const v = Number(num.replace(/,/g, ''));
-      return `${neg ? `${MONEY_WORDS[lang].minus} ` : ''}${numberToWords(v, lang)}`;
+      return `${neg ? `${MONEY_WORDS[lang].minus} ` : ''}${numberToWords(
+        v,
+        lang,
+      )}`;
     },
   );
   // percent: 12.5% -> twelve point five percent
-  s = s.replace(new RegExp(`(${NEG})?(\\d+(?:\\.\\d+)?)\\s?%`, 'g'), (_m: string, neg: string | undefined, num: string) =>
-    ` ${neg ? `${MONEY_WORDS[lang].minus} ` : ''}${speakDecimalNumber(num, lang)} ${PERCENT[lang]} `);
+  s = s.replace(
+    new RegExp(`(${NEG})?(\\d+(?:\\.\\d+)?)\\s?%`, 'g'),
+    (_m: string, neg: string | undefined, num: string) =>
+      ` ${neg ? `${MONEY_WORDS[lang].minus} ` : ''}${speakDecimalNumber(
+        num,
+        lang,
+      )} ${PERCENT[lang]} `,
+  );
   // ISO dates
-  s = s.replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, (m: string, y: string, mo: string, d: string) => {
-    const mi = Number(mo);
-    const di = Number(d);
-    return mi >= 1 && mi <= 12 && di >= 1 && di <= 31 ? speakDate(di, mi, Number(y), lang) : m;
-  });
+  s = s.replace(
+    /\b(\d{4})-(\d{2})-(\d{2})\b/g,
+    (m: string, y: string, mo: string, d: string) => {
+      const mi = Number(mo);
+      const di = Number(d);
+      return mi >= 1 && mi <= 12 && di >= 1 && di <= 31
+        ? speakDate(di, mi, Number(y), lang)
+        : m;
+    },
+  );
   // "Dec 12", "12 Dec", "December 12, 2026"
   s = s.replace(
-    new RegExp(`\\b(${MONTH_RE})\\.?\\s(\\d{1,2})(?:st|nd|rd|th)?(?:,?\\s(\\d{4}))?\\b`, 'g'),
-    (_m: string, mon: string, d: string, y?: string) => speakDate(Number(d), monthIndex(mon), y ? Number(y) : null, lang),
+    new RegExp(
+      `\\b(${MONTH_RE})\\.?\\s(\\d{1,2})(?:st|nd|rd|th)?(?:,?\\s(\\d{4}))?\\b`,
+      'g',
+    ),
+    (_m: string, mon: string, d: string, y?: string) =>
+      speakDate(Number(d), monthIndex(mon), y ? Number(y) : null, lang),
   );
   s = s.replace(
-    new RegExp(`\\b(\\d{1,2})(?:st|nd|rd|th)?\\s(${MONTH_RE})\\b\\.?(?:,?\\s(\\d{4}))?`, 'g'),
-    (_m: string, d: string, mon: string, y?: string) => speakDate(Number(d), monthIndex(mon), y ? Number(y) : null, lang),
+    new RegExp(
+      `\\b(\\d{1,2})(?:st|nd|rd|th)?\\s(${MONTH_RE})\\b\\.?(?:,?\\s(\\d{4}))?`,
+      'g',
+    ),
+    (_m: string, d: string, mon: string, y?: string) =>
+      speakDate(Number(d), monthIndex(mon), y ? Number(y) : null, lang),
   );
   // times
-  s = s.replace(/\b(\d{1,2}):(\d{2})\s?(am|pm|AM|PM)?\b/g, (m: string, h: string, mi: string, ap?: string) => {
-    const hh = Number(h);
-    const mm = Number(mi);
-    return hh <= 23 && mm <= 59 ? speakTime(hh, mm, ap, lang) : m;
-  });
+  s = s.replace(
+    /\b(\d{1,2}):(\d{2})\s?(am|pm|AM|PM)?\b/g,
+    (m: string, h: string, mi: string, ap?: string) => {
+      const hh = Number(h);
+      const mm = Number(mi);
+      return hh <= 23 && mm <= 59 ? speakTime(hh, mm, ap, lang) : m;
+    },
+  );
   // abbreviations, banks, apps, titles
   s = s.replace(SPELL_RE, (_m: string, k: string) => SPELL[k][lang]);
   for (const [re, w] of TITLES) {
