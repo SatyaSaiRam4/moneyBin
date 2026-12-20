@@ -12,24 +12,16 @@ import {
   Sheet,
   TextField,
 } from '../../components';
-import {
-  applyDevice,
-  getCaptureSession,
-  subscribeCaptureSession,
-  type CaptureSession,
-} from '../../services/captureBinding';
+import { applyDevice } from '../../services/captureBinding';
 import { usePrefs } from '../../state/PrefsContext';
 import { useSession } from '../../state/SessionContext';
 import { useToast } from '../../state/ToastContext';
 import { spacing, type, useTheme } from '../../theme';
 import { authError } from '../auth/AuthFlow';
+import { useCaptureSession } from '../../services/useCaptureSession';
 import { ConfirmSheet } from '../shared/Pickers';
 
-export function useCaptureSession(): CaptureSession | null {
-  const [s, setS] = useState(getCaptureSession());
-  useEffect(() => subscribeCaptureSession(setS), []);
-  return s;
-}
+export { useCaptureSession };
 
 /** Phase 1B "Your phones": phones signed in to this account, and which one reads payments. */
 export function YourPhonesScreen() {

@@ -551,3 +551,25 @@ Cost stays ₹0 (Android SpeechRecognizer + Google TTS + Vosk, all free). Detail
 ## Maya first open (branch worktree-agent-a8941adcfddda6e9f)
 Done in code + jest (509 pass): listening starts at once, one-tap consent sheet only on model turns, app-open warm-up (server, recogniser, TTS), premium Maya screen. Awaiting device measurement of open-to-listening time (see docs/MAYA.md "First-open diagnosis").
 | 20 Dec 2026 | "What was it for?" notification without opening the app: compact quiet notification (Add note inline reply + 🎙 Maya card), headless note sender, `EventIn.purpose`, `/events/note`, `/maya/payment-note`, centre item closes from anywhere. Tests: backend 406, app 515, Android +14 (PromptLogic). 🟡 awaiting real-device test (notification look, inline reply, headless start from the reply, Maya card open time, lock screen, Android 12+ background-start rules). |
+
+## Sign-in, accounts and first run (20 Dec 2026, owner's review)
+
+Status key: **Built + tested** = code written and covered by automated tests (pytest 417, jest, Kotlin JVM tests, release build). **Needs real-device test** = nothing here has been run on a phone yet; none of it is claimed device-verified.
+
+| Item | Status |
+|---|---|
+| New profile starts fresh: no 90-day SMS import, no history shown; recording starts at first sign-in (`SmsInboxReader.start`, 5-minute clock grace) | Built + tested. Needs real-device test |
+| Returning profile / reinstall catches up from `GET /v1/events/watermark` minus 2 days; offline = nothing guessed, retried | Built + tested. Needs real-device test |
+| "Add my last 3 months of bank messages" (Tracking → More, confirmation sheet); wizard and diagnostics no longer say "Found N bank messages" for new users | Built + tested. Needs real-device test |
+| Inbox mark advances only past parsed / deliberately skipped messages; per-run cap no longer skips the oldest; direction-unclear bank SMS go to the unsure list | Built + tested (JVM) |
+| Primary / Linked tags in Sign-in methods (`is_first`) | Built + tested |
+| `GET /v1/devices/capture-owner`; `Tracking for: s***@gmail.com · This phone` in Account and Tracking | Built + tested. Needs real-device test |
+| Post-sign-in sheet "Payments on this phone are tracked for …" (Keep it there / Track for this account + optional move of waiting payments, audit rows, "Confirm it's you") | Built + tested (sheet, ordering, refusal leaves phone untouched). Needs real-device test with two accounts |
+| A non-owner profile uploads the payments tagged for itself (fixes the "62 payments stuck" incident) | Built + tested |
+| Sign-out and delete-account sheets (what stays safe, tracking pauses, waiting count) | Built + tested |
+| Session expiry → "Please sign in again", queue untouched | Built (state wiring). Needs real-device test |
+| "N payments waiting to be saved" + reason, retry with backoff, queue overflow counted and shown | Built + tested |
+| Reboot with the app never opened | Partly: listener rebind and inbox catch-up run; **upload still waits until the app is opened once** |
+| Two byte-identical bank SMS on the same day collapse into one event key | **Open** (rare; real bank SMS carry time / ref / balance) |
+
+No migration was needed (head `b7d2f4a9c613`). Details: `docs/CAPTURE.md` (Accounts on one phone, first run, waiting payments) and `Backend/API_CONTRACT.md` (First run, capture watermark and phone ownership).

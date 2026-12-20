@@ -38,7 +38,25 @@ export interface EventsMeta {
   capture_owner_id?: UUID;
 }
 
+/** Who owns payment reading on THIS phone, named safely (`s***@gmail.com`, phones `***42`). */
+export interface CaptureOwnerInfo {
+  owner: 'self' | 'other' | 'none';
+  masked: string | null;
+}
+
+/** Where a profile's captured data ends: how far back the phone should read its SMS inbox. */
+export interface EventsWatermark {
+  /** Newest message time among the profile's captured events; null = a brand-new profile. */
+  last_event_at: string | null;
+  event_count: number;
+  transaction_count?: number;
+}
+
 export interface DevicesApi {
+  /** `GET /v1/devices/capture-owner` (this phone's install id is sent as a header). */
+  getCaptureOwner(): Promise<CaptureOwnerInfo>;
+  /** `GET /v1/events/watermark`. */
+  getEventsWatermark(): Promise<EventsWatermark>;
   listDevices(): Promise<Device[]>;
   renameDevice(id: UUID, name: string): Promise<Device>;
   /** Needs a recent "Confirm it's you" (handled by the client). */
@@ -48,5 +66,7 @@ export interface DevicesApi {
     id: UUID,
     enabled: boolean,
     confirmSwitch?: boolean,
+    /** Waiting payments moved here with the switch (audit only). */
+    movedWaiting?: number,
   ): Promise<Device>;
 }

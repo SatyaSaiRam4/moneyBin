@@ -31,6 +31,8 @@ import {
   kickCaptureSync,
   syncCapturedEvents,
 } from '../../services/captureSync';
+import { HistoryImportRow } from './HistoryImport';
+import { TrackingForSection, WaitingLine } from './TrackingOwnerSheet';
 import { useData } from '../../state/DataContext';
 import { usePrefs } from '../../state/PrefsContext';
 import { useSession } from '../../state/SessionContext';
@@ -153,8 +155,7 @@ export function TrackingDetails() {
       if (r === 'never') {
         notificationCapture.openAppDetails().catch(() => undefined);
       } else if (r === 'ok') {
-        await smsInbox.catchUp(); // read the last 3 months now, then upload
-        kickCaptureSync();
+        kickCaptureSync(); // recording starts / continues, then upload (no history back-fill)
       }
     } catch {
       // ignore: the row keeps showing "Off"
@@ -226,6 +227,7 @@ export function TrackingDetails() {
         </Text>
       ) : (
         <>
+          <WaitingLine />
           <Section>
             <Row
               compact
@@ -557,6 +559,8 @@ export function BankAccountsScreen() {
       refreshing={accounts.refreshing}
       onRefresh={accounts.refetch}
     >
+      <TrackingForSection />
+      <WaitingLine />
       <QueryView query={accounts}>
         {all => {
           const banks = all.filter(a => a.type === 'bank' || !!a.bank_code);
@@ -668,6 +672,7 @@ export function BankAccountsScreen() {
       </QueryView>
 
       <Section title={t('set3.more')}>
+        <HistoryImportRow />
         <Row
           compact
           title={t('v4.troubleshooting')}

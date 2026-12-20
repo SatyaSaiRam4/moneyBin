@@ -4,7 +4,9 @@ import { NativeModules, PermissionsAndroid, Platform } from 'react-native';
 export type SmsCatchUp = {
   /** READ_SMS was granted, so the inbox could be read. */
   permission: boolean;
-  /** True the first time: the last 90 days were read. */
+  /** Recording has a starting point (the inbox is only ever read from there on). */
+  started: boolean;
+  /** First read since recording started. */
   firstRun: boolean;
   /** Messages from banks / commercial senders. */
   bank: number;
@@ -13,9 +15,18 @@ export type SmsCatchUp = {
   /** Of those, new ones put on the queue (the rest were already known). */
   queued: number;
   scanned: number;
+  /** Bank messages that are deliberately not payments (balance, promo, request, OTP). */
+  skipped: number;
+  /** More messages are waiting for the next run. */
+  more: boolean;
 };
 
-type Native = { catchUpSms?(): Promise<string> };
+type Native = {
+  catchUpSms?(): Promise<string>;
+  startSmsInbox?(sinceMillis: number): Promise<boolean>;
+  smsInboxStarted?(): Promise<boolean>;
+  importSmsHistory?(): Promise<string>;
+};
 
 const native: Native | undefined =
   Platform.OS === 'android'
@@ -33,11 +44,14 @@ export function parseCatchUp(json: string | null | undefined): SmsCatchUp | null
     const r = v as Record<string, unknown>;
     return {
       permission: r.permission === true,
+      started: r.started === true,
       firstRun: r.firstRun === true,
       bank: num(r.bank),
       found: num(r.found),
       queued: num(r.queued),
       scanned: num(r.scanned),
+      skipped: num(r.skipped),
+      more: r.more === true,
     };
   } catch {
     return null;
@@ -84,9 +98,31 @@ export const smsInbox = {
       return 'denied';
     }
   },
+  /** Does recording have a starting point yet? Unsupported = true (nothing to start). */
+  async isStarted(): Promise<boolean> {
+    if (!native?.smsInboxStarted) {
+      return true;
+    }
+    try {
+      return Boolean(await native.smsInboxStarted());
+    } catch {
+      return true;
+    }
+  },
+  /** Fix where recording starts: bank messages older than `sinceMillis` are never read. No-op once started. */
+  async start(sinceMillis: number): Promise<boolean> {
+    if (!native?.startSmsInbox) {
+      return false;
+    }
+    try {
+      return Boolean(await native.startSmsInbox(sinceMillis));
+    } catch {
+      return false;
+    }
+  },
   /**
-   * Reads bank SMS from the inbox into the phone's upload queue (90 days the first time, then only
-   * newer ones). Null when unsupported, not allowed, or it failed: callers just carry on.
+   * Reads NEW bank SMS (since recording started) into the phone's upload queue. It never back-fills history on
+   * its own. Null when unsupported, not allowed, or it failed: callers just carry on.
    */
   async catchUp(): Promise<SmsCatchUp | null> {
     if (!native?.catchUpSms) {
@@ -94,6 +130,17 @@ export const smsInbox = {
     }
     try {
       return parseCatchUp(await native.catchUpSms());
+    } catch {
+      return null;
+    }
+  },
+  /** Explicit opt-in: read the last 3 months of bank messages. */
+  async importHistory(): Promise<SmsCatchUp | null> {
+    if (!native?.importSmsHistory) {
+      return null;
+    }
+    try {
+      return parseCatchUp(await native.importSmsHistory());
     } catch {
       return null;
     }

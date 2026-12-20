@@ -22,6 +22,8 @@ export interface CaptureSession {
   serverOwner: CaptureOwner | null;
   /** This phone's row in "Your phones", once registered. */
   deviceId: string | null;
+  /** The account that owns payment tracking on this phone, masked (`s***@gmail.com`), once known. */
+  ownerMasked?: string | null;
 }
 
 let current: CaptureSession | null = null;
@@ -105,5 +107,49 @@ export async function registerThisPhone(
   if (getCaptureSession()?.userId !== userId) {
     return getCaptureSession() as CaptureSession; // signed out meanwhile
   }
-  return applyDevice(userId, installId, device);
+  const applied = await applyDevice(userId, installId, device);
+  // Name the account that tracks payments on this phone (masked), so the app can say who it is.
+  if (device && (device.capture_owner === 'other_profile' || device.capture_owner === 'this_profile')) {
+    const info = await api.getCaptureOwner().catch(() => null);
+    if (info && getCaptureSession()?.userId === userId) {
+      const next = { ...applied, ownerMasked: info.masked ?? null };
+      setCaptureSession(next);
+      return next;
+    }
+  }
+  return applied;
+}
+
+/**
+ * Move payment tracking on this phone to the signed-in profile (the person chose it; the server needs
+ * "Confirm it's you", which the API client asks for by itself). When `moveWaiting`, the payments still
+ * waiting on the phone for the old owner are re-tagged to this profile, and ONLY then.
+ * Returns how many waiting payments moved.
+ */
+export async function moveTrackingHere(
+  api: Api,
+  userId: string,
+  deviceId: string,
+  opts: { moveWaiting: boolean; fromOwner: string | null; waiting: number },
+): Promise<number> {
+  const moved = opts.moveWaiting ? opts.waiting : 0;
+  // Server first: if it refuses (or the person cancels the re-check) nothing changes on the phone.
+  const next = await api.setDeviceCapture(
+    deviceId,
+    true,
+    true,
+    opts.moveWaiting ? moved : undefined,
+  );
+  let n = 0;
+  await notificationCapture.setOwner(userId); // new payments are now tagged for this profile
+  if (opts.moveWaiting && opts.fromOwner && opts.fromOwner !== userId) {
+    n = await notificationCapture.retagQueue(opts.fromOwner, userId);
+  }
+  await applyDevice(userId, next.install_id, next);
+  const info = await api.getCaptureOwner().catch(() => null);
+  const cur = getCaptureSession();
+  if (cur && cur.userId === userId) {
+    setCaptureSession({ ...cur, ownerMasked: info?.masked ?? null });
+  }
+  return n;
 }

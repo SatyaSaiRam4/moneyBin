@@ -79,6 +79,10 @@ export type TrackingDiagnostics = {
   smsReadPermission: boolean | null;
   lastInboxReadAt: string | null;
   lastInboxFound: number | null;
+  /** Recording has a starting point (false = nothing is read from the inbox yet). */
+  inboxStarted: boolean | null;
+  /** When the user last chose "Add my last 3 months of bank messages". */
+  historyImportedAt: string | null;
   manufacturer: string | null;
   model: string | null;
   sdkInt: number | null;
@@ -97,7 +101,47 @@ type NativeNotificationCapture = {
   requestRebind?(): Promise<boolean | void>;
   openBatterySettings?(): Promise<void> | void;
   openAppDetails?(): Promise<void> | void;
+  queueSummary?(): Promise<string>;
+  retagQueue?(from: string, to: string): Promise<number>;
 };
+
+/** Waiting-payment counts (counts only): how many belong to which profile. */
+export type QueueSummary = {
+  total: number;
+  /** profile id -> waiting count ("" = not yet claimed by anyone). */
+  byOwner: Record<string, number>;
+  /** The profile that owns payment reading on this phone. */
+  bound: string | null;
+  /** Payments pushed out of a full queue (never silently: shown to the user). */
+  overflowDropped: number;
+};
+
+export function parseQueueSummary(json: string | null | undefined): QueueSummary {
+  const empty: QueueSummary = { total: 0, byOwner: {}, bound: null, overflowDropped: 0 };
+  try {
+    const v: unknown = json ? JSON.parse(json) : null;
+    if (!v || typeof v !== 'object' || Array.isArray(v)) {
+      return empty;
+    }
+    const r = v as Record<string, unknown>;
+    const by: Record<string, number> = {};
+    if (r.byOwner && typeof r.byOwner === 'object') {
+      for (const [k, n] of Object.entries(r.byOwner as Record<string, unknown>)) {
+        if (typeof n === 'number' && Number.isFinite(n)) {
+          by[k] = n;
+        }
+      }
+    }
+    return {
+      total: num(r.total) ?? 0,
+      byOwner: by,
+      bound: str(r.bound),
+      overflowDropped: num(r.overflowDropped) ?? 0,
+    };
+  } catch {
+    return empty;
+  }
+}
 
 const native: NativeNotificationCapture | undefined =
   Platform.OS === 'android'
@@ -154,6 +198,8 @@ export const EMPTY_DIAGNOSTICS: TrackingDiagnostics = {
   smsReadPermission: null,
   lastInboxReadAt: null,
   lastInboxFound: null,
+  inboxStarted: null,
+  historyImportedAt: null,
   manufacturer: null,
   model: null,
   sdkInt: null,
@@ -204,6 +250,8 @@ export function parseDiagnostics(
     smsReadPermission: bool(raw.smsReadPermission),
     lastInboxReadAt: str(raw.lastInboxReadAt),
     lastInboxFound: num(raw.lastInboxFound),
+    inboxStarted: bool(raw.inboxStarted),
+    historyImportedAt: str(raw.historyImportedAt),
     manufacturer: str(raw.manufacturer),
     model: str(raw.model),
     sdkInt: num(raw.sdkInt),
@@ -247,6 +295,28 @@ export const notificationCapture = {
       return (await native.getCaptureOwner()) ?? null;
     } catch {
       return null;
+    }
+  },
+  /** Waiting payments per profile. Empty when unsupported. */
+  async queueSummary(): Promise<QueueSummary> {
+    if (!native?.queueSummary) {
+      return parseQueueSummary(null);
+    }
+    try {
+      return parseQueueSummary(await native.queueSummary());
+    } catch {
+      return parseQueueSummary(null);
+    }
+  },
+  /** Move waiting payments between profiles. ONLY after the person's explicit choice. Returns how many moved. */
+  async retagQueue(from: string, to: string): Promise<number> {
+    if (!native?.retagQueue) {
+      return 0;
+    }
+    try {
+      return Number(await native.retagQueue(from, to)) || 0;
+    } catch {
+      return 0;
     }
   },
   async ack(eventKeys: string[]): Promise<void> {

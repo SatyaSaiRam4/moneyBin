@@ -68,6 +68,8 @@ interface SessionValue {
   confirmIdentity: (proof: ProofInput) => Promise<void>;
   /** Refresh the cached account (after linking / removing a sign-in way). */
   reloadUser: () => Promise<void>;
+  /** The sign-in ended by itself (refresh refused): the sign-in screen says "Please sign in again". */
+  sessionEnded: boolean;
 }
 
 const Ctx = createContext<SessionValue | null>(null);
@@ -95,6 +97,7 @@ export function SessionProvider({
   );
   const [hydrated, setHydrated] = useState(initialSession !== undefined);
   const [online, setOnline] = useState(true);
+  const [sessionEnded, setSessionEnded] = useState(false);
 
   const persist = useCallback((s: Session | null) => {
     setSession(s);
@@ -121,7 +124,15 @@ export function SessionProvider({
   if (!managerRef.current) {
     managerRef.current = new SessionManager({
       client: auth,
-      onChange: t => persist(t ? { mode: 'real', ...t } : null),
+      onChange: (t, reason) => {
+        persist(t ? { mode: 'real', ...t } : null);
+        if (!t && reason === 'expired') {
+          // The phone keeps reading payments for this account (owner-tagged queue, nothing is lost);
+          // uploads wait for the next sign-in. Say so instead of looking like a silent logout.
+          setCaptureSession(null);
+          setSessionEnded(true);
+        }
+      },
     });
     if (initialSession && initialSession.mode === 'real') {
       managerRef.current.set(tokensOf(initialSession));
@@ -160,6 +171,7 @@ export function SessionProvider({
   const establish = useCallback(
     (pair: TokenPair) => {
       const t = toTokens(pair);
+      setSessionEnded(false);
       manager.set(t);
       persist({ mode: 'real', ...t });
     },
@@ -297,6 +309,7 @@ export function SessionProvider({
       reloadUser: async () => {
         setUser(await auth.me());
       },
+      sessionEnded,
     }),
     [
       session,
@@ -311,6 +324,7 @@ export function SessionProvider({
       establish,
       setUser,
       signOut,
+      sessionEnded,
     ],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
