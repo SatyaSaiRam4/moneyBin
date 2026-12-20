@@ -122,7 +122,19 @@ export function drawExtra(name: ExtraIconName, s: number, sw: number, c: string)
     case 'eyeOff':
       return (
         <>
-          {ring(0.06, 0.28, 0.88, 0.44, 1)}
+          <View
+            style={abs({
+              left: s * 0.2,
+              top: s * 0.2,
+              width: s * 0.6,
+              height: s * 0.6,
+              borderWidth: sw,
+              borderColor: c,
+              borderTopLeftRadius: s * 0.6,
+              borderBottomRightRadius: s * 0.6,
+              transform: [{ rotate: '45deg' }, { scaleX: 1.25 }, { scaleY: 0.8 }],
+            })}
+          />
           {dot(0.38, 0.38, 0.24)}
           {name === 'eyeOff'
             ? h(0.1, 0.5 - sw / s / 2, 0.8, { transform: [{ rotate: '-40deg' }] })
