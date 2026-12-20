@@ -254,7 +254,7 @@ class SpeechToTextModule(private val ctx: ReactApplicationContext) : ReactContex
           options?.hasKey("preferOffline") == true && mode == "auto" -> options.getBoolean("preferOffline")
           mode == "offline" -> true
           mode == "online" -> false
-          else -> true // on-device first; online only as a fallback the user agreed to (mode auto / online)
+          else -> lang.startsWith("en") // English: phone first. Telugu / Hindi: the offline pack is rarely there and then hears nothing, so go online straight away
         }
     val silence = options?.takeIf { it.hasKey("silenceMs") }?.getInt("silenceMs") ?: 1300
     val noSpeech = options?.takeIf { it.hasKey("noSpeechMs") }?.getInt("noSpeechMs") ?: 8000

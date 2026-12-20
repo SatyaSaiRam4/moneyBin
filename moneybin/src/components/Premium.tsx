@@ -31,6 +31,24 @@ import { Icon, type IconName } from './Icon';
  * BottomSheet in Sheet.tsx, EmptyState / Skeleton in States.tsx.
  */
 
+export type Tone = 'accent' | 'danger' | 'in' | 'out' | 'warn' | 'info';
+
+function tonePalette(c: Palette, tone: Tone) {
+  switch (tone) {
+    case 'danger':
+    case 'out':
+      return { bg: c.moneyOutBg, fg: c.moneyOut };
+    case 'in':
+      return { bg: c.moneyInBg, fg: c.moneyIn };
+    case 'warn':
+      return { bg: c.warningBg, fg: c.warning };
+    case 'info':
+      return { bg: c.infoBg, fg: c.info };
+    default:
+      return { bg: c.accentSoft, fg: c.accent };
+  }
+}
+
 /** 40×40 tile, 12 radius, `accentSoft`, holding a drawn icon or one emoji glyph. */
 export function IconTile({
   icon,
@@ -39,15 +57,15 @@ export function IconTile({
 }: {
   icon?: IconName;
   glyph?: IconName;
-  tone?: 'accent' | 'danger';
+  tone?: Tone;
 }) {
   const styles = useStyles(makeStyles);
   const { colors } = useTheme();
-  const danger = tone === 'danger';
+  const pal = tonePalette(colors, tone);
   return (
-    <View style={[styles.tile, danger && { backgroundColor: colors.moneyOutBg }]}>
+    <View style={[styles.tile, { backgroundColor: pal.bg }]}>
       {icon || glyph ? (
-        <Icon name={(icon ?? glyph)!} size={24} color={danger ? colors.moneyOut : colors.accent} />
+        <Icon name={(icon ?? glyph)!} size={24} color={pal.fg} />
       ) : null}
     </View>
   );
@@ -69,6 +87,8 @@ interface RowProps {
   /** Chevron shown when `onPress` is set unless this is false. */
   chevron?: boolean;
   danger?: boolean;
+  /** Colour of the icon tile: in = green, out = red, warn = amber, info = blue. */
+  tone?: Tone;
   compact?: boolean;
   /** A small accent dot after the title: "needs attention". */
   dot?: boolean;
@@ -90,6 +110,7 @@ export function Row({
   onPress,
   chevron,
   danger,
+  tone,
   compact,
   dot,
   divider,
@@ -105,7 +126,7 @@ export function Row({
         <View style={styles.left}>{left}</View>
       ) : showTile ? (
         <View style={styles.left}>
-          <IconTile icon={icon} glyph={glyph} tone={danger ? 'danger' : 'accent'} />
+          <IconTile icon={icon} glyph={glyph} tone={tone ?? (danger ? 'danger' : 'accent')} />
         </View>
       ) : null}
       <View style={styles.mid}>

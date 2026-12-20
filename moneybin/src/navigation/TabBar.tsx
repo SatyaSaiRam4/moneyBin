@@ -38,7 +38,10 @@ export function TabBar() {
         return (
           <Pressable
             key={tab.key}
-            onPress={() => nav.switchTab(tab.key)}
+            onPress={() => {
+              nav.switchTab(tab.key);
+              nav.resetTab(tab.key);
+            }}
             accessibilityRole="tab"
             accessibilityLabel={label}
             accessibilityHint={t('simple.tabHint')}

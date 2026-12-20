@@ -39,6 +39,8 @@ interface NavValue {
   /** Tabs that have been visited (mounted lazily). */
   mounted: Set<MainTab>;
   switchTab: (t: TabKey) => void;
+  /** Show a tab's first page again (what tapping a tab in the bar does). */
+  resetTab: (t: MainTab) => void;
   push: <N extends RouteName>(
     name: N,
     ...params: undefined extends RouteParams[N]
@@ -87,6 +89,10 @@ export function NavProvider({ children }: { children: React.ReactNode }) {
       return t;
     });
     tabRef.current = t;
+  }, []);
+
+  const resetTab = useCallback((t: MainTab) => {
+    setStacks(s => (s[t].length > 1 ? { ...s, [t]: s[t].slice(0, 1) } : s));
   }, []);
 
   const switchTab = useCallback(
@@ -186,6 +192,7 @@ export function NavProvider({ children }: { children: React.ReactNode }) {
       stacks,
       mounted,
       switchTab,
+      resetTab,
       push,
       pushInTab,
       pop,
@@ -201,6 +208,7 @@ export function NavProvider({ children }: { children: React.ReactNode }) {
       stacks,
       mounted,
       switchTab,
+      resetTab,
       push,
       pushInTab,
       pop,

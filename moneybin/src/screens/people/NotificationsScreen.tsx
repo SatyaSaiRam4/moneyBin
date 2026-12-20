@@ -135,6 +135,15 @@ const ICON: Record<string, IconName> = {
   possible_repayment: 'swap',
 };
 
+const TONE: Record<string, 'in' | 'out' | 'warn' | 'info'> = {
+  incoming_transaction: 'in',
+  outgoing_transaction: 'out',
+  unknown_counterparty: 'warn',
+  missing_purpose: 'warn',
+  new_bank_account: 'info',
+  possible_repayment: 'info',
+};
+
 /** One line: icon, what happened, when. A single small action on the right only when the item needs one. */
 function NotificationRow({
   n,
@@ -233,6 +242,7 @@ function NotificationRow({
     <Row
       compact
       icon={ICON[n.type] ?? 'bell'}
+      tone={TONE[n.type] ?? 'info'}
       title={line}
       value={relTime(t, n.created_at)}
       right={right}

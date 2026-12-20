@@ -44,6 +44,8 @@ export interface Palette {
   moneyOutBg: string;
   warning: string;
   warningBg: string;
+  info: string;
+  infoBg: string;
   overlay: string;
   shadow: string;
   statusBar: 'light-content' | 'dark-content';
@@ -76,6 +78,8 @@ export const pearl: Palette = {
   moneyOutBg: '#FDECEC',
   warning: '#8A5300',
   warningBg: '#FFF3DC',
+  info: '#2F5FD0',
+  infoBg: '#E6EDFB',
   overlay: 'rgba(17,24,39,0.45)',
   shadow: '#101828',
   statusBar: 'dark-content',
@@ -108,6 +112,8 @@ export const night: Palette = {
   moneyOutBg: '#3A1A1D',
   warning: '#F0B45A',
   warningBg: '#3A2C12',
+  info: '#8FB1FF',
+  infoBg: '#1B2744',
   overlay: 'rgba(0,0,0,0.62)',
   shadow: '#000000',
   statusBar: 'light-content',
