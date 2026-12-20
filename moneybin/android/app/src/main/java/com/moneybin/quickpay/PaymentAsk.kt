@@ -63,7 +63,11 @@ object PaymentAsk {
       when (d.action) {
         PromptLogic.Do.NOTIFY -> if (Notifier.canPost(ctx)) post(ctx, e.eventKey)
         // a later source brought the name: the nameless question is moot
-        PromptLogic.Do.CANCEL -> d.cancelKey?.let { QuickPayStore.removeEvent(ctx, it); cancel(ctx, it) }
+        PromptLogic.Do.REPLACE -> {
+          d.cancelKey?.let { QuickPayStore.removeEvent(ctx, it); cancel(ctx, it) }
+          synchronized(QuickPayStore.lock) { QuickPayStore.putEvent(ctx, event, e.occurredAtMs) }
+          if (Notifier.canPost(ctx)) post(ctx, e.eventKey)
+        }
         PromptLogic.Do.NOTHING -> {}
       }
     } catch (ex: Exception) {
@@ -123,6 +127,9 @@ object PaymentAsk {
         got = w("got", R.string.qp_got),
         askIn = w("ask_in", R.string.qp_ask_in),
         askOut = w("ask_out", R.string.qp_ask_out),
+        askPurpose = w("ask_purpose", R.string.qp_ask_purpose),
+        nameIn = w("name_in", R.string.qp_name_in),
+        nameOut = w("name_out", R.string.qp_name_out),
         publicTitle = w("public", R.string.qp_public),
     )
   }
@@ -184,46 +191,79 @@ object PaymentAsk {
           addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
         }
 
-    val name =
-        NotificationCompat.Action.Builder(
-                0, q(ctx, cfg, "add_name", R.string.qp_add_name),
-                PendingIntent.getBroadcast(
-                    ctx, id,
-                    Intent(ctx, PaymentNameReceiver::class.java).setAction(PaymentNameReceiver.ACTION_NAME)
-                        .putExtra(PaymentNameReceiver.EXTRA_KEY, key),
-                    PendingIntent.FLAG_UPDATE_CURRENT or
-                        (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)))
-            .addRemoteInput(
-                RemoteInput.Builder(PaymentNameReceiver.RESULT_TEXT)
-                    .setLabel(q(ctx, cfg, "hint", R.string.qp_hint))
-                    .build())
-            .setAllowGeneratedReplies(false)
-            .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_REPLY)
-            .setShowsUserInterface(false)
-            .build()
-
-    val contact =
-        NotificationCompat.Action.Builder(
-                0, q(ctx, cfg, "contact", R.string.qp_contact),
-                PendingIntent.getActivity(ctx, id + 3, ContactPickActivity.intent(ctx, key), flagsImm))
-            .build()
-
     val maya =
         NotificationCompat.Action.Builder(
                 0, q(ctx, cfg, "maya", R.string.qp_maya),
                 PendingIntent.getActivity(ctx, id + 1, QuickMayaActivity.intent(ctx, key), flagsImm))
             .build()
 
-    // ONE line (title only, no body, no big style), three small actions
-    val b =
-        base(ctx, cfg, w)
-            .setContentTitle(PromptLogic.title(e, w, cfg.hideAmounts))
-            .setContentIntent(PendingIntent.getActivity(ctx, id + 2, open, flagsImm))
-            .addAction(name)
-            .addAction(contact)
-            .addAction(maya)
+    val mutable = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
+    val openIntent = PendingIntent.getActivity(ctx, id + 2, open, flagsImm)
+    val b: NotificationCompat.Builder
+    if (e.named) {
+      // the payment says who it was with: one line, ask what it was FOR (type or Maya)
+      val type =
+          NotificationCompat.Action.Builder(
+                  0, q(ctx, cfg, "add_note", R.string.qp_add_note),
+                  PendingIntent.getBroadcast(
+                      ctx, id + 4,
+                      Intent(ctx, PaymentNoteReceiver::class.java).setAction(PaymentNoteReceiver.ACTION_NOTE)
+                          .putExtra(PaymentNoteReceiver.EXTRA_KEY, key),
+                      mutable))
+              .addRemoteInput(
+                  RemoteInput.Builder(PaymentNoteReceiver.RESULT_TEXT)
+                      .setLabel(q(ctx, cfg, "note_hint", R.string.qp_note_hint))
+                      .build())
+              .setAllowGeneratedReplies(false)
+              .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_REPLY)
+              .setShowsUserInterface(false)
+              .build()
+      b = base(ctx, cfg, w).setContentTitle(PromptLogic.purposeTitle(e, w, cfg.hideAmounts))
+          .setContentIntent(openIntent).addAction(type).addAction(maya)
+    } else {
+      val name =
+          NotificationCompat.Action.Builder(
+                  0, q(ctx, cfg, "add_name", R.string.qp_add_name),
+                  PendingIntent.getBroadcast(
+                      ctx, id,
+                      Intent(ctx, PaymentNameReceiver::class.java).setAction(PaymentNameReceiver.ACTION_NAME)
+                          .putExtra(PaymentNameReceiver.EXTRA_KEY, key),
+                      mutable))
+              .addRemoteInput(
+                  RemoteInput.Builder(PaymentNameReceiver.RESULT_TEXT)
+                      .setLabel(q(ctx, cfg, "hint", R.string.qp_hint))
+                      .build())
+              .setAllowGeneratedReplies(false)
+              .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_REPLY)
+              .setShowsUserInterface(false)
+              .build()
+      val contact =
+          NotificationCompat.Action.Builder(
+                  0, q(ctx, cfg, "contact", R.string.qp_contact),
+                  PendingIntent.getActivity(ctx, id + 3, ContactPickActivity.intent(ctx, key), flagsImm))
+              .build()
+      b = base(ctx, cfg, w).setContentTitle(PromptLogic.title(e, w, cfg.hideAmounts))
+          .setContentIntent(openIntent).addAction(name).addAction(contact).addAction(maya)
+    }
     try {
       NotificationManagerCompat.from(ctx).notify(id, b.build())
+      refreshSummary(ctx)
+    } catch (_: SecurityException) {}
+  }
+
+  /** After typing what a named payment was for: `Got ₹500 · Munawar · groceries ✓`. */
+  fun confirmNote(ctx: Context, key: String, note: String) {
+    val cfg = NotifyConfig.read(ctx)
+    if (!Notifier.canPost(ctx)) return
+    val w = words(ctx, cfg)
+    val e = QuickPayStore.event(ctx, key)
+    val label = PromptLogic.cleanName(note) ?: note
+    val title =
+        if (e != null) PromptLogic.namedTitle(e, w, cfg.hideAmounts, (PromptLogic.cleanName(e.personName ?: e.counterparty) ?: "") + " · " + label)
+        else "$label ✓"
+    val b = base(ctx, cfg, w).setContentTitle(title).setTimeoutAfter(TIMEOUT_DONE_MS).setGroup(GROUP)
+    try {
+      NotificationManagerCompat.from(ctx).notify(PromptLogic.notificationId(key), b.build())
       refreshSummary(ctx)
     } catch (_: SecurityException) {}
   }

@@ -7,6 +7,10 @@ type Row = readonly [en: string, te: string, hi: string];
 
 const ROWS = {
   // the notification itself (native)
+  'qp.n.askPurpose': ['what for?', 'దేనికి?', 'किसलिए?'],
+  'qp.n.nameIn': ['{name} paid {amount}', '{name} {amount} ఇచ్చారు', '{name} ने {amount} दिए'],
+  'qp.n.nameOut': ['Paid {amount} to {name}', '{name} కు {amount} ఇచ్చారు', '{name} को {amount} दिए'],
+  'qp.n.addNote': ['Type', 'రాయండి', 'लिखें'],
   'qp.n.paid': ['Paid', 'చెల్లించారు', 'भुगतान'],
   'qp.n.got': ['Got', 'వచ్చింది', 'मिले'],
   'qp.n.askIn': ['who sent it?', 'ఎవరు పంపారు?', 'किसने भेजा?'],

@@ -54,6 +54,12 @@ class PromptLogicTest {
     assertFalse(p.contains("₹"))
   }
 
+  @Test fun namedPaymentsAskWhatItWasFor() {
+    val w = PromptLogic.Words()
+    assertEquals("Munawar paid ₹1 · what for?", PromptLogic.purposeTitle(evt(paise = 100, person = "Munawar"), w, false))
+    assertEquals("Paid ₹200 to Ravi · what for?", PromptLogic.purposeTitle(evt(dir = "out", paise = 20000, name = "Ravi"), w, false))
+  }
+
   @Test fun longNamesAreShortened() {
     assertTrue(PromptLogic.cleanName("A".repeat(60))!!.length <= 28)
     assertEquals("Sagar K", PromptLogic.cleanName("  Sagar   K "))
@@ -63,8 +69,8 @@ class PromptLogicTest {
     val on = { e: Evt -> PromptLogic.skipReason(e, now, true) }
     assertEquals(Skip.NONE, on(evt()))
     assertEquals(Skip.NONE, on(evt(dir = "out")))
-    assertEquals(Skip.HAS_NAME, on(evt(name = "BOSET"))) // a name came with the alert: no notification at all
-    assertEquals(Skip.HAS_NAME, on(evt(person = "Munawar"))) // a name the user gave
+    assertEquals(Skip.NONE, on(evt(name = "BOSET"))) // a name came with the alert: still asked, "what for?"
+    assertEquals(Skip.NONE, on(evt(person = "Munawar"))) // a name the user gave: asked what it was for
     assertEquals(Skip.DIRECTION, on(evt(dir = "unknown")))
     assertEquals(Skip.STATUS, on(evt(status = "failed")))
     assertEquals(Skip.STATUS, on(evt(status = "pending")))
@@ -92,7 +98,7 @@ class PromptLogicTest {
       ledger = d.seen
       when (d.action) {
         PromptLogic.Do.NOTIFY -> posted += e.eventKey
-        PromptLogic.Do.CANCEL -> cancelled += d.cancelKey!!
+        PromptLogic.Do.REPLACE -> { cancelled += d.cancelKey!!; posted += e.eventKey }
         PromptLogic.Do.NOTHING -> {}
       }
     }
@@ -111,23 +117,23 @@ class PromptLogicTest {
     assertEquals(6, os.size)
     for (o in os) {
       val (posted, cancelled) = run(*o.toTypedArray())
-      // at most ONE notification is ever posted, and a name arriving later withdraws it: nothing remains
-      assertTrue("${o.map { it.eventKey }}: $posted", posted.size <= 1)
-      assertEquals("${o.map { it.eventKey }}", posted.toSet(), cancelled.toSet())
-      // an SMS first (nameless) posts the one question; a named alert first never posts anything
-      assertEquals(if (o.first().eventKey == "sms") listOf("sms") else emptyList<String>(), posted)
+      // exactly ONE notification is left standing: a nameless SMS first is swapped for the "what for?" line
+      val live = posted - cancelled.toSet()
+      assertEquals("${o.map { it.eventKey }}: $posted / $cancelled", 1, live.size)
+      assertEquals(if (o.first().eventKey == "sms") 1 else 0, cancelled.size)
     }
   }
 
   @Test fun smsAndAlertMinutesApartStillOnePayment() {
-    // the SMS comes 9 minutes after the Paytm alert (alert first: named, quiet; SMS must not ask)
+    // the SMS comes 9 minutes after the Paytm alert (alert first: named, asked "what for?"; the SMS adds nothing)
     val (posted, cancelled) = run(paytm(at = now), sms(at = now + 9 * 60_000), spacingMs = 9 * 60_000)
-    assertTrue(posted.isEmpty() && cancelled.isEmpty())
+    assertEquals(listOf("paytm"), posted)
+    assertTrue(cancelled.isEmpty())
   }
 
   @Test fun lateNamelessSmsThenNamedPaytmAlertCancelsTheQuestion() {
     val (posted, cancelled) = run(sms(at = now), paytm(at = now + 4 * 60_000), spacingMs = 4 * 60_000)
-    assertEquals(listOf("sms"), posted)
+    assertEquals(listOf("sms", "paytm"), posted) // "who was it?", then swapped for "what for?"
     assertEquals(listOf("sms"), cancelled)
   }
 

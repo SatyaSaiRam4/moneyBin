@@ -1,4 +1,9 @@
 <resources>
+    <string name="qp_ask_purpose">దేనికి?</string>
+    <string name="qp_name_in">{name} {amount} ఇచ్చారు</string>
+    <string name="qp_name_out">{name} కు {amount} ఇచ్చారు</string>
+    <string name="qp_add_note">రాయండి</string>
+    <string name="qp_note_hint">దేనికి?</string>
     <string name="qp_paid">చెల్లించారు</string>
     <string name="qp_got">వచ్చింది</string>
     <string name="qp_ask_in">ఎవరు పంపారు?</string>

@@ -178,6 +178,9 @@
       <receiver
         android:name=".quickpay.PaymentNameReceiver"
         android:exported="false" />
+      <receiver
+        android:name=".quickpay.PaymentNoteReceiver"
+        android:exported="false" />
       <activity
         android:name=".quickpay.ContactPickActivity"
         android:exported="false"

@@ -79,7 +79,6 @@ object PromptLogic {
         e.status != "success" -> Skip.STATUS
         e.amountPaise <= 0 -> Skip.STATUS
         nowMs - e.occurredAtMs > MAX_AGE_MS -> Skip.STALE
-        e.named -> Skip.HAS_NAME
         !e.purpose.isNullOrBlank() || rule -> Skip.HAS_PURPOSE
         else -> Skip.NONE
       }
@@ -92,6 +91,9 @@ object PromptLogic {
       val got: String = "Got",
       val askIn: String = "who sent it?",
       val askOut: String = "who was it?",
+      val askPurpose: String = "what for?",
+      val nameIn: String = "{name} paid {amount}",
+      val nameOut: String = "Paid {amount} to {name}",
       val publicTitle: String = "Payment noted",
       val hidden: String = "₹•••",
   )
@@ -137,6 +139,14 @@ object PromptLogic {
     val verb = if (e.direction == "in") w.got else w.paid
     val amount = if (hideAmounts) w.hidden else NotifyLogic.formatRupees(e.amountPaise)
     return "$verb $amount · ${if (e.direction == "in") w.askIn else w.askOut}"
+  }
+
+  /** A payment that already has a name: `Munawar paid ₹1 · what for?` / `Paid ₹200 to Ravi · what for?`. */
+  fun purposeTitle(e: Evt, w: Words, hideAmounts: Boolean): String {
+    val amount = if (hideAmounts) w.hidden else NotifyLogic.formatRupees(e.amountPaise)
+    val who = cleanName(e.personName ?: e.counterparty) ?: ""
+    val head = (if (e.direction == "in") w.nameIn else w.nameOut).replace("{name}", who).replace("{amount}", amount)
+    return "$head · ${w.askPurpose}"
   }
 
   /** The confirmation line after a name: `Got ₹500 · Munawar ✓` (also one line). */
@@ -208,7 +218,8 @@ object PromptLogic {
     return Math.abs(e.occurredAtMs - s.occurredAtMs) <= DUP_WINDOW_MS
   }
 
-  enum class Do { NOTIFY, NOTHING, CANCEL }
+  /** REPLACE = a later source brought the name: swap the "who was it?" question for the "what for?" one. */
+  enum class Do { NOTIFY, NOTHING, REPLACE }
 
   /** What to do with one captured event, and the new ledger. [cancelKey] = the notification to withdraw. */
   data class Decision(val action: Do, val seen: List<Seen>, val cancelKey: String? = null)
@@ -230,10 +241,10 @@ object PromptLogic {
               account = hit.account ?: accountOf(e),
               channels = hit.channels + e.channel,
               named = nowNamed,
-              notified = hit.notified && !nowNamed)
+              notified = hit.notified)
       val list = kept.map { if (it.key == hit.key) merged else it }
-      val cancel = hit.notified && !hit.named && e.named
-      return Decision(if (cancel) Do.CANCEL else Do.NOTHING, list.takeLast(MAX_LEDGER), if (cancel) hit.key else null)
+      val replace = hit.notified && !hit.named && e.named
+      return Decision(if (replace) Do.REPLACE else Do.NOTHING, list.takeLast(MAX_LEDGER), if (replace) hit.key else null)
     }
     val reason = skipReason(e, nowMs, enabled, rule)
     val notify = reason == Skip.NONE

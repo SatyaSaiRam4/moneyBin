@@ -1,4 +1,9 @@
 <resources>
+    <string name="qp_ask_purpose">किसलिए?</string>
+    <string name="qp_name_in">{name} ने {amount} दिए</string>
+    <string name="qp_name_out">{name} को {amount} दिए</string>
+    <string name="qp_add_note">लिखें</string>
+    <string name="qp_note_hint">किसलिए?</string>
     <string name="qp_paid">भुगतान</string>
     <string name="qp_got">मिले</string>
     <string name="qp_ask_in">किसने भेजा?</string>
