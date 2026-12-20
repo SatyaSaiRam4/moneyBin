@@ -171,10 +171,18 @@
           <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
         </intent-filter>
       </receiver>
-      <!-- "What was it for?" notification: inline note (no UI), its headless sender, and the small Maya voice card. -->
+      <!-- "Who was it?" notification (nameless payments only): inline name (no UI), contact picker, its headless
+           sender, and the small Maya voice card. -->
       <receiver
-        android:name=".quickpay.PaymentNoteReceiver"
+        android:name=".quickpay.PaymentNameReceiver"
         android:exported="false" />
+      <activity
+        android:name=".quickpay.ContactPickActivity"
+        android:exported="false"
+        android:theme="@android:style/Theme.Translucent.NoTitleBar"
+        android:taskAffinity="com.moneybin.quickmaya"
+        android:excludeFromRecents="true"
+        android:noHistory="true" />
       <service
         android:name=".quickpay.PaymentNoteTaskService"
         android:exported="false" />

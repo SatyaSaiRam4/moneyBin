@@ -123,6 +123,28 @@ object CaptureQueue {
     }
   }
 
+  /**
+   * "Who was it?" given on the notification (Name / Contact / Maya) before the event was uploaded: it travels
+   * with the event (EventIn.person_name / person_phone). False when the event is no longer queued.
+   */
+  fun setPerson(context: Context, eventKey: String, name: String, phone: String?): Boolean {
+    val p = prefs(context)
+    synchronized(lock) {
+      val queue = readArray(p, KEY_QUEUE)
+      var hit = false
+      for (i in 0 until queue.length()) {
+        val e = queue.optJSONObject(i) ?: continue
+        if (e.optString("event_key") == eventKey) {
+          e.put("person_name", name.take(100))
+          if (!phone.isNullOrBlank()) e.put("person_phone", phone.take(30))
+          hit = true
+        }
+      }
+      if (hit) p.edit().putString(KEY_QUEUE, queue.toString()).apply()
+      return hit
+    }
+  }
+
   fun lastCaptureAt(context: Context): String? = prefs(context).getString(KEY_LAST, null)
 
   /** Number of captured events waiting to be uploaded. */

@@ -5,14 +5,17 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Pure rules for the "what was it for?" notification (unit-tested, no Android types):
- * who gets asked, how the lines read, what the lock screen shows, and how one payment seen through two
- * channels (bank SMS + PhonePe alert, or an inbox re-read) is asked about only once.
+ * Pure rules for the "who was it?" notification (unit-tested, no Android types):
+ * - a payment that already has a NAME (printed on the alert, or given by the user) gets NO notification;
+ * - a nameless payment gets ONE one-line notification, even when the same payment is seen through several
+ *   channels (bank SMS + PhonePe / Paytm alert + inbox re-read), in any order, across restarts (the ledger);
+ * - a later source that brings the name cancels the nameless notification.
  */
 object PromptLogic {
   const val MAX_AGE_MS = 60L * 60 * 1000
-  const val DUP_WINDOW_MS = 3L * 60 * 1000
-  private const val MAX_LEDGER = 60
+  const val DUP_WINDOW_MS = 15L * 60 * 1000
+  const val LEDGER_KEEP_MS = 24L * 60 * 60 * 1000
+  private const val MAX_LEDGER = 80
 
   /** The fields of a captured event the prompt needs. Never raw message text. */
   data class Evt(
@@ -28,7 +31,15 @@ object PromptLogic {
       val appSource: String?,
       val occurredAtMs: Long,
       val purpose: String?,
+      val personName: String? = null,
+      val sourceKind: String? = null,
   ) {
+    /** The payment already says who it was with: printed on the alert, or given by the user on the phone. */
+    val named: Boolean get() = !counterparty.isNullOrBlank() || !personName.isNullOrBlank()
+
+    /** Where this sighting came from: "sms:bank", "notification:paytm"... Two sightings of one channel are two payments. */
+    val channel: String get() = "${sourceKind.orEmpty()}:${appSource.orEmpty()}"
+
     companion object {
       fun from(j: JSONObject, occurredAtMs: Long): Evt =
           Evt(
@@ -44,6 +55,8 @@ object PromptLogic {
               appSource = str(j, "app_source"),
               occurredAtMs = occurredAtMs,
               purpose = str(j, "purpose"),
+              personName = str(j, "person_name"),
+              sourceKind = str(j, "source"),
           )
 
       private fun str(j: JSONObject, k: String): String? =
@@ -51,10 +64,10 @@ object PromptLogic {
     }
   }
 
-  enum class Skip { NONE, DIRECTION, STATUS, NO_KEY, STALE, HAS_PURPOSE, DISABLED }
+  enum class Skip { NONE, DIRECTION, STATUS, NO_KEY, STALE, HAS_PURPOSE, HAS_NAME, DISABLED }
 
   /**
-   * Should this payment be asked about? Only confirmed money in/out (never `unknown`/unsure, failed or
+   * Should this payment be asked about ("who was it?")? Only confirmed money in/out (never `unknown`/unsure, failed or
    * pending), not older than an hour (catch-up of old SMS stays silent), and not already explained.
    * [rule] = the user has a rule that already names this payment's purpose.
    */
@@ -66,6 +79,7 @@ object PromptLogic {
         e.status != "success" -> Skip.STATUS
         e.amountPaise <= 0 -> Skip.STATUS
         nowMs - e.occurredAtMs > MAX_AGE_MS -> Skip.STALE
+        e.named -> Skip.HAS_NAME
         !e.purpose.isNullOrBlank() || rule -> Skip.HAS_PURPOSE
         else -> Skip.NONE
       }
@@ -76,9 +90,8 @@ object PromptLogic {
   data class Words(
       val paid: String = "Paid",
       val got: String = "Got",
-      val to: String = "To",
-      val from: String = "From",
-      val ask: String = "What was it for?",
+      val askIn: String = "who sent it?",
+      val askOut: String = "who was it?",
       val publicTitle: String = "Payment noted",
       val hidden: String = "₹•••",
   )
@@ -119,42 +132,50 @@ object PromptLogic {
     return if (n.length > 28) n.take(27).trimEnd() + "…" else n
   }
 
-  /** `Paid ₹1 · Union ••8266` / `Got ₹500 · Union ••8266`. */
+  /** ONE line, no body: `Got ₹500 · who sent it?` / `Paid ₹200 · who was it?` (amount hidden by the privacy switch). */
   fun title(e: Evt, w: Words, hideAmounts: Boolean): String {
     val verb = if (e.direction == "in") w.got else w.paid
     val amount = if (hideAmounts) w.hidden else NotifyLogic.formatRupees(e.amountPaise)
-    val src = source(e)
-    return if (src != null) "$verb $amount · $src" else "$verb $amount"
+    return "$verb $amount · ${if (e.direction == "in") w.askIn else w.askOut}"
   }
 
-  /** `To BOSET · What was it for?` / `From … · …` / `What was it for?` */
-  fun text(e: Evt, w: Words): String {
-    val name = cleanName(e.counterparty)
-    val prefix = if (name == null) "" else (if (e.direction == "in") w.from else w.to) + " " + name + " · "
-    return prefix + w.ask
+  /** The confirmation line after a name: `Got ₹500 · Munawar ✓` (also one line). */
+  fun namedTitle(e: Evt, w: Words, hideAmounts: Boolean, name: String): String {
+    val verb = if (e.direction == "in") w.got else w.paid
+    val amount = if (hideAmounts) w.hidden else NotifyLogic.formatRupees(e.amountPaise)
+    return "$verb $amount · ${cleanName(name) ?: name} ✓"
   }
 
   /** Lock-screen version: no names, no amounts. */
   fun publicTitle(w: Words): String = w.publicTitle
 
-  /** "Paid ₹1 · BOSET" line on the Maya card. */
+  /** "Paid ₹1" line on the Maya card (the name is what is being asked for, so it is never shown here). */
   fun cardLine(e: Evt, w: Words, hideAmounts: Boolean): String {
     val verb = if (e.direction == "in") w.got else w.paid
     val amount = if (hideAmounts) w.hidden else NotifyLogic.formatRupees(e.amountPaise)
-    val name = cleanName(e.counterparty)
-    return if (name != null) "$verb $amount · $name" else "$verb $amount"
+    return "$verb $amount"
   }
 
   fun summaryText(count: Int, template: String): String = template.replace("{n}", count.toString())
 
-  // ---- dedupe ---------------------------------------------------------------------------------
+  // ---- dedupe: one payment seen through several channels --------------------------------------
 
-  /** One thing we already asked about. [at] = when we asked (phone clock). */
+  /**
+   * One PAYMENT the phone has seen (maybe through several sightings). [keys] = every event key seen for it,
+   * [refs] = its UPI / bank reference(s), [account] = "bank:suffix" when known, [channels] = where it was seen,
+   * [named] = a name is known (printed or given), [notified] = a nameless notification was posted for [key].
+   */
   data class Seen(
-      val eventKey: String,
-      val ref: String?,
+      val key: String,
+      val keys: Set<String>,
+      val refs: Set<String>,
       val direction: String,
       val amountPaise: Long,
+      val occurredAtMs: Long,
+      val account: String?,
+      val channels: Set<String>,
+      val named: Boolean,
+      val notified: Boolean,
       val at: Long,
   )
 
@@ -163,49 +184,123 @@ object PromptLogic {
     return if (r.length >= 6) r else null
   }
 
-  /**
-   * The same payment seen again: same event key, or same reference, or (when a side has no reference)
-   * same direction + amount within 3 minutes. Two payments with DIFFERENT references are never one.
-   */
-  fun isDuplicate(seen: List<Seen>, e: Evt, nowMs: Long): Boolean {
-    val ref = normRef(e.reference)
-    return seen.any { s ->
-      when {
-        s.eventKey == e.eventKey -> true
-        ref != null && s.ref != null -> ref == s.ref
-        else ->
-            s.direction == e.direction &&
-                s.amountPaise == e.amountPaise &&
-                Math.abs(nowMs - s.at) <= DUP_WINDOW_MS
-      }
-    }
+  private fun accountOf(e: Evt): String? {
+    val last4 = e.accountSuffix?.filter { it.isDigit() }?.takeLast(4)?.ifEmpty { null } ?: return null
+    return "${e.bankCode?.trim()?.lowercase().orEmpty()}:$last4"
   }
 
-  fun remember(seen: List<Seen>, e: Evt, nowMs: Long): List<Seen> {
-    val kept = seen.filter { nowMs - it.at <= MAX_AGE_MS * 24 }
-    return (kept + Seen(e.eventKey, normRef(e.reference), e.direction, e.amountPaise, nowMs)).takeLast(MAX_LEDGER)
+  /**
+   * Is [e] another sighting of [s]? Same direction and amount, and
+   *  - the same event key: yes (re-read / re-posted);
+   *  - references on both sides: equal = yes, different = NEVER (two payments, e.g. a Rs 1 test sent twice);
+   *  - otherwise (a side has no reference): within [DUP_WINDOW_MS], not two bank accounts that differ, and
+   *    seen through a channel this payment has not been seen through yet (two SMS from one bank with no
+   *    reference are two payments).
+   */
+  fun matches(s: Seen, e: Evt): Boolean {
+    if (e.eventKey in s.keys) return true
+    if (s.direction != e.direction || s.amountPaise != e.amountPaise) return false
+    val ref = normRef(e.reference)
+    if (ref != null && s.refs.isNotEmpty()) return ref in s.refs
+    val acc = accountOf(e)
+    if (acc != null && s.account != null && acc != s.account) return false
+    if (e.channel in s.channels) return false
+    return Math.abs(e.occurredAtMs - s.occurredAtMs) <= DUP_WINDOW_MS
   }
+
+  enum class Do { NOTIFY, NOTHING, CANCEL }
+
+  /** What to do with one captured event, and the new ledger. [cancelKey] = the notification to withdraw. */
+  data class Decision(val action: Do, val seen: List<Seen>, val cancelKey: String? = null)
+
+  /**
+   * The single entry point for the notification layer. Records every sighting (also those that never notify:
+   * named payments, old catch-up ones) so a LATER sighting of the same payment is recognised in any order.
+   */
+  fun decide(seen: List<Seen>, e: Evt, nowMs: Long, enabled: Boolean, rule: Boolean = false): Decision {
+    val kept = seen.filter { nowMs - it.at <= LEDGER_KEEP_MS }
+    val hits = kept.filter { matches(it, e) }
+    val hit = hits.minByOrNull { Math.abs(e.occurredAtMs - it.occurredAtMs) }
+    if (hit != null) {
+      val nowNamed = hit.named || e.named
+      val merged =
+          hit.copy(
+              keys = hit.keys + e.eventKey,
+              refs = hit.refs + listOfNotNull(normRef(e.reference)),
+              account = hit.account ?: accountOf(e),
+              channels = hit.channels + e.channel,
+              named = nowNamed,
+              notified = hit.notified && !nowNamed)
+      val list = kept.map { if (it.key == hit.key) merged else it }
+      val cancel = hit.notified && !hit.named && e.named
+      return Decision(if (cancel) Do.CANCEL else Do.NOTHING, list.takeLast(MAX_LEDGER), if (cancel) hit.key else null)
+    }
+    val reason = skipReason(e, nowMs, enabled, rule)
+    val notify = reason == Skip.NONE
+    val entry =
+        Seen(
+            key = e.eventKey,
+            keys = setOf(e.eventKey),
+            refs = listOfNotNull(normRef(e.reference)).toSet(),
+            direction = e.direction,
+            amountPaise = e.amountPaise,
+            occurredAtMs = e.occurredAtMs,
+            account = accountOf(e),
+            channels = setOf(e.channel),
+            named = e.named,
+            notified = notify,
+            at = nowMs)
+    // only real money in/out is worth remembering (unsure / failed events never notify and never match)
+    val remember = e.eventKey.isNotBlank() && (e.direction == "in" || e.direction == "out") && e.status == "success"
+    val list = if (remember) (kept + entry).takeLast(MAX_LEDGER) else kept
+    return Decision(if (notify) Do.NOTIFY else Do.NOTHING, list)
+  }
+
+  /** The user (or Maya) gave the payment a name: later sightings of it must stay quiet. */
+  fun markNamed(seen: List<Seen>, key: String): List<Seen> =
+      seen.map { if (key in it.keys) it.copy(named = true, notified = false) else it }
 
   fun encode(seen: List<Seen>): String {
     val a = JSONArray()
     for (s in seen)
         a.put(
             JSONObject()
-                .put("k", s.eventKey)
-                .put("r", s.ref ?: JSONObject.NULL)
+                .put("k", s.key)
+                .put("ks", JSONArray(s.keys.toList()))
+                .put("rs", JSONArray(s.refs.toList()))
                 .put("d", s.direction)
                 .put("a", s.amountPaise)
+                .put("o", s.occurredAtMs)
+                .put("ac", s.account ?: JSONObject.NULL)
+                .put("ch", JSONArray(s.channels.toList()))
+                .put("n", s.named)
+                .put("nt", s.notified)
                 .put("t", s.at))
     return a.toString()
   }
+
+  private fun strings(a: JSONArray?): Set<String> =
+      if (a == null) emptySet() else (0 until a.length()).map { a.optString(it) }.toSet()
 
   fun decode(raw: String?): List<Seen> =
       try {
         val a = JSONArray(raw ?: "[]")
         (0 until a.length()).mapNotNull { i ->
           val o = a.optJSONObject(i) ?: return@mapNotNull null
-          Seen(o.optString("k"), if (o.isNull("r")) null else o.optString("r"), o.optString("d"),
-              o.optLong("a"), o.optLong("t"))
+          // an entry written by an older build (no "ks") is ignored: it is at most a day old
+          if (!o.has("ks")) return@mapNotNull null
+          Seen(
+              key = o.optString("k"),
+              keys = strings(o.optJSONArray("ks")),
+              refs = strings(o.optJSONArray("rs")),
+              direction = o.optString("d"),
+              amountPaise = o.optLong("a"),
+              occurredAtMs = o.optLong("o"),
+              account = if (o.isNull("ac")) null else o.optString("ac"),
+              channels = strings(o.optJSONArray("ch")),
+              named = o.optBoolean("n"),
+              notified = o.optBoolean("nt"),
+              at = o.optLong("t"))
         }
       } catch (_: Exception) {
         emptyList()

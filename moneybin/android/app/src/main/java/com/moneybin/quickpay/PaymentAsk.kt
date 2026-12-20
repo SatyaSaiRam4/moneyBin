@@ -27,14 +27,15 @@ import java.util.concurrent.TimeUnit
 import org.json.JSONObject
 
 /**
- * The compact "what was it for?" notification for a payment captured on its own.
+ * The ONE-LINE "who was it?" notification, only for a captured payment that has NO name:
  *
- *   Paid ₹1 · Union ••8266
- *   To BOSET · What was it for?            [Add note]  [🎙 Maya]
+ *   Got ₹500 · who sent it?                         [Name]  [Contact]  [Maya]
  *
- * One notification per payment, only once; quiet by default (own low-importance channel: no sound, no
- * heads-up); lock screen shows only "Payment noted"; amounts follow "Hide amounts". "Add note" is an inline
- * reply handled with no UI ([PaymentNoteReceiver]); "Maya" opens a small voice card ([QuickMayaActivity]).
+ * A payment that already has a name (printed on the alert, or from an earlier source) gets nothing. The same
+ * payment seen through SMS + PhonePe + Paytm + inbox catch-up is ONE notification ([PromptLogic.decide]); a
+ * later source that brings the name withdraws it. "Name" is an inline reply ([PaymentNameReceiver]),
+ * "Contact" opens the system contact picker in a tiny translucent activity ([ContactPickActivity]),
+ * "Maya" opens the small voice card ([QuickMayaActivity]). All three work with the app not open.
  */
 object PaymentAsk {
   private const val TAG = "MoneyTrackQuickPay"
@@ -50,17 +51,21 @@ object PaymentAsk {
     try {
       val cfg = NotifyConfig.read(ctx)
       val e = PromptLogic.Evt.from(event, occurredMillis(event.optString("occurred_at"), nowMs))
-      if (PromptLogic.skipReason(e, nowMs, cfg.paymentPrompts) != PromptLogic.Skip.NONE) return
-      if (!Notifier.canPost(ctx)) return
-      synchronized(QuickPayStore.lock) {
-        val seen = QuickPayStore.seen(ctx)
-        if (PromptLogic.isDuplicate(seen, e, nowMs)) return
-        QuickPayStore.saveSeen(ctx, PromptLogic.remember(seen, e, nowMs))
-        QuickPayStore.putEvent(ctx, event, e.occurredAtMs)
+      // Every sighting goes through the persisted ledger (also those that never notify), so the same payment
+      // seen later through another channel is recognised in any order, even after a restart.
+      val d =
+          synchronized(QuickPayStore.lock) {
+            val d = PromptLogic.decide(QuickPayStore.seen(ctx), e, nowMs, cfg.paymentPrompts)
+            QuickPayStore.saveSeen(ctx, d.seen)
+            if (d.action == PromptLogic.Do.NOTIFY) QuickPayStore.putEvent(ctx, event, e.occurredAtMs)
+            d
+          }
+      when (d.action) {
+        PromptLogic.Do.NOTIFY -> if (Notifier.canPost(ctx)) post(ctx, e.eventKey)
+        // a later source brought the name: the nameless question is moot
+        PromptLogic.Do.CANCEL -> d.cancelKey?.let { QuickPayStore.removeEvent(ctx, it); cancel(ctx, it) }
+        PromptLogic.Do.NOTHING -> {}
       }
-      // Never held back: this notification is already silent (own low-importance channel: no sound, no pop-up),
-      // so quiet hours have nothing to protect. (It used to wait until 7 am, so a night payment got no question.)
-      post(ctx, e.eventKey)
     } catch (ex: Exception) {
       Log.w(TAG, "prompt failed: ${ex.javaClass.simpleName}")
     }
@@ -84,7 +89,7 @@ object PaymentAsk {
       WorkManager.getInstance(ctx).cancelAllWorkByTag(WORK_TAG)
       val notes = QuickPayStore.notes(ctx)
       for (key in QuickPayStore.recentKeys(ctx, nowMs, PromptLogic.MAX_AGE_MS)) {
-        if (notes.containsKey(key)) continue // already answered
+        if (notes.containsKey(key) || QuickPayStore.names(ctx).containsKey(key)) continue // already answered
         post(ctx, key)
       }
     } catch (ex: Exception) {
@@ -116,9 +121,8 @@ object PaymentAsk {
     return PromptLogic.Words(
         paid = w("paid", R.string.qp_paid),
         got = w("got", R.string.qp_got),
-        to = w("to", R.string.qp_to),
-        from = w("from", R.string.qp_from),
-        ask = w("ask", R.string.qp_ask),
+        askIn = w("ask_in", R.string.qp_ask_in),
+        askOut = w("ask_out", R.string.qp_ask_out),
         publicTitle = w("public", R.string.qp_public),
     )
   }
@@ -180,22 +184,28 @@ object PaymentAsk {
           addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
         }
 
-    val note =
+    val name =
         NotificationCompat.Action.Builder(
-                0, q(ctx, cfg, "add_note", R.string.qp_add_note),
+                0, q(ctx, cfg, "add_name", R.string.qp_add_name),
                 PendingIntent.getBroadcast(
                     ctx, id,
-                    Intent(ctx, PaymentNoteReceiver::class.java).setAction(PaymentNoteReceiver.ACTION_NOTE)
-                        .putExtra(PaymentNoteReceiver.EXTRA_KEY, key),
+                    Intent(ctx, PaymentNameReceiver::class.java).setAction(PaymentNameReceiver.ACTION_NAME)
+                        .putExtra(PaymentNameReceiver.EXTRA_KEY, key),
                     PendingIntent.FLAG_UPDATE_CURRENT or
                         (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)))
             .addRemoteInput(
-                RemoteInput.Builder(PaymentNoteReceiver.RESULT_TEXT)
+                RemoteInput.Builder(PaymentNameReceiver.RESULT_TEXT)
                     .setLabel(q(ctx, cfg, "hint", R.string.qp_hint))
                     .build())
             .setAllowGeneratedReplies(false)
             .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_REPLY)
             .setShowsUserInterface(false)
+            .build()
+
+    val contact =
+        NotificationCompat.Action.Builder(
+                0, q(ctx, cfg, "contact", R.string.qp_contact),
+                PendingIntent.getActivity(ctx, id + 3, ContactPickActivity.intent(ctx, key), flagsImm))
             .build()
 
     val maya =
@@ -204,12 +214,13 @@ object PaymentAsk {
                 PendingIntent.getActivity(ctx, id + 1, QuickMayaActivity.intent(ctx, key), flagsImm))
             .build()
 
+    // ONE line (title only, no body, no big style), three small actions
     val b =
         base(ctx, cfg, w)
             .setContentTitle(PromptLogic.title(e, w, cfg.hideAmounts))
-            .setContentText(PromptLogic.text(e, w))
             .setContentIntent(PendingIntent.getActivity(ctx, id + 2, open, flagsImm))
-            .addAction(note)
+            .addAction(name)
+            .addAction(contact)
             .addAction(maya)
     try {
       NotificationManagerCompat.from(ctx).notify(id, b.build())
@@ -217,21 +228,19 @@ object PaymentAsk {
     } catch (_: SecurityException) {}
   }
 
-  /** After a note: "Noted: Food ✓" / "Saved on this phone", then it goes away by itself. */
-  fun confirm(ctx: Context, key: String, label: String?) {
+  /** After a name: `Got ₹500 · Munawar ✓` (one line), gone after a few seconds. [name] null = just "saved". */
+  fun confirm(ctx: Context, key: String, name: String?) {
     val cfg = NotifyConfig.read(ctx)
     if (!Notifier.canPost(ctx)) return
     val w = words(ctx, cfg)
     val e = QuickPayStore.event(ctx, key)
-    val text =
-        if (label != null) q(ctx, cfg, "noted", R.string.qp_noted).replace("{label}", label)
-        else q(ctx, cfg, "saved", R.string.qp_saved)
-    val b =
-        base(ctx, cfg, w)
-            .setContentTitle(if (e != null) PromptLogic.title(e, w, cfg.hideAmounts) else w.publicTitle)
-            .setContentText(text)
-            .setTimeoutAfter(TIMEOUT_DONE_MS)
-            .setGroup(GROUP)
+    val title =
+        when {
+          e != null && name != null -> PromptLogic.namedTitle(e, w, cfg.hideAmounts, name)
+          name != null -> (PromptLogic.cleanName(name) ?: name) + " ✓"
+          else -> q(ctx, cfg, "saved", R.string.qp_saved)
+        }
+    val b = base(ctx, cfg, w).setContentTitle(title).setTimeoutAfter(TIMEOUT_DONE_MS).setGroup(GROUP)
     try {
       NotificationManagerCompat.from(ctx).notify(PromptLogic.notificationId(key), b.build())
       refreshSummary(ctx)
@@ -244,7 +253,7 @@ object PaymentAsk {
     refreshSummary(ctx)
   }
 
-  /** "3 payments to sort" when several wait; nothing when one or none. */
+  /** "3 payments need a name" when three or more wait; nothing otherwise. */
   fun refreshSummary(ctx: Context) {
     val nm = NotificationManagerCompat.from(ctx)
     val active =
@@ -255,21 +264,16 @@ object PaymentAsk {
         } catch (_: Exception) {
           emptyList()
         }
-    if (active.size < 2) {
+    if (active.size < 3) {
       nm.cancel(SUMMARY_ID)
       return
     }
     val cfg = NotifyConfig.read(ctx)
     val w = words(ctx, cfg)
     val title = PromptLogic.summaryText(active.size, q(ctx, cfg, "summary", R.string.qp_summary))
-    val inbox = NotificationCompat.InboxStyle().setBigContentTitle(title)
-    active.take(5).forEach { sbn ->
-      sbn.notification.extras.getCharSequence(Notification.EXTRA_TITLE)?.let { inbox.addLine(it) }
-    }
     val s =
         base(ctx, cfg, w)
             .setContentTitle(title)
-            .setStyle(inbox)
             .setGroupSummary(true)
             .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
             .setContentIntent(

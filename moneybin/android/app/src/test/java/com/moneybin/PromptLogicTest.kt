@@ -16,26 +16,29 @@ class PromptLogicTest {
   private val w = Words()
 
   private fun evt(
-      key: String = "k1", dir: String = "out", status: String = "success", paise: Long = 100,
-      name: String? = "BOSET", ref: String? = "634812345678", at: Long = now - 60_000, purpose: String? = null,
-      bank: String? = "UNION", suffix: String? = "8266", app: String? = "bank",
-  ) = Evt(key, dir, status, paise, name, ref, bank, bank?.let { "Union Bank of India" }, suffix, app, at, purpose)
+      key: String = "k1", dir: String = "in", status: String = "success", paise: Long = 100,
+      name: String? = null, ref: String? = "603412345678", at: Long = now - 60_000, purpose: String? = null,
+      bank: String? = "UNION", suffix: String? = "8266", app: String? = "bank", kind: String = "sms",
+      person: String? = null,
+  ) = Evt(key, dir, status, paise, name, ref, bank, bank?.let { "Union Bank of India" }, suffix, app, at, purpose,
+      person, kind)
 
-  @Test fun titleAndTextOut() {
-    assertEquals("Paid ₹1 · Union ••8266", PromptLogic.title(evt(), w, false))
-    assertEquals("To BOSET · What was it for?", PromptLogic.text(evt(), w))
+  // the three real formats of one Rs 1 credit (sanitised): Union SMS (reference, no name), Paytm and PhonePe alerts (name)
+  private fun sms(key: String = "sms", at: Long = now - 60_000) = evt(key = key, at = at)
+  private fun paytm(key: String = "paytm", at: Long = now - 60_000) =
+      evt(key = key, ref = null, name = "Test Person Alpha", app = "paytm", kind = "notification", at = at)
+  private fun phonepe(key: String = "pp", at: Long = now - 60_000) =
+      evt(key = key, ref = null, name = "Test Person Alpha", bank = null, suffix = null, app = "phonepe",
+          kind = "notification", at = at)
+
+  @Test fun titleIsOneLineWithNoBody() {
+    assertEquals("Got ₹1 · who sent it?", PromptLogic.title(evt(), w, false))
+    assertEquals("Paid ₹200 · who was it?", PromptLogic.title(evt(dir = "out", paise = 20000), w, false))
+    assertEquals("Got ₹500 · Munawar ✓", PromptLogic.namedTitle(evt(paise = 50000), w, false, "Munawar"))
   }
 
-  @Test fun titleAndTextIn() {
-    val e = evt(dir = "in", paise = 50000)
-    assertEquals("Got ₹500 · Union ••8266", PromptLogic.title(e, w, false))
-    assertEquals("From BOSET · What was it for?", PromptLogic.text(e, w))
-  }
-
-  @Test fun noNameAndAppSource() {
-    assertEquals("What was it for?", PromptLogic.text(evt(name = null), w))
-    assertEquals("Paid ₹250 · PhonePe", PromptLogic.title(evt(paise = 25000, bank = null, suffix = null, app = "phonepe"), w, false))
-    assertEquals("Paid ₹250", PromptLogic.title(evt(paise = 25000, bank = null, suffix = null, app = "other"), w, false))
+  @Test fun hiddenAmountsAreNeverShown() {
+    assertEquals("Got ₹••• · who sent it?", PromptLogic.title(evt(paise = 50000), w, true))
   }
 
   @Test fun hiddenAmountsNeverShowTheNumber() {
@@ -48,7 +51,7 @@ class PromptLogicTest {
   @Test fun lockScreenVersionHasNoNamesOrAmounts() {
     val p = PromptLogic.publicTitle(w)
     assertEquals("Payment noted", p)
-    assertFalse(p.contains("BOSET") || p.contains("₹"))
+    assertFalse(p.contains("₹"))
   }
 
   @Test fun longNamesAreShortened() {
@@ -56,17 +59,18 @@ class PromptLogicTest {
     assertEquals("Sagar K", PromptLogic.cleanName("  Sagar   K "))
   }
 
-  @Test fun whoIsAsked() {
+  @Test fun onlyNamelessConfirmedPaymentsAreAsked() {
     val on = { e: Evt -> PromptLogic.skipReason(e, now, true) }
     assertEquals(Skip.NONE, on(evt()))
-    assertEquals(Skip.NONE, on(evt(dir = "in")))
+    assertEquals(Skip.NONE, on(evt(dir = "out")))
+    assertEquals(Skip.HAS_NAME, on(evt(name = "BOSET"))) // a name came with the alert: no notification at all
+    assertEquals(Skip.HAS_NAME, on(evt(person = "Munawar"))) // a name the user gave
     assertEquals(Skip.DIRECTION, on(evt(dir = "unknown")))
     assertEquals(Skip.STATUS, on(evt(status = "failed")))
     assertEquals(Skip.STATUS, on(evt(status = "pending")))
     assertEquals(Skip.NO_KEY, on(evt(key = "")))
     assertEquals(Skip.HAS_PURPOSE, on(evt(purpose = "Food")))
     assertEquals(Skip.DISABLED, PromptLogic.skipReason(evt(), now, false))
-    assertEquals(Skip.HAS_PURPOSE, PromptLogic.skipReason(evt(), now, true, rule = true))
   }
 
   @Test fun oldCatchUpEventsAreSilent() {
@@ -74,40 +78,131 @@ class PromptLogicTest {
     assertEquals(Skip.NONE, PromptLogic.skipReason(evt(at = now - 59 * 60_000), now, true))
   }
 
-  @Test fun sameReferenceOrKeyIsOnePayment() {
-    val seen = PromptLogic.remember(emptyList(), evt(), now)
-    assertTrue(PromptLogic.isDuplicate(seen, evt(), now + 10_000)) // same key
-    assertTrue(PromptLogic.isDuplicate(seen, evt(key = "k2"), now + 10 * 60_000)) // same reference, later
-    assertFalse(PromptLogic.isDuplicate(seen, evt(key = "k2", ref = "999999999999"), now + 1000)) // different ref
+  // ---- duplicates --------------------------------------------------------------------------------
+
+  /** Feeds events in order through the ledger (round-tripping it like a process restart). Returns (posted, cancelled). */
+  private fun run(vararg events: Evt, spacingMs: Long = 20_000): Pair<List<String>, List<String>> {
+    var ledger = emptyList<PromptLogic.Seen>()
+    val posted = mutableListOf<String>()
+    val cancelled = mutableListOf<String>()
+    var t = now
+    for (e in events) {
+      t += spacingMs
+      val d = PromptLogic.decide(PromptLogic.decode(PromptLogic.encode(ledger)), e, t, true)
+      ledger = d.seen
+      when (d.action) {
+        PromptLogic.Do.NOTIFY -> posted += e.eventKey
+        PromptLogic.Do.CANCEL -> cancelled += d.cancelKey!!
+        PromptLogic.Do.NOTHING -> {}
+      }
+    }
+    return posted to cancelled
   }
 
-  @Test fun smsPlusPhonePeAlertWithinThreeMinutes() {
-    val seen = PromptLogic.remember(emptyList(), evt(), now)
-    val pp = evt(key = "pp", ref = null, bank = null, suffix = null, app = "phonepe")
-    assertTrue(PromptLogic.isDuplicate(seen, pp, now + 2 * 60_000))
-    assertFalse(PromptLogic.isDuplicate(seen, pp, now + 4 * 60_000))
-    assertFalse(PromptLogic.isDuplicate(seen, evt(key = "pp", ref = null, paise = 200), now + 1000))
-    assertFalse(PromptLogic.isDuplicate(seen, evt(key = "pp", ref = null, dir = "in"), now + 1000))
+  private fun orders(): List<List<Evt>> {
+    val all = listOf(sms(), paytm(), phonepe())
+    fun perms(l: List<Evt>): List<List<Evt>> =
+        if (l.size <= 1) listOf(l) else l.flatMap { x -> perms(l - x).map { listOf(x) + it } }
+    return perms(all)
+  }
+
+  @Test fun sameRupeeThreeWaysInEveryOrderLeavesNoNotificationBehind() {
+    val os = orders()
+    assertEquals(6, os.size)
+    for (o in os) {
+      val (posted, cancelled) = run(*o.toTypedArray())
+      // at most ONE notification is ever posted, and a name arriving later withdraws it: nothing remains
+      assertTrue("${o.map { it.eventKey }}: $posted", posted.size <= 1)
+      assertEquals("${o.map { it.eventKey }}", posted.toSet(), cancelled.toSet())
+      // an SMS first (nameless) posts the one question; a named alert first never posts anything
+      assertEquals(if (o.first().eventKey == "sms") listOf("sms") else emptyList<String>(), posted)
+    }
+  }
+
+  @Test fun smsAndAlertMinutesApartStillOnePayment() {
+    // the SMS comes 9 minutes after the Paytm alert (alert first: named, quiet; SMS must not ask)
+    val (posted, cancelled) = run(paytm(at = now), sms(at = now + 9 * 60_000), spacingMs = 9 * 60_000)
+    assertTrue(posted.isEmpty() && cancelled.isEmpty())
+  }
+
+  @Test fun lateNamelessSmsThenNamedPaytmAlertCancelsTheQuestion() {
+    val (posted, cancelled) = run(sms(at = now), paytm(at = now + 4 * 60_000), spacingMs = 4 * 60_000)
+    assertEquals(listOf("sms"), posted)
+    assertEquals(listOf("sms"), cancelled)
+  }
+
+  @Test fun inboxCatchUpRereadOfTheSameSmsNeverNotifiesAgain() {
+    val (posted, cancelled) = run(sms(), sms(), sms("sms", at = now - 60_000), spacingMs = 60_000)
+    assertEquals(listOf("sms"), posted)
+    assertTrue(cancelled.isEmpty())
+  }
+
+  @Test fun sameSmsUnderAnotherEventKeyWithTheSameReferenceIsTheSamePayment() {
+    // another SMS app showed the same message: reference equal, any time apart
+    val (posted, _) = run(sms("a"), evt(key = "b", app = "bank", kind = "notification"), spacingMs = 11 * 60_000)
+    assertEquals(listOf("a"), posted)
+  }
+
+  @Test fun sameAmountTwiceWithDifferentReferencesIsTwoPayments() {
+    val (posted, _) = run(sms("a"), evt(key = "b", ref = "603400000002"), spacingMs = 30_000)
+    assertEquals(listOf("a", "b"), posted)
+    // and their nameless app alerts, no reference, do not collapse them
+    val (p2, _) = run(sms("a"), evt(key = "b", ref = "603400000002"),
+        evt(key = "x", ref = null, app = "paytm", kind = "notification"),
+        evt(key = "y", ref = null, app = "paytm", kind = "notification"), spacingMs = 30_000)
+    assertEquals(listOf("a", "b"), p2) // x joins a, y joins b: nothing new
+  }
+
+  @Test fun twoSmsWithoutReferencesFromOneBankAreTwoPayments() {
+    val (posted, _) = run(evt(key = "a", ref = null), evt(key = "b", ref = null), spacingMs = 30_000)
+    assertEquals(listOf("a", "b"), posted)
+  }
+
+  @Test fun sameAmountOutsideTheWindowOrOnAnotherAccountIsAnotherPayment() {
+    val (p1, _) = run(sms("a", at = now),
+        evt(key = "b", ref = null, app = "paytm", kind = "notification", at = now + 16 * 60_000))
+    assertEquals(listOf("a", "b"), p1)
+    val (p2, _) = run(sms("a"), evt(key = "b", ref = null, suffix = "1111", app = "paytm", kind = "notification"))
+    assertEquals(listOf("a", "b"), p2)
+  }
+
+  @Test fun aNameGivenOnThePhoneSilencesLaterSightings() {
+    var ledger = PromptLogic.decide(emptyList(), sms(), now, true).seen
+    ledger = PromptLogic.markNamed(ledger, "sms")
+    val d = PromptLogic.decide(ledger, paytm(), now + 1000, true)
+    assertEquals(PromptLogic.Do.NOTHING, d.action) // already named by the user: nothing to cancel, nothing to ask
+    assertEquals(PromptLogic.Do.NOTHING, PromptLogic.decide(ledger, evt(key = "sms2", ref = "603412345678"), now + 2000, true).action)
+  }
+
+  @Test fun disabledOrOldPaymentsAreRememberedButNeverNotify() {
+    val d = PromptLogic.decide(emptyList(), sms(at = now - 3 * 3_600_000), now, true)
+    assertEquals(PromptLogic.Do.NOTHING, d.action)
+    // the same old SMS re-read is still recognised
+    assertEquals(PromptLogic.Do.NOTHING, PromptLogic.decide(d.seen, sms(at = now - 3 * 3_600_000), now + 5000, true).action)
+    assertEquals(PromptLogic.Do.NOTHING, PromptLogic.decide(emptyList(), sms(), now, false).action)
   }
 
   @Test fun ledgerRoundTripAndBound() {
     var seen = emptyList<PromptLogic.Seen>()
-    for (i in 0 until 100) seen = PromptLogic.remember(seen, evt(key = "k$i", ref = "ref$i" + "000000"), now + i)
-    assertTrue(seen.size <= 60)
+    for (i in 0 until 100) seen = PromptLogic.decide(seen, evt(key = "k$i", ref = "ref$i" + "000000"), now + i, true).seen
+    assertTrue(seen.size <= 80)
     assertEquals(seen, PromptLogic.decode(PromptLogic.encode(seen)))
     assertEquals(emptyList<PromptLogic.Seen>(), PromptLogic.decode("not json"))
   }
 
   @Test fun parsesAnEventJson() {
     val j = JSONObject("""{"event_key":"a","direction":"out","status":"success","amount_paise":100,
-      "counterparty_raw":null,"reference":"R1","bank_code":"SBI","account_suffix":"1234","app_source":"bank"}""")
+      "counterparty_raw":null,"reference":"R1","bank_code":"SBI","account_suffix":"1234","app_source":"bank",
+      "source":"sms","person_name":"Ravi"}""")
     val e = Evt.from(j, now)
     assertEquals(null, e.counterparty)
-    assertEquals("Paid ₹1 · SBI ••1234", PromptLogic.title(e, w, false))
+    assertEquals("Ravi", e.personName)
+    assertTrue(e.named)
+    assertEquals("sms:bank", e.channel)
   }
 
   @Test fun summaryAndIds() {
-    assertEquals("3 payments to sort", PromptLogic.summaryText(3, "{n} payments to sort"))
+    assertEquals("3 payments need a name", PromptLogic.summaryText(3, "{n} payments need a name"))
     assertEquals(PromptLogic.notificationId("a"), PromptLogic.notificationId("a"))
     assertNotEquals(PromptLogic.notificationId("a"), PromptLogic.notificationId("b"))
   }
