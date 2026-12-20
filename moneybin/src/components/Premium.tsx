@@ -226,6 +226,7 @@ export function PrimaryButton({
   style,
   testID,
   accessibilityHint,
+  accessibilityLabel,
 }: {
   label: string;
   onPress?: () => void;
@@ -237,6 +238,7 @@ export function PrimaryButton({
   style?: StyleProp<ViewStyle>;
   testID?: string;
   accessibilityHint?: string;
+  accessibilityLabel?: string;
 }) {
   const styles = useStyles(makeStyles);
   const { colors } = useTheme();
@@ -252,7 +254,7 @@ export function PrimaryButton({
       testID={testID}
       onPress={inactive ? undefined : onPress}
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={accessibilityLabel ?? label}
       accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled: !!inactive, busy: !!loading }}
       style={({ pressed }) => [
