@@ -8,6 +8,13 @@ import {
 } from '../native/notificationCapture';
 import { smsInbox } from '../native/smsInbox';
 import { getCaptureSession } from './captureBinding';
+import { ensureRecordingStarted } from './captureStart';
+import {
+  backoffMs,
+  classifyUploadError,
+  retryable,
+  type WaitReason,
+} from './captureHealth';
 import { quickPay } from '../native/quickPay';
 import { sendPendingNames, sendPendingNotes } from '../quickpay/noteSender';
 import { readPrefsLite } from '../quickpay/prefsLite';
@@ -79,6 +86,8 @@ function addResult(into: EventBatchResult, r: EventBatchResult): void {
 export type CaptureUploadResult = EventBatchResult & {
   sent: number;
   kept: number;
+  /** Why something stayed on the phone ('none' = everything was saved). */
+  reason: WaitReason;
 };
 
 /**
@@ -96,6 +105,7 @@ export async function uploadEvents(
   const total = emptyResult();
   let sent = 0;
   let kept = 0;
+  let reason: WaitReason = 'none';
   for (let i = 0; i < events.length; i += CHUNK_SIZE) {
     const chunk = events.slice(i, i + CHUNK_SIZE);
     try {
@@ -106,7 +116,7 @@ export async function uploadEvents(
     } catch (e) {
       if (!isRejection(e)) {
         kept += events.length - i;
-        return { ...total, sent, kept };
+        return { ...total, sent, kept, reason: classifyUploadError(e) };
       }
     }
     // The chunk was refused: find the bad event(s) one by one.
@@ -119,13 +129,40 @@ export async function uploadEvents(
       } catch (e) {
         if (!isRejection(e)) {
           kept += events.length - (i + j);
-          return { ...total, sent, kept };
+          return { ...total, sent, kept, reason: classifyUploadError(e) };
         }
         kept += 1; // refused: keep it on the phone, move on
+        reason = 'refused';
       }
     }
   }
-  return { ...total, sent, kept };
+  return { ...total, sent, kept, reason };
+}
+
+/** The latest upload outcome, for "N payments waiting" and the retry timer. */
+export interface SyncHealth {
+  reason: WaitReason;
+  /** Failed runs in a row (drives the backoff). */
+  failures: number;
+  /** When the next automatic retry runs (ms epoch), or null. */
+  nextRetryAt: number | null;
+}
+let health: SyncHealth = { reason: 'none', failures: 0, nextRetryAt: null };
+const healthListeners = new Set<(h: SyncHealth) => void>();
+export const getSyncHealth = (): SyncHealth => health;
+export function subscribeSyncHealth(fn: (h: SyncHealth) => void): () => void {
+  healthListeners.add(fn);
+  return () => {
+    healthListeners.delete(fn);
+  };
+}
+function setHealth(h: SyncHealth): void {
+  health = h;
+  healthListeners.forEach(l => l(h));
+}
+/** Test hook. */
+export function resetSyncHealth(): void {
+  setHealth({ reason: 'none', failures: 0, nextRetryAt: null });
 }
 
 let inFlight: Promise<CaptureUploadResult | null> | null = null;
@@ -149,16 +186,22 @@ export function syncCapturedEvents(
   // Checked before starting: an async body that returns before its first await would clear
   // `inFlight` in `finally` before it is assigned, leaving a stale promise that blocks every later sync.
   const session = getCaptureSession();
-  if (!session || !session.owner) {
+  if (!session) {
     return Promise.resolve(null);
   }
+  // Not only the phone's tracking owner: the signed-in profile always uploads the events tagged for IT
+  // (read while it owned tracking). Events of another profile are never visible here (drainQueue filters).
   inFlight = (async () => {
     try {
-      const events = await notificationCapture.drainQueue(session.userId);
+      // Defence in depth: a profile that does not own tracking here uploads only events explicitly tagged for IT.
+      const events = (await notificationCapture.drainQueue(session.userId)).filter(
+        e => session.owner || e.owner_id === session.userId,
+      );
       if (!events.length) {
+        setHealth({ reason: 'none', failures: 0, nextRetryAt: null });
         return null;
       }
-      return await uploadEvents(
+      const res = await uploadEvents(
         api,
         events,
         keys => notificationCapture.ack(keys),
@@ -169,6 +212,16 @@ export function syncCapturedEvents(
             : {}),
         },
       );
+      const failures = res.reason === 'none' ? 0 : health.failures + 1;
+      setHealth({
+        reason: res.reason,
+        failures,
+        nextRetryAt:
+          retryable(res.reason) && res.kept > 0
+            ? Date.now() + backoffMs(failures - 1)
+            : null,
+      });
+      return res;
     } catch {
       return null; // will retry on next foreground
     } finally {
@@ -183,6 +236,11 @@ export async function catchUpThenSync(
   api: Api,
 ): Promise<CaptureUploadResult | null> {
   if (api.mode === 'real') {
+    // Recording needs a starting point first (new profile: now; returning profile: where the server ends).
+    // Only the profile that owns tracking on this phone sets it. Nothing is back-filled.
+    if (getCaptureSession()?.owner) {
+      await ensureRecordingStarted(api).catch(() => null);
+    }
     await smsInbox.catchUp().catch(() => null);
   }
   return syncCapturedEvents(api);
@@ -201,10 +259,23 @@ export function startCaptureSync(
   onSynced?: (r: CaptureUploadResult) => void,
 ): () => void {
   // Read bank SMS the live receiver may have missed (app closed, permission just granted), then upload.
-  const run = () =>
+  let retryTimer: ReturnType<typeof setTimeout> | null = null;
+  const run = (): Promise<void> =>
     catchUpThenSync(api).then(async r => {
+      // Automatic retry with backoff while payments are stuck for a reason that can pass (offline / server).
+      if (retryTimer) {
+        clearTimeout(retryTimer);
+        retryTimer = null;
+      }
+      const h = getSyncHealth();
+      if (h.nextRetryAt != null) {
+        retryTimer = setTimeout(() => {
+          run().catch(() => undefined);
+        }, Math.max(1000, h.nextRetryAt - Date.now()));
+      }
       // names / notes given on a payment notification that the server has not confirmed yet
       await sendPendingNames(api, quickPay).catch(() => null);
+      // notes typed on a payment notification that the server has not confirmed yet
       await readPrefsLite()
         .then(p => sendPendingNotes(api, quickPay, p.language, true))
         .catch(() => null);
@@ -231,6 +302,9 @@ export function startCaptureSync(
   });
   return () => {
     kick = null;
+    if (retryTimer) {
+      clearTimeout(retryTimer);
+    }
     sub.remove();
   };
 }

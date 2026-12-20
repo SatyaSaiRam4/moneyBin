@@ -1,3 +1,4 @@
+import { AccountExitNotice } from '../settings/SignOutSheet';
 import React, { useState } from 'react';
 import { Linking, StyleSheet, Text, View } from 'react-native';
 import { ApiError } from '../../api/client';
@@ -8,6 +9,7 @@ import {
   Card,
   InfoNote,
   MoreOptions,
+  PrimaryButton,
   QueryView,
   Screen,
   SectionHeader,
@@ -21,7 +23,6 @@ import { useToast } from '../../state/ToastContext';
 import { errorMessage, useQuery } from '../../state/useQuery';
 import { spacing, type, useTheme } from '../../theme';
 import { formatDateTime } from '../../utils/date';
-import { ConfirmSheet } from '../shared/Pickers';
 
 /** F06 / F07 / deletion — export everything, restore into an empty account, delete the account. */
 export function DataPrivacyScreen() {
@@ -225,18 +226,32 @@ export function DataPrivacyScreen() {
         {t('data.footnote')}
       </Text>
 
-      <ConfirmSheet
+      <Sheet
         visible={sheet === 'schedule'}
         onClose={() => setSheet(null)}
-        danger
-        loading={busy}
         title={t('data.scheduleTitle')}
-        body={t('data.scheduleBody')}
-        confirmLabel={t('data.schedule')}
-        onConfirm={() =>
-          run(() => api!.deleteMyAccount(), t('data.scheduled'))
-        }
-      />
+      >
+        <Text style={[type.body, styles.mbL, { color: colors.textMuted }]}>
+          {t('data.scheduleBody')}
+        </Text>
+        <AccountExitNotice kind="delete" />
+        <PrimaryButton
+          variant="danger"
+          label={t('data.schedule')}
+          loading={busy}
+          onPress={() =>
+            run(() => api!.deleteMyAccount(), t('data.scheduled'))
+          }
+          testID="confirm-yes"
+          style={styles.mbL}
+        />
+        <PrimaryButton
+          variant="soft"
+          label={t('common.cancel')}
+          onPress={() => setSheet(null)}
+          testID="confirm-cancel"
+        />
+      </Sheet>
 
       <Sheet
         visible={sheet === 'now'}
@@ -244,6 +259,7 @@ export function DataPrivacyScreen() {
         title={t('data.nowTitle')}
         subtitle={t('data.nowSub')}
       >
+        <AccountExitNotice kind="delete" />
         <Text style={[type.body, styles.mbL, { color: colors.textMuted }]}>
           {t('data.nowBody')}
         </Text>

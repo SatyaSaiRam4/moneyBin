@@ -65,10 +65,16 @@ Why: the live receiver only runs while the app is not in Android's "stopped" sta
 - `SmsInboxReader` / `SmsInboxCore` (Kotlin). `ContentResolver` on `Telephony.Sms.Inbox`.
 - **Gate first, body second.** Query 1 returns only `_id`, `address`, `date`. Rows whose sender fails `SmsSenders` (`CaptureEngine.gateSender`) are dropped. Query 2 fetches the body of each remaining id, one at a time. Personal conversations are never read.
 - Parsing is `CaptureEngine.parseSms`, so the event key (sender + normalised body + India day) is identical to the live receiver and notification paths; the encrypted queue and the backend (`events.event_key` unique) dedupe.
-- **First run:** the last 90 days. **After that:** only rows with `_id` greater than the stored high-water mark (encrypted prefs `moneytrack_sms_inbox`; it advances over personal rows too so they are not listed again). Capped at 1500 bank messages per run. No prompt notifications for catch-up events.
-- **When it runs:** right after the permission is granted (wizard / "Allow bank SMS"), on app start and every return to the foreground (`catchUpThenSync` in `captureSync.ts`, then the normal upload), and after boot / app update (`BootReceiver`, off the main thread).
+- **No back-fill.** The reader never reads history on its own. Recording needs a **starting point** (`SmsInboxReader.start`, set by `ensureRecordingStarted` in `src/services/captureStart.ts` for the profile that owns tracking on this phone):
+  - **new profile** (server has no captured events): starts at sign-in = now minus a 5-minute clock grace. Home shows an empty state until a payment arrives.
+  - **returning profile** (reinstall, new phone): `GET /v1/events/watermark` → reads inbox SMS newer than `last_event_at − 2 days` (message time, not upload time). The overlap is safe: event keys dedupe in the queue and on the server.
+  - **cannot ask the server** (offline): nothing is guessed and nothing is read from the inbox until it can; live capture (receiver / notifications) is unaffected; retried on the next foreground.
+  - Phones that already had a stored high-water mark (older app versions) keep it.
+  - **Explicit opt-in:** Tracking → More → "Add my last 3 months of bank messages" (`SmsInboxReader.importHistory`, confirmation sheet). It reads 90 days regardless of the mark, never moves the starting point, and is harmless to repeat (same event keys).
+- **After the starting point:** only rows with `_id` greater than the stored high-water mark. **The mark only advances past messages that were parsed or deliberately skipped** (personal / non-bank sender, OTP, balance / promo / request): never past a bank message whose body could not be read (it is retried), never past rows beyond the per-run cap (1500 bank messages per pass, oldest first, up to 10 passes per run; the rest waits for the next run). A pass that throws leaves the mark untouched.
+- **Kept for review, not discarded:** a bank SMS that clearly moves money (an amount + "txn / transaction / UPI / payment / debit / credit / A/c …") but whose direction cannot be read is queued with `direction:"unknown"`; the server stores it as an *unsure* event (Tracking → "Messages we could not fully read": money came in / went out / ignore). Requests, reminders, mandates, promos, balance-only and OTP messages are still skipped on purpose.
 - No message text is stored or logged. Only parsed fields enter the queue, as on the live path. Diagnostics keep the last read time and the count found.
-- JS: `src/native/smsInbox.ts` (graceful no-op without the native module). The wizard's bank-SMS step asks `RECEIVE_SMS` + `READ_SMS` in ONE system dialog, handles "don't ask again" (opens App info) and "Restricted setting" on sideloaded installs, then runs the import and shows "Found N bank messages". When the wizard finishes it triggers an immediate upload (`kickCaptureSync`).
+- JS: `src/native/smsInbox.ts` (graceful no-op without the native module). The wizard's bank-SMS step asks `RECEIVE_SMS` + `READ_SMS` in ONE system dialog, handles "don't ask again" (opens App info) and "Restricted setting" on sideloaded installs, then starts recording (no history import, so no "Found N bank messages" for new users; that line appears only after the explicit 3-month import). When the wizard finishes it triggers an immediate upload (`kickCaptureSync`).
 - "Is tracking working?" shows: Bank SMS permission, Last bank SMS read from your inbox, Messages waiting to be saved. The SMS-app name now falls back to the `smsto:` handler (`<queries>` entry added); a missing name no longer reads as a failure.
 
 ## Accounts without asking (backend)
@@ -118,3 +124,38 @@ Tests: `Backend/tests/test_payment_dedupe.py` (the three real formats in all 6 o
 - One item per transaction per type (`txn:<id>:<type>`); when two payments are merged by the user, the loser's items are closed. "Who was it?" items exist ONLY for a payment with no name and no person, newer than 24 h (never for catch-up / imported payments); "what was it for?" is never a centre item. Payment items are in-app only (`notificationSync.IN_APP_ONLY`): they never become a second phone notification.
 - The bell badge counts unread AND unresolved items. `notifications.tidy` (run by `POST /notifications/check` on app open, and once for everybody by migration `c3a9d1e7b5f2`) closes duplicates, answered / merged ones, "what was it for?" items and payment items older than 2 days. Rows are never deleted.
 - List rows are one line: icon, `Got ₹500 · Ravi` / `Paid ₹200 · who was it?`, time; one small action on the right only when needed (Name, Yes / No, Not mine).
+Backend: `EventIn.purpose`, `POST /v1/events/note`, `POST /v1/maya/payment-note`; the Notification Centre keeps one item per payment (`txn:<id>:missing_purpose`) and closes it from any place (see `Backend/API_CONTRACT.md` → Payment notes).
+
+## Accounts on one phone, first run, waiting payments (owner's review, 20 Dec 2026)
+
+**Rules**
+- Payment tracking on a phone belongs to ONE profile (the first to register the phone). The queue is encrypted, **owner-tagged**, and survives sign-out, app updates and reboots. A profile uploads only events tagged for **itself** (never another profile's). Untagged older events belong to the phone's bound owner.
+- A profile that is NOT the tracking owner still uploads the events tagged for it (read while it owned tracking). This closes the incident where a main account was blocked from uploading 62 saved payments because a second account owned tracking.
+- **Primary** = the profile's first verified sign-in way (`is_first` on `GET /v1/auth/identities`); added ways show **Linked**. Profiles are never merged; an unrelated account that signs in is a different profile with its own empty data.
+- `GET /v1/devices/capture-owner` names the owner of THIS phone, masked (`s***@gmail.com`; phones `***42`). The app shows `Tracking for: s***@gmail.com · This phone` (Account, Tracking).
+- **Signing in on a phone whose tracking belongs to another profile** opens ONE bottom sheet once: "Payments on this phone are tracked for …". `Keep it there` (default, changes nothing) or `Track for this account` (needs "Confirm it's you"; a checkbox "Also move N waiting payments here", ON by default only when the old owner has waiting payments, with the warning "They will leave the other account"). Order: server `POST /v1/devices/{id}/capture {enabled:true, confirm_switch:true, moved_waiting:N}` first (audit `bind_capture` + `capture_moved_away`), then native `setOwner(new)` and, only with consent, `retagQueue(old, new)`. If the server or the re-check refuses, the phone is untouched.
+- **Sign-out** and **Delete account** show a sheet first (never silent): what stays safe, that tracking pauses and new payments are kept on the phone, that another account does not take over tracking unless the person moves it, and the number of waiting payments. Signing in again with the same account resumes tracking and uploads what waited.
+- **Session expiry** (refresh refused) returns to sign-in with "Please sign in again. Your payments are safe on this phone." The queue is untouched.
+
+**Waiting payments and retries** (`captureHealth.ts`, `captureSync.ts`)
+- Tracking → More → Troubleshooting (and the Tracking screen) show one line: "N payments waiting to be saved" + one reason: no connection, server busy, sign in again, belongs to another account, phone removed, some messages need a look. Payments pushed out of a full queue are counted and shown.
+- Automatic retry with backoff (30 s, 1 min, 2 min, 5 min, 10 min, then every 15 min) while the reason is a passing one (offline / server). Other reasons need the person and are shown instead.
+- Queue cap raised to 5000 events; if it ever overflows, the oldest are counted (`overflowDropped`), their keys are forgotten so an inbox read can bring them back, and the app says so.
+
+**Capture gaps reviewed**
+| Case | Result |
+|---|---|
+| owner mismatch / other account signed in | events stay queued for their owner, never uploaded under another account |
+| token refresh fails mid-upload (401) | everything not yet acked stays queued; reason "sign in again" |
+| one bad event (400/422) | retried one by one; good ones saved, the refused one kept; reason "some messages need a look" |
+| queue cap | 5000, overflow counted and shown, keys forgotten for re-read |
+| inbox mark passes an unparsed SMS | fixed: advances only past parsed / deliberately skipped rows |
+| bank SMS "not understood" | direction-unknown ones go to the unsure list instead of being dropped |
+| clock skew | start point never later than now; 5-minute grace; server watermark capped at now |
+| duplicate suppression | server merges only different channels within 3 min; same channel twice = two payments; more than one candidate → separate payment flagged for review |
+| failover mid-upload | the retried batch is idempotent by event key (`duplicates`), nothing doubled or lost |
+| offline for days | queue keeps everything; retry with backoff; uploaded on return |
+| reboot with the app never opened | listener rebind + inbox catch-up run (BootReceiver); **upload waits until the app is opened once** (no headless uploader yet) |
+| permission revoked then re-granted | inbox mark untouched while revoked; the catch-up reads what arrived meanwhile; UPI-app notifications received while the listener was off cannot be recovered |
+| **open** | two byte-identical bank SMS on the same day (no time / ref / balance in the text) share one event key and collapse into one; real bank SMS carry a time, ref or balance, so this is rare |
+| **open** | deleting an account leaves its owner-tagged queue on the phone (harmless, never uploaded) |

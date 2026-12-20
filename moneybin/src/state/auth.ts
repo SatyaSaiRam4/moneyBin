@@ -58,6 +58,8 @@ export interface Identity {
   added_at: string;
   last_used_at: string | null;
   can_remove: boolean;
+  /** The profile's first verified way to sign in: shown as "Primary" (others: "Linked"). */
+  is_first?: boolean;
 }
 
 export interface IdentityList {

@@ -51,6 +51,7 @@ import { AccountScreen } from '../screens/settings/AccountScreen';
 import { SecurityScreen } from '../screens/settings/SecurityScreen';
 import { AccountRecoveryScreen } from '../screens/settings/AccountRecoveryScreen';
 import { ConfirmItsYouSheet } from '../screens/settings/ConfirmItsYouSheet';
+import { TrackingOwnerPrompt } from '../screens/settings/TrackingOwnerSheet';
 import { SignInWaysScreen } from '../screens/settings/SignInWaysScreen';
 import { YourPhonesScreen } from '../screens/settings/YourPhonesScreen';
 import { SettingsScreen } from '../screens/settings/SettingsScreen';
@@ -246,6 +247,7 @@ function Main({ initialAction }: { initialAction?: StartAction | null }) {
       <GroupJoinHandler />
       <NativeBridges />
       <ConfirmItsYouSheet />
+      <TrackingOwnerPrompt />
     </View>
   );
 }

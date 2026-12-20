@@ -13,6 +13,7 @@ Rules
 from __future__ import annotations
 
 import uuid
+from datetime import datetime, timezone
 from typing import Optional
 
 from sqlalchemy import select
@@ -186,6 +187,44 @@ def display(ident: AuthIdentity) -> str:
     return ident.subject
 
 
+def mask_email(email: str) -> str:
+    """``satya@gmail.com`` -> ``s***@gmail.com`` (first letter + *** + domain)."""
+    local, _, domain = (email or "").partition("@")
+    if not local or not domain:
+        return "***"
+    return f"{local[0]}***@{domain}"
+
+
+def mask_phone(phone: str) -> str:
+    """``+919876543210`` -> ``••••••••10`` style: only the last two digits are shown."""
+    digits = "".join(ch for ch in (phone or "") if ch.isdigit())
+    return f"***{digits[-2:]}" if len(digits) >= 2 else "***"
+
+
+def masked_label(user: User) -> Optional[str]:
+    """A safe name for a profile: its first verified email/Google address (masked), else its phone (masked)."""
+    for i in first_order(user):
+        if i.provider in ("email", "google"):
+            addr = i.email if i.provider == "google" else i.subject
+            if addr:
+                return mask_email(addr)
+    for i in first_order(user):
+        if i.provider == "phone":
+            return mask_phone(i.subject)
+    return mask_email(user.email) if user.email else None
+
+
+def first_order(user: User) -> list[AuthIdentity]:
+    """Verified identities, earliest verified first (the first one is the profile's *original* sign-in way)."""
+    far = datetime.max.replace(tzinfo=timezone.utc)
+    return sorted(verified(user), key=lambda i: (i.verified_at or far, i.created_at or far))
+
+
+def is_first(user: User, ident: AuthIdentity) -> bool:
+    order = first_order(user)
+    return bool(order) and order[0].id == ident.id
+
+
 def identity_out(user: User, ident: AuthIdentity) -> dict:
     return {
         "id": ident.id, "provider": ident.provider, "display": display(ident),
@@ -194,6 +233,7 @@ def identity_out(user: User, ident: AuthIdentity) -> dict:
         "verified": ident.verified_at is not None, "verified_at": ident.verified_at,
         "is_primary": ident.is_primary, "added_at": ident.created_at, "last_used_at": ident.last_used_at,
         "can_remove": can_remove(user, ident),
+        "is_first": is_first(user, ident),
     }
 
 

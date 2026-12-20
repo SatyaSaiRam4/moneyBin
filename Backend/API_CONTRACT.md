@@ -657,3 +657,19 @@ All numbers come from `analytics.counting_transactions` + `finance` (same as `/d
 - `POST /v1/events/note` `{event_key | transaction_id, text (≤300), lang?}` → `{transaction_id, purpose, quick_pick, category_id, category_name}` (what it was for) is unchanged.
 - Capture merge window is 15 minutes (was 3): see `docs/CAPTURE.md` → Duplicate algorithm. Several equally-near candidates are no longer all skipped: the clearly nearest wins, otherwise the event stays its own transaction flagged for review.
 - Notification Centre: `unread_count` counts unread AND unresolved items. "unknown_counterparty" items are created only for a payment with no name and no person, younger than 24 h; "missing_purpose" items are no longer created (the purpose stays a `GET /questions` item). `POST /notifications/check` also tidies the user's centre (duplicates, answered, merged, payment items older than 2 days, left read + resolved, never deleted). Migration `c3a9d1e7b5f2` does the same once for every user.
+- `EventIn.purpose` (optional, ≤100 chars): words typed on the phone's notification before the event was uploaded. On a new payment it becomes `transactions.purpose` (and the category when the words name one); on a merged duplicate it fills an empty purpose. A payment that arrives with a purpose gets no purpose question and no centre item.
+- `POST /v1/events/note` `{event_key | transaction_id, text (≤300), lang?}` → `{transaction_id, purpose, quick_pick, category_id, category_name}`. Free text → quick-pick (Food, Rent … in en/te/hi) → the user's category by name → else the words become `purpose`. Idempotent. `404 not_found` while the event has not been uploaded (the phone keeps the note and sends it with the event); another user's event is also 404. Closes the payment's purpose question and Notification Centre item.
+- `POST /v1/maya/payment-note` same body → a Maya `correct_transaction` proposal (`fields.set_purpose`, `purpose`, `quick_pick`, optional `category_*`), `201`, no model call. Confirm/cancel with the normal `/maya/actions/{id}/confirm|cancel` (voice-confirm guards apply).
+- Notification Centre: "missing_purpose" items (`dedupe_key txn:<id>:missing_purpose`) are closed (`action_state done`, `resolved_at`) from any place the payment gets its purpose: note, Maya, question answer, edit screen (swept on `GET /notifications` and `/unread-count`). No migration.
+
+
+## First run, capture watermark and phone ownership (20 Dec 2026)
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | /v1/events/watermark | `{last_event_at: ISO|null, event_count, transaction_count}`. `last_event_at` = newest **message** time (`payload.occurred_at`) among the caller's captured events, null for a brand-new profile. The phone reads inbox SMS newer than `last_event_at − 2 days` (null → starts from sign-in; no history). Owner-scoped, one aggregate query |
+| GET | /v1/devices/capture-owner | header `X-Device-Install-Id` required (422 without). → `{owner:"self"|"other"|"none", masked: string|null}`. Masked = first letter + `***` + domain (`s***@gmail.com`), phones `***42` (last 2 digits). 404 `not_found` unless the caller has registered (and not been removed from) that install id, so it cannot probe other phones |
+| POST | /v1/devices/{id}/capture | body gains optional `moved_waiting` (int, audit only: waiting payments the phone re-tagged to this profile with the move). Audit rows: `bind_capture` (with `switched`, `moved_waiting`) for the new owner, `capture_moved_away` for the old one |
+| GET | /v1/auth/identities | each item gains `is_first` (the profile's first verified sign-in way → shown as "Primary"; the rest are "Linked"). `is_primary` is unchanged (default per provider) |
+
+No migration (no schema change); head stays `b7d2f4a9c613`.

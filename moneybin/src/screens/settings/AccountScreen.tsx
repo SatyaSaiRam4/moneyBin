@@ -19,6 +19,7 @@ import { useSession } from '../../state/SessionContext';
 import { useToast } from '../../state/ToastContext';
 import { spacing, TOUCH, type, useTheme } from '../../theme';
 import { useNav } from '../../navigation/NavContext';
+import { TrackingForSection } from './TrackingOwnerSheet';
 
 const PROVIDER_LABEL: Record<string, StringKey> = {
   password: 'account.providerPassword',
@@ -145,6 +146,8 @@ export function AccountScreen() {
           </Text>
         </View>
       </Card>
+
+      <TrackingForSection />
 
       <Section>
         <Row

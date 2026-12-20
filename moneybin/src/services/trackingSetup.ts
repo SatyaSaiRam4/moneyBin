@@ -105,8 +105,11 @@ export function waitForReturn(
   });
 }
 
-/** What the last bank-SMS import found (shown as "Found N bank messages"). */
+/** What the last EXPLICIT 3-month bank-SMS import found ("Found N bank messages"). Never set by normal recording. */
 let lastImport: SmsCatchUp | null = null;
+export const setLastSmsImport = (r: SmsCatchUp | null): void => {
+  lastImport = r;
+};
 export const getLastSmsImport = (): SmsCatchUp | null => lastImport;
 
 export const trackingSupported = (): boolean =>
@@ -156,8 +159,9 @@ export const nativeDeps: SetupDeps = {
           await waitForReturn();
         }
         if (await smsInbox.hasPermissions()) {
-          // Read the last 90 days of bank messages now, so older payments show up too.
-          lastImport = (await smsInbox.catchUp()) ?? lastImport;
+          // Recording starts now (a new profile) or from where the server's data ends (a returning one);
+          // it never back-fills history by itself. The 3-month import is a separate, explicit choice.
+          kickCaptureSync();
         }
         return;
       }

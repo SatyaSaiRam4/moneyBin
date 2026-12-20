@@ -349,7 +349,7 @@ function SignIn({
 }) {
   const styles = useStyles(makeStyles);
   const t = useT();
-  const { signIn, signInWithGoogle, startDemo } = useSession();
+  const { signIn, signInWithGoogle, startDemo, sessionEnded } = useSession();
   const [password, setPassword] = useState('');
   const [shown, setShown] = useState(false);
   const [submitted, setSubmitted] = useState(false);
@@ -406,6 +406,12 @@ function SignIn({
         {t('auth.welcomeBack')}
       </Text>
       {notice ? <InfoNote tone="gold" text={notice} /> : null}
+      {sessionEnded ? (
+        <InfoNote
+          tone="gold"
+          text={`${t('acc.signInAgain')}. ${t('acc.signInAgainSub')}`}
+        />
+      ) : null}
 
       {showGoogle ? (
         <>

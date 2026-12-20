@@ -106,6 +106,20 @@ describe('syncCapturedEvents', () => {
     expect(api.postEvents).not.toHaveBeenCalled();
   });
 
+  it('a profile that lost tracking still uploads the payments tagged for IT (the 62-payments incident)', async () => {
+    setCaptureSession({
+      userId: 'B',
+      installId: 'install-1234',
+      owner: false,
+      serverOwner: 'other_profile',
+      deviceId: 'd',
+    });
+    mockNative.drainQueue.mockResolvedValue([ev('b1', 'B'), ev('untagged'), ev('a', 'A')]);
+    const r = await syncCapturedEvents(api as never);
+    expect(r?.sent).toBe(1);
+    expect(mockNative.ack).toHaveBeenCalledWith(['b1']);
+  });
+
   it('owner uploads its events tagged with owner + phone, then acks', async () => {
     setCaptureSession({
       userId: 'A',

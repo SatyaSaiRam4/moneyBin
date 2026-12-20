@@ -787,6 +787,8 @@ class DeviceCaptureIn(In):
     enabled: bool
     # moving capture away from another profile on this phone needs an explicit yes (and a fresh re-check)
     confirm_switch: bool = False
+    # how many waiting payments the phone re-tagged to this profile with the move (audit only)
+    moved_waiting: Optional[int] = Field(None, ge=0, le=100000)
 
 
 class SupportIn(In):
@@ -923,6 +925,8 @@ class IdentityOut(BaseModel):
     added_at: UTCDateTime
     last_used_at: Optional[UTCDateTime]
     can_remove: bool
+    # the profile's first verified way to sign in (shown as "Primary"); the others are "Linked"
+    is_first: bool = False
 
 
 class IdentitiesOut(BaseModel):

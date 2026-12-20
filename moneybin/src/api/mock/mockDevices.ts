@@ -61,6 +61,9 @@ export function createMockDevices(
         d.last_seen_at = iso();
         return d;
       }),
+    getCaptureOwner: () => respond(() => ({ owner: 'self' as const, masked: null })),
+    getEventsWatermark: () =>
+      respond(() => ({ last_event_at: null, event_count: 0, transaction_count: 0 })),
     listDevices: () => respond(() => devices),
     renameDevice: (id, name) =>
       respond(() => {

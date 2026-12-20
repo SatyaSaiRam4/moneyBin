@@ -356,7 +356,7 @@ function HomeBody({
       ) : filtered.loading && accountId ? null : (
         <PlainEmptyState
           glyph="🧾"
-          title={accountId ? t('h3.noneThisMonth') : t('home.noPayments')}
+          title={accountId ? t('h3.noneThisMonth') : t('acc.emptyHome')}
           actionLabel={accountId ? undefined : t('home.addPayment')}
           actionGlyph="＋"
           onAction={accountId ? undefined : () => nav.openAddPayment()}

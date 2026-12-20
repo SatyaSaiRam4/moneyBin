@@ -130,7 +130,17 @@ export function SignInWaysScreen() {
             {i.display}
           </Text>
           <View style={styles.badges}>
-            {i.is_primary ? <Badge label={t('ways.main')} tone="gold" /> : null}
+            {i.is_first ? (
+              <Badge label={t('acc.primary')} tone="gold" />
+            ) : i.verified ? (
+              <Badge label={t('acc.linked')} tone="neutral" />
+            ) : null}
+            {i.is_primary &&
+            !i.is_first &&
+            (list?.items ?? []).filter(x => x.provider === i.provider)
+              .length > 1 ? (
+              <Badge label={t('ways.main')} tone="gold" />
+            ) : null}
             <Badge
               label={i.verified ? t('ways.confirmed') : t('ways.notConfirmed')}
               tone={i.verified ? 'in' : 'warning'}
@@ -149,6 +159,9 @@ export function SignInWaysScreen() {
           />
         </Card>
       ))}
+      {list && list.items.length > 1 ? (
+        <InfoNote text={t('acc.primaryNote')} />
+      ) : null}
       {list && !list.has_password ? (
         <InfoNote text={t('ways.noPassword')} />
       ) : null}

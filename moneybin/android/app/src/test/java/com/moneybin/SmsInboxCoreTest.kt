@@ -69,7 +69,7 @@ class SmsInboxCoreTest {
     val (rows, bodies) = rowsFor(samples)
     val src = Fake(rows, bodies)
     val outs = ArrayList<CaptureEngine.Outcome>()
-    val r = SmsInboxCore.run(src, null, now, "t") { outs.add(it) }
+    val r = SmsInboxCore.run(src, SmsInboxCore.history(now), now, "t") { outs.add(it) }
     assertEquals(samples.size, r.bank)
     assertEquals(samples.count { it.third == 'C' }, r.captured)
     samples.forEachIndexed { i, s ->
@@ -93,49 +93,109 @@ class SmsInboxCoreTest {
             Triple(5L, "JX-UNIONB-S", now - 5000),
         )
     val src = Fake(rows, mapOf(1L to "hi", 2L to "dinner?", 3L to "x", 5L to union))
-    val r = SmsInboxCore.run(src, null, now, "t") {}
+    val r = SmsInboxCore.run(src, SmsInboxCore.history(now), now, "t") {}
     assertEquals(listOf(5L), src.bodiesRead) // only the bank row's body was fetched
     assertEquals(1, r.bank)
     assertEquals(5, r.scanned)
   }
 
   @Test
-  fun firstRunIsNinetyDaysThenOnlyNewerThanHighWaterMark() {
-    val old = Triple(1L, "JX-UNIONB-S", now - 100 * day) // too old
-    val inWindow = Triple(2L, "JX-UNIONB-S", now - 30 * day)
-    val src = Fake(listOf(old, inWindow), mapOf(1L to union, 2L to union.replace("671456989325", "111111111111")))
-    val first = SmsInboxCore.run(src, null, now, "t") {}
-    assertEquals(1, first.bank)
-    assertEquals(2L, first.highWaterId)
-    // Second run, nothing new: nothing is read again.
-    val again = Fake(listOf(old, inWindow), mapOf(1L to union, 2L to union))
-    val second = SmsInboxCore.run(again, first.highWaterId, now, "t") {}
-    assertEquals(0, second.scanned)
-    assertEquals(0, second.bank)
-    assertTrue(again.bodiesRead.isEmpty())
-    assertEquals(2L, second.highWaterId)
-    // A new message arrives -> only it is imported and the mark advances (personal rows advance it too).
-    val withNew = Fake(listOf(old, inWindow, Triple(3L, "Mom", now), Triple(4L, "AX-HDFCBK-S", now)), mapOf(4L to samples[1].second))
-    val third = SmsInboxCore.run(withNew, 2L, now, "t") {}
-    assertEquals(1, third.bank)
-    assertEquals(4L, third.highWaterId)
+  fun newProfileStartsAtSignInAndNeverReadsOlderMessages() {
+    val before = Triple(1L, "JX-UNIONB-S", now - 30 * day) // history: must not be read
+    val justBefore = Triple(2L, "JX-UNIONB-S", now - 2 * day)
+    val after = Triple(3L, "JX-UNIONB-S", now + 60_000)
+    val src = Fake(listOf(before, justBefore, after), mapOf(1L to union, 2L to union, 3L to union))
+    val outs = ArrayList<CaptureEngine.Outcome>()
+    val r = SmsInboxCore.run(src, SmsInboxCore.incremental(now, 0), now, "t") { outs.add(it) }
+    assertEquals(listOf(3L), src.bodiesRead)
+    assertEquals(1, r.bank)
+    assertEquals(3L, r.highWaterId)
+  }
+
+  @Test
+  fun returningProfileReadsFromTheServerWatermarkMinusTwoDays() {
+    val lastEvent = now - 10 * day
+    val floor = lastEvent - 2 * day
+    val tooOld = Triple(1L, "JX-UNIONB-S", floor - 1000)
+    val overlap = Triple(2L, "JX-UNIONB-S", lastEvent - day) // inside the overlap: read again, deduped by key
+    val missed = Triple(3L, "JX-UNIONB-S", now - 3 * day)
+    val src = Fake(listOf(tooOld, overlap, missed), mapOf(1L to union, 2L to union, 3L to union))
+    val r = SmsInboxCore.run(src, SmsInboxCore.incremental(floor, 0), now, "t") {}
+    assertEquals(listOf(2L, 3L), src.bodiesRead)
+    assertEquals(3L, r.highWaterId)
+  }
+
+  @Test
+  fun markOnlyAdvancesOverRowsThatWereParsedOrDeliberatelySkipped() {
+    // A: bank + parsed, B: bank + body unreadable, C: bank + parsed (must NOT be passed over B)
+    val rows = listOf(Triple(1L, "JX-UNIONB-S", now - 3000), Triple(2L, "JX-UNIONB-S", now - 2000), Triple(3L, "JX-UNIONB-S", now - 1000))
+    val src = Fake(rows, mapOf(1L to union, 3L to union.replace("671456989325", "222222222222")))
+    val r = SmsInboxCore.run(src, SmsInboxCore.incremental(0, 0), now, "t") {}
+    assertEquals(1L, r.highWaterId)
+    assertTrue(r.more)
+    assertEquals(1, r.captured)
+  }
+
+  @Test
+  fun personalAndNonBankRowsAreSkippedDeliberatelyAndAdvanceTheMark() {
+    val rows = listOf(Triple(1L, "Mom", now - 3000), Triple(2L, "+919876543210", now - 2000))
+    val r = SmsInboxCore.run(Fake(rows, emptyMap()), SmsInboxCore.incremental(0, 0), now, "t") {}
+    assertEquals(2L, r.highWaterId)
+    assertFalse(r.more)
+  }
+
+  @Test
+  fun perRunCapDoesNotSkipOlderMessages() {
+    val n = SmsInboxCore.MAX_BANK_MESSAGES + 5
+    val rows = (1L..n).map { Triple(it, "JX-UNIONB-S", now - (n - it) * 1000) }
+    val bodies = rows.associate { it.first to union.replace("671456989325", "9${it.first}") }
+    val first = SmsInboxCore.run(Fake(rows, bodies), SmsInboxCore.incremental(0, 0), now, "t") {}
+    assertEquals(SmsInboxCore.MAX_BANK_MESSAGES, first.bank)
+    assertTrue(first.more)
+    assertEquals(SmsInboxCore.MAX_BANK_MESSAGES.toLong(), first.highWaterId) // oldest first; nothing skipped
+    val second = SmsInboxCore.run(Fake(rows, bodies), SmsInboxCore.incremental(0, first.highWaterId!!), now, "t") {}
+    assertEquals(5, second.bank)
+    assertFalse(second.more)
+  }
+
+  @Test
+  fun rereadingTheSameMessagesNeverDoublesTheEventKey() {
+    val (rows, bodies) = rowsFor(listOf(samples[0], samples[1]))
+    val keys = ArrayList<String>()
+    repeat(2) {
+      SmsInboxCore.run(Fake(rows, bodies), SmsInboxCore.incremental(0, 0), now, "t") { o ->
+        keys.add((o as CaptureEngine.Outcome.Captured).event.eventKey)
+      }
+    }
+    assertEquals(2, keys.toSet().size)
+  }
+
+  @Test
+  fun bankMessageWithAmountButUnclearDirectionIsKeptForReviewNotDropped() {
+    val body = "Transaction of Rs.750.00 on A/c XX4412 on 12-12-2026 UPI Ref 634455667788. Avl Bal Rs.100.00"
+    val src = Fake(listOf(Triple(1L, "VM-SBIUPI", now - 1000)), mapOf(1L to body))
+    val outs = ArrayList<CaptureEngine.Outcome>()
+    SmsInboxCore.run(src, SmsInboxCore.incremental(0, 0), now, "t") { outs.add(it) }
+    val e = (outs.single() as CaptureEngine.Outcome.Captured).event
+    assertEquals("unknown", e.fields.direction)
+    assertEquals(75000L, e.fields.amountPaise)
   }
 
   @Test
   fun emptyInboxKeepsNoMarkAndNeverCrashes() {
-    val r = SmsInboxCore.run(Fake(emptyList(), emptyMap()), null, now, "t") {}
+    val r = SmsInboxCore.run(Fake(emptyList(), emptyMap()), SmsInboxCore.incremental(now, 0), now, "t") {}
     assertEquals(0, r.scanned)
     assertNull(r.highWaterId)
   }
 
   @Test
-  fun planUsesWindowOnlyOnFirstRun() {
-    val first = SmsInboxCore.plan(null, now)
-    assertTrue(first.firstRun)
-    assertEquals(now - 90 * day, first.sinceMillis)
-    val later = SmsInboxCore.plan(77L, now)
-    assertFalse(later.firstRun)
+  fun historyPlanIsNinetyDaysOnlyOnExplicitRequest() {
+    val h = SmsInboxCore.history(now)
+    assertEquals(now - 90 * day, h.sinceMillis)
+    assertEquals(0L, h.afterId)
+    val later = SmsInboxCore.incremental(123L, 77L)
     assertEquals(77L, later.afterId)
+    assertEquals(123L, later.sinceMillis)
   }
 
   @Test
@@ -154,7 +214,7 @@ class SmsInboxCoreTest {
   fun inboxOutcomesMapToTheSameEventAsTheLiveReceiver() {
     val (rows, bodies) = rowsFor(listOf(samples[0]))
     val outs = ArrayList<CaptureEngine.Outcome>()
-    SmsInboxCore.run(Fake(rows, bodies), null, now, "t") { outs.add(it) }
+    SmsInboxCore.run(Fake(rows, bodies), SmsInboxCore.history(now), now, "t") { outs.add(it) }
     val e = (outs.single() as CaptureEngine.Outcome.Captured).event
     assertEquals(100L, 100L)
     assertEquals("sms", e.source)

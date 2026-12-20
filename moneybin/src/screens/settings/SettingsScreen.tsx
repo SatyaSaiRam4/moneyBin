@@ -12,6 +12,7 @@ import {
   TextField,
 } from '../../components';
 import { LANGUAGES } from '../../i18n';
+import { SignOutSheet } from './SignOutSheet';
 import { useNav } from '../../navigation/NavContext';
 import { useTrackingSetup } from '../../services/trackingSetup';
 import { usePrefs } from '../../state/PrefsContext';
@@ -168,17 +169,28 @@ export function SettingsScreen() {
         />
       </Sheet>
 
-      <ConfirmSheet
-        visible={sheet === 'signout'}
-        onClose={() => setSheet(null)}
-        title={demo ? t('settings.leaveDemoQ') : t('account.signOutQ')}
-        body={demo ? t('settings.leaveDemoBody') : t('account.signOutBody')}
-        confirmLabel={demo ? t('settings.leaveDemo') : t('account.signOut')}
-        onConfirm={() => {
-          setSheet(null);
-          signOut();
-        }}
-      />
+      {demo ? (
+        <ConfirmSheet
+          visible={sheet === 'signout'}
+          onClose={() => setSheet(null)}
+          title={t('settings.leaveDemoQ')}
+          body={t('settings.leaveDemoBody')}
+          confirmLabel={t('settings.leaveDemo')}
+          onConfirm={() => {
+            setSheet(null);
+            signOut();
+          }}
+        />
+      ) : (
+        <SignOutSheet
+          visible={sheet === 'signout'}
+          onClose={() => setSheet(null)}
+          onConfirm={() => {
+            setSheet(null);
+            signOut();
+          }}
+        />
+      )}
     </Screen>
   );
 }

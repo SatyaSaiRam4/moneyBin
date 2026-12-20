@@ -8,7 +8,17 @@ describe('parseCatchUp', () => {
       parseCatchUp(
         '{"permission":true,"firstRun":true,"bank":5,"found":4,"queued":3,"scanned":90}',
       ),
-    ).toEqual({ permission: true, firstRun: true, bank: 5, found: 4, queued: 3, scanned: 90 });
+    ).toEqual({
+      permission: true,
+      started: false,
+      firstRun: true,
+      bank: 5,
+      found: 4,
+      queued: 3,
+      scanned: 90,
+      skipped: 0,
+      more: false,
+    });
   });
   test('tolerates junk', () => {
     expect(parseCatchUp('nope')).toBeNull();
