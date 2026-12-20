@@ -23,7 +23,17 @@ export type IconName =
   | 'swap'
   | 'inbox'
   | 'bell'
-  | 'mic';
+  | 'mic'
+  | 'contact'
+  | 'bank'
+  | 'phone'
+  | 'calendar'
+  | 'receipt'
+  | 'arrowIn'
+  | 'arrowOut'
+  | 'merge'
+  | 'edit'
+  | 'share';
 
 interface Props {
   name: IconName;
@@ -505,6 +515,308 @@ export function Icon({ name, size = 22, color, style }: Props) {
               height: sw,
               left: s * 0.33,
               top: s * 0.86,
+            })}
+          />
+        </>
+      );
+      break;
+    case 'arrowOut':
+    case 'arrowIn': {
+      const out = name === 'arrowOut';
+      content = (
+        <>
+          <View
+            style={bar({
+              width: s * 0.78,
+              height: sw,
+              left: s * 0.11,
+              top: s / 2 - sw / 2,
+              transform: [{ rotate: '-45deg' }],
+            })}
+          />
+          <View
+            style={bar({
+              width: s * 0.4,
+              height: sw,
+              left: out ? s * 0.5 : s * 0.1,
+              top: out ? s * 0.12 : s * 0.88 - sw,
+            })}
+          />
+          <View
+            style={bar({
+              width: sw,
+              height: s * 0.4,
+              left: out ? s * 0.9 - sw : s * 0.1,
+              top: out ? s * 0.12 : s * 0.5,
+            })}
+          />
+        </>
+      );
+      break;
+    }
+    case 'contact':
+      content = (
+        <>
+          <View
+            style={abs({
+              width: s * 0.84,
+              height: s * 0.68,
+              left: s * 0.08,
+              top: s * 0.16,
+              borderWidth: sw,
+              borderColor: c,
+              borderRadius: s * 0.1,
+            })}
+          />
+          <View
+            style={abs({
+              width: s * 0.2,
+              height: s * 0.2,
+              left: s * 0.2,
+              top: s * 0.3,
+              borderRadius: s,
+              borderWidth: sw,
+              borderColor: c,
+            })}
+          />
+          <View
+            style={bar({
+              width: s * 0.2,
+              height: sw,
+              left: s * 0.54,
+              top: s * 0.38,
+            })}
+          />
+          <View
+            style={bar({
+              width: s * 0.2,
+              height: sw,
+              left: s * 0.54,
+              top: s * 0.54,
+            })}
+          />
+        </>
+      );
+      break;
+    case 'bank':
+      content = (
+        <>
+          <View
+            style={abs({
+              width: s * 0.5,
+              height: s * 0.5,
+              left: s * 0.25,
+              top: s * 0.1,
+              borderTopWidth: sw,
+              borderLeftWidth: sw,
+              borderColor: c,
+              transform: [{ rotate: '45deg' }],
+            })}
+          />
+          {[0.22, 0.46, 0.7].map(x => (
+            <View
+              key={x}
+              style={bar({
+                width: sw * 1.4,
+                height: s * 0.34,
+                left: s * x,
+                top: s * 0.42,
+              })}
+            />
+          ))}
+          <View
+            style={bar({
+              width: s * 0.8,
+              height: sw,
+              left: s * 0.1,
+              top: s * 0.82,
+            })}
+          />
+        </>
+      );
+      break;
+    case 'phone':
+      content = (
+        <>
+          <View
+            style={abs({
+              width: s * 0.5,
+              height: s * 0.84,
+              left: s * 0.25,
+              top: s * 0.08,
+              borderWidth: sw,
+              borderColor: c,
+              borderRadius: s * 0.12,
+            })}
+          />
+          <View
+            style={bar({
+              width: s * 0.16,
+              height: sw,
+              left: s * 0.42,
+              top: s * 0.76,
+            })}
+          />
+        </>
+      );
+      break;
+    case 'calendar':
+      content = (
+        <>
+          <View
+            style={abs({
+              width: s * 0.8,
+              height: s * 0.72,
+              left: s * 0.1,
+              top: s * 0.18,
+              borderWidth: sw,
+              borderColor: c,
+              borderRadius: s * 0.1,
+            })}
+          />
+          <View
+            style={bar({
+              width: s * 0.8,
+              height: sw,
+              left: s * 0.1,
+              top: s * 0.36,
+            })}
+          />
+          <View
+            style={bar({
+              width: sw,
+              height: s * 0.2,
+              left: s * 0.3,
+              top: s * 0.08,
+            })}
+          />
+          <View
+            style={bar({
+              width: sw,
+              height: s * 0.2,
+              left: s * 0.7 - sw,
+              top: s * 0.08,
+            })}
+          />
+        </>
+      );
+      break;
+    case 'receipt':
+      content = (
+        <>
+          <View
+            style={abs({
+              width: s * 0.6,
+              height: s * 0.84,
+              left: s * 0.2,
+              top: s * 0.08,
+              borderWidth: sw,
+              borderColor: c,
+              borderRadius: s * 0.08,
+            })}
+          />
+          {[0.28, 0.44, 0.6].map(y => (
+            <View
+              key={y}
+              style={bar({
+                width: s * 0.3,
+                height: sw,
+                left: s * 0.35,
+                top: s * y,
+              })}
+            />
+          ))}
+        </>
+      );
+      break;
+    case 'merge':
+      content = (
+        <>
+          <View
+            style={abs({
+              width: s * 0.54,
+              height: s * 0.54,
+              left: s * 0.06,
+              top: s * 0.23,
+              borderRadius: s,
+              borderWidth: sw,
+              borderColor: c,
+            })}
+          />
+          <View
+            style={abs({
+              width: s * 0.54,
+              height: s * 0.54,
+              left: s * 0.4,
+              top: s * 0.23,
+              borderRadius: s,
+              borderWidth: sw,
+              borderColor: c,
+            })}
+          />
+        </>
+      );
+      break;
+    case 'edit':
+      content = (
+        <>
+          <View
+            style={abs({
+              width: s * 0.26,
+              height: s * 0.8,
+              left: s * 0.37,
+              top: s * 0.1,
+              borderWidth: sw,
+              borderColor: c,
+              borderRadius: sw,
+              transform: [{ rotate: '45deg' }],
+            })}
+          />
+          <View
+            style={bar({
+              width: s * 0.3,
+              height: sw,
+              left: s * 0.1,
+              top: s * 0.88 - sw,
+            })}
+          />
+        </>
+      );
+      break;
+    case 'share':
+      content = (
+        <>
+          <View
+            style={bar({
+              width: sw,
+              height: s * 0.56,
+              left: s / 2 - sw / 2,
+              top: s * 0.1,
+            })}
+          />
+          <View
+            style={abs({
+              width: s * 0.3,
+              height: s * 0.3,
+              left: s * 0.35,
+              top: s * 0.1,
+              borderTopWidth: sw,
+              borderLeftWidth: sw,
+              borderColor: c,
+              transform: [{ rotate: '45deg' }],
+            })}
+          />
+          <View
+            style={abs({
+              width: s * 0.7,
+              height: s * 0.36,
+              left: s * 0.15,
+              top: s * 0.52,
+              borderWidth: sw,
+              borderTopWidth: 0,
+              borderColor: c,
+              borderBottomLeftRadius: s * 0.1,
+              borderBottomRightRadius: s * 0.1,
             })}
           />
         </>

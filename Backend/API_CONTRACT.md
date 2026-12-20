@@ -116,7 +116,7 @@ Import: `{id, filename, status:"preview"|"confirmed"|"failed", row_count, error_
 | POST | /v1/persons/{id}/aliases | `{alias_type, value, confirmed}` |
 | POST | /v1/persons/{id}/merge | `{other_id}` moves transactions/aliases/obligations |
 | GET | /v1/persons/{id}/summary | |
-| GET | /v1/persons/{id}/transactions | paginated |
+| GET | /v1/persons/{id}/transactions | the full history with that person, see "Person timeline" below |
 | GET/POST | /v1/obligations | POST `{person_id, direction, principal_paise, due_date?, note?, origin_transaction_id?}` filter `?person_id=&state=` |
 | PATCH | /v1/obligations/{id} | state (write_off, dispute), due_date, note |
 | POST | /v1/obligations/{id}/settlements | `{transaction_id, amount_paise}`; cannot exceed outstanding or transaction amount remaining |
@@ -655,3 +655,12 @@ All numbers come from `analytics.counting_transactions` + `finance` (same as `/d
 - `POST /v1/events/note` `{event_key | transaction_id, text (≤300), lang?}` → `{transaction_id, purpose, quick_pick, category_id, category_name}`. Free text → quick-pick (Food, Rent … in en/te/hi) → the user's category by name → else the words become `purpose`. Idempotent. `404 not_found` while the event has not been uploaded (the phone keeps the note and sends it with the event); another user's event is also 404. Closes the payment's purpose question and Notification Centre item.
 - `POST /v1/maya/payment-note` same body → a Maya `correct_transaction` proposal (`fields.set_purpose`, `purpose`, `quick_pick`, optional `category_*`), `201`, no model call. Confirm/cancel with the normal `/maya/actions/{id}/confirm|cancel` (voice-confirm guards apply).
 - Notification Centre: "missing_purpose" items (`dedupe_key txn:<id>:missing_purpose`) are closed (`action_state done`, `resolved_at`) from any place the payment gets its purpose: note, Maya, question answer, edit screen (swept on `GET /notifications` and `/unread-count`). No migration.
+
+## Person timeline (People v5)
+`GET /v1/persons/{id}/transactions?from=&to=&direction=in|out&q=&cursor=&limit=` (`from`/`to` are IST `YYYY-MM-DD`, `to` inclusive)
+→ `{items, total, limit, offset, next_cursor, totals:{got_paise, paid_paise, net_paise, count}, months:[{month:"YYYY-MM", got_paise, paid_paise, count}]}`
+- One merged list across PhonePe, Google Pay, Paytm, bank SMS, cash, imports and group settlements, newest first. A payment reported by two apps is one row (merged ones are hidden); `source_labels` lists every app/bank that reported it, `account_label` is e.g. `Union ••8266`.
+- A payment belongs to the person when it is linked to them, or is still unlinked and carries an identity the user CONFIRMED for them (UPI id / exact name). Similar names never link.
+- Counting rules match the Reports: only `success`, non-merged payments; self-transfers never count. Loans and paid-back payments are real money moved and count as got/paid.
+- `months` (IST) and `totals` cover the whole period and ignore `direction`/`q`, so the header does not move while the list is filtered. `q` matches note, purpose, reference or amount (digits).
+- Paging: pass the last page's `next_cursor` back as `cursor` (keyset on time + id). `offset` still works when no cursor is given. A bad cursor is 400. Rows are the usual transaction fields plus `source_labels`, `account_label`. Money is integer paise.

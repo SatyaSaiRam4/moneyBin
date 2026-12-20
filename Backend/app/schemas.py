@@ -974,3 +974,32 @@ class TokenPairOut(BaseModel):
     expires_in: int
     user: AuthUserOut
     new_profile: bool = False
+
+
+class PersonTimelineRow(TransactionOut):
+    source_labels: list[str] = []
+    account_label: Optional[str] = None
+
+
+class PersonMonthOut(BaseModel):
+    month: str
+    got_paise: int
+    paid_paise: int
+    count: int
+
+
+class PersonTimelineTotals(BaseModel):
+    got_paise: int
+    paid_paise: int
+    net_paise: int
+    count: int
+
+
+class PersonTimelineOut(BaseModel):
+    items: list[PersonTimelineRow]
+    total: int
+    limit: int
+    offset: int
+    next_cursor: Optional[str] = None
+    totals: PersonTimelineTotals
+    months: list[PersonMonthOut]
