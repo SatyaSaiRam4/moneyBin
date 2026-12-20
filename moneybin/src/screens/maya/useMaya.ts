@@ -27,11 +27,15 @@ import {
   type ReviewItem,
   type ReviewState,
 } from '../../maya/reviewSession';
+import { offlineBlock } from '../../maya/offline';
 import { routeIntent, type MayaIntent } from '../../maya/router';
 import { StageTimer, formatTimings, type Timings } from '../../maya/timings';
 import { speechToText } from '../../native/speechToText';
 import { wakeWord } from '../../native/wakeWord';
-import { ConversationRunner, type HeardMeta } from '../../maya/conversationRunner';
+import {
+  ConversationRunner,
+  type HeardMeta,
+} from '../../maya/conversationRunner';
 import { isListening, type ConvSource } from '../../maya/conversation';
 import { mayaPrefs, type MayaPrefs } from '../../maya/prefs';
 import { spokenText } from '../../maya/spokenText';
@@ -93,7 +97,9 @@ function toMayaStt(h?: HeardMeta): MayaStt | undefined {
   return {
     confidence: h.confidence,
     alternatives: (h.alternatives ?? []).map(a =>
-      typeof a === 'string' ? { text: a } : (a as { text: string; confidence?: number }),
+      typeof a === 'string'
+        ? { text: a }
+        : (a as { text: string; confidence?: number }),
     ),
   };
 }
@@ -201,7 +207,9 @@ export function useMaya(deps: MayaDeps) {
   const speechEndedAtRef = useRef(0);
   /** ms since Maya last stopped speaking (undefined if she has not spoken yet / long ago) */
   const speechEndedAgo = () =>
-    speechEndedAtRef.current ? Date.now() - speechEndedAtRef.current : undefined;
+    speechEndedAtRef.current
+      ? Date.now() - speechEndedAtRef.current
+      : undefined;
   const noVoiceShownRef = useRef(false);
   const runnerRef = useRef<ConversationRunner | null>(null);
   const latest = useRef<Record<string, (...a: never[]) => unknown>>({});
@@ -677,6 +685,16 @@ export function useMaya(deps: MayaDeps) {
         timer.start('router_ms');
         const intent = routeIntent(text);
         timer.end('router_ms');
+        const blocked = offlineBlock(intent, depsRef.current.online);
+        if (blocked) {
+          // offline policy (src/maya/offline.ts): say plainly what needs internet; never guess or show stale totals
+          await say(
+            t(blocked as StringKey),
+            { fallback: OFFLINE_SUGGESTIONS.map(k => t(k)) },
+            timer,
+          );
+          return;
+        }
         if (intent) {
           try {
             await runLocal(intent, timer);
@@ -763,7 +781,12 @@ export function useMaya(deps: MayaDeps) {
       runnerRef.current?.dispatch({ type: 'CONFIRM_RESOLVED' });
       patchItem(itemId, { proposalState: 'saving', proposalKey: key });
       try {
-        const done = await api.mayaConfirm(item.proposal.id, key, changes, meta);
+        const done = await api.mayaConfirm(
+          item.proposal.id,
+          key,
+          changes,
+          meta,
+        );
         patchItem(itemId, {
           proposalState: 'saved',
           savedTxId: done.result?.transaction_id,
@@ -773,7 +796,11 @@ export function useMaya(deps: MayaDeps) {
         await speak(t('maya.confirm.savedSay'));
       } catch (e) {
         const gone = e instanceof ApiError && e.status === 410;
-        if (e instanceof ApiError && e.status === 409 && e.code === 'needs_tap') {
+        if (
+          e instanceof ApiError &&
+          e.status === 409 &&
+          e.code === 'needs_tap'
+        ) {
           // the server was not sure the spoken "yes" was the person: ask for a tap on the card
           patchItem(itemId, { proposalState: 'open' });
           push({ role: 'maya', text: t('mv.say.requireTap') });
@@ -902,7 +929,9 @@ export function useMaya(deps: MayaDeps) {
         reset: typeof reset;
       };
     const openCard = () =>
-      [...itemsRef.current].reverse().find(i => i.proposal && i.proposalState === 'open');
+      [...itemsRef.current]
+        .reverse()
+        .find(i => i.proposal && i.proposalState === 'open');
     const sayKey = async (key: StringKey) => {
       voiceTurnRef.current = true;
       turnEpochRef.current = speechEpochRef.current;
@@ -1048,7 +1077,11 @@ export function useMaya(deps: MayaDeps) {
       setMicOn(isListening(m.state));
       if (isListening(m.state)) {
         setPhase('listening');
-      } else if (m.state === 'IDLE' || m.state === 'CANCELLED' || m.state === 'ERROR') {
+      } else if (
+        m.state === 'IDLE' ||
+        m.state === 'CANCELLED' ||
+        m.state === 'ERROR'
+      ) {
         setPartial('');
         setPhase(p => (p === 'listening' ? 'idle' : p));
       }

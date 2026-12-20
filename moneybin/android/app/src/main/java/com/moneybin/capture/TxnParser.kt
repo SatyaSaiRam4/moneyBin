@@ -83,7 +83,10 @@ object TxnParser {
   private val BALANCE =
       r(
           "(?<![A-Za-z])(?:(?:avl|avbl|avail|aval|available|clear|clr|total|net|ledger|a/c)\\.?\\s*)?bal(?:ance)?\\b\\.?" +
-              "\\s*(?:in\\s+(?:your\\s+)?a/?c\\s*[Xx*]*\\d*\\s*)?(?:is|:|-|of|=)?\\s*[:.-]?\\s*" +
+              "\\s*(?:in\\s+(?:your\\s+)?(?:[A-Za-z]+\\s+){0,3}a/?c\\s*[Xx*]*\\d*\\s*)?" +
+              // "balance as on 14-12-26 is INR 500" / "balance on 14-DEC-26 is INR 500"
+              "(?:(?:as\\s+)?(?:on|of)\\s+\\S+\\s+(?:at\\s+\\S+\\s+)?)?" +
+              "(?:is|:|-|of|=)?\\s*[:.-]?\\s*" +
               "(?:$CUR\\s*[:.]?\\s*)?(-?[0-9][0-9,]*(?:\\.[0-9]+)?)(?:\\s*(Dr|Cr)\\b)?")
   private val LIMIT =
       r("(?:avl|avbl|available|avail)\\.?\\s*(?:cr(?:edit)?\\.?\\s*)?(?:lmt|limit)\\b\\.?\\s*(?:is|:|-)?\\s*(?:$CUR\\s*[:.]?\\s*)?$NUM")
@@ -95,7 +98,9 @@ object TxnParser {
               "|\\bis\\s+scheduled\\b|\\bgenerated\\b|\\bstatement\\b|\\bcollect\\s+request\\b" +
               // UPI AutoPay mandate notices ("mandate ... created / revoked for Rs.59") are not payments;
               // the actual charge arrives as its own "debited" message.
-              "|\\bmandate\\b")
+              "|\\bmandate\\b" +
+              // a cheque that is only "under clearing" has not moved money yet; the real credit SMS follows
+              "|\\bunder\\s+clearing\\b|\\bsubject\\s+to\\s+(?:clearing|realisation|realization)\\b")
   private val PROMO =
       r(
           "\\b(?:offer|apply\\s+now|click|t&c|tnc|win|upto|up\\s+to|pre-?approved|eligible|limited\\s+period|hurry|avail\\s+now|get\\s+flat|voucher|coupon)\\b")
@@ -130,6 +135,8 @@ object TxnParser {
 
   private val REFERENCES =
       listOf(
+          // Canara / PNB style "UPI/P2P/634812360004/NAME"
+          r("\\bupi/[A-Za-z0-9]{2,6}/(\\d{9,14})\\b"),
           r("\\bupi\\s*(?:ref(?:erence)?|txn|transaction)?\\.?\\s*(?:no|num(?:ber)?|id)?\\.?\\s*[:.#/\\-]?\\s*(\\d{9,14})\\b"),
           r("\\butr\\s*(?:no|number)?\\.?\\s*[:.#\\-]?\\s*([A-Za-z0-9]{8,30})"),
           r("\\b(?:imps|neft|rtgs)\\s*(?:ref(?:erence)?)?\\.?\\s*(?:no|number|id)?\\.?\\s*[:.#/\\-]?\\s*([A-Za-z0-9]{6,30})"),

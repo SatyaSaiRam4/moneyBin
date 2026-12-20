@@ -1,4 +1,5 @@
 import {
+  offlineBlock,
   offlineMessageKey,
   offlineSupport,
   staleTime,
@@ -34,5 +35,22 @@ describe('Maya offline', () => {
     expect(staleTime(new Date(2026, 11, 19, 15, 40))).toBe('3:40 pm');
     expect(staleTime(new Date(2026, 11, 19, 0, 5))).toBe('12:05 am');
     expect(staleTime(new Date(2026, 11, 19, 12, 0))).toBe('12:00 pm');
+  });
+
+  test('offlineBlock: runs what the phone can do alone, blocks the rest, never blocks online', () => {
+    expect(
+      offlineBlock(routeIntent('how much did I spend this month'), true),
+    ).toBeNull();
+    expect(
+      offlineBlock(routeIntent('how much did I spend this month'), false),
+    ).toBe('maya.offline.later');
+    expect(offlineBlock(routeIntent('open people'), false)).toBeNull();
+    expect(
+      offlineBlock(routeIntent('I paid 200 cash for vegetables'), false),
+    ).toBeNull();
+    expect(
+      offlineBlock(routeIntent('Sagar naku 500 pampinchadu'), false),
+    ).toBeNull(); // not routed locally: useMaya says the offline line
+    expect(offlineBlock(null, false)).toBeNull(); // unrouted text goes to the "you are offline" line in useMaya
   });
 });
