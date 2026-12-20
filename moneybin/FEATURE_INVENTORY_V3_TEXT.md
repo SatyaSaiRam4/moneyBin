@@ -1,3 +1,5 @@
+> **Status note:** Historical (UI v3 text cut). The ⓘ tips it adds were later REMOVED (19 Dec 2026). Current status: `PROJECT_STATUS.md`.
+
 # Text audit v3 — less text, plain examples
 
 Owner request (19 Dec 2026): too much text on screens. Rules used: at most ONE short subtitle (≤10 words) or none; long explanations moved into the small ⓘ tip (≤2 short lines, en/te/hi); warnings and errors kept; a tiny grey example where a term needs it; Telugu and Hindi shortened by the same amount.

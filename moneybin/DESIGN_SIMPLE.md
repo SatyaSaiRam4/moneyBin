@@ -1,3 +1,5 @@
+> **Status note:** Design rules still apply (plain words, big buttons). Its "Finish cart / Shopping trip" vocabulary rows are obsolete: Shopping was REMOVED (19 Dec 2026).
+
 # Simple UI — design rules for MoneyTrack
 
 Who we design for: people who are **not tech-savvy**, including **older people**. If a 70-year-old

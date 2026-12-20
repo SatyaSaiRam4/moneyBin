@@ -1,3 +1,5 @@
+> **Status note:** Historical (simple-UI redesign, pass 1 + 2). Its Shopping / Smart Cart rows describe a feature that was REMOVED on 19 Dec 2026. Current status: `PROJECT_STATUS.md`.
+
 # Feature inventory — simple-UI redesign (pass 1 + pass 2)
 
 Written **before** the redesign (commit 7229639) and ticked **after** it. Every action, control and piece of information a user can reach

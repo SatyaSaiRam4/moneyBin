@@ -1,3 +1,5 @@
+> **Status note:** Historical (UI v3 tab layout). Shopping rows are obsolete: Shopping was REMOVED (19 Dec 2026); tabs are Home · People · Reports · Maya. Current status: `PROJECT_STATUS.md`.
+
 # Feature inventory v3 — what moved, merged or removed (before → after)
 
 Nothing that holds user data, an API method, a route or a feature was deleted. Screens were hidden

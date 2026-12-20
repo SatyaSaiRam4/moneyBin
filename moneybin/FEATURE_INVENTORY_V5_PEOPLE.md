@@ -1,3 +1,5 @@
+> **Status note:** Historical (People v5 before → after). Current status: `PROJECT_STATUS.md`.
+
 # People v5: before → after
 
 Rule: nothing is deleted. Rare things moved under **More**; old routes still open (aliases).

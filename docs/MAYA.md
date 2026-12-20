@@ -183,7 +183,7 @@ The free tier would cost $0, but see the privacy caveat in §3, and its rate lim
    - Mixed-language questions ("ee month nenu entha spend chesanu", "Sagar naku 500 pampinchadu").
    - The token counts in `ai_usage`.
 6. **Confirmation cards with large font sizes:** Yes / No / Change readable and reachable.
-7. **Smart Cart voice:** once `src/utils/shoppingVoice.ts` registers via `registerShoppingVoice`, test add, remove and total with Undo.
+7. (Smart Cart voice was removed with the Shopping feature; nothing to test.)
 
 ---
 

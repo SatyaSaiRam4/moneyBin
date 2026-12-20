@@ -1,3 +1,5 @@
+> **Status note:** Historical (UI v4). Current status: `PROJECT_STATUS.md`.
+
 # Feature inventory v4 (premium screens): before → after
 
 | Screen | Before | After |
