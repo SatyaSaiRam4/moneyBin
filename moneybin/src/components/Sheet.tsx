@@ -1,7 +1,8 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Animated,
-  KeyboardAvoidingView,
+  Dimensions,
+  Keyboard,
   Modal,
   Pressable,
   ScrollView,
@@ -43,6 +44,23 @@ export function Sheet({
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const anim = useRef(new Animated.Value(0)).current;
+  // While the keyboard is open the sheet moves to the TOP of the screen, so what you type is always visible.
+  const [kbTop, setKbTop] = useState<number | null>(null);
+  useEffect(() => {
+    const show = Keyboard.addListener('keyboardDidShow', e =>
+      setKbTop(
+        e.endCoordinates.screenY ||
+          Dimensions.get('screen').height - e.endCoordinates.height,
+      ),
+    );
+    const hide = Keyboard.addListener('keyboardDidHide', () => setKbTop(null));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+  const topPad = insets.top + spacing.sm;
+  const atTop = kbTop !== null;
 
   useEffect(() => {
     if (visible) {
@@ -66,10 +84,7 @@ export function Sheet({
       onRequestClose={onClose}
       statusBarTranslucent
     >
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior="padding"
-      >
+      <View style={styles.flex}>
         <Pressable
           style={styles.backdrop}
           onPress={onClose}
@@ -81,6 +96,16 @@ export function Sheet({
             styles.sheet,
             tall && styles.tall,
             { paddingBottom: Math.max(insets.bottom, spacing.lg) },
+            atTop && {
+              top: topPad,
+              bottom: undefined,
+              height: tall
+                ? Math.max(220, (kbTop as number) - topPad - spacing.sm)
+                : undefined,
+              maxHeight: Math.max(220, (kbTop as number) - topPad - spacing.sm),
+              borderRadius: 28,
+              paddingBottom: spacing.md,
+            },
             {
               transform: [
                 {
@@ -109,7 +134,10 @@ export function Sheet({
                 onPress={onClose}
                 accessibilityRole="button"
                 accessibilityLabel={t('common.close')}
-                style={({ pressed }) => [styles.close, pressed && styles.pressed]}
+                style={({ pressed }) => [
+                  styles.close,
+                  pressed && styles.pressed,
+                ]}
                 testID="sheet-close"
               >
                 <Icon name="close" size={14} color={colors.text} />
@@ -129,7 +157,7 @@ export function Sheet({
           </Body>
           {footer ? <View style={styles.footer}>{footer}</View> : null}
         </Animated.View>
-      </KeyboardAvoidingView>
+      </View>
     </Modal>
   );
 }
