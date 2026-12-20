@@ -59,7 +59,7 @@ export function SecurityScreen() {
     <Screen back title={t('security.title')}>
       {!prefs.appLock ? (
         <BigActionButton
-          glyph="🔒"
+          glyph="lock"
           label={t('security.appLock')}
           hint={t('security.appLockSub')}
           onPress={() => setFlow('enable')}

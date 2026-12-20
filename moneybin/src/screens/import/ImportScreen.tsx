@@ -249,7 +249,7 @@ export function ImportScreen() {
             title={t('import.pickTitle')}
           />
           <BigActionButton
-            glyph="📄"
+            glyph="receipt"
             label={t('import.chooseFile')}
             onPress={chooseFile}
             loading={picking2 || busy}
@@ -305,7 +305,7 @@ export function ImportScreen() {
               </Text>
             ) : null}
             <BigActionButton
-              glyph="➡️"
+              glyph="chevronRight"
               label={t('import.pasteNext')}
               variant="secondary"
               onPress={goMap}
@@ -561,7 +561,7 @@ export function ImportScreen() {
           <StepButtons
             onBack={goBack}
             onNext={confirm}
-            nextGlyph="✓"
+            nextGlyph="check"
             nextLabel={t('import.importN', { n: toSave })}
             nextDisabled={toSave === 0}
             nextLoading={busy}
@@ -589,7 +589,7 @@ export function ImportScreen() {
             {t('import.doneNote')}
           </Text>
           <BigActionButton
-            glyph="✍️"
+            glyph="edit"
             label={t('import.reviewImported')}
             onPress={() =>
               nav.pushInTab('transactions', 'Review', { tab: 'missing' })
@@ -598,7 +598,7 @@ export function ImportScreen() {
           />
           {job ? (
             <BigActionButton
-              glyph="🔍"
+              glyph="search"
               variant="secondary"
               label={t('import.compare')}
               accessibilityHint={t('import.compareHint')}
@@ -608,7 +608,7 @@ export function ImportScreen() {
             />
           ) : null}
           <BigActionButton
-            glyph="✓"
+            glyph="check"
             variant="secondary"
             label={t('common.done')}
             onPress={nav.pop}
@@ -646,7 +646,7 @@ export function ImportScreen() {
           testID="import-pw-input"
         />
         <BigActionButton
-          glyph="🔓"
+          glyph="unlock"
           label={t('import.unlock')}
           disabled={!password || !file}
           loading={busy}

@@ -6,30 +6,12 @@ import type { Palette } from '../theme';
 import { BigActionButton } from './BigActionButton';
 import { Icon, type IconName } from './Icon';
 
-/** Old empty-state emoji → the drawn icon that replaces them (no emoji is ever drawn). */
-const EMPTY_ICON: Record<string, IconName> = {
-  '🧾': 'receipt',
-  '✅': 'check',
-  '💸': 'arrowOut',
-  '📨': 'share',
-  '📤': 'arrowOut',
-  '📥': 'arrowIn',
-  '🤝': 'people',
-  '👥': 'people',
-  '🏠': 'people',
-  '📅': 'calendar',
-  '🕘': 'calendar',
-  '🔎': 'search',
-  '🔔': 'bell',
-  '🏦': 'bank',
-};
-
 /**
  * Empty state that says what to do next, with a big button.
  * "No payments yet. Tap below to add your first one." [＋ Add a payment]
  */
 export function PlainEmptyState({
-  glyph = '📭',
+  glyph = 'inbox',
   title,
   body,
   actionLabel,
@@ -40,14 +22,14 @@ export function PlainEmptyState({
   onSecondary,
   testID,
 }: {
-  glyph?: string;
+  glyph?: IconName;
   title: string;
   body?: string;
   actionLabel?: string;
-  actionGlyph?: string;
+  actionGlyph?: IconName;
   onAction?: () => void;
   secondaryLabel?: string;
-  secondaryGlyph?: string;
+  secondaryGlyph?: IconName;
   onSecondary?: () => void;
   testID?: string;
 }) {
@@ -61,7 +43,7 @@ export function PlainEmptyState({
         style={styles.center}
       >
         <View style={styles.bigIcon}>
-          <Icon name={EMPTY_ICON[glyph] ?? 'inbox'} size={30} color={colors.accent} />
+          <Icon name={glyph} size={32} color={colors.accent} />
         </View>
         <Text style={styles.title}>{title}</Text>
         {body ? <Text style={styles.body}>{body}</Text> : null}

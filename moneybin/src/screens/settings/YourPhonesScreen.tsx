@@ -110,7 +110,7 @@ export function YourPhonesScreen() {
       {error ? <InfoNote tone="warning" text={error} /> : null}
       {devices && devices.length === 0 ? (
         <PlainEmptyState
-          glyph="📱"
+          glyph="phone"
           title={t('phones.none')}
           body={t('phones.noneBody')}
         />
@@ -147,7 +147,7 @@ export function YourPhonesScreen() {
               {d.this_device ? (
                 d.capture_owner === 'this_profile' ? (
                   <BigActionButton
-                    glyph="⏸"
+                    glyph="pause"
                     label={t('phones.stopReading')}
                     variant="secondary"
                     loading={busy}
@@ -164,7 +164,7 @@ export function YourPhonesScreen() {
                   />
                 ) : (
                   <BigActionButton
-                    glyph="💬"
+                    glyph="chat"
                     label={t('phones.readHere')}
                     hint={
                       d.capture_owner === 'other_profile'
@@ -183,7 +183,7 @@ export function YourPhonesScreen() {
                 )
               ) : null}
               <BigActionButton
-                glyph="✏️"
+                glyph="edit"
                 label={t('phones.rename')}
                 variant="secondary"
                 onPress={() => {
@@ -194,7 +194,7 @@ export function YourPhonesScreen() {
                 testID="phones-rename"
               />
               <BigActionButton
-                glyph="🗑"
+                glyph="trash"
                 label={t('phones.remove')}
                 variant="danger"
                 onPress={() => setRemoving(d)}
@@ -220,7 +220,7 @@ export function YourPhonesScreen() {
           testID="phones-name"
         />
         <BigActionButton
-          glyph="✓"
+          glyph="check"
           label={t('phones.saveName')}
           loading={busy}
           onPress={() =>

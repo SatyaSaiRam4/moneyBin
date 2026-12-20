@@ -238,7 +238,7 @@ function Detail({ t }: { t: Transaction }) {
       {note !== (t.note ?? '') ? (
         <BigActionButton
           label={tr('detail.savePurpose')}
-          glyph="✓"
+          glyph="check"
           onPress={() =>
             patch({ note: note.trim() || null }, tr('detail.purposeSaved'))
           }
@@ -252,7 +252,7 @@ function Detail({ t }: { t: Transaction }) {
         {[
           {
             k: 'maya',
-            glyph: '🎙',
+            glyph: 'mic',
             label: tr('maya.payment.ask'),
             onPress: () =>
               nav.push('Maya', { transactionId: t.id, source: 'payment' }),
@@ -260,14 +260,14 @@ function Detail({ t }: { t: Transaction }) {
           },
           {
             k: 'split',
-            glyph: '➗',
+            glyph: 'calculator',
             label: t.splits.length ? tr('detail.splits') : tr('detail.split'),
             onPress: () => setSheet('split'),
             testID: 'detail-split',
           },
           {
             k: 'more',
-            glyph: '⋯',
+            glyph: 'dots',
             label: tr('detail.more'),
             onPress: () => setMore(true),
             testID: 'detail-more',
@@ -365,7 +365,7 @@ function Detail({ t }: { t: Transaction }) {
           {t.merged_into_id ? (
             <BigActionButton
               label={tr('detail.unmerge')}
-              glyph="↔"
+              glyph="swap"
               variant="secondary"
               onPress={() =>
                 mutate(a => a.unmergeTransaction(t.id), {
@@ -377,7 +377,7 @@ function Detail({ t }: { t: Transaction }) {
             <BigActionButton
               label={tr('detail.merge')}
               hint={tr('detail.mergeHint')}
-              glyph="⧉"
+              glyph="copy"
               variant="secondary"
               onPress={() => {
               setMore(false);
@@ -390,7 +390,7 @@ function Detail({ t }: { t: Transaction }) {
             <BigActionButton
               label={tr('detail.refund')}
               hint={tr('detail.refundHint')}
-              glyph="↩️"
+              glyph="undo"
               variant="secondary"
               onPress={() => {
               setMore(false);
@@ -402,7 +402,7 @@ function Detail({ t }: { t: Transaction }) {
           ) : null}
           <BigActionButton
             label={tr('detail.report')}
-            glyph="🚩"
+            glyph="flag"
             variant="secondary"
             onPress={() =>
               nav.pushInTab('settings', 'Help', { type: 'missing_payment' })
@@ -412,7 +412,7 @@ function Detail({ t }: { t: Transaction }) {
         </View>
         <BigActionButton
           label={tr('detail.delete')}
-          glyph="🗑"
+          glyph="trash"
           variant="danger"
           onPress={() => {
             setMore(false);

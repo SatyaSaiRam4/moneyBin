@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet, View, type ViewStyle } from 'react-native';
 import { useTheme } from '../theme';
+import { drawExtra, type ExtraIconName } from './iconExtra';
 
 export type IconName =
   | 'home'
@@ -33,7 +34,8 @@ export type IconName =
   | 'arrowOut'
   | 'merge'
   | 'edit'
-  | 'share';
+  | 'share'
+  | ExtraIconName;
 
 interface Props {
   name: IconName;
@@ -847,6 +849,8 @@ export function Icon({ name, size = 22, color, style }: Props) {
         </>
       );
       break;
+    default:
+      content = drawExtra(name as ExtraIconName, s, sw, c);
   }
 
   return (

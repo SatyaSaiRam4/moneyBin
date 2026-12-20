@@ -73,7 +73,7 @@ export function PersonProfileExtras({
           </View>
         ))}
         <BigActionButton
-          glyph="➕"
+          glyph="plus"
           label={t('pf.add')}
           variant="secondary"
           onPress={() => setAdding(true)}
@@ -167,7 +167,7 @@ export function PersonProfileExtras({
         title={merging ? t('pf.mergeAsk', { name: merging.name }) : undefined}
       >
         <BigActionButton
-          glyph="🤝"
+          glyph="swap"
           label={t('pf.merge')}
           onPress={async () => {
             if (merging && (await mutate(api => api.mergePersons(person.id, merging.id)))) {
@@ -180,7 +180,7 @@ export function PersonProfileExtras({
           testID="identity-merge-yes"
         />
         <BigActionButton
-          glyph="✕"
+          glyph="close"
           label={t('common.cancel')}
           variant="secondary"
           onPress={() => setMerging(null)}
@@ -256,7 +256,7 @@ function AddIdentitySheet({
       ) : null}
       {error ? <Text style={[type.small, { color: colors.moneyOut }]}>{error}</Text> : null}
       <BigActionButton
-        glyph="✅"
+        glyph="checkCircle"
         label={t('mn.add.save')}
         onPress={save}
         style={styles.mtSm}

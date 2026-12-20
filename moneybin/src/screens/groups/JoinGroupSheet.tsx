@@ -106,7 +106,7 @@ function JoinBody({ token, onClose }: { token: string; onClose: () => void }) {
       </Text>
       {p.already_member ? (
         <BigActionButton
-          glyph="👥"
+          glyph="group"
           label={t('grp.join.open')}
           onPress={() => open(p.group_id)}
           style={styles.mt}
@@ -114,7 +114,7 @@ function JoinBody({ token, onClose }: { token: string; onClose: () => void }) {
         />
       ) : (
         <BigActionButton
-          glyph="✓"
+          glyph="check"
           label={t('grp.join.join')}
           loading={busy}
           style={styles.mt}
@@ -168,7 +168,7 @@ export function PasteLinkSheet({
         subtitle={t('grp.paste.sub')}
         footer={
           <BigActionButton
-            glyph="›"
+            glyph="chevronRight"
             label={t('grp.paste.next')}
             disabled={!parsed}
             onPress={() => setToken(parsed)}

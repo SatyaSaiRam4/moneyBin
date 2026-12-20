@@ -303,11 +303,11 @@ export function TransactionsScreen({ params }: ScreenProps<'Transactions'>) {
             if (!items.length) {
               return activeCount || debounced ? (
                 <PlainEmptyState
-                  glyph="🔍"
+                  glyph="search"
                   title={tr('tx.noMatches')}
                   body={tr('tx.noMatchesBody')}
                   actionLabel={tr('tx.clearFilters')}
-                  actionGlyph="✕"
+                  actionGlyph="close"
                   onAction={() => {
                     clearAll();
                     setQ('');
@@ -315,14 +315,14 @@ export function TransactionsScreen({ params }: ScreenProps<'Transactions'>) {
                 />
               ) : (
                 <PlainEmptyState
-                  glyph="🧾"
+                  glyph="receipt"
                   title={tr('tx.none')}
                   body={tr('tx.noneBody')}
                   actionLabel={tr('home.addPayment')}
-                  actionGlyph="＋"
+                  actionGlyph="plus"
                   onAction={() => nav.openAddPayment()}
                   secondaryLabel={tr('tx.importCsv')}
-                  secondaryGlyph="📄"
+                  secondaryGlyph="receipt"
                   onSecondary={() => nav.push('Import')}
                 />
               );
@@ -386,7 +386,7 @@ export function TransactionsScreen({ params }: ScreenProps<'Transactions'>) {
                 {page.total > page.items.length ? (
                   <BigActionButton
                     label={tr('tx.loadMore')}
-                    glyph="⬇"
+                    glyph="download"
                     variant="secondary"
                     onPress={() => setLimit(l => l + 50)}
                     testID="tx-load-more"
@@ -452,7 +452,7 @@ export function TransactionsScreen({ params }: ScreenProps<'Transactions'>) {
         />
         <BigActionButton
           label={tr('tx.filter.show')}
-          glyph="✓"
+          glyph="check"
           onPress={() => setSheet(null)}
           style={styles.sheetNote}
         />

@@ -425,7 +425,7 @@ function SignIn({
       ) : null}
       {config?.phone_enabled && onPhone ? (
         <BigActionButton
-          glyph="📱"
+          glyph="phone"
           label={t('phone.useMobile')}
           variant="secondary"
           onPress={onPhone}
@@ -465,7 +465,7 @@ function SignIn({
       />
       {error ? <InfoNote tone="warning" text={error} /> : null}
       <BigActionButton
-        glyph="🔑"
+        glyph="key"
         label={t('login.title')}
         onPress={submit}
         loading={busy === 'email'}
@@ -641,7 +641,7 @@ function SignUp({
             onBack={() => setStep(0)}
             onNext={submit}
             nextLabel={t('au.su.create')}
-            nextGlyph="✓"
+            nextGlyph="check"
             nextLoading={busy}
             nextTestID="signup-submit"
           />
@@ -777,7 +777,7 @@ function Verify({
       />
       {error ? <InfoNote tone="warning" text={error} /> : null}
       <BigActionButton
-        glyph="✓"
+        glyph="check"
         label={t('auth.verify')}
         onPress={() => submit(digits.join(''))}
         loading={busy}
@@ -847,7 +847,7 @@ function Forgot({
       />
       {error ? <InfoNote tone="warning" text={error} /> : null}
       <BigActionButton
-        glyph="✉️"
+        glyph="mail"
         label={t('auth.sendReset')}
         onPress={submit}
         loading={busy}
@@ -929,7 +929,7 @@ function Reset({ email, onBack }: { email: string; onBack: () => void }) {
       <StrengthMeter password={password} />
       {error ? <InfoNote tone="warning" text={error} /> : null}
       <BigActionButton
-        glyph="✓"
+        glyph="check"
         label={t('auth.saveSignIn')}
         onPress={submit}
         loading={busy}

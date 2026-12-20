@@ -38,7 +38,7 @@ export function IconTile({
   tone = 'accent',
 }: {
   icon?: IconName;
-  glyph?: string;
+  glyph?: IconName;
   tone?: 'accent' | 'danger';
 }) {
   const styles = useStyles(makeStyles);
@@ -46,13 +46,9 @@ export function IconTile({
   const danger = tone === 'danger';
   return (
     <View style={[styles.tile, danger && { backgroundColor: colors.moneyOutBg }]}>
-      {icon ? (
-        <Icon name={icon} size={20} color={danger ? colors.moneyOut : colors.accent} />
-      ) : (
-        <Text style={styles.tileGlyph} allowFontScaling={false}>
-          {glyph}
-        </Text>
-      )}
+      {icon || glyph ? (
+        <Icon name={(icon ?? glyph)!} size={24} color={danger ? colors.moneyOut : colors.accent} />
+      ) : null}
     </View>
   );
 }
@@ -60,7 +56,7 @@ export function IconTile({
 interface RowProps {
   title: string;
   icon?: IconName;
-  glyph?: string;
+  glyph?: IconName;
   /** Any custom left element (an avatar). Replaces the tile. */
   left?: React.ReactNode;
   /** One short muted value on the right: "English", "On". Never a sentence. */

@@ -332,7 +332,7 @@ export function VoiceRecorderSheet({
       footer={
         <>
           <BigActionButton
-            glyph="✓"
+            glyph="check"
             label={t('media.voice.save')}
             disabled={!rec || recording || dictating}
             loading={saving}

@@ -36,7 +36,7 @@ export function TransfersTab() {
           </>
         ) : (
           <PlainEmptyState
-            glyph="✅"
+            glyph="checkCircle"
             title={t('review.clearTitle')}
             body={t('review.clear.transfers')}
           />
@@ -174,10 +174,10 @@ export function StatementsTab() {
           </>
         ) : (
           <PlainEmptyState
-            glyph="🏦"
+            glyph="bank"
             title={t('review.st.none')}
             body={t('review.st.noneBody')}
-            actionGlyph="📄"
+            actionGlyph="receipt"
             actionLabel={t('review.st.add')}
             onAction={() => nav.push('Import')}
           />

@@ -55,16 +55,16 @@ export function PlanScreen() {
         key: 'plan',
         autoOpen: true,
         steps: [
-          { glyph: '🎯', text: t('plan.guide.1') },
-          { glyph: '🐷', text: t('plan.guide.2') },
-          { glyph: '📅', text: t('plan.guide.3') },
+          { glyph: 'goal', text: t('plan.guide.1') },
+          { glyph: 'wallet', text: t('plan.guide.2') },
+          { glyph: 'calendar', text: t('plan.guide.3') },
         ],
       }}
       refreshing={refreshing}
       onRefresh={refetch}
     >
       <BigActionButton
-        glyph="🧮"
+        glyph="calculator"
         label={t('plan.safe')}
         hint={t('plan.safeHint')}
         onPress={() => nav.push('SafeToSpend')}
@@ -79,11 +79,11 @@ export function PlanScreen() {
         <ErrorState error={budgets.error} onRetry={budgets.reload} compact />
       ) : (budgets.data ?? []).length === 0 ? (
         <PlainEmptyState
-          glyph="🎯"
+          glyph="goal"
           title={t('plan.noBudgets')}
           body={t('plan.noBudgetsBody')}
           actionLabel={t('plan.addBudget')}
-          actionGlyph="＋"
+          actionGlyph="plus"
           onAction={() => nav.push('Budgets')}
           testID="plan-budgets-empty"
         />
@@ -172,11 +172,11 @@ export function PlanScreen() {
         <ErrorState error={goals.error} onRetry={goals.reload} compact />
       ) : (goals.data ?? []).length === 0 ? (
         <PlainEmptyState
-          glyph="🐷"
+          glyph="wallet"
           title={t('plan.noGoals')}
           body={t('plan.noGoalsBody')}
           actionLabel={t('plan.addGoal')}
-          actionGlyph="＋"
+          actionGlyph="plus"
           onAction={() => nav.push('Goals')}
           testID="plan-goals-empty"
         />
@@ -236,21 +236,21 @@ export function PlanScreen() {
       <SectionHeader title={t('plan.look')} />
       <TileGrid>
         <ActionTile
-          glyph="📊"
+          glyph="plan"
           title={t('plan.tile.reports')}
           subtitle={t('plan.tile.reportsSub')}
           onPress={() => nav.push('Reports')}
           testID="plan-tile-reports"
         />
         <ActionTile
-          glyph="🔮"
+          glyph="sparkle"
           title={t('plan.tile.forecast')}
           subtitle={t('plan.tile.forecastSub')}
           onPress={() => nav.push('Forecast')}
           testID="plan-tile-forecast"
         />
         <ActionTile
-          glyph="↩️"
+          glyph="undo"
           title={t('plan.tile.refunds')}
           subtitle={
             pendingRefunds.length
@@ -267,14 +267,14 @@ export function PlanScreen() {
           testID="plan-tile-refunds"
         />
         <ActionTile
-          glyph="☕"
+          glyph="tag"
           title={t('plan.tile.leaks')}
           subtitle={t('plan.tile.leaksSub')}
           onPress={() => nav.push('MoneyLeaks')}
           testID="plan-tile-leaks"
         />
         <ActionTile
-          glyph="🔁"
+          glyph="repeat"
           title={t('plan.tile.subs')}
           subtitle={
             nSugg
@@ -286,7 +286,7 @@ export function PlanScreen() {
           testID="plan-tile-subs"
         />
         <ActionTile
-          glyph="📄"
+          glyph="receipt"
           title={t('plan.tile.import')}
           subtitle={t('plan.tile.importSub')}
           onPress={() => nav.push('Import')}
@@ -297,35 +297,35 @@ export function PlanScreen() {
       <MoreOptions label={t('plan.moreTools')} testID="plan-more">
         <TileGrid>
           <ActionTile
-            glyph="⚖️"
+            glyph="swap"
             title={t('plan.tile.compare')}
             subtitle={t('plan.tile.compareSub')}
             onPress={() => nav.push('ComparePeriods')}
             testID="plan-tile-compare"
           />
           <ActionTile
-            glyph="🛟"
+            glyph="health"
             title={t('plan.tile.emergency')}
             subtitle={t('plan.tile.emergencySub')}
             onPress={() => nav.push('EmergencyFund')}
             testID="plan-tile-emergency"
           />
           <ActionTile
-            glyph="🏠"
+            glyph="home"
             title={t('plan.tile.worth')}
             subtitle={t('plan.tile.worthSub')}
             onPress={() => nav.push('NetWorth')}
             testID="plan-tile-worth"
           />
           <ActionTile
-            glyph="🗓"
+            glyph="calendar"
             title={t('plan.tile.year')}
             subtitle={t('plan.tile.yearSub')}
             onPress={() => nav.push('AnnualSummary')}
             testID="plan-tile-year"
           />
           <ActionTile
-            glyph="⚙️"
+            glyph="settings"
             title={t('plan.tile.settings')}
             subtitle={t('plan.tile.settingsSub')}
             onPress={() => nav.push('PlanningSettings')}

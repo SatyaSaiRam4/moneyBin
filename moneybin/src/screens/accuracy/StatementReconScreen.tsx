@@ -42,9 +42,9 @@ export function StatementReconScreen({
         key: 'recon',
         autoOpen: false,
         steps: [
-          { glyph: '🔍', text: t('recon.guide.1') },
-          { glyph: '＋', text: t('recon.guide.2') },
-          { glyph: '✏️', text: t('recon.guide.3') },
+          { glyph: 'search', text: t('recon.guide.1') },
+          { glyph: 'plus', text: t('recon.guide.2') },
+          { glyph: 'edit', text: t('recon.guide.3') },
         ],
       }}
       refreshing={report.refreshing}
@@ -68,7 +68,7 @@ function Body({ r }: { r: StatementReconciliation }) {
   if (r.status !== 'confirmed') {
     return (
       <PlainEmptyState
-        glyph="⏳"
+        glyph="clock"
         title={t('recon.notConfirmed')}
         body={t('recon.notConfirmedBody')}
       />
@@ -77,7 +77,7 @@ function Body({ r }: { r: StatementReconciliation }) {
   if (!r.period) {
     return (
       <PlainEmptyState
-        glyph="📭"
+        glyph="inbox"
         title={t('recon.nothing')}
         body={t('recon.nothingBody')}
       />
@@ -127,7 +127,7 @@ function Body({ r }: { r: StatementReconciliation }) {
 
       {r.missing_in_app.length > 1 ? (
         <BigActionButton
-          glyph="＋"
+          glyph="plus"
           label={t('recon.addAll', { n: r.missing_in_app.length })}
           hint={t('recon.addAllHint')}
           loading={adding === 'all'}

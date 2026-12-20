@@ -6,12 +6,13 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import { radii, spacing, type, useStyles } from '../theme';
+import { radii, spacing, type, useStyles, useTheme } from '../theme';
+import { Icon, type IconName } from './Icon';
 import type { Palette } from '../theme';
 
 interface TileProps {
   /** Picture-like emoji ("🛒"). */
-  glyph: string;
+  glyph: IconName;
   /** What the job is, in ≤ 5 plain words ("Who owes me / I owe"). */
   title: string;
   /** One short line with the key number or state ("They owe you ₹2,000"). */
@@ -34,6 +35,7 @@ export function ActionTile({
   testID,
 }: TileProps) {
   const styles = useStyles(makeStyles);
+  const { colors } = useTheme();
   return (
     <Pressable
       testID={testID}
@@ -48,9 +50,7 @@ export function ActionTile({
       ]}
     >
       <View style={styles.medal}>
-        <Text style={styles.glyph} allowFontScaling={false}>
-          {glyph}
-        </Text>
+        <Icon name={glyph} size={26} color={colors.accent} />
       </View>
       <Text style={styles.title}>{title}</Text>
       {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}

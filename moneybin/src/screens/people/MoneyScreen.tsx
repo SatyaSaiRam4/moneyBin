@@ -307,7 +307,7 @@ function DetailSheet({
               </Text>
               {h.match_id ? (
                 <BigActionButton
-                  glyph="↩️"
+                  glyph="undo"
                   variant="secondary"
                   label={t('mn.detail.undo')}
                   onPress={async () => {
@@ -323,7 +323,7 @@ function DetailSheet({
             </View>
           ))}
           <BigActionButton
-            glyph="✕"
+            glyph="close"
             label={t('mn.detail.close')}
             variant="secondary"
             onPress={onClose}
@@ -451,7 +451,7 @@ function AddMoneySheet({
       <TextField label={t('mn.add.date')} value={date} onChangeText={setDate} />
       {error ? <Text style={styles.err}>{error}</Text> : null}
       <BigActionButton
-        glyph="✅"
+        glyph="checkCircle"
         label={t('mn.add.save')}
         onPress={save}
         style={styles.mt}

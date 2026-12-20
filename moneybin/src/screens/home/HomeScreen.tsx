@@ -255,7 +255,7 @@ function HomeBody({
             testID="home-privacy"
           >
             <Text style={styles.eyeText} allowFontScaling={false}>
-              {hidden ? '👁' : '🙈'}
+              {hidden ? 'eye' : 'eyeOff'}
             </Text>
           </Pressable>
         </View>
@@ -358,10 +358,10 @@ function HomeBody({
         ))
       ) : filtered.loading && accountId ? null : (
         <PlainEmptyState
-          glyph="🧾"
+          glyph="receipt"
           title={accountId ? t('h3.noneThisMonth') : t('acc.emptyHome')}
           actionLabel={accountId ? undefined : t('home.addPayment')}
-          actionGlyph="＋"
+          actionGlyph="plus"
           onAction={accountId ? undefined : () => nav.openAddPayment()}
         />
       )}
@@ -373,7 +373,7 @@ function HomeBody({
       >
         <ListRow
           title={t('h3.allAccounts')}
-          left={<Medal glyph="🏦" />}
+          left={<Medal glyph="bank" />}
           right={
             accountId === null ? (
               <Icon name="check" size={18} color={colors.accent} />
@@ -392,7 +392,7 @@ function HomeBody({
             subtitle={
               a.masked_suffix ? `•• ${a.masked_suffix}` : a.masked_number
             }
-            left={<Medal glyph={a.type === 'cash' ? '💵' : '🏦'} />}
+            left={<Medal glyph={a.type === 'cash' ? 'cash' : 'bank'} />}
             right={
               accountId === a.id ? (
                 <Icon name="check" size={18} color={colors.accent} />

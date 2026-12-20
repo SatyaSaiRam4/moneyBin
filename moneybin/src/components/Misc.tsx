@@ -33,7 +33,7 @@ export function SwitchRow({
   onValueChange: (v: boolean) => void;
   disabled?: boolean;
   icon?: IconName;
-  glyph?: string;
+  glyph?: IconName;
   divider?: boolean;
   testID?: string;
 }) {

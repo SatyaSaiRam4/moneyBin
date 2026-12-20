@@ -151,7 +151,7 @@ export function AccountScreen() {
 
       <Section>
         <Row
-          glyph="✏️"
+          glyph="edit"
           title={t('v4.name')}
           value={user.name || undefined}
           onPress={() => setSheet('name')}
@@ -159,7 +159,7 @@ export function AccountScreen() {
         />
         {hasPassword ? (
           <Row
-            glyph="🔑"
+            glyph="key"
             title={t('v4.password')}
             onPress={() => setSheet('password')}
             testID="account-edit-password"
@@ -168,7 +168,7 @@ export function AccountScreen() {
         {user.providers.map(p => (
           <Row
             key={p}
-            glyph={p === 'google' ? '🅖' : p === 'phone' ? '📞' : '✉️'}
+            glyph={p === 'google' ? 'google' : p === 'phone' ? 'phone' : 'mail'}
             title={PROVIDER_LABEL[p] ? t(PROVIDER_LABEL[p]) : p}
             value={
               p === 'phone'
@@ -183,19 +183,19 @@ export function AccountScreen() {
 
       <Section>
         <Row
-          glyph="🔐"
+          glyph="lock"
           title={t('ways.title')}
           onPress={() => nav.push('SignInWays')}
           testID="signin-ways"
         />
         <Row
-          glyph="📱"
+          glyph="phone"
           title={t('phones.title')}
           onPress={() => nav.push('YourPhones')}
           testID="signin-phones"
         />
         <Row
-          glyph="🛟"
+          glyph="health"
           title={t('recovery.title')}
           onPress={() => nav.push('AccountRecovery')}
           testID="signin-recovery"

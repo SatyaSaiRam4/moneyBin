@@ -117,7 +117,7 @@ export function DataPrivacyScreen() {
           {t('data.exportBody')}
         </Text>
         <BigActionButton
-          glyph="📥"
+          glyph="download"
           label={t('data.export')}
           hint={t('data.exportHint')}
           onPress={exportAll}
@@ -147,7 +147,7 @@ export function DataPrivacyScreen() {
           {t('data.restoreBody')}
         </Text>
         <BigActionButton
-          glyph="📤"
+          glyph="upload"
           variant="secondary"
           label={t('data.restore')}
           onPress={() => setRestoreOpen(true)}
@@ -171,7 +171,7 @@ export function DataPrivacyScreen() {
                 {t('data.changeMind')}
               </Text>
               <BigActionButton
-                glyph="↩"
+                glyph="undo"
                 label={t('data.cancel')}
                 onPress={() =>
                   run(() => api!.cancelDeletion(), t('data.cancelled'))
@@ -182,7 +182,7 @@ export function DataPrivacyScreen() {
               />
               <MoreOptions testID="data-delete-more">
                 <BigActionButton
-                  glyph="🗑"
+                  glyph="trash"
                   variant="danger"
                   label={t('data.now')}
                   onPress={() => {
@@ -199,7 +199,7 @@ export function DataPrivacyScreen() {
                 {t('data.deleteBody')}
               </Text>
               <BigActionButton
-                glyph="🗑"
+                glyph="trash"
                 variant="danger"
                 label={t('data.schedule')}
                 onPress={() => setSheet('schedule')}
@@ -208,7 +208,7 @@ export function DataPrivacyScreen() {
               />
               <MoreOptions testID="data-delete-more">
                 <BigActionButton
-                  glyph="⚠"
+                  glyph="alert"
                   variant="danger"
                   label={t('data.now')}
                   onPress={() => {
@@ -271,7 +271,7 @@ export function DataPrivacyScreen() {
           testID="delete-confirm-input"
         />
         <BigActionButton
-          glyph="🗑"
+          glyph="trash"
           label={t('data.nowGo')}
           variant="danger"
           disabled={typed.trim() !== 'DELETE'}
@@ -309,7 +309,7 @@ export function DataPrivacyScreen() {
           testID="data-restore-input"
         />
         <BigActionButton
-          glyph="📤"
+          glyph="upload"
           label={t('data.restoreGo')}
           disabled={!restoreText.trim()}
           loading={restoring}

@@ -358,7 +358,7 @@ export function ExpenseEditorSheet({
           onBack={editing ? undefined : back}
           onNext={submit}
           nextLabel={editing ? t('grp.exp.saveEdit') : t('grp.exp.save')}
-          nextGlyph="✓"
+          nextGlyph="check"
           nextDisabled={!canSave}
           nextLoading={busy}
           nextTestID="group-expense-save"
@@ -772,7 +772,7 @@ export function ExpenseEditorSheet({
             })}
           >
             <BigActionButton
-              glyph="👍"
+              glyph="checkCircle"
               label={t('grp.done')}
               onPress={onClose}
               testID="group-expense-done"
@@ -895,7 +895,7 @@ function PaymentList({ onPick }: { onPick: (t: Transaction) => void }) {
   }
   const items = (txs.data?.items ?? []).filter(tx => !tx.merged_into_id);
   if (items.length === 0) {
-    return <PlainEmptyState glyph="📭" title={t('grp.exp.pickNone')} />;
+    return <PlainEmptyState glyph="inbox" title={t('grp.exp.pickNone')} />;
   }
   return (
     <>

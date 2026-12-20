@@ -226,7 +226,7 @@ export function AttachmentsSection({ t: tx }: { t: Transaction }) {
         />
       ) : null}
       <BigActionButton
-        glyph="📷"
+        glyph="camera"
         variant="secondary"
         label={t('media.receipt.add')}
         disabled={!!busy}
@@ -235,7 +235,7 @@ export function AttachmentsSection({ t: tx }: { t: Transaction }) {
         testID="add-receipt"
       />
       <BigActionButton
-        glyph="🎙️"
+        glyph="mic"
         variant="secondary"
         label={t('media.voice.add')}
         disabled={!!busy}

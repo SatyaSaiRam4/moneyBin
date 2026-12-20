@@ -127,7 +127,7 @@ export function PhoneSignIn({
         />
         {error ? <InfoNote tone="warning" text={error} /> : null}
         <BigActionButton
-          glyph="📱"
+          glyph="phone"
           label={t('phone.sendCode')}
           onPress={send}
           loading={busy}
@@ -135,7 +135,7 @@ export function PhoneSignIn({
           testID="phone-send"
         />
         <BigActionButton
-          glyph="‹"
+          glyph="chevronLeft"
           label={t('phone.otherWays')}
           variant="secondary"
           onPress={onBack}
@@ -166,7 +166,7 @@ export function PhoneSignIn({
         />
         {error ? <InfoNote tone="warning" text={error} /> : null}
         <BigActionButton
-          glyph="✓"
+          glyph="check"
           label={t('auth.verify')}
           onPress={() => verify(digits.join(''))}
           disabled={digits.join('').length !== CODE_LENGTH}
@@ -175,7 +175,7 @@ export function PhoneSignIn({
           testID="phone-verify"
         />
         <BigActionButton
-          glyph="↻"
+          glyph="refresh"
           label={t('phone.resend')}
           variant="secondary"
           onPress={send}
@@ -184,7 +184,7 @@ export function PhoneSignIn({
           testID="phone-resend"
         />
         <BigActionButton
-          glyph="‹"
+          glyph="chevronLeft"
           label={t('phone.changeNumber')}
           variant="secondary"
           onPress={() => setStep('number')}
@@ -207,7 +207,7 @@ export function PhoneSignIn({
         </Text>
         <InfoNote text={t('phone.recoveryNote')} />
         <BigActionButton
-          glyph="✓"
+          glyph="check"
           label={t('phone.recoveryOk')}
           onPress={onBack}
           testID="phone-recovery-ok"
@@ -250,7 +250,7 @@ export function PhoneSignIn({
             disabled={busy}
           />
           <BigActionButton
-            glyph="✓"
+            glyph="check"
             label={t('reauth.check')}
             onPress={() => prove({ code: digits.join('') })}
             disabled={digits.join('').length !== CODE_LENGTH}
@@ -272,7 +272,7 @@ export function PhoneSignIn({
                 testID="phone-second-password"
               />
               <BigActionButton
-                glyph="🔑"
+                glyph="key"
                 label={t('reauth.check')}
                 onPress={() => prove({ password })}
                 disabled={!password}
@@ -283,7 +283,7 @@ export function PhoneSignIn({
           ) : null}
           {methods.includes('email_code') ? (
             <BigActionButton
-              glyph="✉️"
+              glyph="mail"
               label={t('phone.secondEmail', { to: second?.email_hint ?? '' })}
               variant="secondary"
               onPress={() =>
@@ -305,7 +305,7 @@ export function PhoneSignIn({
           ) : null}
           {methods.includes('google') && googleId && googleSignIn.isSupported() ? (
             <BigActionButton
-              glyph="G"
+              glyph="google"
               label={t('reauth.useGoogle')}
               variant="secondary"
               onPress={() =>
@@ -329,7 +329,7 @@ export function PhoneSignIn({
       {error ? <InfoNote tone="warning" text={error} /> : null}
       {!recoveryAt ? (
         <BigActionButton
-          glyph="⏳"
+          glyph="clock"
           label={t('phone.cantUse')}
           hint={t('phone.cantUseHint', { days: second?.cooling_off_days ?? 7 })}
           variant="secondary"
@@ -348,7 +348,7 @@ export function PhoneSignIn({
         />
       ) : null}
       <BigActionButton
-        glyph="‹"
+        glyph="chevronLeft"
         label={t('phone.otherWays')}
         variant="secondary"
         onPress={onBack}

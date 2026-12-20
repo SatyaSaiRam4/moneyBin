@@ -138,7 +138,7 @@ export function ObligationSheet({
         testID="loan-due"
       />
       <BigActionButton
-        glyph="📅"
+        glyph="calendar"
         label={t('person.loanSheet.saveDue')}
         disabled={!!dueErr}
         onPress={() =>
@@ -257,7 +257,7 @@ export function AliasSheet({
         testID="alias-value"
       />
       <BigActionButton
-        glyph="✓"
+        glyph="check"
         label={t('person.aliasSheet.save')}
         disabled={!value.trim() || !!err}
         testID="alias-save"

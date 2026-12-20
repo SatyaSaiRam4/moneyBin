@@ -197,7 +197,7 @@ export function PaidBackLinkCard({ person }: { person: Person }) {
           </View>
         ) : null}
         <BigActionButton
-          glyph="📤"
+          glyph="upload"
           label={t('pa.shareBtn')}
           hint={t('pa.shareHint')}
           variant="secondary"
@@ -335,7 +335,7 @@ function ReportSheet({
       footer={
         <View style={styles.row}>
           <BigActionButton
-            glyph="📄"
+            glyph="receipt"
             label={t('pa.pdfOpen')}
             style={styles.flex}
             loading={busy === 'open'}
@@ -344,7 +344,7 @@ function ReportSheet({
           />
           <View style={styles.gap} />
           <BigActionButton
-            glyph="📤"
+            glyph="upload"
             label={t('pa.pdfShare')}
             variant="secondary"
             style={styles.flex}

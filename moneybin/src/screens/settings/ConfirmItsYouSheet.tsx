@@ -121,7 +121,7 @@ export function ConfirmItsYouSheet() {
         <View>
           {hasPassword ? (
             <BigActionButton
-              glyph="🔑"
+              glyph="key"
               label={t('reauth.usePassword')}
               onPress={() => setStep('password')}
               style={styles.mb}
@@ -129,7 +129,7 @@ export function ConfirmItsYouSheet() {
             />
           ) : null}
           <BigActionButton
-            glyph="✉️"
+            glyph="mail"
             label={t('reauth.sendCode')}
             hint={t('reauth.sendCodeHint')}
             variant={hasPassword ? 'secondary' : 'primary'}
@@ -140,7 +140,7 @@ export function ConfirmItsYouSheet() {
           />
           {hasGoogle ? (
             <BigActionButton
-              glyph="G"
+              glyph="google"
               label={t('reauth.useGoogle')}
               variant="secondary"
               onPress={() =>
@@ -171,7 +171,7 @@ export function ConfirmItsYouSheet() {
             testID="reauth-password"
           />
           <BigActionButton
-            glyph="✓"
+            glyph="check"
             label={t('reauth.check')}
             onPress={() => run(() => confirmIdentity({ password }))}
             disabled={!password}
@@ -198,7 +198,7 @@ export function ConfirmItsYouSheet() {
             disabled={busy}
           />
           <BigActionButton
-            glyph="✓"
+            glyph="check"
             label={t('reauth.check')}
             onPress={() =>
               run(() => confirmIdentity({ code: digits.join('') }))
@@ -214,7 +214,7 @@ export function ConfirmItsYouSheet() {
       {error ? <InfoNote tone="warning" text={error} /> : null}
       {step !== 'choose' ? (
         <BigActionButton
-          glyph="‹"
+          glyph="chevronLeft"
           label={t('reauth.otherWay')}
           variant="secondary"
           onPress={() => {
@@ -226,7 +226,7 @@ export function ConfirmItsYouSheet() {
         />
       ) : null}
       <BigActionButton
-        glyph="✕"
+        glyph="close"
         label={t('common.cancel')}
         variant="secondary"
         onPress={() => finish(false)}

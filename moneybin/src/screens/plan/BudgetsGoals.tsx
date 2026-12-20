@@ -80,9 +80,9 @@ export function BudgetsScreen() {
       guide={{
         key: 'budgets',
         steps: [
-          { glyph: '🎯', text: t('plan.b.guide.1') },
-          { glyph: '⚠️', text: t('plan.b.guide.2') },
-          { glyph: '✏️', text: t('plan.b.guide.3') },
+          { glyph: 'goal', text: t('plan.b.guide.1') },
+          { glyph: 'alert', text: t('plan.b.guide.2') },
+          { glyph: 'edit', text: t('plan.b.guide.3') },
         ],
       }}
       refreshing={budgets.refreshing}
@@ -92,18 +92,18 @@ export function BudgetsScreen() {
         {list =>
           list.length === 0 ? (
             <PlainEmptyState
-              glyph="🎯"
+              glyph="goal"
               title={t('plan.noBudgets')}
               body={t('plan.b.emptyBody')}
               actionLabel={t('plan.b.new')}
-              actionGlyph="＋"
+              actionGlyph="plus"
               onAction={() => setEditing('new')}
               testID="budget-empty"
             />
           ) : (
             <>
               <BigActionButton
-                glyph="＋"
+                glyph="plus"
                 label={t('plan.b.new')}
                 hint={t('plan.b.newHint')}
                 onPress={() => setEditing('new')}
@@ -330,7 +330,7 @@ export function BudgetSheet({
       onBack={back}
       onNext={save}
       nextLabel={t('plan.b.save')}
-      nextGlyph="✓"
+      nextGlyph="check"
       nextLoading={saving}
       nextDisabled={!valid}
       nextTestID="budget-save"
@@ -371,7 +371,7 @@ export function BudgetSheet({
             subtitle={t('plan.b.q.catHint')}
           />
           <BigActionButton
-            glyph="🧾"
+            glyph="receipt"
             label={t('plan.b.all')}
             hint={t('plan.b.allSub')}
             variant={oneType ? 'secondary' : 'primary'}
@@ -383,7 +383,7 @@ export function BudgetSheet({
             testID="budget-all"
           />
           <BigActionButton
-            glyph="🍽"
+            glyph="tag"
             label={
               oneType && category
                 ? t('plan.b.catChosen', { name: category.name })
@@ -442,7 +442,7 @@ export function BudgetSheet({
             subtitle={t('plan.b.q.periodHint')}
           />
           <BigActionButton
-            glyph="📅"
+            glyph="calendar"
             label={t('plan.b.monthly')}
             variant={period === 'monthly' ? 'primary' : 'secondary'}
             onPress={() => {
@@ -452,7 +452,7 @@ export function BudgetSheet({
             testID="budget-monthly"
           />
           <BigActionButton
-            glyph="🗓"
+            glyph="calendar"
             label={t('plan.b.weekly')}
             variant={period === 'weekly' ? 'primary' : 'secondary'}
             onPress={() => {
@@ -607,9 +607,9 @@ export function GoalsScreen() {
       guide={{
         key: 'goals',
         steps: [
-          { glyph: '🐷', text: t('plan.g.guide.1') },
-          { glyph: '💰', text: t('plan.g.guide.2') },
-          { glyph: '⭕', text: t('plan.g.guide.3') },
+          { glyph: 'wallet', text: t('plan.g.guide.1') },
+          { glyph: 'wallet', text: t('plan.g.guide.2') },
+          { glyph: 'goal', text: t('plan.g.guide.3') },
         ],
       }}
       refreshing={goals.refreshing}
@@ -619,18 +619,18 @@ export function GoalsScreen() {
         {list =>
           list.length === 0 ? (
             <PlainEmptyState
-              glyph="🐷"
+              glyph="wallet"
               title={t('plan.noGoals')}
               body={t('plan.g.emptyBody')}
               actionLabel={t('plan.g.new')}
-              actionGlyph="＋"
+              actionGlyph="plus"
               onAction={() => setCreating(true)}
               testID="goal-empty"
             />
           ) : (
             <>
               <BigActionButton
-                glyph="＋"
+                glyph="plus"
                 label={t('plan.g.new')}
                 hint={t('plan.g.newHint')}
                 onPress={() => setCreating(true)}
@@ -708,7 +708,7 @@ export function GoalsScreen() {
                       </View>
                     </View>
                     <BigActionButton
-                      glyph="💰"
+                      glyph="wallet"
                       label={t('plan.g.add')}
                       onPress={() => setContributing(g)}
                       accessibilityHint={t('plan.g.addA11y', { name: g.name })}
@@ -849,7 +849,7 @@ export function GoalCreateSheet({
       onBack={() => go(-1)}
       onNext={create}
       nextLabel={tr('plan.g.create')}
-      nextGlyph="✓"
+      nextGlyph="check"
       nextLoading={saving}
       nextDisabled={!valid}
       nextTestID="goal-save"
@@ -899,7 +899,7 @@ export function GoalCreateSheet({
             subtitle={tr('plan.g.q.typeHint')}
           />
           <BigActionButton
-            glyph="🐷"
+            glyph="wallet"
             label={tr('plan.g.type.savings')}
             hint={tr('plan.g.type.savingsSub')}
             onPress={() => {
@@ -909,7 +909,7 @@ export function GoalCreateSheet({
             testID="goal-type-savings"
           />
           <BigActionButton
-            glyph="📆"
+            glyph="calendar"
             variant="secondary"
             label={tr('plan.g.type.fixed')}
             hint={tr('plan.g.type.fixedSub')}
@@ -1101,7 +1101,7 @@ export function ContributeSheet({
         ))}
       </View>
       <BigActionButton
-        glyph="💰"
+        glyph="wallet"
         label={t('plan.g.addBtn')}
         disabled={!p || p <= 0}
         testID="goal-add-save"

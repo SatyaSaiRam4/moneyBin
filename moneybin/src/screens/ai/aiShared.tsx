@@ -4,6 +4,7 @@ import { ApiError } from '../../api/client';
 import type { StringKey } from '../../i18n';
 import { useT } from '../../state/PrefsContext';
 import { spacing, type, useTheme } from '../../theme';
+import { Icon } from '../../components';
 import { MASK } from '../../utils/money';
 
 /** Consent version recorded when the user allows the assistant. */
@@ -84,9 +85,15 @@ export function Bullets({
     <View>
       {items.map(item => (
         <View key={item} style={styles.row}>
-          <Text style={[type.body, styles.marker, { color: colors.gold }]}>
-            {marker}
-          </Text>
+          {marker === 'close' ? (
+            <View style={styles.marker}>
+              <Icon name="close" size={14} color={colors.gold} />
+            </View>
+          ) : (
+            <Text style={[type.body, styles.marker, { color: colors.gold }]}>
+              {marker}
+            </Text>
+          )}
           <Text
             style={[
               type.body,

@@ -180,7 +180,7 @@ export function ReceiptReadCard({
       <View style={styles.actions}>
         {canUse ? (
           <BigActionButton
-            glyph="✓"
+            glyph="check"
             label={t('media.ocr.useMerchantDate')}
             onPress={() => setConfirm(true)}
             testID="receipt-use"
@@ -188,7 +188,7 @@ export function ReceiptReadCard({
         ) : null}
         {r.items.length ? (
           <BigActionButton
-            glyph="✂️"
+            glyph="scissors"
             variant="secondary"
             label={t('media.ocr.splitItems')}
             onPress={() => setSplit(true)}
@@ -301,7 +301,7 @@ export function ReceiptSplitSheet({
               : t('media.split.over', { amount: money(-diff) })}
           </Text>
           <BigActionButton
-            glyph="✓"
+            glyph="check"
             label={t('media.split.save')}
             disabled={!valid}
             testID="receipt-split-save"

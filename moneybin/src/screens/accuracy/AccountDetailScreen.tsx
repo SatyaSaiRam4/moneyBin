@@ -62,7 +62,7 @@ export function AccountDetailScreen({ params }: ScreenProps<'AccountDetail'>) {
       <QueryView query={history}>{h => <Body h={h} />}</QueryView>
       {account ? (
         <BigActionButton
-          glyph="✏️"
+          glyph="edit"
           variant="secondary"
           label={t('acct.edit')}
           accessibilityHint={t('acct.editHint')}
@@ -129,7 +129,7 @@ function Body({ h }: { h: BalanceHistory }) {
           </>
         ) : (
           <PlainEmptyState
-            glyph="🏦"
+            glyph="bank"
             title={t('acct.none')}
             body={t('acct.noneBody')}
           />

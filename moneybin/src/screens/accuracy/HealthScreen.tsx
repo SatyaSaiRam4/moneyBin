@@ -32,9 +32,9 @@ export function HealthScreen() {
         key: 'health',
         autoOpen: false,
         steps: [
-          { glyph: '💯', text: t('health.guide.1') },
-          { glyph: '📋', text: t('health.guide.2') },
-          { glyph: '👆', text: t('health.guide.3') },
+          { glyph: 'sparkle', text: t('health.guide.1') },
+          { glyph: 'receipt', text: t('health.guide.2') },
+          { glyph: 'help', text: t('health.guide.3') },
         ],
       }}
       refreshing={health.refreshing}
@@ -84,7 +84,7 @@ function Body({ h }: { h: TransactionHealth }) {
 
       {issues.length ? (
         <BigActionButton
-          glyph="✅"
+          glyph="checkCircle"
           label={t('health.checkNow')}
           hint={t('health.checkHint', { n: issues.length })}
           onPress={() => nav.push('Review', { tab: issues[0].link.tab })}
@@ -93,7 +93,7 @@ function Body({ h }: { h: TransactionHealth }) {
         />
       ) : (
         <PlainEmptyState
-          glyph="🎉"
+          glyph="sparkle"
           title={t('health.allGoodTitle')}
           body={t('health.allGoodBody')}
         />

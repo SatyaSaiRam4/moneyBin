@@ -183,7 +183,7 @@ export function ExpenseDetailSheet({
               })}
             </Text>
             <BigActionButton
-              glyph="✓"
+              glyph="check"
               label={t('grp.det.yes')}
               loading={busy}
               testID="expense-confirm"
@@ -196,7 +196,7 @@ export function ExpenseDetailSheet({
               }
             />
             <BigActionButton
-              glyph="✕"
+              glyph="close"
               variant="secondary"
               label={t('grp.det.no')}
               style={styles.mtSm}
@@ -217,7 +217,7 @@ export function ExpenseDetailSheet({
               testID="expense-dispute-reason"
             />
             <BigActionButton
-              glyph="📨"
+              glyph="inbox"
               label={t('grp.det.send', { name: e.created_by_name })}
               variant="danger"
               disabled={!reason.trim()}
@@ -344,7 +344,7 @@ export function SettleUpSheet({
       tall
       footer={
         <BigActionButton
-          glyph="✓"
+          glyph="check"
           label={t('grp.pay.save')}
           disabled={!from || !to || amount <= 0 || !!err}
           loading={busy}
@@ -458,7 +458,7 @@ export function InviteSheet({
       subtitle={t('grp.inv.sub')}
       footer={
         <BigActionButton
-          glyph="📤"
+          glyph="upload"
           label={t('grp.inv.send')}
           hint={t('grp.inv.sendHint')}
           loading={busy}

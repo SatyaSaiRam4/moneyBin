@@ -104,7 +104,7 @@ export function PersonPickerSheet({
         <ErrorState error={persons.error} onRetry={persons.reload} compact />
       ) : list.length === 0 && !q ? (
         <PlainEmptyState
-          glyph="👤"
+          glyph="user"
           title={tr('pick.person.none')}
           body={tr('pick.person.noneBody')}
         />
@@ -275,7 +275,7 @@ export function ConfirmSheet({
         testID="confirm-yes"
       />
       <BigActionButton
-        glyph="✕"
+        glyph="close"
         label={tr('pick.confirm.cancel')}
         variant="secondary"
         onPress={onClose}

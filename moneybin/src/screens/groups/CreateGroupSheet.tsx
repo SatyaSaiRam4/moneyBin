@@ -1,3 +1,4 @@
+import type { IconName } from '../../components/Icon';
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { GroupType } from '../../api/groups/types';
@@ -21,12 +22,12 @@ import { usePersons } from '../shared/hooks';
 import { GROUP_TYPES, useGroupWords, useMoney } from './common';
 
 const TOTAL = 4;
-const TYPE_GLYPH: Record<GroupType, string> = {
-  trip: '🧳',
-  roommates: '🏢',
-  family: '🏠',
-  event: '🎉',
-  other: '👥',
+const TYPE_GLYPH: Record<GroupType, IconName> = {
+  trip: 'tag',
+  roommates: 'store',
+  family: 'home',
+  event: 'sparkle',
+  other: 'group',
 };
 
 type Member = { display_name: string; person_id: string | null };
@@ -143,7 +144,7 @@ export function CreateGroupSheet({
         onBack={() => setStep(2)}
         onNext={save}
         nextLabel={t('grp.new.save')}
-        nextGlyph="✓"
+        nextGlyph="check"
         nextLoading={busy}
         nextDisabled={!name.trim() || !!budgetErr}
         nextTestID="group-new-save"
@@ -333,7 +334,7 @@ export function CreateGroupSheet({
         >
           {onCreated ? (
             <BigActionButton
-              glyph="👥"
+              glyph="group"
               label={t('grp.new.open', { name: created.name })}
               onPress={() => {
                 onClose();

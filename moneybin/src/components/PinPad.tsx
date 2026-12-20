@@ -1,6 +1,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { radii, spacing, type, useStyles, type Palette } from '../theme';
+import { radii, spacing, type, useStyles, useTheme, type Palette } from '../theme';
+import { Icon } from './Icon';
 
 export type PinKey =
   | '0'
@@ -62,6 +63,7 @@ export function PinPad({
   disabled?: boolean;
 }) {
   const styles = useStyles(makeStyles);
+  const { colors } = useTheme();
   const keys: (PinKey | null)[] = [
     '1',
     '2',
@@ -95,12 +97,11 @@ export function PinPad({
           >
             {k === 'bio' ? (
               <FingerprintGlyph />
+            ) : k === 'del' ? (
+              <Icon name="backspace" size={28} color={colors.textMuted} />
             ) : (
-              <Text
-                style={[styles.keyText, k === 'del' && styles.delText]}
-                maxFontSizeMultiplier={1.4}
-              >
-                {k === 'del' ? '⌫' : k}
+              <Text style={styles.keyText} maxFontSizeMultiplier={1.4}>
+                {k}
               </Text>
             )}
           </Pressable>

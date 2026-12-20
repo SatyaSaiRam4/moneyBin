@@ -1,3 +1,4 @@
+import type { IconName } from '../../components/Icon';
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import {
@@ -19,11 +20,11 @@ import { usePrefs } from '../../state/PrefsContext';
 import { spacing, type, useStyles } from '../../theme';
 import type { Palette } from '../../theme';
 
-const COPY: Record<SetupStep, { title: StringKey; glyph: string }> = {
-  alerts: { title: 'setup.step.alerts', glyph: '🔔' },
-  sms: { title: 'setup.step.sms', glyph: '✉️' },
-  access: { title: 'setup.step.access', glyph: '📲' },
-  battery: { title: 'setup.step.battery', glyph: '🔋' },
+const COPY: Record<SetupStep, { title: StringKey; glyph: IconName }> = {
+  alerts: { title: 'setup.step.alerts', glyph: 'bell' },
+  sms: { title: 'setup.step.sms', glyph: 'mail' },
+  access: { title: 'setup.step.access', glyph: 'phone' },
+  battery: { title: 'setup.step.battery', glyph: 'bolt' },
 };
 
 /**
@@ -131,7 +132,7 @@ export function TrackingWizard({
         <Section>
           <Row
             compact
-            glyph="⚠️"
+            glyph="alert"
             title={t('setup.openAppInfo')}
             onPress={s.openAppSettings}
             testID="setup-open-app-info"

@@ -1,3 +1,4 @@
+import type { IconName } from '../../components/Icon';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Modal,
@@ -101,15 +102,15 @@ const ALL_STEPS: Step[] = [
   'confirm',
 ];
 
-const PURPOSE_GLYPH: Record<string, string> = {
-  Food: '🍽️',
-  Petrol: '⛽',
-  Rent: '🏠',
-  Loan: '🤝',
-  Repayment: '↩️',
-  Gift: '🎁',
-  Shopping: '🛍️',
-  Other: '✏️',
+const PURPOSE_GLYPH: Record<string, IconName> = {
+  Food: 'tag',
+  Petrol: 'tag',
+  Rent: 'home',
+  Loan: 'swap',
+  Repayment: 'undo',
+  Gift: 'tag',
+  Shopping: 'store',
+  Other: 'edit',
 };
 
 export const PURPOSES = [
@@ -295,7 +296,7 @@ function Flow({
 
   const press = (k: string) => {
     setDigits(d => {
-      if (k === '⌫') {
+      if (k === 'backspace') {
         return d.slice(0, -1);
       }
       if (k === '.') {
@@ -456,7 +457,7 @@ function Flow({
   // Next button for each step
   const next_: Record<
     Step,
-    { label?: string; glyph?: string; disabled?: boolean; testID?: string }
+    { label?: string; glyph?: IconName; disabled?: boolean; testID?: string }
   > = {
     amount: { disabled: paise <= 0, testID: 'amount-continue' },
     direction: {},
@@ -466,7 +467,7 @@ function Flow({
     account: {},
     confirm: {
       label: t('add.save'),
-      glyph: '✓',
+      glyph: 'check',
       testID: 'save-payment',
     },
   };
@@ -476,9 +477,9 @@ function Flow({
     autoOpen: true,
     title: t('add.guide.title'),
     steps: [
-      { glyph: '🔢', text: t('add.guide.1') },
-      { glyph: '👤', text: t('add.guide.2') },
-      { glyph: '✅', text: t('add.guide.3') },
+      { glyph: 'calculator', text: t('add.guide.1') },
+      { glyph: 'user', text: t('add.guide.2') },
+      { glyph: 'checkCircle', text: t('add.guide.3') },
     ],
   };
 
@@ -532,13 +533,13 @@ function Flow({
             ) : null}
             <BigActionButton
               label={t('common.done')}
-              glyph="👍"
+              glyph="checkCircle"
               onPress={onClose}
               testID="add-done"
             />
             <BigActionButton
               label={t('add.saved.another')}
-              glyph="＋"
+              glyph="plus"
               variant="secondary"
               onPress={onAgain}
               style={styles.mtS}
@@ -604,14 +605,14 @@ function Flow({
                     '9',
                     '.',
                     '0',
-                    '⌫',
+                    'backspace',
                   ].map(k => (
                     <Pressable
                       key={k}
                       onPress={() => press(k)}
                       accessibilityRole="button"
                       accessibilityLabel={
-                        k === '⌫'
+                        k === 'backspace'
                           ? t('add.erase')
                           : k === '.'
                           ? t('add.decimal')
@@ -703,7 +704,7 @@ function Flow({
                 />
                 <BigActionButton
                   label={t('add.noPerson')}
-                  glyph="🏪"
+                  glyph="store"
                   variant="secondary"
                   onPress={() => {
                     setPerson(null);
@@ -791,7 +792,7 @@ function Flow({
                 >
                   <BigActionButton
                     label={t('media.receipt.add')}
-                    glyph="📷"
+                    glyph="camera"
                     variant="secondary"
                     disabled={reading}
                     loading={reading}
@@ -800,7 +801,7 @@ function Flow({
                   />
                   <BigActionButton
                     label={t('media.voice.add')}
-                    glyph="🎤"
+                    glyph="mic"
                     variant="secondary"
                     onPress={() => setMediaSheet('voice')}
                     style={styles.mtS}
@@ -971,7 +972,7 @@ function Flow({
                 ) : null}
                 <BigActionButton
                   label={t('add.skipNotSure')}
-                  glyph="🤷"
+                  glyph="help"
                   variant="secondary"
                   onPress={() => {
                     setAccount(null);

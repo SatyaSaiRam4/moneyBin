@@ -1,5 +1,6 @@
 import React from 'react';
 import { spacing } from '../theme';
+import type { IconName } from './Icon';
 import { Row, IconTile } from './Premium';
 
 /** @deprecated v4: use `Row` (glyph/icon tile + title + value + chevron). Kept so old screens compile. */
@@ -12,7 +13,7 @@ export function MenuRow({
   danger,
   testID,
 }: {
-  glyph: string;
+  glyph: IconName;
   title: string;
   /** shown as the single muted value (v4 rows have no second line) */
   subtitle?: string | null;
@@ -36,7 +37,7 @@ export function MenuRow({
 }
 
 /** @deprecated the tile on its own. */
-export function Medal({ glyph }: { glyph: string; size?: number }) {
+export function Medal({ glyph }: { glyph: IconName; size?: number }) {
   return <IconTile glyph={glyph} />;
 }
 

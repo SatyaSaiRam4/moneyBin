@@ -2,6 +2,7 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useT } from '../state/PrefsContext';
 import { spacing, type, useStyles } from '../theme';
+import type { IconName } from './Icon';
 import type { Palette } from '../theme';
 import { BigActionButton } from './BigActionButton';
 
@@ -68,7 +69,7 @@ export function StepButtons({
   backLabel?: string;
   onNext?: () => void;
   nextLabel?: string;
-  nextGlyph?: string;
+  nextGlyph?: IconName;
   nextDisabled?: boolean;
   nextLoading?: boolean;
   nextTestID?: string;

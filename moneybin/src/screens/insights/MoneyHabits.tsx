@@ -59,9 +59,9 @@ export function MoneyLeaksScreen() {
       guide={{
         key: 'leaks',
         steps: [
-          { glyph: '☕', text: t('ins.lk.guide.1') },
-          { glyph: '✂️', text: t('ins.lk.guide.2') },
-          { glyph: '🐷', text: t('ins.lk.guide.3') },
+          { glyph: 'tag', text: t('ins.lk.guide.1') },
+          { glyph: 'scissors', text: t('ins.lk.guide.2') },
+          { glyph: 'wallet', text: t('ins.lk.guide.3') },
         ],
       }}
       refreshing={q.refreshing}
@@ -101,7 +101,7 @@ export function MoneyLeaksScreen() {
             </Card>
             {r.items.length === 0 ? (
               <PlainEmptyState
-                glyph="✅"
+                glyph="checkCircle"
                 title={t('ins.lk.none')}
                 body={t('ins.lk.noneBody', { n: r.window_days })}
               />
@@ -222,9 +222,9 @@ export function SubscriptionsScreen() {
       guide={{
         key: 'subscriptions',
         steps: [
-          { glyph: '🔁', text: t('ins.sb.guide.1') },
-          { glyph: '🏷', text: t('ins.sb.guide.2') },
-          { glyph: '✅', text: t('ins.sb.guide.3') },
+          { glyph: 'repeat', text: t('ins.sb.guide.1') },
+          { glyph: 'tag', text: t('ins.sb.guide.2') },
+          { glyph: 'checkCircle', text: t('ins.sb.guide.3') },
         ],
       }}
       refreshing={q.refreshing}
@@ -251,7 +251,7 @@ export function SubscriptionsScreen() {
         {items =>
           items.length === 0 ? (
             <PlainEmptyState
-              glyph="✅"
+              glyph="checkCircle"
               title={t('ins.sb.none')}
               body={t('ins.sb.noneBody')}
               actionLabel={t('ins.sb.seeBills')}
@@ -386,9 +386,9 @@ export function UpcomingDuesScreen() {
       guide={{
         key: 'dues',
         steps: [
-          { glyph: '📅', text: t('ins.ud.guide.1') },
-          { glyph: '⚠️', text: t('ins.ud.guide.2') },
-          { glyph: '✏️', text: t('ins.ud.guide.3') },
+          { glyph: 'calendar', text: t('ins.ud.guide.1') },
+          { glyph: 'alert', text: t('ins.ud.guide.2') },
+          { glyph: 'edit', text: t('ins.ud.guide.3') },
         ],
       }}
       refreshing={q.refreshing}
@@ -446,11 +446,11 @@ export function UpcomingDuesScreen() {
             </Card>
             {d.items.length === 0 ? (
               <PlainEmptyState
-                glyph="✅"
+                glyph="checkCircle"
                 title={t('ins.ud.none')}
                 body={t('ins.ud.noneBody')}
                 actionLabel={t('ins.ud.add')}
-                actionGlyph="＋"
+                actionGlyph="plus"
                 onAction={() => nav.push('Recurring')}
               />
             ) : (

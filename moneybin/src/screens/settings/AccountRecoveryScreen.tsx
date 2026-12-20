@@ -28,7 +28,7 @@ export function AccountRecoveryScreen() {
   return (
     <Screen back title={t('recovery.title')}>
       <BigActionButton
-        glyph="🔑"
+        glyph="key"
         label={t('recovery.addWays')}
         hint={t('recovery.addWaysHint')}
         onPress={() => nav.push('SignInWays')}

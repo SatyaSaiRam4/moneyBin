@@ -75,7 +75,7 @@ export function AccountsScreen() {
       onRefresh={accounts.refetch}
     >
       <BigActionButton
-        glyph="➕"
+        glyph="plus"
         label={t('accounts.add')}
         onPress={() => setEditing('new')}
         testID="accounts-add"
@@ -84,11 +84,11 @@ export function AccountsScreen() {
         {list =>
           list.length === 0 ? (
             <PlainEmptyState
-              glyph="🏦"
+              glyph="bank"
               title={t('accounts.none')}
               body={t('accounts.noneBody')}
               actionLabel={t('accounts.add')}
-              actionGlyph="➕"
+              actionGlyph="plus"
               onAction={() => setEditing('new')}
               testID="accounts-empty"
             />
@@ -235,7 +235,7 @@ export function AccountSheet({
       onBack={back}
       onNext={save}
       nextLabel={t('acc.save')}
-      nextGlyph="✓"
+      nextGlyph="check"
       nextLoading={saving}
       nextDisabled={!valid}
       nextTestID="account-save"
@@ -412,7 +412,7 @@ export function CategoriesScreen() {
       onRefresh={cats.refetch}
     >
       <BigActionButton
-        glyph="➕"
+        glyph="plus"
         label={t('categories.add')}
         onPress={() => setAdding(true)}
         testID="categories-add"
@@ -459,7 +459,7 @@ export function CategoriesScreen() {
           testID="category-name"
         />
         <BigActionButton
-          glyph="✓"
+          glyph="check"
           label={t('categories.add')}
           testID="category-save"
           onPress={async () => {
@@ -537,7 +537,7 @@ export function NotificationSettingsScreen() {
         ) : null}
         {capture.status !== 'unsupported' ? (
           <BigActionButton
-            glyph={capture.status === 'granted' ? '⚙️' : '📩'}
+            glyph={capture.status === 'granted' ? 'settings' : 'inbox'}
             label={
               capture.status === 'granted'
                 ? t('notifSettings.openAccess')
@@ -550,7 +550,7 @@ export function NotificationSettingsScreen() {
           />
         ) : null}
         <BigActionButton
-          glyph="🩺"
+          glyph="health"
           label={t('track.entry')}
           hint={t('track.entrySub')}
           variant="secondary"
@@ -879,7 +879,7 @@ export function HelpScreen({ params }: ScreenProps<'Help'>) {
       )}
       <Section>
         <Row
-          glyph="ℹ️"
+          glyph="info"
           title={t('set3.help.about')}
           value={APP_VERSION}
           onPress={() => nav.push('About')}

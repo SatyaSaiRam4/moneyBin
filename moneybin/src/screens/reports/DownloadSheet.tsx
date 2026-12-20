@@ -163,7 +163,7 @@ export function DownloadSheet({
       footer={
         <View style={styles.footer}>
           <BigActionButton
-            glyph="📄"
+            glyph="receipt"
             label={made ? t('rep.dl.open') : t('rep.dl.make')}
             disabled={!ready}
             loading={busy === 'open'}
@@ -172,7 +172,7 @@ export function DownloadSheet({
           />
           {made && made.path ? (
             <BigActionButton
-              glyph="📤"
+              glyph="upload"
               label={t('rep.dl.share')}
               variant="secondary"
               loading={busy === 'share'}

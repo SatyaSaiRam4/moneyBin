@@ -117,7 +117,7 @@ export function AddPersonSheet({
         onBack={() => setStep(2)}
         onNext={save}
         nextLabel={t('people.new.save')}
-        nextGlyph="✓"
+        nextGlyph="check"
         nextLoading={saving}
         nextDisabled={!name.trim() || !!upiErr}
         nextTestID="person-new-save"
@@ -240,7 +240,7 @@ export function AddPersonSheet({
         >
           {onCreated ? (
             <BigActionButton
-              glyph="👤"
+              glyph="user"
               label={t('people.new.open', { name: created.name })}
               onPress={() => {
                 onClose();

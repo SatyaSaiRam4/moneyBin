@@ -1,3 +1,4 @@
+import type { IconName } from '../../components/Icon';
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type {
@@ -39,17 +40,17 @@ import { StatementsTab, TransfersTab } from './AccuracyTabs';
 type Tr = ReturnType<typeof useT>;
 
 /** Tabs counted from the review inbox. */
-const TABS: { key: ReviewTab; field: keyof ReviewInbox; glyph: string }[] = [
-  { key: 'missing', field: 'missing_purpose', glyph: '✍️' },
-  { key: 'person', field: 'uncertain_person', glyph: '👤' },
-  { key: 'duplicates', field: 'duplicate_candidates', glyph: '👯' },
-  { key: 'refunds', field: 'unmatched_refunds', glyph: '↩️' },
-  { key: 'pending', field: 'pending_too_long', glyph: '⏳' },
+const TABS: { key: ReviewTab; field: keyof ReviewInbox; glyph: IconName }[] = [
+  { key: 'missing', field: 'missing_purpose', glyph: 'edit' },
+  { key: 'person', field: 'uncertain_person', glyph: 'user' },
+  { key: 'duplicates', field: 'duplicate_candidates', glyph: 'group' },
+  { key: 'refunds', field: 'unmatched_refunds', glyph: 'undo' },
+  { key: 'pending', field: 'pending_too_long', glyph: 'clock' },
 ];
 /** Tabs with their own data source (accuracy features). */
-const EXTRA_TABS: { key: ReviewTab; glyph: string }[] = [
-  { key: 'transfers', glyph: '🔁' },
-  { key: 'statements', glyph: '🏦' },
+const EXTRA_TABS: { key: ReviewTab; glyph: IconName }[] = [
+  { key: 'transfers', glyph: 'repeat' },
+  { key: 'statements', glyph: 'bank' },
 ];
 /** The common checks stay visible; the rest sit behind "More to check". */
 const VISIBLE: ReviewTab[] = ['missing', 'person', 'duplicates'];
@@ -194,7 +195,7 @@ function Intro({ text }: { text: string }) {
 
 function AllClear({ body }: { body: string }) {
   const t = useT();
-  return <PlainEmptyState glyph="✅" title={t('review.clearTitle')} body={body} />;
+  return <PlainEmptyState glyph="checkCircle" title={t('review.clearTitle')} body={body} />;
 }
 
 function MissingPurpose({ list }: { list: Transaction[] }) {
@@ -589,7 +590,7 @@ function Refunds({ inbox }: { inbox: ReviewInbox }) {
           <BigActionButton
             variant="secondary"
             label={t('review.refundOriginal')}
-            glyph="📄"
+            glyph="receipt"
             style={styles.mtSm}
             onPress={() =>
               nav.push('TransactionDetail', { id: r.original_transaction_id })

@@ -84,20 +84,20 @@ export function PrivacyLockScreen() {
     <Screen back title={t('v4.privacy')}>
       <Section>
         <Row
-          glyph="🔐"
+          glyph="lock"
           title={t('v4.appLock')}
           value={prefs.appLock ? t('setup.isOn') : t('v4.off')}
           onPress={() => nav.push('Security')}
           testID="privacy-lock"
         />
         <SwitchRow
-          glyph="🙈"
+          glyph="eyeOff"
           title={t('settings.privacyMode')}
           value={prefs.privacyMode}
           onValueChange={v => update({ privacyMode: v })}
         />
         <Row
-          glyph="📤"
+          glyph="upload"
           title={t('v4.export')}
           value={exporting ? '…' : undefined}
           onPress={exporting ? undefined : exportAll}
@@ -108,27 +108,27 @@ export function PrivacyLockScreen() {
       <Section title={t('set3.more')}>
         <Row
           compact
-          glyph="✨"
+          glyph="sparkle"
           title={t('set.ai')}
           onPress={() => nav.push('AiSettings')}
           testID="privacy-ai"
         />
         <Row
           compact
-          glyph="📋"
+          glyph="receipt"
           title={t('consents.title')}
           onPress={() => nav.push('Consents')}
           testID="privacy-consents"
         />
         <Row
           compact
-          glyph="🧾"
+          glyph="receipt"
           title={t('vault.title')}
           onPress={() => nav.push('Vault')}
         />
         <Row
           compact
-          glyph="🗂"
+          glyph="folder"
           title={t('set.yourData')}
           onPress={() => nav.push('DataPrivacy')}
           testID="privacy-data"
@@ -137,7 +137,7 @@ export function PrivacyLockScreen() {
 
       <Section>
         <Row
-          glyph="🗑"
+          glyph="trash"
           title={t('settings.deleteAccount')}
           danger
           onPress={() => nav.push('DataPrivacy')}
@@ -228,14 +228,14 @@ export function AlertsScreen() {
       <Section title={t('set3.more')}>
         <Row
           compact
-          glyph="🔔"
+          glyph="bell"
           title={t('set3.alerts.types')}
           onPress={() => nav.push('NotificationTypes')}
           testID="alerts-types"
         />
         <Row
           compact
-          glyph="⚙️"
+          glyph="settings"
           title={t('set3.alerts.all')}
           onPress={() => nav.push('NotificationSettings')}
           testID="alerts-all"

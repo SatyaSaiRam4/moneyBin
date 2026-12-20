@@ -1,3 +1,4 @@
+import type { IconName } from '../../components/Icon';
 import React, { useMemo, useState } from 'react';
 import { Share, StyleSheet, Text, View } from 'react-native';
 import type { Group, GroupExpense, Transfer } from '../../api/groups/types';
@@ -214,7 +215,7 @@ function GroupBody({
       {!g.archived && (
         <>
           <BigActionButton
-            glyph="＋"
+            glyph="plus"
             label={t('grp.page.add')}
             hint={t('grp.page.addHint')}
             onPress={() => setAdding(true)}
@@ -223,7 +224,7 @@ function GroupBody({
           />
           <TileGrid>
             <ActionTile
-              glyph="💸"
+              glyph="cash"
               title={t('grp.page.paidBack')}
               subtitle={t('grp.page.paidBackSub')}
               onPress={() => setSettle({ s: null })}
@@ -231,7 +232,7 @@ function GroupBody({
             />
             {canInvite ? (
               <ActionTile
-                glyph="📨"
+                glyph="inbox"
                 title={t('grp.page.invite')}
                 subtitle={t('grp.page.inviteSub')}
                 onPress={() => setInvite({ member: null })}
@@ -355,14 +356,14 @@ function ExpensesPanel({
   ].sort((a, b) => b.at.localeCompare(a.at));
   if (feed.length === 0) {
     return g.archived ? (
-      <PlainEmptyState glyph="🧾" title={t('grp.costs.noneClosed')} />
+      <PlainEmptyState glyph="receipt" title={t('grp.costs.noneClosed')} />
     ) : (
       <PlainEmptyState
-        glyph="🧾"
+        glyph="receipt"
         title={t('grp.costs.none')}
         body={t('grp.costs.noneBody')}
         actionLabel={t('grp.page.add')}
-        actionGlyph="＋"
+        actionGlyph="plus"
         onAction={onAdd}
         testID="group-costs-empty"
       />
@@ -496,7 +497,7 @@ function BalancesPanel({
         <>
           <SectionHeader title={t('grp.bal.who')} />
           {b.transfers.length === 0 ? (
-            <PlainEmptyState glyph="✅" title={t('grp.bal.allEven')} />
+            <PlainEmptyState glyph="checkCircle" title={t('grp.bal.allEven')} />
           ) : (
             <Card padded={false} style={styles.listCard}>
               {b.transfers.map((tr, i) => {
@@ -597,14 +598,14 @@ function BalancesPanel({
   );
 }
 
-const ACTION_ICONS: Record<string, string> = {
-  expense_added: '＋',
-  expense_updated: '✏️',
-  expense_deleted: '🗑',
-  expense_confirmed: '✓',
-  expense_disputed: '⚠',
-  settlement_added: '💸',
-  member_joined: '👋',
+const ACTION_ICONS: Record<string, IconName> = {
+  expense_added: 'plus',
+  expense_updated: 'edit',
+  expense_deleted: 'trash',
+  expense_confirmed: 'check',
+  expense_disputed: 'alert',
+  settlement_added: 'cash',
+  member_joined: 'sparkle',
 };
 
 function ActivityPanel({ g }: { g: Group }) {
@@ -618,7 +619,7 @@ function ActivityPanel({ g }: { g: Group }) {
     <QueryView query={q} skeleton={<LoadingSkeleton hero={false} rows={5} />}>
       {page =>
         page.items.length === 0 ? (
-          <PlainEmptyState glyph="🕘" title={t('grp.act.none')} />
+          <PlainEmptyState glyph="clock" title={t('grp.act.none')} />
         ) : (
           <>
             <Text style={[type.body, styles.mtS, { color: colors.textMuted }]}>
@@ -781,7 +782,7 @@ function HouseholdPanel({ g }: { g: Group }) {
             </Text>
             {g.archived ? null : (
               <BigActionButton
-                glyph="🤝"
+                glyph="swap"
                 variant="secondary"
                 label={t('grp.home.shareBtn')}
                 onPress={() => setSharing(true)}
@@ -789,7 +790,7 @@ function HouseholdPanel({ g }: { g: Group }) {
               />
             )}
             {h.items.length === 0 ? (
-              <PlainEmptyState glyph="🏠" title={t('grp.home.none')} />
+              <PlainEmptyState glyph="home" title={t('grp.home.none')} />
             ) : (
               <Card padded={false} style={styles.listCard}>
                 {h.items.map((it, i) => {
@@ -944,7 +945,7 @@ function ShareList({
     return <ErrorState error={q.error} onRetry={q.reload} compact />;
   }
   if (!items.length) {
-    return <PlainEmptyState glyph="📭" title={t('grp.shareTx.none')} />;
+    return <PlainEmptyState glyph="inbox" title={t('grp.shareTx.none')} />;
   }
   return (
     <>

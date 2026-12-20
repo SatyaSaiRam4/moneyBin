@@ -61,7 +61,7 @@ export function NotificationTypesScreen() {
               />
               <BigActionButton
                 label={t('np.more')}
-                glyph="➕"
+                glyph="plus"
                 variant="secondary"
                 onPress={() =>
                   save(api =>
@@ -78,7 +78,7 @@ export function NotificationTypesScreen() {
               />
               <BigActionButton
                 label={t('np.less')}
-                glyph="➖"
+                glyph="minus"
                 variant="secondary"
                 onPress={() =>
                   save(api =>
@@ -95,7 +95,7 @@ export function NotificationTypesScreen() {
               />
             </Card>
             <BigActionButton
-              glyph="🌙"
+              glyph="moon"
               label={t('np.quiet')}
               variant="secondary"
               onPress={() => nav.push('NotificationSettings')}

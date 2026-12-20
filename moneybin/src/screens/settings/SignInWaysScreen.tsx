@@ -1,3 +1,4 @@
+import type { IconName } from '../../components/Icon';
 import React, { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import {
@@ -24,10 +25,10 @@ import { authError } from '../auth/AuthFlow';
 import { CodeInput, CODE_LENGTH, emptyCode } from '../auth/CodeInput';
 import { ConfirmSheet } from '../shared/Pickers';
 
-const GLYPH: Record<Identity['provider'], string> = {
-  google: 'G',
-  email: '✉️',
-  phone: '📱',
+const GLYPH: Record<Identity['provider'], IconName> = {
+  google: 'google',
+  email: 'mail',
+  phone: 'phone',
 };
 
 type AddKind = 'email' | 'phone';
@@ -107,7 +108,7 @@ export function SignInWaysScreen() {
   return (
     <Screen back title={t('ways.title')}>
       <BigActionButton
-        glyph="＋"
+        glyph="plus"
         label={t('ways.add')}
         hint={t('ways.addHint')}
         onPress={() => {
@@ -147,7 +148,7 @@ export function SignInWaysScreen() {
             />
           </View>
           <BigActionButton
-            glyph="⚙️"
+            glyph="settings"
             label={t('ways.change')}
             variant="secondary"
             onPress={() => {
@@ -178,7 +179,7 @@ export function SignInWaysScreen() {
         !picked.is_primary &&
         picked.provider !== 'google' ? (
           <BigActionButton
-            glyph="⭐"
+            glyph="sparkle"
             label={t('ways.makeMain')}
             hint={
               picked.provider === 'email'
@@ -198,7 +199,7 @@ export function SignInWaysScreen() {
         ) : null}
         {picked?.can_remove ? (
           <BigActionButton
-            glyph="🗑"
+            glyph="trash"
             label={t('ways.remove')}
             variant="danger"
             onPress={() => {
@@ -246,7 +247,7 @@ export function SignInWaysScreen() {
       >
         {googleId && googleSignIn.isSupported() ? (
           <BigActionButton
-            glyph="G"
+            glyph="google"
             label={t('ways.addGoogle')}
             onPress={() =>
               act(async () => {
@@ -261,7 +262,7 @@ export function SignInWaysScreen() {
           />
         ) : null}
         <BigActionButton
-          glyph="✉️"
+          glyph="mail"
           label={t('ways.addEmail')}
           variant="secondary"
           onPress={() => {
@@ -273,7 +274,7 @@ export function SignInWaysScreen() {
           testID="ways-add-email"
         />
         <BigActionButton
-          glyph="📱"
+          glyph="phone"
           label={t('ways.addPhone')}
           hint={list?.phone_enabled ? undefined : t('ways.phoneOff')}
           variant="secondary"
@@ -399,7 +400,7 @@ function AddWithCode({
             testID="ways-add-value"
           />
           <BigActionButton
-            glyph="➜"
+            glyph="chevronRight"
             label={t('ways.sendCode')}
             onPress={send}
             loading={busy}
@@ -424,7 +425,7 @@ function AddWithCode({
             disabled={busy}
           />
           <BigActionButton
-            glyph="✓"
+            glyph="check"
             label={t('reauth.check')}
             onPress={() => verify(digits.join(''))}
             disabled={digits.join('').length !== CODE_LENGTH}

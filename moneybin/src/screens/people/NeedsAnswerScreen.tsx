@@ -89,7 +89,7 @@ export function NeedsAnswerScreen({ params }: ScreenProps<'NeedsAnswer'>) {
             </>
           ) : (
             <PlainEmptyState
-              glyph="🎉"
+              glyph="sparkle"
               title={t('na.allDone.title')}
               body={t('na.allDone.body')}
               actionLabel={t('common.back')}

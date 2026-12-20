@@ -78,51 +78,51 @@ export function SettingsScreen() {
 
       <Section style={styles.list}>
         <Row
-          glyph="⚡"
+          glyph="bolt"
           title={t('v4.tracking')}
           dot={trackingDot}
           onPress={() => nav.push('SetupTracking')}
           testID="settings-tracking"
         />
         <Row
-          glyph="🏦"
+          glyph="bank"
           title={t('set3.row.bank')}
           onPress={() => nav.push('BankAccounts')}
           testID="settings-bank"
         />
         <Row
-          glyph="🔔"
+          glyph="bell"
           title={t('set3.row.alerts')}
           onPress={() => nav.push('Alerts')}
           testID="settings-alerts"
         />
         <Row
-          glyph="🎙"
+          glyph="mic"
           title={t('v4.maya')}
           onPress={() => nav.push('MayaSettings')}
           testID="settings-maya"
         />
         <Row
-          glyph="🎨"
+          glyph="palette"
           title={t('set3.row.appearance')}
           value={lang}
           onPress={() => nav.push('Appearance')}
           testID="settings-appearance"
         />
         <Row
-          glyph="🔒"
+          glyph="lock"
           title={t('v4.privacy')}
           onPress={() => nav.push('PrivacyLock')}
           testID="settings-privacy"
         />
         <Row
-          glyph="👤"
+          glyph="user"
           title={t('v4.account')}
           onPress={() => nav.push('Account')}
           testID="settings-account"
         />
         <Row
-          glyph="💬"
+          glyph="chat"
           title={t('v4.help')}
           onPress={() => nav.push('Help')}
           testID="settings-help"

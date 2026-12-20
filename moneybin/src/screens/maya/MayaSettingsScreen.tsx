@@ -382,7 +382,7 @@ export function MayaSettingsScreen() {
                       testID={`voice-preview-${i}`}
                     >
                       <Text style={[type.label, { color: colors.accent }]}>
-                        {previewing === o.name ? '…' : '▶'}
+                        {previewing === o.name ? '…' : 'play'}
                       </Text>
                     </Pressable>
                   </View>
@@ -444,7 +444,7 @@ export function MayaSettingsScreen() {
           </Card>
 
           <BigActionButton
-            glyph="▶"
+            glyph="play"
             label={t('mv.set.test')}
             onPress={test}
             style={styles.gap}

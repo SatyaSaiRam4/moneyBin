@@ -39,7 +39,7 @@ export function ShareLedgerButton({
         title={t('grp.ledger.btn', { name })}
         footer={
           <BigActionButton
-            glyph="📤"
+            glyph="upload"
             label={t('grp.ledger.go')}
             hint={t('grp.inv.sendHint')}
             loading={busy}

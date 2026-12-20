@@ -14,7 +14,7 @@ export function SetupTrackingScreen(_: { params?: unknown }) {
       <Section>
         <Row
           compact
-          glyph="🛠"
+          glyph="settings"
           title={t('v4.troubleshooting')}
           value={open ? '−' : '+'}
           chevron={false}

@@ -188,7 +188,7 @@ export function QuestionAnswer({
       ) : null}
       <BigActionButton
         label={saveLabel ?? t('na.save')}
-        glyph="✅"
+        glyph="checkCircle"
         onPress={submit}
         loading={busy}
         style={styles.mt}
@@ -196,7 +196,7 @@ export function QuestionAnswer({
       />
       <BigActionButton
         label={t('na.skip')}
-        glyph="⏭️"
+        glyph="chevronRight"
         variant="secondary"
         onPress={onSkip}
         style={styles.mtSm}

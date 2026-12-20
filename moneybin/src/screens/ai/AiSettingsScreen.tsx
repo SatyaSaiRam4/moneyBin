@@ -116,7 +116,7 @@ export function AiSettingsScreen() {
                 />
               </Card>
               <BigActionButton
-                glyph="💬"
+                glyph="chat"
                 label={t('aiset.open')}
                 hint={t('aiset.openHint')}
                 onPress={() => nav.push('Maya', { source: 'tap' })}
@@ -134,7 +134,7 @@ export function AiSettingsScreen() {
       </Card>
       <SectionHeader title={t('ask.neverTitle')} />
       <Card>
-        <Bullets items={AI_NEVER_SENT} marker="✕" tone="muted" />
+        <Bullets items={AI_NEVER_SENT} marker="close" tone="muted" />
       </Card>
       <MoreOptions label={t('ask.factsTitle')} testID="aiset-facts">
         <Card>

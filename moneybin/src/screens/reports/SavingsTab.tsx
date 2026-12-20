@@ -120,11 +120,11 @@ export function SavingsTab({
         <ErrorState error={goals.error} onRetry={goals.reload} compact />
       ) : goalList.length === 0 ? (
         <PlainEmptyState
-          glyph="🐷"
+          glyph="wallet"
           title={t('rep.g.none')}
           body={t('rep.g.noneBody')}
           actionLabel={t('rep.g.new')}
-          actionGlyph="＋"
+          actionGlyph="plus"
           onAction={() => setCreating(true)}
           testID="rep-goal-empty"
         />
@@ -183,7 +183,7 @@ export function SavingsTab({
             );
           })}
           <BigActionButton
-            glyph="＋"
+            glyph="plus"
             label={t('rep.g.new')}
             variant="secondary"
             onPress={() => setCreating(true)}
@@ -338,7 +338,7 @@ function GoalEditSheet({
         testID="rep-goal-target"
       />
       <BigActionButton
-        glyph="✓"
+        glyph="check"
         label={t('rep.g.save')}
         disabled={!valid}
         onPress={async () => {

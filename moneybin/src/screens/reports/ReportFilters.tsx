@@ -201,7 +201,7 @@ function DateSheet({
               />
             ) : null}
             <BigActionButton
-              glyph="✓"
+              glyph="check"
               label={t('rep.d.use')}
               disabled={!ok}
               onPress={() =>

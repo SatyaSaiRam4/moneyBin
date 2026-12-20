@@ -1,3 +1,4 @@
+import type { IconName } from '../../components/Icon';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type {
@@ -161,9 +162,9 @@ export function SafeToSpendScreen() {
       guide={{
         key: 'safe',
         steps: [
-          { glyph: '💵', text: t('plan.s.guide.1') },
-          { glyph: '🧾', text: t('plan.s.guide.2') },
-          { glyph: '📆', text: t('plan.s.guide.3') },
+          { glyph: 'cash', text: t('plan.s.guide.1') },
+          { glyph: 'receipt', text: t('plan.s.guide.2') },
+          { glyph: 'calendar', text: t('plan.s.guide.3') },
         ],
       }}
     >
@@ -202,7 +203,7 @@ export function SafeToSpendScreen() {
             ) : null}
           </Card>
           <BigActionButton
-            glyph="✏️"
+            glyph="edit"
             variant="secondary"
             label={t('plan.s.change')}
             onPress={() => {
@@ -303,7 +304,7 @@ export function SafeToSpendScreen() {
             onBack={() => setStep(S_TOTAL - 2)}
             onNext={calculate}
             nextLabel={t('plan.s.calc')}
-            nextGlyph="🧮"
+            nextGlyph="calculator"
             nextLoading={loading}
             nextDisabled={invalid || !vals.available}
             nextTestID="safe-calc"
@@ -332,9 +333,9 @@ export function RecurringScreen() {
       guide={{
         key: 'recurring',
         steps: [
-          { glyph: '🧾', text: t('plan.r.guide.1') },
-          { glyph: '📅', text: t('plan.r.guide.2') },
-          { glyph: '✏️', text: t('plan.r.guide.3') },
+          { glyph: 'receipt', text: t('plan.r.guide.1') },
+          { glyph: 'calendar', text: t('plan.r.guide.2') },
+          { glyph: 'edit', text: t('plan.r.guide.3') },
         ],
       }}
       refreshing={list.refreshing}
@@ -344,18 +345,18 @@ export function RecurringScreen() {
         {items =>
           items.length === 0 ? (
             <PlainEmptyState
-              glyph="🧾"
+              glyph="receipt"
               title={t('plan.r.emptyTitle')}
               body={t('plan.r.emptyBody')}
               actionLabel={t('plan.r.new')}
-              actionGlyph="＋"
+              actionGlyph="plus"
               onAction={() => setEditing('new')}
               testID="recurring-empty"
             />
           ) : (
             <>
               <BigActionButton
-                glyph="＋"
+                glyph="plus"
                 label={t('plan.r.new')}
                 onPress={() => setEditing('new')}
                 testID="recurring-new"
@@ -426,11 +427,11 @@ export function RecurringScreen() {
 }
 
 const R_TYPES: RecurringType[] = ['bill', 'emi', 'card_bill', 'subscription'];
-const R_GLYPH: Record<RecurringType, string> = {
-  bill: '🧾',
-  emi: '🏦',
-  card_bill: '💳',
-  subscription: '📺',
+const R_GLYPH: Record<RecurringType, IconName> = {
+  bill: 'receipt',
+  emi: 'bank',
+  card_bill: 'wallet',
+  subscription: 'tag',
 };
 const CADENCES: Cadence[] = ['monthly', 'weekly', 'yearly'];
 
@@ -546,7 +547,7 @@ export function RecurringSheet({
       onBack={back}
       onNext={save}
       nextLabel={t('plan.r.save')}
-      nextGlyph="✓"
+      nextGlyph="check"
       nextLoading={saving}
       nextDisabled={!valid}
       nextTestID="recurring-save"
@@ -651,7 +652,7 @@ export function RecurringSheet({
           {CADENCES.map(c => (
             <BigActionButton
               key={c}
-              glyph="📅"
+              glyph="calendar"
               label={t(`plan.r.cad.${c}` as StringKey)}
               variant={cadence === c ? 'primary' : 'secondary'}
               onPress={() => {
@@ -838,9 +839,9 @@ export function RefundsScreen() {
       guide={{
         key: 'refunds',
         steps: [
-          { glyph: '🧾', text: t('plan.rf.guide.1') },
-          { glyph: '⏳', text: t('plan.rf.guide.2') },
-          { glyph: '✅', text: t('plan.rf.guide.3') },
+          { glyph: 'receipt', text: t('plan.rf.guide.1') },
+          { glyph: 'clock', text: t('plan.rf.guide.2') },
+          { glyph: 'checkCircle', text: t('plan.rf.guide.3') },
         ],
       }}
       refreshing={refunds.refreshing}
@@ -850,11 +851,11 @@ export function RefundsScreen() {
         {list =>
           list.length === 0 ? (
             <PlainEmptyState
-              glyph="↩️"
+              glyph="undo"
               title={t('plan.rf.emptyTitle')}
               body={t('plan.rf.emptyBody')}
               actionLabel={t('plan.rf.goPayments')}
-              actionGlyph="📋"
+              actionGlyph="receipt"
               onAction={() => nav.switchTab('transactions')}
             />
           ) : (
@@ -893,7 +894,7 @@ export function RefundsScreen() {
                     </View>
                     {r.state !== 'received' ? (
                       <BigActionButton
-                        glyph="✅"
+                        glyph="checkCircle"
                         label={t('plan.rf.received')}
                         onPress={() =>
                           mutate(
@@ -1074,9 +1075,9 @@ export function ReportsScreen() {
       guide={{
         key: 'reports',
         steps: [
-          { glyph: '📅', text: t('plan.rp.guide.1') },
-          { glyph: '↔️', text: t('plan.rp.guide.2') },
-          { glyph: '📊', text: t('plan.rp.guide.3') },
+          { glyph: 'calendar', text: t('plan.rp.guide.1') },
+          { glyph: 'swap', text: t('plan.rp.guide.2') },
+          { glyph: 'plan', text: t('plan.rp.guide.3') },
         ],
       }}
       refreshing={byCategory.refreshing}
@@ -1197,7 +1198,7 @@ export function ReportsScreen() {
                   limit={12}
                 />
               ) : (
-                <PlainEmptyState glyph="📭" title={t('plan.rp.noneSpent')} />
+                <PlainEmptyState glyph="inbox" title={t('plan.rp.noneSpent')} />
               )}
             </Card>
           </>
@@ -1227,7 +1228,7 @@ export function ReportsScreen() {
             limit={10}
           />
         ) : (
-          <PlainEmptyState glyph="📭" title={t('plan.rp.nothing')} />
+          <PlainEmptyState glyph="inbox" title={t('plan.rp.nothing')} />
         )}
       </Card>
       {trend.error && !trend.data ? (

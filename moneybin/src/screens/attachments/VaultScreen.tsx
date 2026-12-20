@@ -235,10 +235,10 @@ function Vault({ usage }: { usage: AttachmentUsage }) {
             </Card>
           ) : (
             <PlainEmptyState
-              glyph="🧾"
+              glyph="receipt"
               title={t('vault.emptyTitle')}
               body={t('vault.emptyBody')}
-              actionGlyph="📋"
+              actionGlyph="receipt"
               actionLabel={t('vault.emptyAction')}
               onAction={() => nav.switchTab('transactions')}
               testID="vault-empty"
@@ -250,7 +250,7 @@ function Vault({ usage }: { usage: AttachmentUsage }) {
       {usage.count ? (
         <MoreOptions testID="vault-more">
           <BigActionButton
-            glyph="🗑"
+            glyph="trash"
             label={t('vault.deleteAll')}
             variant="danger"
             onPress={() => setConfirmAll(true)}

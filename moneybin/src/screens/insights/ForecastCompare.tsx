@@ -80,9 +80,9 @@ export function ForecastScreen() {
       guide={{
         key: 'forecast',
         steps: [
-          { glyph: '📅', text: t('ins.fc.guide.1') },
-          { glyph: '💵', text: t('ins.fc.guide.2') },
-          { glyph: '👀', text: t('ins.fc.guide.3') },
+          { glyph: 'calendar', text: t('ins.fc.guide.1') },
+          { glyph: 'cash', text: t('ins.fc.guide.2') },
+          { glyph: 'eye', text: t('ins.fc.guide.3') },
         ],
       }}
       refreshing={q.refreshing}
@@ -382,9 +382,9 @@ export function CompareScreen() {
       guide={{
         key: 'compare',
         steps: [
-          { glyph: '📅', text: t('ins.cmp.guide.1') },
-          { glyph: '👀', text: t('ins.cmp.guide.2') },
-          { glyph: '📊', text: t('ins.cmp.guide.3') },
+          { glyph: 'calendar', text: t('ins.cmp.guide.1') },
+          { glyph: 'eye', text: t('ins.cmp.guide.2') },
+          { glyph: 'plan', text: t('ins.cmp.guide.3') },
         ],
       }}
       refreshing={q.refreshing}
@@ -519,7 +519,7 @@ export function CompareScreen() {
             <SectionHeader title={t('ins.cmp.byType')} />
             {c.rows.length === 0 ? (
               <PlainEmptyState
-                glyph="📭"
+                glyph="inbox"
                 title={t('ins.cmp.none')}
                 body={t('ins.cmp.noneBody')}
               />
@@ -664,9 +664,9 @@ export function AnnualSummaryScreen() {
       guide={{
         key: 'year',
         steps: [
-          { glyph: '📅', text: t('ins.yr.guide.1') },
-          { glyph: '🐷', text: t('ins.yr.guide.2') },
-          { glyph: '📊', text: t('ins.yr.guide.3') },
+          { glyph: 'calendar', text: t('ins.yr.guide.1') },
+          { glyph: 'wallet', text: t('ins.yr.guide.2') },
+          { glyph: 'plan', text: t('ins.yr.guide.3') },
         ],
       }}
       refreshing={q.refreshing}
@@ -692,7 +692,7 @@ export function AnnualSummaryScreen() {
         {a =>
           a.transaction_count === 0 ? (
             <PlainEmptyState
-              glyph="📄"
+              glyph="receipt"
               title={t('ins.yr.empty', { year })}
               body={t('ins.yr.emptyBody')}
               actionLabel={t('ins.yr.import')}

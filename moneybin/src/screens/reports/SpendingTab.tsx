@@ -155,7 +155,7 @@ export function SpendingTab({
           {rep.rows.length === 0 ? (
             <View style={styles.mtSm}>
               <PlainEmptyState
-                glyph="📭"
+                glyph="inbox"
                 title={t('rep.w.none')}
                 body={t('rep.w.noneBody')}
               />
@@ -237,11 +237,11 @@ function BudgetSection() {
         <ErrorState error={q.error} onRetry={q.reload} compact />
       ) : list.length === 0 ? (
         <PlainEmptyState
-          glyph="🎯"
+          glyph="goal"
           title={t('rep.b.none')}
           body={t('rep.b.noneBody')}
           actionLabel={t('rep.b.set')}
-          actionGlyph="＋"
+          actionGlyph="plus"
           onAction={() => setSheet('new')}
           testID="rep-budget-empty"
         />
@@ -298,7 +298,7 @@ function BudgetSection() {
           </Card>
           <View style={styles.mtSm}>
             <BigActionButton
-              glyph="＋"
+              glyph="plus"
               label={t('rep.b.set')}
               variant="secondary"
               onPress={() => setSheet('new')}

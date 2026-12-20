@@ -61,9 +61,9 @@ export function EmergencyFundScreen() {
       guide={{
         key: 'emergency',
         steps: [
-          { glyph: '📅', text: t('ins.ef.guide.1') },
-          { glyph: '💵', text: t('ins.ef.guide.2') },
-          { glyph: '🔁', text: t('ins.ef.guide.3') },
+          { glyph: 'calendar', text: t('ins.ef.guide.1') },
+          { glyph: 'cash', text: t('ins.ef.guide.2') },
+          { glyph: 'repeat', text: t('ins.ef.guide.3') },
         ],
       }}
       refreshing={q.refreshing}
@@ -127,7 +127,7 @@ export function EmergencyFundScreen() {
               {t('ins.ef.monthsNow', { n: e.months })}
             </Text>
             <BigActionButton
-              glyph="🛟"
+              glyph="health"
               label={t(e.goal_id ? 'ins.ef.update' : 'ins.ef.start')}
               hint={t('ins.ef.flowHint')}
               onPress={() => setFlow(true)}
@@ -327,7 +327,7 @@ function EmergencySheet({
       onBack={() => setStep(1)}
       onNext={save}
       nextLabel={t('ins.ef.save')}
-      nextGlyph="✓"
+      nextGlyph="check"
       nextLoading={busy}
       nextTestID="ef-save"
     />
@@ -364,7 +364,7 @@ function EmergencySheet({
           {EF_MONTHS.map(m => (
             <BigActionButton
               key={m}
-              glyph="📅"
+              glyph="calendar"
               label={
                 m === 6
                   ? t('ins.ef.suggested', { n: m })
@@ -447,9 +447,9 @@ export function NetWorthScreen() {
       guide={{
         key: 'networth',
         steps: [
-          { glyph: '🏦', text: t('ins.nw.guide.1') },
-          { glyph: '✍️', text: t('ins.nw.guide.2') },
-          { glyph: '⚖️', text: t('ins.nw.guide.3') },
+          { glyph: 'bank', text: t('ins.nw.guide.1') },
+          { glyph: 'edit', text: t('ins.nw.guide.2') },
+          { glyph: 'swap', text: t('ins.nw.guide.3') },
         ],
       }}
       refreshing={q.refreshing}
@@ -501,7 +501,7 @@ export function NetWorthScreen() {
             </Card>
             {n.assets.length + n.liabilities.length === 0 ? (
               <PlainEmptyState
-                glyph="🏦"
+                glyph="bank"
                 title={t('ins.nw.empty')}
                 body={t('ins.nw.emptyBody')}
                 actionLabel={t('ins.nw.emptyAction')}
@@ -675,7 +675,7 @@ function BalanceSheet({
             testID="nw-balance"
           />
           <BigActionButton
-            glyph="✓"
+            glyph="check"
             label={t('ins.nw.save')}
             disabled={p === null}
             testID="nw-save"
@@ -755,9 +755,9 @@ export function PlanningSettingsScreen() {
       guide={{
         key: 'planSettings',
         steps: [
-          { glyph: '📅', text: t('ins.ps.guide.1') },
-          { glyph: '🔁', text: t('ins.ps.guide.2') },
-          { glyph: '🧠', text: t('ins.ps.guide.3') },
+          { glyph: 'calendar', text: t('ins.ps.guide.1') },
+          { glyph: 'repeat', text: t('ins.ps.guide.2') },
+          { glyph: 'sparkle', text: t('ins.ps.guide.3') },
         ],
       }}
       refreshing={q.refreshing || rules.refreshing}
@@ -821,7 +821,7 @@ export function PlanningSettingsScreen() {
                 testID="ps-day"
               />
               <BigActionButton
-                glyph="📅"
+                glyph="calendar"
                 label={t('ins.ps.save')}
                 testID="ps-save"
                 disabled={!!dayErr || (day === '' && s.salary_day === null)}
@@ -874,7 +874,7 @@ export function PlanningSettingsScreen() {
         <ErrorState error={rules.error} onRetry={rules.reload} compact />
       ) : (rules.data ?? []).length === 0 ? (
         <PlainEmptyState
-          glyph="🧠"
+          glyph="sparkle"
           title={t('ins.ps.none')}
           body={t('ins.ps.noneBody')}
         />

@@ -16,8 +16,8 @@ interface Props {
   /** Words first: "Add a payment", "Scan a product". ≤ 8 words. */
   label: string;
   onPress?: () => void;
-  /** A picture-like emoji shown in a circle on the left (e.g. "📷"). */
-  glyph?: string;
+  /** A drawn icon shown in a circle on the left (e.g. "camera"). Same as `icon`. */
+  glyph?: IconName;
   /** Or one of the drawn icons. */
   icon?: IconName;
   /** Optional second line, in plain words ("Point the camera at the barcode"). */
@@ -74,20 +74,18 @@ export function BigActionButton({
         style,
       ]}
     >
-      {icon ? (
+      {icon || glyph ? (
         <View
           style={[
             styles.medal,
             primary ? styles.medalPrimary : styles.medalSecondary,
           ]}
         >
-          {glyph ? (
-            <Text style={styles.glyph} allowFontScaling={false}>
-              {glyph}
-            </Text>
-          ) : (
-            <Icon name={icon!} size={20} color={primary ? colors.onAccent : colors.accent} />
-          )}
+          <Icon
+            name={(glyph ?? icon)!}
+            size={20}
+            color={primary ? colors.onAccent : colors.accent}
+          />
         </View>
       ) : null}
       <View style={styles.textCol}>

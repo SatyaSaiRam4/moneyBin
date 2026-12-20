@@ -600,7 +600,7 @@ export function BankAccountsScreen() {
                   {mine.map(a => (
                     <Row
                       key={a.id}
-                      glyph="🏦"
+                      glyph="bank"
                       title={`${bankTitle(a)} ${maskedTail(a)}`.trim()}
                       value={
                         a.reported_balance_paise != null
@@ -655,7 +655,7 @@ export function BankAccountsScreen() {
                       }
                     />
                     <Row
-                      glyph="✏️"
+                      glyph="edit"
                       title={t('bank.rename')}
                       onPress={() => {
                         setOpen(null);
