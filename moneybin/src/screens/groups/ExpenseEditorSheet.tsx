@@ -491,7 +491,7 @@ export function ExpenseEditorSheet({
                 ))}
                 {active.length > 1 && (
                   <Chip
-                    label={`👥 ${t('grp.exp.many')}`}
+                    icon="group" label={t('grp.exp.many')}
                     accessibilityLabel={t('grp.exp.many')}
                     selected={payer === 'multiple'}
                     onPress={() => setPayer('multiple')}

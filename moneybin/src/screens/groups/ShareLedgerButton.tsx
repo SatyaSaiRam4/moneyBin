@@ -27,7 +27,7 @@ export function ShareLedgerButton({
   return (
     <>
       <Button
-        label={`🤝 ${t('grp.ledger.btn', { name })}`}
+        icon="swap" label={t('grp.ledger.btn', { name })}
         variant="outline"
         onPress={() => setOpen(true)}
         style={styles.mt}

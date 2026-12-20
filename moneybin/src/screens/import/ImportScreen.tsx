@@ -268,7 +268,7 @@ export function ImportScreen() {
           ) : null}
           {error ? <ErrorState error={error} compact /> : null}
           <MoreOptions
-            label={`📋 ${t('import.orPaste')}`}
+            icon="receipt" label={t('import.orPaste')}
             initiallyOpen={!!csv.trim()}
             testID="import-paste-more"
           >
@@ -375,7 +375,7 @@ export function ImportScreen() {
           ) : null}
           {accounts.data?.length ? (
             <MoreOptions
-              label={`🏦 ${t('import.accountTitle')}`}
+              icon="bank" label={t('import.accountTitle')}
               initiallyOpen={accountId !== null}
               testID="import-account-more"
             >
@@ -627,7 +627,7 @@ export function ImportScreen() {
           setPwSheet(false);
           setPassword('');
         }}
-        title={`🔒 ${t('import.pdfPasswordTitle')}`}
+        title={t('import.pdfPasswordTitle')}
         subtitle={file?.name}
       >
         <Text style={[type.body, styles.mb, { color: colors.textMuted }]}>

@@ -403,7 +403,7 @@ export function CompareScreen() {
         <>
           <InfoNote tone="warning" text={t('ins.cmp.noSalaryDay')} />
           <Button
-            label={`⚙️ ${t('ins.cmp.setDay')}`}
+            icon="settings" label={t('ins.cmp.setDay')}
             variant="outline"
             onPress={() => nav.push('PlanningSettings')}
           />

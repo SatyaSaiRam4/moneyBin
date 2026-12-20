@@ -450,7 +450,7 @@ function ExpensesPanel({
                   {mineText}
                 </Text>
                 {needsMe ? (
-                  <Badge tone="warning" label={`⚠ ${t('grp.cost.check')}`} />
+                  <Badge tone="warning" icon="alert" label={t('grp.cost.check')} />
                 ) : (
                   <ConfirmationBadge status={e.status} />
                 )}

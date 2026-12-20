@@ -192,7 +192,7 @@ export function AttachmentsSection({ t: tx }: { t: Transaction }) {
             onLongPress={() => setToDelete(a)}
           />
           <Button
-            label={`🗑 ${t('media.delete')}`}
+            icon="trash" label={t('media.delete')}
             variant="ghost"
             onPress={() => setToDelete(a)}
             accessibilityHint={t('media.voice.deleteA11y')}
@@ -212,7 +212,7 @@ export function AttachmentsSection({ t: tx }: { t: Transaction }) {
               onLongPress={() => pendingAttachments.remove(p.id)}
             />
             <Button
-              label={`✕ ${t('media.remove')}`}
+              icon="close" label={t('media.remove')}
               variant="ghost"
               onPress={() => pendingAttachments.remove(p.id)}
               style={styles.voiceDelete}

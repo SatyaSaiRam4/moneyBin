@@ -541,7 +541,7 @@ export function BudgetSheet({
           </Card>
           {existing ? (
             <Button
-              label={`🗑 ${t('plan.b.delete')}`}
+              icon="trash" label={t('plan.b.delete')}
               variant="danger"
               style={styles.mt}
               onPress={() => setConfirmDel(true)}
@@ -716,7 +716,7 @@ export function GoalsScreen() {
                       style={styles.mt}
                     />
                     <Button
-                      label={`🗑 ${t('plan.g.del')}`}
+                      icon="trash" label={t('plan.g.del')}
                       variant="ghost"
                       onPress={() => setDeleting(g)}
                       accessibilityHint={t('plan.g.delA11y', { name: g.name })}

@@ -86,7 +86,7 @@ export function PersonPickerSheet({
       ) : null}
       {allowCreate && q.trim() && !exact ? (
         <ListRow
-          title={`＋ ${tr('pick.person.create', { name: q.trim() })}`}
+          title={tr('pick.person.create', { name: q.trim() })}
           subtitle={tr('pick.person.createSub')}
           left={<Avatar name={q} size={40} />}
           accessibilityLabel={`${tr('pick.person.create', {

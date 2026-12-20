@@ -389,7 +389,7 @@ export function RecurringScreen() {
                           />
                           {r.active && soon ? (
                             <Badge
-                              label={`⏰ ${t('plan.r.soon')}`}
+                              icon="clock" label={t('plan.r.soon')}
                               tone="warning"
                             />
                           ) : null}
@@ -793,7 +793,7 @@ export function RecurringSheet({
           />
           {existing ? (
             <Button
-              label={`🗑 ${t('plan.r.delete')}`}
+              icon="trash" label={t('plan.r.delete')}
               variant="danger"
               style={styles.mtSm}
               onPress={() => setConfirmDel(true)}
@@ -910,7 +910,7 @@ export function RefundsScreen() {
                     <View style={[styles.row, styles.mtSm]}>
                       {r.state === 'expected' ? (
                         <Button
-                          label={`◐ ${t('plan.rf.partial')}`}
+                          icon="moon" label={t('plan.rf.partial')}
                           variant="outline"
                           style={styles.flex}
                           onPress={() =>
@@ -924,7 +924,7 @@ export function RefundsScreen() {
                       ) : null}
                       {r.state !== 'lost' && r.state !== 'received' ? (
                         <Button
-                          label={`✕ ${t('plan.rf.lost')}`}
+                          icon="close" label={t('plan.rf.lost')}
                           variant="ghost"
                           style={styles.flex}
                           onPress={() => setLosing(r.id)}
@@ -932,7 +932,7 @@ export function RefundsScreen() {
                       ) : null}
                     </View>
                     <Button
-                      label={`🧾 ${t('plan.rf.original')} ›`}
+                      icon="receipt" label={`${t('plan.rf.original')} ›`}
                       variant="ghost"
                       onPress={() =>
                         nav.push('TransactionDetail', {

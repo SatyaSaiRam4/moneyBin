@@ -266,7 +266,7 @@ export function TransactionsScreen({ params }: ScreenProps<'Transactions'>) {
         />
         {activeCount > 0 ? (
           <Chip
-            label={`✕ ${tr('tx.filter.clear', { n: activeCount })}`}
+            icon="close" label={tr('tx.filter.clear', { n: activeCount })}
             onPress={clearAll}
           />
         ) : null}

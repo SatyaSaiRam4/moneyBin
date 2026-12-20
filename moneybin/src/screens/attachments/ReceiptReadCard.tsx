@@ -197,7 +197,7 @@ export function ReceiptReadCard({
           />
         ) : null}
         <Button
-          label={`✕ ${t('media.ocr.ignore')}`}
+          icon="close" label={t('media.ocr.ignore')}
           variant="ghost"
           onPress={onDismiss}
           style={styles.mt}
@@ -340,7 +340,7 @@ export function ReceiptSplitSheet({
               placeholder={t('media.split.itemName')}
             />
             <Button
-              label={`🏷 ${catName(r.category_id)}`}
+              icon="tag" label={catName(r.category_id)}
               variant="ghost"
               onPress={() => setPicking(i)}
             />
@@ -370,7 +370,7 @@ export function ReceiptSplitSheet({
       ))}
       {diff > 0 ? (
         <Button
-          label={`＋ ${t('media.split.addDifference', { amount: money(diff) })}`}
+          icon="plus" label={t('media.split.addDifference', { amount: money(diff) })}
           variant="outline"
           onPress={() =>
             setRows(rs => [

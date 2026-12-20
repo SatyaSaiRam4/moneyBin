@@ -79,7 +79,9 @@ export function MoreOptions({
   children,
   initiallyOpen = false,
   testID,
+  icon,
 }: {
+  icon?: IconName;
   label?: string;
   openLabel?: string;
   children: React.ReactNode;
@@ -103,6 +105,7 @@ export function MoreOptions({
         style={({ pressed }) => [styles.moreBtn, pressed && styles.pressed]}
         testID={testID}
       >
+        {icon ? <Icon name={icon} size={18} color={colors.gold} style={styles.moreLead} /> : null}
         <Text style={styles.moreText}>{text}</Text>
         <Icon
           name="chevronDown"
@@ -170,6 +173,7 @@ const makeStyles = (c: Palette) =>
     },
     mtL: { marginTop: spacing.xl, alignSelf: 'stretch' },
     mtS: { marginTop: spacing.sm },
+    moreLead: { marginRight: spacing.sm },
     more: { marginTop: spacing.md },
     moreBtn: {
       flexDirection: 'row',

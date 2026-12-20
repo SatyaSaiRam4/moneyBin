@@ -223,7 +223,7 @@ export function PlanScreen() {
       <SectionHeader title={t('plan.bills')} />
       <UpcomingDuesCard />
       <Button
-        label={`📅 ${t('plan.billsSee')} ›`}
+        icon="calendar" label={`${t('plan.billsSee')} ›`}
         variant="outline"
         onPress={() => nav.push('Recurring')}
         style={styles.mtSm}

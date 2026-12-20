@@ -2,12 +2,15 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { ROW_HEIGHT, spacing, type, useStyles, useTheme } from '../theme';
 import type { Palette } from '../theme';
-import { Icon } from './Icon';
+import { Icon, type IconName } from './Icon';
+import { IconTile } from './Premium';
 
 interface Props {
   title: string;
   subtitle?: string | null;
   left?: React.ReactNode;
+  /** A drawn icon tile on the left (when there is no custom `left`). */
+  icon?: IconName;
   right?: React.ReactNode;
   onPress?: () => void;
   chevron?: boolean;
@@ -24,6 +27,7 @@ export function ListRow({
   title,
   subtitle,
   left,
+  icon,
   right,
   onPress,
   chevron,
@@ -38,7 +42,13 @@ export function ListRow({
   const { colors } = useTheme();
   const body = (
     <>
-      {left ? <View style={styles.left}>{left}</View> : null}
+      {left ? (
+        <View style={styles.left}>{left}</View>
+      ) : icon ? (
+        <View style={styles.left}>
+          <IconTile icon={icon} />
+        </View>
+      ) : null}
       <View style={styles.mid}>
         <Text
           style={[styles.title, danger && { color: colors.moneyOut }]}

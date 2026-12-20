@@ -91,13 +91,13 @@ export function FilterBar({
     <>
       <View style={styles.row}>
         <Chip
-          label={`📅 ${dLabel} ▾`}
+          icon="calendar" dropdown label={dLabel}
           onPress={() => setOpen('date')}
           accessibilityLabel={t('rep.f.dateA11y', { label: dLabel })}
         />
         {showAccountChip(accounts) ? (
           <Chip
-            label={`🏦 ${aLabel} ▾`}
+            icon="bank" dropdown label={aLabel}
             onPress={() => setOpen('account')}
             accessibilityLabel={t('rep.f.accountA11y', { label: aLabel })}
           />

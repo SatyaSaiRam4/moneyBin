@@ -67,7 +67,7 @@ export function AddReceiptSheet({
       {supported ? (
         <>
           <ListRow
-            title={`📷 ${t('media.receipt.camera')}`}
+            icon="camera" title={t('media.receipt.camera')}
             subtitle={t('media.receipt.cameraSub')}
             chevron
             onPress={() => run(() => mediaCapture.captureReceiptPhoto())}
@@ -76,7 +76,7 @@ export function AddReceiptSheet({
             )}`}
           />
           <ListRow
-            title={`🖼️ ${t('media.receipt.gallery')}`}
+            icon="image" title={t('media.receipt.gallery')}
             subtitle={t('media.receipt.gallerySub')}
             chevron
             onPress={() => run(() => mediaCapture.pickReceiptImage())}
@@ -93,7 +93,7 @@ export function AddReceiptSheet({
       )}
       {api.mode === 'demo' ? (
         <ListRow
-          title={`🧾 ${t('media.receipt.sample')}`}
+          icon="receipt" title={t('media.receipt.sample')}
           subtitle={t('media.receipt.sampleSub')}
           chevron
           divider={false}
@@ -397,7 +397,7 @@ export function ReceiptViewer({
         <View style={styles.viewerActions}>
           {onRead ? (
             <Button
-              label={`🔄 ${t('media.ocr.readAgain')}`}
+              icon="refresh" label={t('media.ocr.readAgain')}
               variant="outline"
               onPress={onRead}
               style={styles.flex}
@@ -406,7 +406,7 @@ export function ReceiptViewer({
           {onRead && onDelete ? <View style={styles.gap} /> : null}
           {onDelete ? (
             <Button
-              label={`🗑 ${t('media.delete')}`}
+              icon="trash" label={t('media.delete')}
               variant="danger"
               onPress={onDelete}
               style={styles.flex}

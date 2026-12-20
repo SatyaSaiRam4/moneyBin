@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import type { TxnStatus } from '../api/types';
 import { radii, spacing, type, useTheme } from '../theme';
 import { useT } from '../state/PrefsContext';
+import { Icon, type IconName } from './Icon';
 
 type Tone = 'neutral' | 'gold' | 'in' | 'out' | 'warning';
 
@@ -10,8 +11,10 @@ export function Badge({
   label,
   tone = 'neutral',
   accessibilityLabel,
+  icon,
 }: {
   label: string;
+  icon?: IconName;
   tone?: Tone;
   accessibilityLabel?: string;
 }) {
@@ -30,6 +33,7 @@ export function Badge({
       accessible
       accessibilityLabel={accessibilityLabel ?? label}
     >
+      {icon ? <Icon name={icon} size={14} color={fg} style={styles.lead} /> : null}
       <Text style={[styles.text, { color: fg }]} numberOfLines={1}>
         {label}
       </Text>
@@ -63,17 +67,18 @@ export function StatusBadge({
       : status === 'failed'
       ? 'out'
       : 'neutral';
-  const glyph =
+  const icon: IconName | undefined =
     status === 'success'
-      ? '✓ '
+      ? 'check'
       : status === 'pending'
-      ? '◷ '
+      ? 'clock'
       : status === 'failed'
-      ? '✕ '
-      : '';
+      ? 'close'
+      : undefined;
   return (
     <Badge
-      label={`${glyph}${t(`ui.status.${status}`)}`}
+      icon={icon}
+      label={t(`ui.status.${status}`)}
       tone={tone}
       accessibilityLabel={t('ui.statusA11y', {
         status: t(`ui.status.${status}`),
@@ -83,8 +88,11 @@ export function StatusBadge({
 }
 
 const styles = StyleSheet.create({
+  lead: { marginRight: 4 },
   badge: {
     alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
     borderRadius: radii.pill,
     paddingHorizontal: spacing.sm + 2,
     paddingVertical: 3,

@@ -349,7 +349,7 @@ export function VoiceRecorderSheet({
             }}
           />
           <Button
-            label={`✕ ${t('common.cancel')}`}
+            icon="close" label={t('common.cancel')}
             variant="ghost"
             onPress={onClose}
             testID="voice-cancel"
@@ -407,7 +407,7 @@ export function VoiceRecorderSheet({
                 />
                 <View style={styles.gap} />
                 <Button
-                  label={`🔄 ${t('media.voice.reRecord')}`}
+                  icon="refresh" label={t('media.voice.reRecord')}
                   variant="ghost"
                   onPress={start}
                   style={styles.flex}

@@ -196,7 +196,7 @@ function Vault({ usage }: { usage: AttachmentUsage }) {
                       .join(' · ')}
                     right={
                       <Button
-                        label={`🗑 ${t('media.delete')}`}
+                        icon="trash" label={t('media.delete')}
                         variant="ghost"
                         onPress={() => setToDelete(a)}
                         accessibilityHint={t('vault.rowDeleteA11y', {

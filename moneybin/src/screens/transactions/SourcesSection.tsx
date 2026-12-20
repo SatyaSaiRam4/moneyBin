@@ -56,7 +56,7 @@ export function SourcesSection({ t }: { t: Transaction }) {
             {formatDateTime(s.created_at)}
           </Text>
           <Button
-            label={`↔ ${tr('src.different')}`}
+            icon="swap" label={tr('src.different')}
             variant="outline"
             onPress={() => setSplitting(s)}
             accessibilityHint={tr('src.differentHint')}

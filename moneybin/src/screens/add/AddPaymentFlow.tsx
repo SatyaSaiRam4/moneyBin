@@ -826,7 +826,7 @@ function Flow({
                         ) : (
                           <View key={d.key} style={styles.draftItem}>
                             <Chip
-                              label={`▶ ${formatDuration(d.durationMs)}`}
+                              icon="play" label={formatDuration(d.durationMs)}
                               accessibilityLabel={t('media.voice.draftA11y', {
                                 time: formatDuration(d.durationMs),
                               })}
