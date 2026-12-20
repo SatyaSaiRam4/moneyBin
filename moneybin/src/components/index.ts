@@ -32,3 +32,4 @@ export * from './InfoTip';
 export * from './Steps';
 export * from './Plain';
 export * from './MenuRow';
+export * from './ActionBar';

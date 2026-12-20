@@ -251,21 +251,25 @@ export function MayaSettingsScreen() {
           <Card padded={false} style={card}>
             <View style={styles.pad}>
               <SwitchRow
+                icon="mic"
                 title={t('mv.set.enable')}
                 value={v.enabled}
                 onValueChange={x => set({ enabled: x })}
               />
               <SwitchRow
+                icon="speaker"
                 title={t('mv.set.speak')}
                 value={v.speak}
                 onValueChange={x => set({ speak: x })}
               />
               <SwitchRow
+                icon="chat"
                 title={t('mv.set.conv')}
                 value={v.conversation}
                 onValueChange={x => set({ conversation: x })}
               />
               <SwitchRow
+                icon="language"
                 title={t('mv.set.langAuto')}
                 value={v.autoLanguage}
                 onValueChange={x => set({ autoLanguage: x })}
@@ -310,6 +314,7 @@ export function MayaSettingsScreen() {
                 </Text>
               ) : (
                 <SwitchRow
+                  icon="voice"
                   title={t('mv.set.wake')}
                   value={wakeOn}
                   disabled={!wake?.supported || pct !== null}
@@ -359,7 +364,7 @@ export function MayaSettingsScreen() {
               title={t('mv.set.voiceAuto')}
               right={
                 !chosen ? (
-                  <Text style={{ color: colors.accent }}>✓</Text>
+                  <Icon name="check" size={20} color={colors.accent} />
                 ) : undefined
               }
               onPress={() => pickVoice(undefined)}
@@ -373,7 +378,7 @@ export function MayaSettingsScreen() {
                 right={
                   <View style={styles.rowRight}>
                     {chosen === o.name ? (
-                      <Text style={{ color: colors.accent }}>✓</Text>
+                      <Icon name="check" size={20} color={colors.accent} />
                     ) : null}
                     <Pressable
                       onPress={() => preview(o.name)}

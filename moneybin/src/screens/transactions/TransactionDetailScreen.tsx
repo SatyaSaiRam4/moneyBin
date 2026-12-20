@@ -5,6 +5,7 @@ import type { Category, Transaction, TxnStatus } from '../../api/types';
 import {
   AmountText,
   Avatar,
+  ActionBar,
   BigActionButton,
   Button,
   Card,
@@ -248,57 +249,35 @@ function Detail({ t }: { t: Transaction }) {
 
       <AttachmentsSection t={t} />
 
-      <View style={styles.iconRow}>
-        {[
+      <ActionBar
+        items={[
           {
-            k: 'maya',
-            glyph: 'mic',
-            label: tr('maya.payment.ask'),
+            key: 'maya',
+            icon: 'mic',
+            label: tr('set5.ask'),
+            accessibilityLabel: tr('maya.payment.ask'),
             onPress: () =>
               nav.push('Maya', { transactionId: t.id, source: 'payment' }),
             testID: 'detail-ask-maya',
           },
           {
-            k: 'split',
-            glyph: 'calculator',
-            label: t.splits.length ? tr('detail.splits') : tr('detail.split'),
+            key: 'split',
+            icon: 'calculator',
+            label: tr('set5.split'),
+            accessibilityLabel: t.splits.length ? tr('detail.splits') : tr('detail.split'),
             onPress: () => setSheet('split'),
             testID: 'detail-split',
           },
           {
-            k: 'more',
-            glyph: 'dots',
-            label: tr('detail.more'),
+            key: 'more',
+            icon: 'dots',
+            label: tr('set5.more'),
+            accessibilityLabel: tr('detail.more'),
             onPress: () => setMore(true),
             testID: 'detail-more',
           },
-        ].map(b => (
-          <Pressable
-            key={b.k}
-            onPress={b.onPress}
-            accessibilityRole="button"
-            accessibilityLabel={b.label}
-            testID={b.testID}
-            style={({ pressed }) => [
-              styles.iconBtn,
-              {
-                backgroundColor: colors.surface,
-                borderColor: colors.border,
-                opacity: pressed ? 0.8 : 1,
-              },
-            ]}
-          >
-            <Text style={styles.iconGlyph}>{b.glyph}</Text>
-            <Text
-              style={[type.caption, { color: colors.text }]}
-              numberOfLines={1}
-              maxFontSizeMultiplier={1.3}
-            >
-              {b.label}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
+        ]}
+      />
 
       <SourcesSection t={t} />
 
@@ -837,17 +816,6 @@ const styles = StyleSheet.create({
   badges: { flexDirection: 'row', flexWrap: 'wrap', marginTop: spacing.md },
   sp: { width: spacing.sm },
   listCard: { paddingHorizontal: spacing.lg },
-  iconRow: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
-  iconBtn: {
-    flex: 1,
-    minHeight: 64,
-    borderRadius: 20,
-    borderWidth: StyleSheet.hairlineWidth,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: spacing.xs,
-  },
-  iconGlyph: { fontSize: 20, lineHeight: 26 },
   actions: { marginBottom: spacing.md },
   mt: { marginTop: spacing.sm },
   delete: { marginTop: spacing.xl, marginBottom: spacing.lg },

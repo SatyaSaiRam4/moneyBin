@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import type { Attachment, ParsedReceipt } from '../../api/attachmentTypes';
 import type { Transaction } from '../../api/types';
 import {
-  BigActionButton,
+  ActionBar,
   Button,
   InfoNote,
   SectionHeader,
@@ -22,7 +22,7 @@ import { usePrefs } from '../../state/PrefsContext';
 import { useApi } from '../../state/SessionContext';
 import { useToast } from '../../state/ToastContext';
 import { useMutate, useQuery } from '../../state/useQuery';
-import { spacing, type, useTheme } from '../../theme';
+import { spacing } from '../../theme';
 import { formatDateTime } from '../../utils/date';
 import { ConfirmSheet } from '../shared/Pickers';
 import {
@@ -41,7 +41,6 @@ const dismissedCards = new Set<string>();
 export function AttachmentsSection({ t: tx }: { t: Transaction }) {
   const api = useApi();
   const mutate = useMutate();
-  const { colors } = useTheme();
   const { t, prefs } = usePrefs();
   const { show } = useToast();
   const { invalidate } = useData();
@@ -136,7 +135,6 @@ export function AttachmentsSection({ t: tx }: { t: Transaction }) {
     forgetAttachment(a.id);
   };
 
-  const empty = !items.length && !pending.length;
 
   return (
     <>
@@ -152,11 +150,6 @@ export function AttachmentsSection({ t: tx }: { t: Transaction }) {
           }}
         />
       ))}
-      {empty ? (
-        <Text style={[type.body, styles.mb, { color: colors.textMuted }]}>
-          {t('media.emptyTx')}
-        </Text>
-      ) : null}
       {receipts.length || pending.some(p => p.kind === 'receipt') ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.mb}>
           {receipts.map((a, i) => (
@@ -225,23 +218,27 @@ export function AttachmentsSection({ t: tx }: { t: Transaction }) {
           text={busy === 'reading' ? t('media.ocr.reading') : t('media.uploading')}
         />
       ) : null}
-      <BigActionButton
-        glyph="camera"
-        variant="secondary"
-        label={t('media.receipt.add')}
-        disabled={!!busy}
-        onPress={() => setSheet('add')}
-        style={styles.mb}
-        testID="add-receipt"
-      />
-      <BigActionButton
-        glyph="mic"
-        variant="secondary"
-        label={t('media.voice.add')}
-        disabled={!!busy}
-        onPress={() => setSheet('voice')}
-        style={styles.row}
-        testID="add-voice-note"
+      <ActionBar
+        items={[
+          {
+            key: 'photo',
+            icon: 'camera',
+            label: t('set5.addPhoto'),
+            accessibilityLabel: t('media.receipt.add'),
+            disabled: !!busy,
+            onPress: () => setSheet('add'),
+            testID: 'add-receipt',
+          },
+          {
+            key: 'voice',
+            icon: 'mic',
+            label: t('set5.addVoice'),
+            accessibilityLabel: t('media.voice.add'),
+            disabled: !!busy,
+            onPress: () => setSheet('voice'),
+            testID: 'add-voice-note',
+          },
+        ]}
       />
 
       <AddReceiptSheet

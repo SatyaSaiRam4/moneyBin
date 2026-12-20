@@ -80,6 +80,7 @@ export function SettingsScreen() {
         <Row
           glyph="bolt"
           title={t('v4.tracking')}
+          subtitle={t('set5.tracking.sub')}
           dot={trackingDot}
           onPress={() => nav.push('SetupTracking')}
           testID="settings-tracking"
@@ -87,24 +88,28 @@ export function SettingsScreen() {
         <Row
           glyph="bank"
           title={t('set3.row.bank')}
+          subtitle={t('set5.bank.sub')}
           onPress={() => nav.push('BankAccounts')}
           testID="settings-bank"
         />
         <Row
           glyph="bell"
           title={t('set3.row.alerts')}
+          subtitle={t('set5.alerts.sub')}
           onPress={() => nav.push('Alerts')}
           testID="settings-alerts"
         />
         <Row
           glyph="mic"
           title={t('v4.maya')}
+          subtitle={t('set5.maya.sub')}
           onPress={() => nav.push('MayaSettings')}
           testID="settings-maya"
         />
         <Row
           glyph="palette"
           title={t('set3.row.appearance')}
+          subtitle={t('set5.appearance.sub')}
           value={lang}
           onPress={() => nav.push('Appearance')}
           testID="settings-appearance"
@@ -112,18 +117,21 @@ export function SettingsScreen() {
         <Row
           glyph="lock"
           title={t('v4.privacy')}
+          subtitle={t('set5.privacy.sub')}
           onPress={() => nav.push('PrivacyLock')}
           testID="settings-privacy"
         />
         <Row
           glyph="user"
           title={t('v4.account')}
+          subtitle={t('set5.account.sub')}
           onPress={() => nav.push('Account')}
           testID="settings-account"
         />
         <Row
           glyph="chat"
           title={t('v4.help')}
+          subtitle={t('set5.help.sub')}
           onPress={() => nav.push('Help')}
           testID="settings-help"
         />

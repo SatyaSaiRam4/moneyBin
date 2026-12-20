@@ -82,7 +82,7 @@ export function PrivacyLockScreen() {
 
   return (
     <Screen back title={t('v4.privacy')}>
-      <Section>
+      <Section title={t('set5.sec.protect')}>
         <Row
           glyph="lock"
           title={t('v4.appLock')}
@@ -96,6 +96,9 @@ export function PrivacyLockScreen() {
           value={prefs.privacyMode}
           onValueChange={v => update({ privacyMode: v })}
         />
+      </Section>
+
+      <Section title={t('set5.sec.data')}>
         <Row
           glyph="upload"
           title={t('v4.export')}
@@ -160,28 +163,37 @@ export function AlertsScreen() {
     qh.start !== prefs.quietHours.start || qh.end !== prefs.quietHours.end;
   return (
     <Screen back title={t('set3.row.alerts')}>
-      <Section>
+      <Section title={t('set5.sec.payments')}>
         <SwitchRow
+          icon="bell"
           title={t('notifSettings.paymentPrompt')}
           value={prefs.notifyPaymentPrompts}
           onValueChange={v => update({ notifyPaymentPrompts: v })}
         />
+      </Section>
+      <Section title={t('set5.sec.reminders')}>
         <SwitchRow
+          icon="plan"
           title={t('notifSettings.budget')}
           value={prefs.notifyBudgetAlerts}
           onValueChange={v => update({ notifyBudgetAlerts: v })}
         />
         <SwitchRow
+          icon="calendar"
           title={t('notifSettings.due')}
           value={prefs.notifyDueReminders}
           onValueChange={v => update({ notifyDueReminders: v })}
         />
         <SwitchRow
+          icon="receipt"
           title={t('notifSettings.digest')}
           value={prefs.notifyReviewDigest}
           onValueChange={v => update({ notifyReviewDigest: v })}
         />
+      </Section>
+      <Section>
         <SwitchRow
+          icon="moon"
           title={t('notifSettings.quiet')}
           value={prefs.quietHours.enabled}
           onValueChange={v => {

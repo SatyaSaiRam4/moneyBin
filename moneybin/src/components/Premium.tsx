@@ -61,6 +61,8 @@ interface RowProps {
   left?: React.ReactNode;
   /** One short muted value on the right: "English", "On". Never a sentence. */
   value?: string | null;
+  /** One short muted line under the title (≤ 5 words, never a status sentence). */
+  subtitle?: string;
   /** Anything custom on the right (a switch, a badge). */
   right?: React.ReactNode;
   onPress?: () => void;
@@ -83,6 +85,7 @@ export function Row({
   glyph,
   left,
   value,
+  subtitle,
   right,
   onPress,
   chevron,
@@ -112,6 +115,11 @@ export function Row({
         >
           {title}
         </Text>
+        {subtitle ? (
+          <Text style={styles.rowSub} numberOfLines={2}>
+            {subtitle}
+          </Text>
+        ) : null}
       </View>
       {dot ? <View style={styles.dot} accessibilityElementsHidden /> : null}
       {value ? (
@@ -136,7 +144,10 @@ export function Row({
         testID={testID}
         style={rowStyle}
         accessible
-        accessibilityLabel={accessibilityLabel ?? (value ? `${title}, ${value}` : title)}
+        accessibilityLabel={
+        accessibilityLabel ??
+        [title, subtitle, value].filter(Boolean).join(', ')
+      }
       >
         {body}
       </View>
@@ -412,6 +423,7 @@ const makeStyles = (c: Palette) =>
     left: { marginRight: spacing.md },
     mid: { flex: 1, minWidth: 0 },
     rowTitle: { ...type.body, color: c.text },
+    rowSub: { ...type.caption, color: c.textMuted, marginTop: 2 },
     value: {
       ...type.body,
       color: c.textMuted,
