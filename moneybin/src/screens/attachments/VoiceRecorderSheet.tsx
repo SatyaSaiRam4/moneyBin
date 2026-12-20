@@ -395,10 +395,11 @@ export function VoiceRecorderSheet({
               <ProgressBar progress={progress} accessibilityLabel={t('media.voice.progressA11y', { pct: Math.round(progress * 100) })} />
               <View style={styles.row}>
                 <Button
+                  icon={playing ? 'stop' : 'play'}
                   label={
                     playing
-                      ? `■ ${t('media.voice.stopPlayback')}`
-                      : `▶ ${t('media.voice.play')}`
+                      ? t('media.voice.stopPlayback')
+                      : t('media.voice.play')
                   }
                   variant="outline"
                   onPress={togglePlay}
@@ -431,10 +432,11 @@ export function VoiceRecorderSheet({
         />
         {canDictate ? (
           <Button
+            icon={dictating ? 'voice' : 'mic'}
             label={
               dictating
-                ? `👂 ${t('media.dictate.listening')}`
-                : `🎤 ${t('media.dictate.button')}`
+                ? t('media.dictate.listening')
+                : t('media.dictate.button')
             }
             variant="outline"
             disabled={recording}

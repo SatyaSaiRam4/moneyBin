@@ -81,7 +81,7 @@ function Stepper({
       <View style={styles.flex}>
         <Text style={[type.bodyStrong, { color: colors.text }]}>{label}</Text>
         <Text style={[type.caption, { color: colors.textMuted }]}>
-          {low} ◂ {value.toFixed(2)} ▸ {high}
+          {low} · {value.toFixed(2)} · {high}
         </Text>
       </View>
       {btn('−', `${label} − ${low}`, -step, `${testID}-down`)}

@@ -37,7 +37,8 @@ export function ContactPickButton({
   }
   return (
     <Button
-      label={`📇 ${t('contacts.pick')}`}
+      icon="contact"
+      label={t('contacts.pick')}
       variant="outline"
       loading={busy}
       onPress={pick}
@@ -58,7 +59,8 @@ export function ContactPickRow({
   }
   return (
     <ListRow
-      title={`📇 ${t('contacts.pick')}`}
+      icon="contact"
+      title={t('contacts.pick')}
       subtitle={t('contacts.hint')}
       accessibilityLabel={`${t('contacts.pick')}. ${t('contacts.hint')}`}
       onPress={busy ? undefined : pick}

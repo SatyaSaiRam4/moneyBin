@@ -23,6 +23,7 @@ import { yesNo } from '../maya/voiceCommands';
 import { quickPay, type QuickRequest } from '../native/quickPay';
 import { speechToText } from '../native/speechToText';
 import { textToSpeech } from '../native/textToSpeech';
+import { Icon } from '../components/Icon';
 import { ThemeProvider, useTheme } from '../theme';
 import { uuid } from '../utils/id';
 import { keepOnPhone, proposalLabel, splitNamePurpose } from './cardLogic';
@@ -335,7 +336,7 @@ function CardBody() {
         {phase === 'listening' || phase === 'start' ? (
           <View style={s.center}>
             <View style={s.mic}>
-              <Text style={s.micGlyph}>🎙</Text>
+              <Icon name="mic" size={32} color={colors.accent} />
             </View>
             <Text style={s.status}>{partial || t('qp.listening')}</Text>
             {partial ? null : <Text style={s.hint}>{t('qp.sayIt')}</Text>}

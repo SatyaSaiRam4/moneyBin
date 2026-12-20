@@ -929,7 +929,7 @@ function Flow({
                   <SegmentedControl
                     options={[
                       { value: 'success', label: `✓ ${t('add.completed')}` },
-                      { value: 'pending', label: `◷ ${t('add.pending')}` },
+                      { value: 'pending', label: t('add.pending') },
                     ]}
                     value={status === 'pending' ? 'pending' : 'success'}
                     onChange={v => setStatus(v as TxnStatus)}

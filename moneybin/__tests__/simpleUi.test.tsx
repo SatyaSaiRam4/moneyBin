@@ -78,7 +78,7 @@ describe('BigActionButton', () => {
   test('shows icon + words, reads label and hint, and presses', async () => {
     const onPress = jest.fn();
     const r = await render(
-      <BigActionButton label="Add a payment" glyph="✍️" hint="Money you paid or got" onPress={onPress} testID="b" />,
+      <BigActionButton label="Add a payment" glyph="edit" hint="Money you paid or got" onPress={onPress} testID="b" />,
     );
     expect(allText(r)).toContain('Add a payment');
     const b = byId(r, 'b');
@@ -101,8 +101,8 @@ describe('ActionTile / TileGrid', () => {
     const onPress = jest.fn();
     const r = await render(
       <TileGrid>
-        <ActionTile glyph="🛒" title="Add payment" subtitle="Write down money in or out" onPress={onPress} testID="t1" />
-        <ActionTile glyph="📊" title="Where did my money go?" onPress={() => undefined} testID="t2" />
+        <ActionTile glyph="store" title="Add payment" subtitle="Write down money in or out" onPress={onPress} testID="t1" />
+        <ActionTile glyph="plan" title="Where did my money go?" onPress={() => undefined} testID="t2" />
       </TileGrid>,
     );
     const text = allText(r);

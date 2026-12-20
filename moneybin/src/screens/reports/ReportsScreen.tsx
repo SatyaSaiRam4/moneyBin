@@ -13,8 +13,8 @@ import { useNav } from '../../navigation/NavContext';
 import type { RouteName } from '../../navigation/routes';
 import { useT } from '../../state/PrefsContext';
 import { useQuery } from '../../state/useQuery';
-import { spacing } from '../../theme';
-import type { IconName } from '../../components';
+import { spacing, useTheme } from '../../theme';
+import { Icon, type IconName } from '../../components';
 import { DownloadSheet } from './DownloadSheet';
 import { FilterBar } from './ReportFilters';
 import { SavingsTab } from './SavingsTab';
@@ -43,6 +43,7 @@ export const MORE_TOOLS: {
 
 export function ReportsScreen() {
   const t = useT();
+  const { colors } = useTheme();
   const nav = useNav();
   const [tab, setTab] = useState<Tab>('save');
   const [range, setRange] = useState<RangeSel>(THIS_MONTH);
@@ -65,9 +66,7 @@ export function ReportsScreen() {
             style={styles.headBtn}
             testID="rep-download"
           >
-            <Text style={styles.headGlyph} allowFontScaling={false}>
-              ⬇
-            </Text>
+            <Icon name="download" size={24} color={colors.text} />
           </Pressable>
           <Pressable
             onPress={() => setMore(true)}
@@ -76,9 +75,7 @@ export function ReportsScreen() {
             style={styles.headBtn}
             testID="rep-more"
           >
-            <Text style={styles.headGlyph} allowFontScaling={false}>
-              ⋯
-            </Text>
+            <Icon name="dots" size={24} color={colors.text} />
           </Pressable>
         </View>
       }

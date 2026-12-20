@@ -1,3 +1,4 @@
+import { Icon } from '../../components/Icon';
 import type { IconName } from '../../components/Icon';
 import React, { useMemo, useState } from 'react';
 import { Share, StyleSheet, Text, View } from 'react-native';
@@ -643,20 +644,15 @@ function ActivityPanel({ g }: { g: Group }) {
                         },
                       ]}
                     >
-                      <Text
-                        style={[
-                          type.body,
-                          {
-                            color:
-                              a.action === 'expense_disputed'
-                                ? colors.moneyOut
-                                : colors.goldLight,
-                          },
-                        ]}
-                        allowFontScaling={false}
-                      >
-                        {ACTION_ICONS[a.action] ?? '•'}
-                      </Text>
+                      <Icon
+                        name={ACTION_ICONS[a.action] ?? 'dots'}
+                        size={16}
+                        color={
+                          a.action === 'expense_disputed'
+                            ? colors.moneyOut
+                            : colors.goldLight
+                        }
+                      />
                     </View>
                   }
                   divider={i < page.items.length - 1}
@@ -744,7 +740,7 @@ function HouseholdPanel({ g }: { g: Group }) {
                           left: money(h.remaining_paise),
                           budget: money(h.budget_paise),
                         })
-                      : `⚠ ${t('grp.home.over', {
+                      : `${t('grp.home.over', {
                           over: money(-(h.remaining_paise ?? 0)),
                           budget: money(h.budget_paise),
                         })}`}

@@ -371,7 +371,7 @@ export function ImportScreen() {
             })}
           </Card>
           {!mappingValid ? (
-            <InfoNote tone="warning" text={`⚠ ${t('import.mapInvalid')}`} />
+            <InfoNote tone="warning" text={t('import.mapInvalid')} />
           ) : null}
           {accounts.data?.length ? (
             <MoreOptions
@@ -536,12 +536,12 @@ export function ImportScreen() {
                   </Text>
                   {r.error ? (
                     <Text style={[type.caption, { color: colors.moneyOut }]}>
-                      ✕ {t('import.cantRead', { why: r.error })}
+                      {t('import.cantRead', { why: r.error })}
                     </Text>
                   ) : null}
                   {r.duplicate_of_id ? (
                     <Text style={[type.caption, { color: colors.warning }]}>
-                      ⚠ {t('import.dupNote')}
+                      {t('import.dupNote')}
                     </Text>
                   ) : null}
                 </View>

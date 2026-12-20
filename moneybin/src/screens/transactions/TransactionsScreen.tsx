@@ -229,14 +229,16 @@ export function TransactionsScreen({ params }: ScreenProps<'Transactions'>) {
           accessibilityLabel={tr('tx.filter.outA11y')}
         />
         <Chip
+          dropdown
           label={
-            range !== 'all' ? tr(DATE_KEYS[range]) : `${tr('tx.filter.when')} ▾`
+            range !== 'all' ? tr(DATE_KEYS[range]) : tr('tx.filter.when')
           }
           selected={range !== 'all'}
           onPress={() => setSheet('date')}
         />
         {showAccountChip(accounts.data) ? (
           <Chip
+            dropdown
             label={`${
               accountId
                 ? accountId === 'none'
@@ -244,7 +246,7 @@ export function TransactionsScreen({ params }: ScreenProps<'Transactions'>) {
                   : (accounts.data ?? []).find(a => a.id === accountId)
                       ?.label ?? tr('up.pay.account')
                 : tr('up.pay.account')
-            } ▾`}
+            }`}
             selected={!!accountId}
             onPress={() => setSheet('account')}
           />
@@ -255,10 +257,11 @@ export function TransactionsScreen({ params }: ScreenProps<'Transactions'>) {
           onPress={() => setNeedsReview(needsReview ? undefined : true)}
         />
         <Chip
+          icon="filter"
           label={
             moreCount
               ? tr('up.pay.filtersN', { n: moreCount })
-              : `${tr('up.pay.filters')} ▾`
+              : tr('up.pay.filters')
           }
           selected={moreCount > 0}
           onPress={() => setSheet('filters')}

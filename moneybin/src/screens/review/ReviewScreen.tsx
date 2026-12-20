@@ -105,13 +105,14 @@ export function ReviewScreen({ params }: ScreenProps<'Review'>) {
         {extraShown.map(x => (
           <Chip
             key={x.key}
-            label={`${x.glyph} ${tabLabel(t, x.key)}`}
+            icon={x.glyph}
+            label={tabLabel(t, x.key)}
             selected
             onPress={() => choose(x.key)}
           />
         ))}
         <Chip
-          label={`☰ ${
+          icon="list" label={`${
             hiddenCount
               ? t('review.moreTabsN', { n: hiddenCount })
               : t('review.moreTabs')
@@ -435,7 +436,7 @@ function Duplicates({ list }: { list: DuplicateCandidate[] }) {
           ]}
         >
           {b}
-          {a !== b ? ' •' : ''}
+          {a !== b ? ' ·' : ''}
         </Text>
       </View>
     </View>

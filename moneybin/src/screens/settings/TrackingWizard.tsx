@@ -78,9 +78,7 @@ export function TrackingWizard({
           {done ? (
             <Icon name="check" size={36} color={styles.badgeIcon.color} />
           ) : (
-            <Text style={styles.badgeGlyph} allowFontScaling={false}>
-              ⚡
-            </Text>
+            <Icon name="bolt" size={36} color={styles.badgeIcon.color} />
           )}
         </View>
         {done ? (

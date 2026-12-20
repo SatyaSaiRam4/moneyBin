@@ -12,7 +12,7 @@ const ROWS = {
   'up.seg.people': ['People', 'వ్యక్తులు', 'लोग'],
   'up.seg.groups': ['Groups', 'గ్రూపులు', 'ग्रुप'],
   'up.search': ['Search people', 'వ్యక్తులను వెతకండి', 'लोग खोजें'],
-  'up.addFab': ['＋ Add person', '＋ వ్యక్తిని చేర్చండి', '＋ व्यक्ति जोड़ें'],
+  'up.addFab': ['Add person', 'వ్యక్తిని చేర్చండి', 'व्यक्ति जोड़ें'],
   'up.moneyRow': [
     'Money to receive and pay',
     'రావాల్సిన, ఇవ్వాల్సిన డబ్బు',
@@ -94,7 +94,7 @@ const ROWS = {
     'कुल लेना है',
   ],
   'up.m.total.pay': ['Total to pay', 'మొత్తం ఇవ్వాల్సింది', 'कुल देना है'],
-  'up.m.add': ['＋ Add', '＋ చేర్చండి', '＋ जोड़ें'],
+  'up.m.add': ['Add', 'చేర్చండి', 'जोड़ें'],
 
   // ---- Payments list
   'up.pay.search': ['Search payments', 'పేమెంట్‌లను వెతకండి', 'पेमेंट खोजें'],

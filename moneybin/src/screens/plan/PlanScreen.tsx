@@ -139,7 +139,7 @@ export function PlanScreen() {
                         { color: ratio > 1 ? colors.moneyOut : colors.warning },
                       ]}
                     >
-                      ⚠ {state}
+                      {state}
                     </Text>
                   ) : null}
                   <View style={styles.mtXs}>

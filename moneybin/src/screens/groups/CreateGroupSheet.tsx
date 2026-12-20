@@ -267,7 +267,8 @@ export function CreateGroupSheet({
                 {typed.map(m => (
                   <Chip
                     key={m.display_name}
-                    label={`${m.display_name}  ✕`}
+                    icon="close"
+                    label={m.display_name}
                     selected
                     accessibilityLabel={t('grp.new.remove', {
                       name: m.display_name,

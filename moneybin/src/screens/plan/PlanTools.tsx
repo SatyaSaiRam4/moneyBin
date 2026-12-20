@@ -198,7 +198,7 @@ export function SafeToSpendScreen() {
               <Text
                 style={[type.body, styles.mtSm, { color: colors.moneyOut }]}
               >
-                ⚠ {t('plan.s.zero')}
+                {t('plan.s.zero')}
               </Text>
             ) : null}
           </Card>
@@ -619,7 +619,8 @@ export function RecurringSheet({
             />
           ))}
           <Button
-            label={`‹ ${t('simple.goBack')}`}
+            icon="chevronLeft"
+            label={t('simple.goBack')}
             variant="ghost"
             onPress={() => setStep(0)}
           />
@@ -664,7 +665,8 @@ export function RecurringSheet({
             />
           ))}
           <Button
-            label={`‹ ${t('simple.goBack')}`}
+            icon="chevronLeft"
+            label={t('simple.goBack')}
             variant="ghost"
             onPress={() => setStep(2)}
           />

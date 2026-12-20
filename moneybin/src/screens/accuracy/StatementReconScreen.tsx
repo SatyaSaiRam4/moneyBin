@@ -98,7 +98,7 @@ function Body({ r }: { r: StatementReconciliation }) {
     <>
       <Card variant="gold">
         <Text style={[type.caption, { color: colors.gold }]}>
-          📄 {r.filename}
+          {r.filename}
         </Text>
         <Text style={[type.heading, styles.mtXs, { color: colors.text }]}>
           {gaps === 0 ? t('recon.agree') : t('recon.diffs', { n: gaps })}

@@ -25,7 +25,7 @@ export const mayaEn = {
     'Hello, I am Maya. Ask me about your money, or tell me what you paid or received.',
   'maya.you': 'You',
   'maya.name': 'Maya',
-  'maya.new': '＋ New chat',
+  'maya.new': 'New chat',
   'maya.newA11y': 'Clear this chat and start again',
   'maya.guide.1':
     'Tap the big gold button and speak. Maya listens, then answers out loud.',
@@ -38,11 +38,11 @@ export const mayaEn = {
   'maya.mic.listening': 'Listening… speak now',
   'maya.mic.thinking': 'Thinking…',
   'maya.mic.speaking': 'Speaking… tap to stop',
-  'maya.mic.on': '🎤 Microphone is on',
+  'maya.mic.on': 'Microphone is on',
   'maya.mic.a11yTalk': 'Talk to Maya',
   'maya.mic.a11yStop': 'Stop listening',
   'maya.mic.a11yInterrupt': 'Stop Maya talking and listen to me',
-  'maya.stop': '■ Stop',
+  'maya.stop': 'Stop',
   'maya.stopA11y': 'Stop Maya',
   'maya.oneMoment': 'One moment…',
   'maya.waking':
@@ -57,7 +57,7 @@ export const mayaEn = {
   'maya.sugg.owe': 'Who owes me money?',
   'maya.sugg.people': 'Open People',
   'maya.trySay': 'Say: {q}',
-  'maya.reviewEntry': '✅ Review pending payments',
+  'maya.reviewEntry': 'Review pending payments',
   'maya.reviewEntrySub': 'Maya asks about each one. You answer.',
 
   // local answers
@@ -73,7 +73,7 @@ export const mayaEn = {
   'maya.privacy.on': 'Privacy mode is on. Amounts are hidden.',
   'maya.privacy.off': 'Privacy mode is off. Amounts are shown.',
   'maya.opening': 'Opening it now.',
-  'maya.undo': '↶ Undo',
+  'maya.undo': 'Undo',
   'maya.undone': 'Undone.',
 
   // review walkthrough
@@ -102,8 +102,8 @@ export const mayaEn = {
   'maya.confirm.for': 'For: {purpose}',
   'maya.confirm.newPerson': '{who} is new — they will be added to People.',
   'maya.confirm.yes': '✓ Yes, save it',
-  'maya.confirm.no': '✕ No',
-  'maya.confirm.change': '✎ Change',
+  'maya.confirm.no': 'No',
+  'maya.confirm.change': 'Change',
   'maya.confirm.amountLabel': 'Amount in rupees',
   'maya.confirm.whoLabel': 'Name',
   'maya.confirm.purposeLabel': 'What was it for?',
@@ -127,7 +127,7 @@ export const mayaEn = {
     'I can’t reach the AI right now. Here is what I can still do:',
   'maya.err.timeout': 'That took too long. Please try again.',
   'maya.err.other': 'Something went wrong. Please try again.',
-  'maya.err.retry': '↻ Try again',
+  'maya.err.retry': 'Try again',
   'maya.err.noMic':
     'Voice isn’t available on this phone. You can type instead.',
   'maya.err.micDenied':
@@ -169,7 +169,7 @@ export const mayaEn = {
   'maya.debug': 'Timings (developer only)',
 
   // payment entry point
-  'maya.payment.ask': '🎙 Ask Maya about this payment',
+  'maya.payment.ask': 'Ask Maya about this payment',
   'maya.payment.askSub': 'Ask a question or make a change by voice',
   'maya.payment.hello':
     'I am looking at the {amount} payment. What would you like to know or change?',
@@ -198,7 +198,7 @@ export const mayaTe: Record<MayaKey, string> = {
     'నమస్కారం, నేను మాయా. మీ డబ్బు గురించి అడగండి, లేదా మీరు ఇచ్చింది, తీసుకున్నది చెప్పండి.',
   'maya.you': 'మీరు',
   'maya.name': 'మాయా',
-  'maya.new': '＋ కొత్త మాట',
+  'maya.new': 'కొత్త మాట',
   'maya.newA11y': 'ఈ మాటలు తీసేసి మళ్ళీ మొదలుపెట్టండి',
   'maya.guide.1':
     'పెద్ద బంగారు బటన్ నొక్కి మాట్లాడండి. మాయా విని, గట్టిగా జవాబు చెబుతుంది.',
@@ -210,11 +210,11 @@ export const mayaTe: Record<MayaKey, string> = {
   'maya.mic.listening': 'వింటున్నాను… ఇప్పుడు మాట్లాడండి',
   'maya.mic.thinking': 'ఆలోచిస్తున్నాను…',
   'maya.mic.speaking': 'మాట్లాడుతున్నాను… ఆపడానికి నొక్కండి',
-  'maya.mic.on': '🎤 మైక్రోఫోన్ ఆన్‌లో ఉంది',
+  'maya.mic.on': 'మైక్రోఫోన్ ఆన్‌లో ఉంది',
   'maya.mic.a11yTalk': 'మాయాతో మాట్లాడండి',
   'maya.mic.a11yStop': 'వినడం ఆపండి',
   'maya.mic.a11yInterrupt': 'మాయా మాట్లాడటం ఆపి నా మాట వినండి',
-  'maya.stop': '■ ఆపు',
+  'maya.stop': 'ఆపు',
   'maya.stopA11y': 'మాయాను ఆపండి',
   'maya.oneMoment': 'ఒక్క క్షణం…',
   'maya.waking':
@@ -228,7 +228,7 @@ export const mayaTe: Record<MayaKey, string> = {
   'maya.sugg.owe': 'నాకు ఎవరు డబ్బు ఇవ్వాలి?',
   'maya.sugg.people': 'మనుషులు తెరువు',
   'maya.trySay': 'అనండి: {q}',
-  'maya.reviewEntry': '✅ పెండింగ్ చెల్లింపులు చూడండి',
+  'maya.reviewEntry': 'పెండింగ్ చెల్లింపులు చూడండి',
   'maya.reviewEntrySub': 'మాయా ఒక్కొక్కటి అడుగుతుంది. మీరు జవాబు చెప్పండి.',
 
   'maya.spend.today': 'ఈరోజు మీరు {amount} ఖర్చు పెట్టారు.',
@@ -243,7 +243,7 @@ export const mayaTe: Record<MayaKey, string> = {
   'maya.privacy.on': 'ప్రైవసీ మోడ్ ఆన్. మొత్తాలు దాచబడ్డాయి.',
   'maya.privacy.off': 'ప్రైవసీ మోడ్ ఆఫ్. మొత్తాలు కనిపిస్తాయి.',
   'maya.opening': 'ఇప్పుడే తెరుస్తున్నాను.',
-  'maya.undo': '↶ వెనక్కి',
+  'maya.undo': 'వెనక్కి',
   'maya.undone': 'వెనక్కి తీసుకున్నాను.',
 
   'maya.review.askOut': '{date} న {who} కి {amount} ఇచ్చారు. అది దేని కోసం?',
@@ -270,8 +270,8 @@ export const mayaTe: Record<MayaKey, string> = {
   'maya.confirm.for': 'దేని కోసం: {purpose}',
   'maya.confirm.newPerson': '{who} కొత్త వ్యక్తి — మనుషుల్లో చేరుస్తాను.',
   'maya.confirm.yes': '✓ అవును, సేవ్ చేయి',
-  'maya.confirm.no': '✕ వద్దు',
-  'maya.confirm.change': '✎ మార్చు',
+  'maya.confirm.no': 'వద్దు',
+  'maya.confirm.change': 'మార్చు',
   'maya.confirm.amountLabel': 'మొత్తం (రూపాయలు)',
   'maya.confirm.whoLabel': 'పేరు',
   'maya.confirm.purposeLabel': 'దేని కోసం?',
@@ -292,7 +292,7 @@ export const mayaTe: Record<MayaKey, string> = {
   'maya.err.unavailable': 'ఇప్పుడు AI అందుబాటులో లేదు. నేను ఇవి చేయగలను:',
   'maya.err.timeout': 'చాలా సమయం పట్టింది. మళ్ళీ ప్రయత్నించండి.',
   'maya.err.other': 'ఏదో తప్పు జరిగింది. మళ్ళీ ప్రయత్నించండి.',
-  'maya.err.retry': '↻ మళ్ళీ ప్రయత్నించు',
+  'maya.err.retry': 'మళ్ళీ ప్రయత్నించు',
   'maya.err.noMic': 'ఈ ఫోన్‌లో మాట వినే సౌకర్యం లేదు. టైప్ చేయవచ్చు.',
   'maya.err.micDenied':
     'మీ మాట వినడానికి మాయాకు మైక్రోఫోన్ కావాలి. టైప్ కూడా చేయవచ్చు.',
@@ -331,7 +331,7 @@ export const mayaTe: Record<MayaKey, string> = {
   'maya.sendA11y': 'మాయాకు పంపండి',
   'maya.debug': 'సమయాలు (డెవలపర్ కోసం)',
 
-  'maya.payment.ask': '🎙 ఈ చెల్లింపు గురించి మాయాను అడగండి',
+  'maya.payment.ask': 'ఈ చెల్లింపు గురించి మాయాను అడగండి',
   'maya.payment.askSub': 'మాటతో ప్రశ్న అడగండి లేదా మార్పు చేయండి',
   'maya.payment.hello':
     '{amount} చెల్లింపు చూస్తున్నాను. ఏం తెలుసుకోవాలి లేదా మార్చాలి?',
@@ -357,7 +357,7 @@ export const mayaHi: Record<MayaKey, string> = {
     'नमस्ते, मैं माया हूँ। अपने पैसों के बारे में पूछिए, या बताइए आपने क्या दिया या लिया।',
   'maya.you': 'आप',
   'maya.name': 'माया',
-  'maya.new': '＋ नई बातचीत',
+  'maya.new': 'नई बातचीत',
   'maya.newA11y': 'यह बातचीत मिटाकर फिर से शुरू करें',
   'maya.guide.1': 'बड़ा सुनहरा बटन दबाकर बोलिए। माया सुनकर ज़ोर से जवाब देगी।',
   'maya.guide.2': 'या नीचे वाले बॉक्स में लिखिए।',
@@ -368,11 +368,11 @@ export const mayaHi: Record<MayaKey, string> = {
   'maya.mic.listening': 'सुन रही हूँ… अब बोलिए',
   'maya.mic.thinking': 'सोच रही हूँ…',
   'maya.mic.speaking': 'बोल रही हूँ… रोकने के लिए दबाएँ',
-  'maya.mic.on': '🎤 माइक्रोफ़ोन चालू है',
+  'maya.mic.on': 'माइक्रोफ़ोन चालू है',
   'maya.mic.a11yTalk': 'माया से बात करें',
   'maya.mic.a11yStop': 'सुनना बंद करें',
   'maya.mic.a11yInterrupt': 'माया को रोककर मेरी बात सुनें',
-  'maya.stop': '■ रोकें',
+  'maya.stop': 'रोकें',
   'maya.stopA11y': 'माया को रोकें',
   'maya.oneMoment': 'एक पल…',
   'maya.waking':
@@ -386,7 +386,7 @@ export const mayaHi: Record<MayaKey, string> = {
   'maya.sugg.owe': 'मुझे किसे पैसे देने हैं, कौन मुझे देगा?',
   'maya.sugg.people': 'लोग खोलो',
   'maya.trySay': 'बोलें: {q}',
-  'maya.reviewEntry': '✅ बाकी भुगतान जाँचें',
+  'maya.reviewEntry': 'बाकी भुगतान जाँचें',
   'maya.reviewEntrySub': 'माया एक-एक करके पूछेगी। आप जवाब दें।',
 
   'maya.spend.today': 'आज आपने {amount} खर्च किए।',
@@ -401,7 +401,7 @@ export const mayaHi: Record<MayaKey, string> = {
   'maya.privacy.on': 'प्राइवेसी मोड चालू है। रकम छिपी हुई है।',
   'maya.privacy.off': 'प्राइवेसी मोड बंद है। रकम दिख रही है।',
   'maya.opening': 'अभी खोल रही हूँ।',
-  'maya.undo': '↶ वापस लें',
+  'maya.undo': 'वापस लें',
   'maya.undone': 'वापस ले लिया।',
 
   'maya.review.askOut': '{date} को {who} को {amount} दिए। यह किसलिए था?',
@@ -427,8 +427,8 @@ export const mayaHi: Record<MayaKey, string> = {
   'maya.confirm.for': 'किसलिए: {purpose}',
   'maya.confirm.newPerson': '{who} नए हैं — उन्हें लोगों में जोड़ दिया जाएगा।',
   'maya.confirm.yes': '✓ हाँ, सेव करें',
-  'maya.confirm.no': '✕ नहीं',
-  'maya.confirm.change': '✎ बदलें',
+  'maya.confirm.no': 'नहीं',
+  'maya.confirm.change': 'बदलें',
   'maya.confirm.amountLabel': 'रकम (रुपये)',
   'maya.confirm.whoLabel': 'नाम',
   'maya.confirm.purposeLabel': 'किसलिए था?',
@@ -449,7 +449,7 @@ export const mayaHi: Record<MayaKey, string> = {
   'maya.err.unavailable': 'अभी AI तक नहीं पहुँच पा रही। मैं ये कर सकती हूँ:',
   'maya.err.timeout': 'बहुत समय लग गया। फिर से कोशिश करें।',
   'maya.err.other': 'कुछ गड़बड़ हो गई। फिर से कोशिश करें।',
-  'maya.err.retry': '↻ फिर से कोशिश करें',
+  'maya.err.retry': 'फिर से कोशिश करें',
   'maya.err.noMic': 'इस फ़ोन पर आवाज़ की सुविधा नहीं है। आप लिख सकते हैं।',
   'maya.err.micDenied':
     'आपको सुनने के लिए माया को माइक्रोफ़ोन चाहिए। आप लिख भी सकते हैं।',
@@ -485,7 +485,7 @@ export const mayaHi: Record<MayaKey, string> = {
   'maya.sendA11y': 'माया को भेजें',
   'maya.debug': 'समय (डेवलपर के लिए)',
 
-  'maya.payment.ask': '🎙 इस भुगतान के बारे में माया से पूछें',
+  'maya.payment.ask': 'इस भुगतान के बारे में माया से पूछें',
   'maya.payment.askSub': 'बोलकर सवाल पूछें या बदलाव करें',
   'maya.payment.hello':
     'मैं {amount} वाला भुगतान देख रही हूँ। क्या जानना या बदलना है?',

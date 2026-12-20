@@ -197,8 +197,7 @@ export function BudgetsScreen() {
                         },
                       ]}
                     >
-                      {ratio > 1 || alert ? '⚠ ' : ''}
-                      {state}
+                                            {state}
                     </Text>
                     <Text
                       style={[

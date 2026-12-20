@@ -95,9 +95,9 @@ const ROWS = {
     'सिर्फ़ आपका दिया-लिया उधार गिना जाता है।',
   ],
   'person.diffWarn': [
-    '⚠ This difference is not a loan.',
-    '⚠ ఈ తేడా అప్పు కాదు.',
-    '⚠ यह फ़र्क़ उधार नहीं है।',
+    'This difference is not a loan.',
+    'ఈ తేడా అప్పు కాదు.',
+    'यह फ़र्क़ उधार नहीं है।',
   ],
   'person.diffWhy': [
     'Includes dinners and gifts. Only loans are counted as to get / to give.',
@@ -262,14 +262,14 @@ const ROWS = {
     '“मिलना है” = दूसरे आपको देंगे। “देना है” = आप देंगे।\nलौटाने जैसा लगे तो पहले पूछते हैं।',
   ],
   'tip.toReceive': [
-    'Money other people will give you.\nExample: you lent Ravi ₹500 → he will give you ₹500.',
-    'ఇతరులు మీకు ఇవ్వాల్సిన డబ్బు.\nఉదా: రవికి ₹500 అప్పిచ్చారు → అతను ₹500 ఇవ్వాలి.',
-    'दूसरे आपको जो पैसे देंगे।\nउदाहरण: रवि को ₹500 उधार दिए → वह ₹500 देगा।',
+    'Money other people will give you.\nExample: you lent Ravi ₹500 › he will give you ₹500.',
+    'ఇతరులు మీకు ఇవ్వాల్సిన డబ్బు.\nఉదా: రవికి ₹500 అప్పిచ్చారు › అతను ₹500 ఇవ్వాలి.',
+    'दूसरे आपको जो पैसे देंगे।\nउदाहरण: रवि को ₹500 उधार दिए › वह ₹500 देगा।',
   ],
   'tip.toPay': [
-    'Money you will give other people.\nExample: Sita paid for your lunch ₹200 → you give ₹200.',
-    'మీరు ఇతరులకు ఇవ్వాల్సిన డబ్బు.\nఉదా: సీత మీ భోజనానికి ₹200 ఇచ్చింది → మీరు ₹200 ఇవ్వాలి.',
-    'आप दूसरों को जो पैसे देंगे।\nउदाहरण: सीता ने आपके लंच के ₹200 दिए → आप ₹200 देंगे।',
+    'Money you will give other people.\nExample: Sita paid for your lunch ₹200 › you give ₹200.',
+    'మీరు ఇతరులకు ఇవ్వాల్సిన డబ్బు.\nఉదా: సీత మీ భోజనానికి ₹200 ఇచ్చింది › మీరు ₹200 ఇవ్వాలి.',
+    'आप दूसरों को जो पैसे देंगे।\nउदाहरण: सीता ने आपके लंच के ₹200 दिए › आप ₹200 देंगे।',
   ],
   'nc.notMatched': ['Not paid back', 'తిరిగి ఇచ్చింది కాదు', 'वापसी नहीं'],
   'nc.notRepayment': ['No, not that', 'కాదు', 'नहीं, ऐसा नहीं'],

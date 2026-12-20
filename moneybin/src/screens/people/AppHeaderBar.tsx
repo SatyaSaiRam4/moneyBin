@@ -1,3 +1,4 @@
+import { Icon } from '../../components/Icon';
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useNav } from '../../navigation/NavContext';
@@ -37,9 +38,7 @@ export function AppHeaderBar() {
         style={btn}
         testID="header-settings"
       >
-        <Text style={{ fontSize: 18 }} allowFontScaling={false}>
-          ⚙️
-        </Text>
+        <Icon name="settings" size={20} color={colors.text} />
         <Text style={[type.bodyStrong, { color: colors.text, marginLeft: 6 }]}>
           {t('phead.settings')}
         </Text>
@@ -56,9 +55,7 @@ export function AppHeaderBar() {
         style={btn}
         testID="header-bell"
       >
-        <Text style={{ fontSize: 18 }} allowFontScaling={false}>
-          🔔
-        </Text>
+        <Icon name="bell" size={20} color={colors.text} />
         <Text style={[type.bodyStrong, { color: colors.text, marginLeft: 6 }]}>
           {t('phead.alerts')}
         </Text>

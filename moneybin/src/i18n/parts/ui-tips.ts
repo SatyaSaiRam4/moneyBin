@@ -1,7 +1,7 @@
 /**
  * Short help for the small ⓘ icons (see src/components/InfoTip.tsx). Each row is [English, Telugu, Hindi].
  * `tip.<guideKey>` is what a screen's ⓘ says (≤ 2 short lines, lines split by "\n"); the other `tip.*`
- * rows are for inline ⓘ icons beside a label. Plain, spoken words. Examples use the arrow "→".
+ * rows are for inline ⓘ icons beside a label. Plain, spoken words. Examples use the arrow "›".
  */
 type Row = readonly [en: string, te: string, hi: string];
 
@@ -142,9 +142,9 @@ const ROWS = {
     'बार-बार वाले पेमेंट मिले हैं। बताइए ये क्या हैं।\n“मेरे बिलों में जोड़ें” या “नहीं” दबाइए।',
   ],
   'tip.dues': [
-    'Pick 30, 60 or 90 days ahead.\n⚠ is late, ⏰ is due soon. Tap a bill to change it.',
-    '30, 60 లేదా 90 రోజులు ఎంచుకోండి.\n⚠ ఆలస్యం, ⏰ త్వరలో. మార్చడానికి బిల్లు నొక్కండి.',
-    '30, 60 या 90 दिन आगे चुनिए।\n⚠ देर, ⏰ जल्द। बदलने के लिए बिल दबाइए।',
+    'Pick 30, 60 or 90 days ahead.\nis late, is due soon. Tap a bill to change it.',
+    '30, 60 లేదా 90 రోజులు ఎంచుకోండి.\nఆలస్యం, త్వరలో. మార్చడానికి బిల్లు నొక్కండి.',
+    '30, 60 या 90 दिन आगे चुनिए।\nदेर, जल्द। बदलने के लिए बिल दबाइए।',
   ],
   'tip.emergency': [
     'Pick how many months of needs to keep aside.\nType what you have saved so far.',
@@ -274,9 +274,9 @@ const ROWS = {
     'मिला पैसा − खर्च।\nयह आपका बैंक बैलेंस नहीं है।',
   ],
   'tip.savePct': [
-    'How much of the money you got is still with you.\nExample: got ₹10,000, kept ₹2,000 → 20%',
-    'వచ్చిన డబ్బులో ఎంత మీ దగ్గర మిగిలిందో.\nఉదా: వచ్చింది ₹10,000, మిగిలింది ₹2,000 → 20%',
-    'मिले पैसे में से कितना आपके पास बचा।\nउदा: मिले ₹10,000, बचे ₹2,000 → 20%',
+    'How much of the money you got is still with you.\nExample: got ₹10,000, kept ₹2,000 › 20%',
+    'వచ్చిన డబ్బులో ఎంత మీ దగ్గర మిగిలిందో.\nఉదా: వచ్చింది ₹10,000, మిగిలింది ₹2,000 › 20%',
+    'मिले पैसे में से कितना आपके पास बचा।\nउदा: मिले ₹10,000, बचे ₹2,000 › 20%',
   ],
   'tip.limit': [
     'The most you want to spend in a month.\nExample: Food ₹5,000 — we warn you near ₹5,000.',
@@ -289,14 +289,14 @@ const ROWS = {
     'मिले = आया पैसा। दिए = गया पैसा। बचे = मिले − दिए।\nसिर्फ़ इस महीने का।',
   ],
   'tip.toReceive': [
-    'Money other people owe you.\nExample: you lent Ravi ₹500 → he owes you ₹500.',
-    'ఇతరులు మీకు ఇవ్వాల్సిన డబ్బు.\nఉదా: రవికి ₹500 అప్పిచ్చారు → అతను ₹500 ఇవ్వాలి.',
-    'दूसरों को आपको जो पैसा देना है।\nउदा: रवि को ₹500 उधार दिए → उसे ₹500 देने हैं।',
+    'Money other people owe you.\nExample: you lent Ravi ₹500 › he owes you ₹500.',
+    'ఇతరులు మీకు ఇవ్వాల్సిన డబ్బు.\nఉదా: రవికి ₹500 అప్పిచ్చారు › అతను ₹500 ఇవ్వాలి.',
+    'दूसरों को आपको जो पैसा देना है।\nउदा: रवि को ₹500 उधार दिए › उसे ₹500 देने हैं।',
   ],
   'tip.toPay': [
-    'Money you owe other people.\nExample: Sita paid for your lunch ₹200 → you owe ₹200.',
-    'మీరు ఇతరులకు ఇవ్వాల్సిన డబ్బు.\nఉదా: సీత మీ లంచ్ ₹200 కట్టింది → మీరు ₹200 ఇవ్వాలి.',
-    'आपको दूसरों को जो पैसा देना है।\nउदा: सीता ने आपका लंच ₹200 भरा → आपको ₹200 देने हैं।',
+    'Money you owe other people.\nExample: Sita paid for your lunch ₹200 › you owe ₹200.',
+    'మీరు ఇతరులకు ఇవ్వాల్సిన డబ్బు.\nఉదా: సీత మీ లంచ్ ₹200 కట్టింది › మీరు ₹200 ఇవ్వాలి.',
+    'आपको दूसरों को जो पैसा देना है।\nउदा: सीता ने आपका लंच ₹200 भरा › आपको ₹200 देने हैं।',
   ],
   'tip.bankFound': [
     'We read your bank’s SMS and find the account.\nOnly bank messages are read, not personal ones.',

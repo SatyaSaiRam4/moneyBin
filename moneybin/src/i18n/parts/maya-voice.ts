@@ -1,5 +1,5 @@
 /**
- * Maya voice strings: the talking loop, errors, Settings → Maya. Each row is [English, Telugu, Hindi].
+ * Maya voice strings: the talking loop, errors, Settings › Maya. Each row is [English, Telugu, Hindi].
  * Plain, spoken words. The `mv.say.*` rows are also SPOKEN by Maya, so they are short and friendly.
  */
 type Row = readonly [en: string, te: string, hi: string];
@@ -14,7 +14,7 @@ const ROWS = {
   'mv.state.speaking': ['Speaking… tap to interrupt', 'చెబుతున్నాను… ఆపడానికి నొక్కండి', 'बोल रही हूँ… रोकने के लिए दबाएँ'],
   'mv.state.confirm': ['Waiting for your Yes or No', 'మీ అవును లేదా కాదు కోసం చూస్తున్నాను', 'आपकी हाँ या ना का इंतज़ार है'],
   'mv.state.follow': ['I am still listening', 'ఇంకా వింటున్నాను', 'मैं अभी सुन रही हूँ'],
-  'mv.mic.on': ['🎤 Microphone is on', '🎤 మైక్ ఆన్‌లో ఉంది', '🎤 माइक चालू है'],
+  'mv.mic.on': ['Microphone is on', 'మైక్ ఆన్‌లో ఉంది', 'माइक चालू है'],
   'mv.mic.stopTalk': ['Stop', 'ఆపు', 'रोकें'],
   'mv.mic.stopA11y': ['Stop Maya now', 'మాయను ఇప్పుడే ఆపండి', 'माया को अभी रोकें'],
   'mv.conv.on': ['Talking mode: I keep listening after each answer', 'మాట్లాడే మోడ్: ప్రతి జవాబు తర్వాత వింటూనే ఉంటాను', 'बातचीत मोड: हर जवाब के बाद सुनती रहूँगी'],
@@ -41,7 +41,7 @@ const ROWS = {
   'mv.err.openSettings': ['Open phone settings', 'ఫోన్ సెట్టింగ్స్ తెరవండి', 'फ़ोन सेटिंग खोलें'],
   'mv.err.locked': ['App is locked, so I will not read anything aloud.', 'యాప్ లాక్ లో ఉంది, అందుకే ఏమీ చదవను.', 'ऐप लॉक है, इसलिए कुछ नहीं पढ़ूँगी।'],
 
-  // Settings → Maya
+  // Settings › Maya
   'mv.set.title': ['Maya (voice)', 'మాయ (వాయిస్)', 'माया (आवाज़)'],
   'mv.set.sub': ['How Maya listens and talks', 'మాయ ఎలా వింటుంది, ఎలా మాట్లాడుతుంది', 'माया कैसे सुनती और बोलती है'],
   'mv.set.row': ['Maya voice', 'మాయ వాయిస్', 'माया की आवाज़'],
@@ -59,7 +59,7 @@ const ROWS = {
   'mv.set.voiceAuto': ['Best voice (automatic)', 'ఉత్తమ గొంతు (ఆటోమేటిక్)', 'सबसे अच्छी आवाज़ (अपने आप)'],
   'mv.set.voiceN': ['Voice {n}', 'గొంతు {n}', 'आवाज़ {n}'],
   'mv.set.voiceNet': ['needs internet', 'ఇంటర్నెట్ కావాలి', 'इंटरनेट चाहिए'],
-  'mv.set.preview': ['▶ Hear this voice', '▶ ఈ గొంతు వినండి', '▶ यह आवाज़ सुनें'],
+  'mv.set.preview': ['Hear this voice', 'ఈ గొంతు వినండి', 'यह आवाज़ सुनें'],
   'mv.set.previewText': ['Hello, I am Maya. I can tell you what you spent today.', 'నమస్కారం, నేను మాయ. ఈ రోజు మీరు ఎంత ఖర్చు చేశారో చెప్పగలను.', 'नमस्ते, मैं माया हूँ। आज आपने कितना खर्च किया, बता सकती हूँ।'],
   'mv.set.noVoices': ['No voice found for this language.', 'ఈ భాషకు గొంతు దొరకలేదు.', 'इस भाषा की आवाज़ नहीं मिली।'],
   'mv.set.speed': ['Speed', 'వేగం', 'रफ़्तार'],

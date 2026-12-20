@@ -408,7 +408,7 @@ export function ExpenseEditorSheet({
                         title: txnTitle(linked),
                         date: formatDate(linked.occurred_at),
                       })
-                    : `🧾 ${t('grp.exp.fromPay')}`}
+                    : t('grp.exp.fromPay')}
                 </Text>
                 <Text style={[type.bodyStrong, { color: colors.goldLight }]}>
                   {linked ? t('grp.exp.unlink') : t('grp.exp.choose')}
@@ -525,10 +525,10 @@ export function ExpenseEditorSheet({
                   {payersOk
                     ? t('grp.exp.paidOk')
                     : paidSum < amount
-                    ? `⚠ ${t('grp.exp.paidShort', {
+                    ? `${t('grp.exp.paidShort', {
                         amount: money(amount - paidSum),
                       })}`
-                    : `⚠ ${t('grp.exp.paidOver', {
+                    : `${t('grp.exp.paidOver', {
                         amount: money(paidSum - amount),
                       })}`}
                 </Text>
@@ -649,7 +649,7 @@ export function ExpenseEditorSheet({
               >
                 {preview.valid || amount <= 0
                   ? remainderLine
-                  : `⚠ ${remainderLine}`}
+                  : `${remainderLine}`}
               </Text>
               {method !== 'equal' && participants.length > 0 && (
                 <Button
