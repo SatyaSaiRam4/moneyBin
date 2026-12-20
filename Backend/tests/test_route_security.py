@@ -102,3 +102,34 @@ def test_cross_user_access_is_refused_everywhere(make_user):
     # A still has everything
     assert a.get(f"/v1/transactions/{tid}").status_code == 200
     assert a.get(f"/v1/notifications/{nid}").status_code == 200
+
+
+def test_dev_login_header_is_refused_on_a_hosted_server(monkeypatch):
+    import main
+    monkeypatch.setenv("ALLOW_DEV_AUTH", "true")
+    monkeypatch.setenv("RENDER", "true")
+    with pytest.raises(RuntimeError):
+        main.refuse_dev_auth_in_production()
+    monkeypatch.delenv("RENDER")
+    main.refuse_dev_auth_in_production()  # local development is fine
+
+
+def test_deleting_an_account_detaches_it_from_other_peoples_groups(make_user):
+    from sqlalchemy import text
+    from app.services import portability
+    from connections import SessionLocal, engine
+    owner, friend = make_user(), make_user()
+    g = owner.post("/v1/groups", json={"name": "Flat", "type": "roommates", "members": [{"display_name": "Sagar"}]}).json()
+    inv = owner.post(f"/v1/groups/{g['id']}/invites",
+                     json={"member_id": next(m["id"] for m in g["members"] if m["display_name"] == "Sagar")}).json()
+    assert friend.post("/v1/groups/join", json={"token": inv["token"]}).status_code == 200
+    with SessionLocal() as db:
+        portability.purge_owner(db, friend.owner)
+        db.commit()
+    with engine.connect() as c:
+        left = c.execute(text("SELECT count(*) FROM group_members WHERE user_id = :u"), {"u": friend.owner}).scalar()
+        inv_left = c.execute(text("SELECT count(*) FROM group_invites WHERE accepted_by_user_id = :u"),
+                             {"u": friend.owner}).scalar()
+    assert left == 0 and inv_left == 0
+    # the group and its member name are still there for the owner
+    assert any(m["display_name"] == "Sagar" for m in owner.get(f"/v1/groups/{g['id']}").json()["members"])

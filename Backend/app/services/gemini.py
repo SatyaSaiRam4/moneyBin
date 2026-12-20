@@ -148,7 +148,7 @@ class GeminiClient:
             raise GeminiError("request failed") from exc
         if resp.status_code != 200:
             # Never log the body we sent; the response body has no user data.
-            log.warning("gemini HTTP %s: %s", resp.status_code, resp.text[:300])
+            log.warning("gemini HTTP %s", resp.status_code)  # never the body: it can echo the question
             raise GeminiError(f"http {resp.status_code}")
         try:
             data = resp.json()

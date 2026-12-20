@@ -69,7 +69,7 @@ def _send_brevo(to: str, subject: str, html_body: str, text_body: str) -> None:
         headers={"api-key": _env("BREVO_API_KEY"), "accept": "application/json"},
     )
     if resp.status_code >= 300:
-        raise RuntimeError(f"brevo HTTP {resp.status_code}: {resp.text[:300]}")
+        raise RuntimeError(f"brevo HTTP {resp.status_code}")  # no body: it can echo the address
 
 
 def _send_smtp(to: str, subject: str, html_body: str, text_body: str) -> None:
