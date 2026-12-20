@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Transaction } from '../api/types';
 import { spacing, type, useTheme } from '../theme';
 import { formatTime } from '../utils/date';
@@ -14,10 +14,13 @@ export function TxnRow({
   t,
   onPress,
   showDate,
+  onPressName,
 }: {
   t: Transaction;
   onPress?: () => void;
   showDate?: string;
+  /** Tapping the name or the avatar opens that person's page. */
+  onPressName?: () => void;
 }) {
   const { colors } = useTheme();
   const tr = useT();
@@ -33,8 +36,22 @@ export function TxnRow({
   return (
     <ListRow
       onPress={onPress}
-      left={<Avatar name={title} size={42} muted={!t.person_id} />}
+      left={
+        onPressName ? (
+          <Pressable
+            onPress={onPressName}
+            accessibilityRole="button"
+            accessibilityLabel={title}
+            hitSlop={6}
+          >
+            <Avatar name={title} size={42} muted={!t.person_id} />
+          </Pressable>
+        ) : (
+          <Avatar name={title} size={42} muted={!t.person_id} />
+        )
+      }
       title={title}
+      onPressTitle={onPressName}
       subtitle={`${purpose} · ${meta}`}
       accessibilityLabel={tr(
         t.direction === 'in' ? 'ui.txnA11yIn' : 'ui.txnA11yOut',

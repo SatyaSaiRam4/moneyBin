@@ -9,17 +9,25 @@ import {
   type ObligationCategory,
 } from '../../api/peopleTypes';
 import {
+  Avatar,
   Badge,
   BigActionButton,
   Card,
   Chip,
-  PlainEmptyState,
+  EmptyState,
+  ListRow,
+  PrimaryButton,
   QueryView,
+  Row,
   Screen,
+  Section,
+  SectionHeader,
   SegmentedControl,
   Sheet,
+  TextButton,
   TextField,
 } from '../../components';
+import { RegularPaymentsScreen } from './RegularPaymentsScreen';
 import type { StringKey } from '../../i18n';
 import { useNav } from '../../navigation/NavContext';
 import type { ScreenProps } from '../../navigation/routes';
@@ -29,16 +37,18 @@ import { useMutate, useQuery } from '../../state/useQuery';
 import { spacing, type, useTheme } from '../../theme';
 import { useMoneyText } from '../insights/widgets';
 
-type Tab = 'receive' | 'pay' | 'regular';
+type Tab = 'receive' | 'pay';
 
 export function MoneyScreen({ params }: ScreenProps<'Money'>) {
   const t = useT();
-  const [tab, setTab] = useState<Tab>(params?.tab ?? 'receive');
+  const [tab, setTab] = useState<Tab>(
+    params?.tab === 'pay' ? 'pay' : 'receive',
+  );
+  if (params?.tab === 'regular') {
+    return <RegularPaymentsScreen />;
+  }
   return (
-    <Screen
-      back
-      title={t('mn.title')}
-    >
+    <Screen back title={t('mn.title')}>
       <SegmentedControl<Tab>
         accessibilityLabel={t('mn.a11y')}
         value={tab}
@@ -46,10 +56,9 @@ export function MoneyScreen({ params }: ScreenProps<'Money'>) {
         options={[
           { value: 'receive', label: t('mn.tab.receive') },
           { value: 'pay', label: t('mn.tab.pay') },
-          { value: 'regular', label: t('mn.tab.regular') },
         ]}
       />
-      {tab === 'regular' ? <RegularTab /> : <MoneyTab key={tab} side={tab} />}
+      <MoneyTab key={tab} side={tab} />
     </Screen>
   );
 }
@@ -77,19 +86,30 @@ function MoneyTab({ side }: { side: 'receive' | 'pay' }) {
     s => s.transaction?.direction === wanted,
   );
 
+  const nav = useNav();
   return (
     <View testID={`money-${side}`}>
+      {side === 'pay' ? (
+        <Section style={styles.mt}>
+          <Row
+            icon="calendar"
+            title={t('mn.reg.open')}
+            onPress={() => nav.push('Regular')}
+            testID="money-regular"
+          />
+        </Section>
+      ) : null}
       <QueryView query={list}>
         {d => (
           <>
             <Card style={styles.mt}>
-              <Text style={[type.title, { color: colors.text }]}>
+              <Text style={[type.title, { color: side === 'receive' ? colors.moneyIn : colors.moneyOut }]}>
                 {t(side === 'receive' ? 'mn.recv.total' : 'mn.pay.total', {
                   amount: money(d.total_outstanding_paise),
                 })}
               </Text>
               {d.overdue_paise > 0 ? (
-                <Text style={[type.bodyStrong, { color: colors.moneyOut }]}>
+                <Text style={[type.caption, { color: colors.moneyOut }]}>
                   {t('mn.late', { amount: money(d.overdue_paise) })}
                 </Text>
               ) : null}
@@ -100,7 +120,7 @@ function MoneyTab({ side }: { side: 'receive' | 'pay' }) {
                 <Text style={[type.bodyStrong, { color: colors.text }]}>
                   {t('mn.suggest.title')}
                 </Text>
-                <Text style={[type.body, { color: colors.text }]}>
+                <Text style={[type.small, { color: colors.textMuted }]}>
                   {t(
                     side === 'receive'
                       ? 'notif.possible_repayment.body.in'
@@ -112,49 +132,55 @@ function MoneyTab({ side }: { side: 'receive' | 'pay' }) {
                     },
                   )}
                 </Text>
-                <BigActionButton
-                  glyph="✅"
-                  label={t('mn.suggest.yes')}
-                  onPress={async () => {
-                    if (await mutate(api => api.confirmRepayment(s.id))) {
-                      show({ message: t('mn.confirmed') });
-                    }
-                  }}
-                  style={styles.mtSm}
-                  testID={`suggest-yes-${s.id}`}
-                />
-                <BigActionButton
-                  glyph="🚫"
-                  label={t('mn.suggest.no')}
-                  variant="secondary"
-                  onPress={async () => {
-                    if (await mutate(api => api.rejectRepayment(s.id))) {
-                      show({ message: t('mn.rejected') });
-                    }
-                  }}
-                  style={styles.mtSm}
-                  testID={`suggest-no-${s.id}`}
-                />
+                <View style={[styles.row, styles.mtSm]}>
+                  <PrimaryButton
+                    label={t('mn.suggest.yes')}
+                    onPress={async () => {
+                      if (await mutate(api => api.confirmRepayment(s.id))) {
+                        show({ message: t('mn.confirmed') });
+                      }
+                    }}
+                    style={styles.flex}
+                    testID={`suggest-yes-${s.id}`}
+                  />
+                  <View style={styles.gap} />
+                  <PrimaryButton
+                    label={t('mn.suggest.no')}
+                    variant="soft"
+                    onPress={async () => {
+                      if (await mutate(api => api.rejectRepayment(s.id))) {
+                        show({ message: t('mn.rejected') });
+                      }
+                    }}
+                    style={styles.flex}
+                    testID={`suggest-no-${s.id}`}
+                  />
+                </View>
               </Card>
             ))}
 
             {d.items.length === 0 ? (
-              <PlainEmptyState
-                glyph={side === 'receive' ? '📥' : '📤'}
+              <EmptyState
+                icon={side === 'receive' ? 'arrowIn' : 'arrowOut'}
                 title={t(side === 'receive' ? 'mn.recv.empty.title' : 'mn.pay.empty.title')}
-                body={t(side === 'receive' ? 'mn.recv.empty.body' : 'mn.pay.empty.body')}
               />
             ) : (
-              d.items.map(i => (
-                <MoneyRow key={i.id} item={i} side={side} onPress={() => setOpen(i)} />
-              ))
+              <Card padded={false} style={[styles.mt, styles.listCard]}>
+                {d.items.map((i, k) => (
+                  <MoneyRow
+                    key={i.id}
+                    item={i}
+                    side={side}
+                    divider={k < d.items.length - 1}
+                    onPress={() => setOpen(i)}
+                  />
+                ))}
+              </Card>
             )}
 
             {'refunds' in d && d.refunds.length ? (
               <>
-                <Text style={[type.bodyStrong, styles.mt, { color: colors.text }]}>
-                  {t('mn.refunds')}
-                </Text>
+                <SectionHeader title={t('mn.refunds')} />
                 {d.refunds.map(r => (
                   <Text key={r.id} style={[type.body, { color: colors.text }]}>
                     {t('mn.refund.line', {
@@ -168,17 +194,15 @@ function MoneyTab({ side }: { side: 'receive' | 'pay' }) {
           </>
         )}
       </QueryView>
-      <BigActionButton
-        glyph="➕"
+      <PrimaryButton
+        icon="plus"
         label={t(side === 'receive' ? 'mn.recv.add' : 'mn.pay.add')}
         onPress={() => setAdding(true)}
         style={styles.mt}
         testID={`money-add-${side}`}
       />
-      <BigActionButton
-        glyph={completed ? '🙈' : '✔️'}
+      <TextButton
         label={t(completed ? 'mn.hideCompleted' : 'mn.showCompleted')}
-        variant="secondary"
         onPress={() => setCompleted(!completed)}
         style={styles.mtSm}
         testID="money-toggle-completed"
@@ -192,55 +216,55 @@ function MoneyTab({ side }: { side: 'receive' | 'pay' }) {
 function MoneyRow({
   item,
   side,
+  divider,
   onPress,
 }: {
   item: MoneyListItem;
   side: 'receive' | 'pay';
+  divider: boolean;
   onPress: () => void;
 }) {
   const t = useT();
   const money = useMoneyText();
   const { colors } = useTheme();
+  const bits = [
+    item.reason,
+    item.expected_date ? t('mn.item.due', { date: item.expected_date }) : null,
+    item.received_paise > 0
+      ? t(side === 'receive' ? 'mn.item.received' : 'mn.item.paid', {
+          amount: money(item.received_paise),
+        })
+      : null,
+  ].filter(Boolean);
   return (
-    <Card style={styles.mt} onPress={onPress} accessibilityLabel={item.person_name}>
-      <View style={styles.row}>
-        <Text style={[type.bodyStrong, styles.flex, { color: colors.text }]} numberOfLines={2}>
-          {item.person_name}
-        </Text>
-        <Badge
-          label={t(`mn.status.${item.status}` as StringKey)}
-          tone={item.status === 'overdue' ? 'out' : item.status === 'completed' ? 'in' : 'neutral'}
-        />
-      </View>
-      <Text style={[type.body, { color: colors.text }]}>
-        {t('mn.item.left', {
-          left: money(item.remaining_paise),
-          total: money(item.principal_paise),
-        })}
-      </Text>
-      {item.received_paise > 0 ? (
-        <Text style={[type.small, { color: colors.textMuted }]}>
-          {t(side === 'receive' ? 'mn.item.received' : 'mn.item.paid', {
-            amount: money(item.received_paise),
-          })}
-        </Text>
-      ) : null}
-      {item.category ? (
-        <Text style={[type.small, { color: colors.textMuted }]}>
-          {t(`cat.${item.category}` as StringKey)}
-        </Text>
-      ) : null}
-      {item.reason ? (
-        <Text style={[type.small, { color: colors.textMuted }]}>
-          {t('mn.item.reason', { reason: item.reason })}
-        </Text>
-      ) : null}
-      {item.expected_date ? (
-        <Text style={[type.small, { color: colors.textMuted }]}>
-          {t('mn.item.due', { date: item.expected_date })}
-        </Text>
-      ) : null}
-    </Card>
+    <ListRow
+      title={item.person_name}
+      subtitle={bits.length ? bits.join(' · ') : null}
+      left={<Avatar name={item.person_name} size={40} />}
+      right={
+        <View style={styles.rowRight}>
+          <Text
+            style={[
+              type.bodyStrong,
+              { color: side === 'receive' ? colors.moneyIn : colors.moneyOut },
+            ]}
+          >
+            {money(item.remaining_paise)}
+          </Text>
+          {item.status === 'overdue' ? (
+            <Badge label={t('mn.status.overdue')} tone="out" />
+          ) : item.status !== 'open' ? (
+            <Badge
+              label={t(`mn.status.${item.status}` as StringKey)}
+              tone={item.status === 'completed' ? 'in' : 'neutral'}
+            />
+          ) : null}
+        </View>
+      }
+      divider={divider}
+      onPress={onPress}
+      accessibilityLabel={`${item.person_name}, ${money(item.remaining_paise)}`}
+    />
   );
 }
 
@@ -437,68 +461,10 @@ function AddMoneySheet({
   );
 }
 
-function RegularTab() {
-  const t = useT();
-  const nav = useNav();
-  const money = useMoneyText();
-  const { colors } = useTheme();
-  const pay = useQuery(api => api.getMoneyToPay({ status: 'active' }), []);
-  return (
-    <View testID="money-regular">
-      <Text style={[type.lead, styles.mt, { color: colors.textMuted }]}>{t('mn.reg.sub')}</Text>
-      <QueryView query={pay}>
-        {d => (
-          <Card style={styles.mt}>
-            <Text style={[type.bodyStrong, { color: colors.text }]}>
-              {t('mn.reg.dueSoon', { amount: money(d.regular_due_soon_paise) })}
-            </Text>
-            {d.regular_due_soon.length === 0 ? (
-              <Text style={[type.body, { color: colors.textMuted }]}>{t('mn.reg.none')}</Text>
-            ) : (
-              d.regular_due_soon.map(r => (
-                <Text key={r.id} style={[type.body, { color: colors.text }]}>
-                  {t('mn.reg.item', {
-                    name: r.name,
-                    amount: money(r.amount_paise),
-                    date: r.next_due,
-                  })}
-                </Text>
-              ))
-            )}
-          </Card>
-        )}
-      </QueryView>
-      <BigActionButton
-        glyph="🧾"
-        label={t('mn.reg.bills')}
-        hint={t('mn.reg.billsHint')}
-        onPress={() => nav.push('Recurring')}
-        style={styles.mt}
-        testID="regular-bills"
-      />
-      <BigActionButton
-        glyph="🔁"
-        label={t('mn.reg.subs')}
-        hint={t('mn.reg.subsHint')}
-        variant="secondary"
-        onPress={() => nav.push('Subscriptions')}
-        style={styles.mtSm}
-        testID="regular-subs"
-      />
-      <BigActionButton
-        glyph="📅"
-        label={t('mn.reg.dues')}
-        hint={t('mn.reg.duesHint')}
-        variant="secondary"
-        onPress={() => nav.push('UpcomingDues')}
-        style={styles.mtSm}
-        testID="regular-dues"
-      />
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
+  gap: { width: spacing.sm },
+  listCard: { paddingHorizontal: spacing.lg },
+  rowRight: { alignItems: 'flex-end' },
   mt: { marginTop: spacing.lg },
   tipRow: { flexDirection: 'row', alignItems: 'center', marginTop: spacing.md },
   mtSm: { marginTop: spacing.sm },

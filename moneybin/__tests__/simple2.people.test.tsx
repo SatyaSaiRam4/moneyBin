@@ -14,8 +14,9 @@ test('People has a small ⓘ (not an auto-open guide) and one big "Add a person"
   const h = await renderApp();
   await h.go('people', 'People');
   expect(h.text()).not.toContain('How does this work?');
-  expect(h.text()).toContain('They owe me');
-  expect(h.text()).toContain("You'll get");
+  expect(h.text()).toContain('To get');
+  expect(h.text()).toContain('To give');
+  expect(h.text()).not.toContain('They owe me');
   expect(h.has('people-add')).toBe(true);
   await h.unmount();
 }, 30000);
@@ -48,7 +49,7 @@ test('Add a person: name → phone / UPI → note → check → saved', async ()
   await h.unmount();
 }, 30000);
 
-test('Person page: plain "who owes whom", big main action, rare options behind More options', async () => {
+test('Person page: plain sentence, main action, rare options behind More', async () => {
   const h = await renderApp({ seenGuides: ['people'] });
   const p = (await h.settle(h.api.listPersons('Sagar K')))[0];
   await h.go('people', 'PersonDetail', { id: p.id });
@@ -56,10 +57,12 @@ test('Person page: plain "who owes whom", big main action, rare options behind M
   expect(h.text()).toContain('Mark as paid back');
   expect(h.text()).not.toContain('Send a “paid back” page');
   expect(h.text()).not.toContain('Money lent or borrowed');
-  await h.pressText('Details');
+  expect(h.has('person-merge')).toBe(true);
+  expect(h.has('person-export')).toBe(false);
+  await h.press('person-more');
+  expect(h.has('person-export')).toBe(true);
+  await h.press('person-details');
   expect(h.text()).toContain('Money lent or borrowed');
   expect(h.text()).toContain('Send a “paid back” page');
-  expect(h.has('person-export')).toBe(true);
-  expect(h.has('person-merge')).toBe(true);
   await h.unmount();
 }, 30000);

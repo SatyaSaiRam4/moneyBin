@@ -8,7 +8,7 @@ import {
   ErrorState,
   Icon,
   LoadingSkeleton,
-  PlainEmptyState,
+  EmptyState,
   Screen,
   SearchBar,
 } from '../../components';
@@ -274,12 +274,11 @@ export function PeopleScreen() {
         <ErrorState error={persons.error} onRetry={persons.reload} />
       ) : rows.length === 0 ? (
         debounced ? (
-          <PlainEmptyState
-            glyph="🔎"
+          <EmptyState
+            icon="search"
             title={t('people.noneFound')}
             body={t('people.noneFoundBody', { q: debounced })}
             actionLabel={t('people.addNamed', { q: debounced })}
-            actionGlyph="＋"
             onAction={() => setAdding(true)}
           />
         ) : filter !== 'all' ? (
@@ -287,14 +286,12 @@ export function PeopleScreen() {
             {t('up.empty.filter')}
           </Text>
         ) : (
-          <PlainEmptyState
-            glyph="🤝"
+          <EmptyState
+            icon="people"
             title={t('people.none')}
             body={t('people.noneBody')}
             actionLabel={t('people.add')}
-            actionGlyph="＋"
             onAction={() => setAdding(true)}
-            testID="people-empty"
           />
         )
       ) : (
@@ -309,10 +306,17 @@ export function PeopleScreen() {
               : (r.person.note ?? t('up.last.none'));
             const amt =
               r.net > 0
-                ? { text: t('up.owesYou', { a: money(r.net) }), c: colors.moneyIn }
+                ? {
+                    text: t('up.owesYou', { a: money(r.net) }),
+                    value: money(r.net),
+                    word: t('v5.w.get'),
+                    c: colors.moneyIn,
+                  }
                 : r.net < 0
                   ? {
                       text: t('up.youOwe', { a: money(-r.net) }),
+                      value: money(-r.net),
+                      word: t('v5.w.give'),
                       c: colors.moneyOut,
                     }
                   : null;
@@ -340,15 +344,17 @@ export function PeopleScreen() {
                   </Text>
                 </View>
                 {amt ? (
-                  <Text
-                    style={[
-                      type.caption,
-                      styles.amt,
-                      { color: amt.c, fontWeight: '700' },
-                    ]}
-                  >
-                    {amt.text}
-                  </Text>
+                  <View style={styles.amtBox}>
+                    <Text
+                      style={[styles.amtNum, { color: amt.c }]}
+                      numberOfLines={1}
+                    >
+                      {amt.value}
+                    </Text>
+                    <Text style={[type.caption, { color: amt.c }]}>
+                      {amt.word}
+                    </Text>
+                  </View>
                 ) : null}
               </Pressable>
             );
@@ -388,7 +394,8 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   mid: { marginHorizontal: spacing.md },
-  amt: { maxWidth: 130, textAlign: 'right' },
+  amtBox: { alignItems: 'flex-end', maxWidth: 130 },
+  amtNum: { ...type.bodyStrong },
   stats: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -117,19 +117,19 @@ def who_owes(lang: str, res: dict, direction: Optional[str]) -> str:
 
     if direction != "payable":
         if recv:
-            parts.append(_t(lang, f"People owe you {res['total_owed_to_you']} in total: {names(recv)}.",
+            parts.append(_t(lang, f"You will get {res['total_owed_to_you']} in total: {names(recv)}.",
                             f"మీకు మొత్తం {res['total_owed_to_you']} రావాలి: {names(recv)}.",
                             f"आपको कुल {res['total_owed_to_you']} मिलने हैं: {names(recv)}."))
         elif direction == "receivable":
-            parts.append(_t(lang, "Nobody owes you anything right now.", "ప్రస్తుతం మీకు ఎవరూ బాకీ లేరు.",
+            parts.append(_t(lang, "Nobody has to give you anything right now.", "ప్రస్తుతం మీకు ఎవరూ బాకీ లేరు.",
                             "अभी आपको किसी से पैसे नहीं लेने हैं."))
     if direction != "receivable":
         if pay:
-            parts.append(_t(lang, f"You owe {res['total_you_owe']} in total: {names(pay)}.",
+            parts.append(_t(lang, f"You will give {res['total_you_owe']} in total: {names(pay)}.",
                             f"మీరు మొత్తం {res['total_you_owe']} ఇవ్వాలి: {names(pay)}.",
                             f"आपको कुल {res['total_you_owe']} देने हैं: {names(pay)}."))
         elif direction == "payable":
-            parts.append(_t(lang, "You don't owe anyone right now.", "ప్రస్తుతం మీరు ఎవరికీ ఇవ్వాల్సింది లేదు.",
+            parts.append(_t(lang, "You don't have to give anyone anything right now.", "ప్రస్తుతం మీరు ఎవరికీ ఇవ్వాల్సింది లేదు.",
                             "अभी आपको किसी को पैसे नहीं देने हैं."))
     if not parts:
         parts.append(_t(lang, "There are no open dues right now.", "ప్రస్తుతం ఏ బాకీలూ లేవు.",

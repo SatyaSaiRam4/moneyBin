@@ -116,7 +116,7 @@ Import: `{id, filename, status:"preview"|"confirmed"|"failed", row_count, error_
 | POST | /v1/persons/{id}/aliases | `{alias_type, value, confirmed}` |
 | POST | /v1/persons/{id}/merge | `{other_id}` moves transactions/aliases/obligations |
 | GET | /v1/persons/{id}/summary | |
-| GET | /v1/persons/{id}/transactions | paginated |
+| GET | /v1/persons/{id}/transactions | the full history with that person, see "Person timeline" below |
 | GET/POST | /v1/obligations | POST `{person_id, direction, principal_paise, due_date?, note?, origin_transaction_id?}` filter `?person_id=&state=` |
 | PATCH | /v1/obligations/{id} | state (write_off, dispute), due_date, note |
 | POST | /v1/obligations/{id}/settlements | `{transaction_id, amount_paise}`; cannot exceed outstanding or transaction amount remaining |
@@ -673,3 +673,11 @@ All numbers come from `analytics.counting_transactions` + `finance` (same as `/d
 | GET | /v1/auth/identities | each item gains `is_first` (the profile's first verified sign-in way → shown as "Primary"; the rest are "Linked"). `is_primary` is unchanged (default per provider) |
 
 No migration (no schema change); head stays `b7d2f4a9c613`.
+## Person timeline (People v5)
+`GET /v1/persons/{id}/transactions?from=&to=&direction=in|out&q=&cursor=&limit=` (`from`/`to` are IST `YYYY-MM-DD`, `to` inclusive)
+→ `{items, total, limit, offset, next_cursor, totals:{got_paise, paid_paise, net_paise, count}, months:[{month:"YYYY-MM", got_paise, paid_paise, count}]}`
+- One merged list across PhonePe, Google Pay, Paytm, bank SMS, cash, imports and group settlements, newest first. A payment reported by two apps is one row (merged ones are hidden); `source_labels` lists every app/bank that reported it, `account_label` is e.g. `Union ••8266`.
+- A payment belongs to the person when it is linked to them, or is still unlinked and carries an identity the user CONFIRMED for them (UPI id / exact name). Similar names never link.
+- Counting rules match the Reports: only `success`, non-merged payments; self-transfers never count. Loans and paid-back payments are real money moved and count as got/paid.
+- `months` (IST) and `totals` cover the whole period and ignore `direction`/`q`, so the header does not move while the list is filtered. `q` matches note, purpose, reference or amount (digits).
+- Paging: pass the last page's `next_cursor` back as `cursor` (keyset on time + id). `offset` still works when no cursor is given. A bad cursor is 400. Rows are the usual transaction fields plus `source_labels`, `account_label`. Money is integer paise.

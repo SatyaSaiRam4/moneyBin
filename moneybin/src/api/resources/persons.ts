@@ -1,6 +1,13 @@
 import type { Api } from '../Api';
 import { unwrapList, type HttpClient } from '../client';
-import type { Alias, Page, Person, PersonSummary, Transaction } from '../types';
+import type {
+  Alias,
+  Page,
+  Person,
+  PersonSummary,
+  PersonTimeline,
+  Transaction,
+} from '../types';
 
 export const personsResource = (
   http: HttpClient,
@@ -15,6 +22,7 @@ export const personsResource = (
   | 'mergePersons'
   | 'getPersonSummary'
   | 'listPersonTransactions'
+  | 'getPersonTimeline'
 > => ({
   listPersons: async q =>
     unwrapList(
@@ -47,5 +55,14 @@ export const personsResource = (
   listPersonTransactions: (id, params) =>
     http.request<Page<Transaction>>(`/v1/persons/${id}/transactions`, {
       query: { limit: 100, offset: 0, ...params },
+    }),
+  getPersonTimeline: (id, params) =>
+    http.request<PersonTimeline>(`/v1/persons/${id}/transactions`, {
+      query: {
+        limit: 40,
+        ...params,
+        cursor: params?.cursor ?? undefined,
+        q: params?.q?.trim() || undefined,
+      },
     }),
 });

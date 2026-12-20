@@ -241,6 +241,45 @@ export interface Transaction {
   sources?: TxnSourceInfo[];
 }
 
+/** One payment with a person, from the person timeline (every app and bank merged into one row). */
+export interface PersonTimelineRow extends Transaction {
+  /** Every app / bank that reported it: ["PhonePe", "Union ••8266"]. */
+  source_labels: string[];
+  account_label: string | null;
+}
+
+export interface PersonMonthTotal {
+  /** IST 'YYYY-MM'. */
+  month: string;
+  got_paise: number;
+  paid_paise: number;
+  count: number;
+}
+
+export interface PersonTimeline {
+  items: PersonTimelineRow[];
+  total: number;
+  limit: number;
+  offset: number;
+  next_cursor: string | null;
+  totals: {
+    got_paise: number;
+    paid_paise: number;
+    net_paise: number;
+    count: number;
+  };
+  months: PersonMonthTotal[];
+}
+
+export interface PersonTimelineParams {
+  from?: string;
+  to?: string;
+  direction?: 'in' | 'out';
+  q?: string;
+  cursor?: string | null;
+  limit?: number;
+}
+
 export interface Obligation {
   id: UUID;
   person_id: UUID;

@@ -439,7 +439,7 @@ const CADENCES: Cadence[] = ['monthly', 'weekly', 'yearly'];
  * name → kind → amount → how often → next due → (loan details, EMI only) → check → saved.
  * Changing an existing bill opens on the check step (with pause and delete).
  */
-function RecurringSheet({
+export function RecurringSheet({
   item,
   onClose,
 }: {

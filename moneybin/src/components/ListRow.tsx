@@ -15,6 +15,8 @@ interface Props {
   divider?: boolean;
   danger?: boolean;
   onLongPress?: () => void;
+  /** Tapping the title itself does this (e.g. a name opens that person) instead of the row action. */
+  onPressTitle?: () => void;
   testID?: string;
 }
 
@@ -29,6 +31,7 @@ export function ListRow({
   divider = true,
   danger,
   onLongPress,
+  onPressTitle,
   testID,
 }: Props) {
   const styles = useStyles(makeStyles);
@@ -40,6 +43,8 @@ export function ListRow({
         <Text
           style={[styles.title, danger && { color: colors.moneyOut }]}
           numberOfLines={2}
+          onPress={onPressTitle}
+          suppressHighlighting
         >
           {title}
         </Text>

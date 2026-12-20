@@ -15,10 +15,13 @@ import { NotificationsScreen } from '../screens/people/NotificationsScreen';
 import { NotificationTypesScreen } from '../screens/people/NotificationTypesScreen';
 import { PeopleScreen } from '../screens/people/PeopleScreen';
 import { PersonDetailScreen } from '../screens/people/PersonDetailScreen';
+import {
+  RegularPaymentsScreen,
+  SubscriptionsAlias,
+} from '../screens/people/RegularPaymentsScreen';
 import { BudgetsScreen, GoalsScreen } from '../screens/plan/BudgetsGoals';
 import { PlanScreen } from '../screens/plan/PlanScreen';
 import {
-  RecurringScreen,
   RefundsScreen,
   ReportsScreen as ReportsClassicScreen,
   SafeToSpendScreen,
@@ -36,11 +39,7 @@ import {
   CompareScreen,
   ForecastScreen,
 } from '../screens/insights/ForecastCompare';
-import {
-  MoneyLeaksScreen,
-  SubscriptionsScreen,
-  UpcomingDuesScreen,
-} from '../screens/insights/MoneyHabits';
+import { MoneyLeaksScreen } from '../screens/insights/MoneyHabits';
 import {
   EmergencyFundScreen,
   NetWorthScreen,
@@ -103,7 +102,8 @@ const SCREENS: ScreenMap = {
   Budgets: BudgetsScreen,
   Goals: GoalsScreen,
   SafeToSpend: SafeToSpendScreen,
-  Recurring: RecurringScreen,
+  Recurring: RegularPaymentsScreen,
+  Regular: RegularPaymentsScreen,
   Refunds: RefundsScreen,
   Reports: ReportsScreen,
   ReportsClassic: ReportsClassicScreen,
@@ -133,8 +133,8 @@ const SCREENS: ScreenMap = {
   ComparePeriods: CompareScreen,
   AnnualSummary: AnnualSummaryScreen,
   MoneyLeaks: MoneyLeaksScreen,
-  Subscriptions: SubscriptionsScreen,
-  UpcomingDues: UpcomingDuesScreen,
+  Subscriptions: SubscriptionsAlias,
+  UpcomingDues: RegularPaymentsScreen,
   EmergencyFund: EmergencyFundScreen,
   NetWorth: NetWorthScreen,
   PlanningSettings: PlanningSettingsScreen,

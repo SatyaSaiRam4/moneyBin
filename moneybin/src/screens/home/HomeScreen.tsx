@@ -40,6 +40,7 @@ import {
   shiftMonth,
 } from '../../utils/date';
 import { useMoneyText } from '../insights/widgets';
+import { useNameTap } from '../people/openPerson';
 import { DetectedAccountsCard, bankTitle } from '../settings/TrackingScreens';
 
 const RECENT_MAX = 6;
@@ -102,6 +103,7 @@ function HomeBody({
   setAccountId: (id: string | null) => void;
 }) {
   const nav = useNav();
+  const nameTap = useNameTap();
   const { t, prefs, update } = usePrefs();
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);
@@ -187,7 +189,7 @@ function HomeBody({
       key: 'owes',
       icon: 'swap',
       label: t('v4.home.owes'),
-      onPress: () => nav.switchTab('people'),
+      onPress: () => nav.push('Money'),
       testID: 'home-tile-owes',
     },
     {
@@ -349,6 +351,7 @@ function HomeBody({
                 key={x.id}
                 t={x}
                 onPress={() => nav.push('TransactionDetail', { id: x.id })}
+                onPressName={nameTap(x)}
               />
             ))}
           </View>

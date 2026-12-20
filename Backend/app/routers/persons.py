@@ -4,7 +4,7 @@ import uuid
 from typing import Optional
 
 from fastapi import APIRouter, Depends, Query, Response
-from sqlalchemy import or_, select, update as sa_update
+from sqlalchemy import func, or_, select, tuple_, update as sa_update
 from sqlalchemy.orm import Session, selectinload
 
 from connections import get_db
@@ -13,9 +13,8 @@ from .. import schemas
 from ..auth import CurrentUser, current_user
 from ..errors import bad_request
 from ..models import Obligation, Person, PersonAlias, PersonIdentity, PersonMerge, Transaction
-from ..services import finance
+from ..services import finance, person_timeline
 from ..services.common import get_owned, obligation_out, obligation_outstanding, paginate, parse_bound, tx_out
-from .transactions import list_query
 
 router = APIRouter(prefix="/persons", tags=["persons"])
 
@@ -183,10 +182,40 @@ def person_summary(pid: uuid.UUID, from_: Optional[str] = Query(None, alias="fro
     }
 
 
-@router.get("/{pid}/transactions", response_model=schemas.Page[schemas.TransactionOut])
+@router.get("/{pid}/transactions", response_model=schemas.PersonTimelineOut)
 def person_transactions(pid: uuid.UUID, from_: Optional[str] = Query(None, alias="from"), to: Optional[str] = None,
-                        limit: int = Query(50, ge=1, le=200), offset: int = Query(0, ge=0),
+                        direction: Optional[str] = Query(None, pattern="^(in|out)$"), q: Optional[str] = None,
+                        cursor: Optional[str] = None, limit: int = Query(50, ge=1, le=200),
+                        offset: int = Query(0, ge=0),
                         user: CurrentUser = Depends(current_user), db: Session = Depends(get_db)):
+    """Everything with this person, newest first: merged payments once, from every app and bank.
+
+    ``months`` and ``totals`` cover the whole period (``from``/``to``) and ignore ``direction``/``q``, so the
+    header numbers stay put while the list is filtered. Page with ``cursor`` (``next_cursor`` of the last page).
+    """
     _get(db, pid, user.user_id)
-    items, total = paginate(db, list_query(user.user_id, person_id=pid, from_=from_, to=to), limit, offset)
-    return {"items": [tx_out(t) for t in items], "total": total, "limit": limit, "offset": offset}
+    owner = user.user_id
+    base = person_timeline.base_query(db, owner, pid, from_, to)
+    totals, months = person_timeline.totals_and_months(db, base)
+    rows = person_timeline.apply_row_filters(base, direction, q)
+    total = db.execute(select(func.count()).select_from(rows.order_by(None).subquery())).scalar_one()
+    rows = rows.order_by(Transaction.occurred_at.desc(), Transaction.id.desc())
+    if cursor:
+        cur = person_timeline.decode_cursor(cursor)
+        if cur is None:
+            raise bad_request("invalid cursor")
+        rows = rows.where(tuple_(Transaction.occurred_at, Transaction.id) < tuple_(*cur))
+    else:
+        rows = rows.offset(offset)
+    page = list(db.execute(rows.limit(limit + 1)).unique().scalars().all())
+    more = len(page) > limit
+    page = page[:limit]
+    srcs = person_timeline.source_labels(db, page)
+    accts = person_timeline.account_labels(db, owner, page)
+    items = []
+    for t in page:
+        labels = [x for x in (person_timeline.label_of(s["app_source"], s["source"]) for s in srcs[t.id]) if x]
+        items.append({**tx_out(t).model_dump(), "source_labels": labels, "account_label": accts.get(t.account_id)})
+    return {"items": items, "total": total, "limit": limit, "offset": offset,
+            "next_cursor": person_timeline.encode_cursor(page[-1]) if more and page else None,
+            "totals": totals, "months": months}

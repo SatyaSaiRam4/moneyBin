@@ -30,13 +30,16 @@ export interface RouteParams {
   Transactions: { filter?: TxnListFilter } | undefined;
   TransactionDetail: { id: string };
   People: undefined;
-  PersonDetail: { id: string };
+  /** A person's page. With only a `name` (a payment not linked to anyone yet) it opens the draft page. */
+  PersonDetail: { id?: string; name?: string; txId?: string };
   Review: { tab?: ReviewTab } | undefined;
   Plan: undefined;
   Budgets: undefined;
   Goals: undefined;
   SafeToSpend: undefined;
   Recurring: undefined;
+  /** Bills, EMIs and subscriptions in one list (the old Recurring / Subscriptions / UpcomingDues open it too). */
+  Regular: { filter?: 'all' | 'bill' | 'emi' | 'subscription' } | undefined;
   Refunds: undefined;
   /** Reports tab (first screen of the Reports tab). */
   Reports: undefined;

@@ -22,7 +22,7 @@ from .common import obligation_outstanding, parse_bound
 GIFT_KINDS = ("gift_given", "gift_received")
 KIND_LABEL = {
     "expense": "Expense", "income": "Income", "self_transfer": "Self transfer", "loan_given": "Loan given",
-    "loan_taken": "Loan taken", "repayment_received": "Repayment received", "repayment_made": "Repayment made",
+    "loan_taken": "Loan taken", "repayment_received": "Paid back to you", "repayment_made": "You paid back",
     "gift_given": "Gift given", "gift_received": "Gift received", "shared_expense": "Shared expense",
     "purchase": "Purchase", "refund": "Refund", "investment": "Investment", "card_payment": "Card payment",
     "fee": "Fee", "unclassified": "Unclassified",
@@ -42,7 +42,7 @@ class ReportOptions:
 
 def includes(opts: ReportOptions) -> list[str]:
     out = ["Header with person name and period", "Totals: sent, received, net, outstanding balances",
-           "Loans and dues with settled and outstanding amounts", "Payment history (date, type, amount)",
+           "Loans and dues with paid back and left amounts", "Payment history (date, type, amount)",
            "Masked UPI IDs (e.g. sa****@okaxis); references are never printed"]
     out.append("Notes hidden" if opts.hide_notes else "Notes (UPI IDs masked)")
     if opts.hide_gift_amounts:
@@ -146,8 +146,8 @@ def build_person_pdf(db: Session, owner: uuid.UUID, person: Person, opts: Report
         ("Total sent", rupees(totals.total_sent_paise)),
         ("Total received", rupees(totals.total_received_paise)),
         ("Net outgoing (not a debt)", rupees(totals.net_outgoing_paise)),
-        ("They owe you (outstanding)", rupees(receivable)),
-        ("You owe them (outstanding)", rupees(payable)),
+        ("To get (still to come)", rupees(receivable)),
+        ("To give (still to go)", rupees(payable)),
         ("Payments counted", str(totals.transaction_count)),
     ]
     for label, value in rows:
@@ -170,11 +170,11 @@ def build_person_pdf(db: Session, owner: uuid.UUID, person: Person, opts: Report
         with pdf.table(col_widths=(34, 30, 30, 30, 26, 28), text_align=("LEFT", "RIGHT", "RIGHT", "RIGHT", "LEFT",
                                                                          "LEFT"),
                        line_height=6, borders_layout="HORIZONTAL_LINES", headings_style=_heading_style()) as table:
-            table.row(("Direction", "Principal", "Settled", "Outstanding", "State", "Due"))
+            table.row(("Direction", "Amount", "Paid back", "Left", "State", "Due"))
             for o in obligations:
                 allocated = sum(a.amount_paise for a in o.allocations)
                 table.row((
-                    "They owe you" if o.direction == "receivable" else "You owe them",
+                    "To get" if o.direction == "receivable" else "To give",
                     rupees(o.principal_paise), rupees(allocated), rupees(obligation_outstanding(o)),
                     o.state.replace("_", " "), o.due_date.strftime("%d %b %Y") if o.due_date else "-",
                 ))

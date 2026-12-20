@@ -161,7 +161,7 @@ test('AI settings: on / off in plain words, a big "Talk to Maya" button, delete 
 test('Maya looks like a chat: four chips, a quiet status, a pill composer', async () => {
   const h = await renderApp({ seenGuides: ['maya'] });
   await h.go('home', 'Maya');
-  for (const c of ['Spent today?', 'Who owes me?', 'Add ₹200 food', 'Open reports']) {
+  for (const c of ['Spent today?', 'Who will give me money?', 'Add ₹200 food', 'Open reports']) {
     expect(h.text()).toContain(c);
   }
   expect(h.has('maya-mic')).toBe(true); // round mic while the box is empty

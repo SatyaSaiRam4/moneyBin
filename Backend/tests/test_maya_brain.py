@@ -182,7 +182,7 @@ def test_dues_repayment_and_who_owes_round_trip(user):
     owes = chat(user, "who owes me money").json()
     assert owes["route"] == "fast" and "₹2,000" in owes["reply"] and "Sagar" in owes["reply"]
     pay = chat(user, "whom do I owe").json()
-    assert "owe anyone" in pay["reply"] or "don't owe" in pay["reply"]
+    assert "give anyone" in pay["reply"] or "will give" in pay["reply"]
     rep = chat(user, "Sagar returned 500", client_turn_id="turn-b-0002").json()
     rp = rep["proposals"][0]
     assert rp["kind"] == "record_repayment"

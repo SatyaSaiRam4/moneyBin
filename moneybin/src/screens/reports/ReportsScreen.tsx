@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { AccountFilter } from '../../api/reportsApi';
 import {
-  ListRow,
+  Row,
+  Section,
   Screen,
   SegmentedControl,
   Sheet,
@@ -13,6 +14,7 @@ import type { RouteName } from '../../navigation/routes';
 import { useT } from '../../state/PrefsContext';
 import { useQuery } from '../../state/useQuery';
 import { spacing } from '../../theme';
+import type { IconName } from '../../components';
 import { DownloadSheet } from './DownloadSheet';
 import { FilterBar } from './ReportFilters';
 import { SavingsTab } from './SavingsTab';
@@ -22,16 +24,21 @@ import { THIS_MONTH, type RangeSel } from './logic';
 type Tab = 'save' | 'spent';
 
 /** Less-used things, hidden from the main screens but still one tap away (see FEATURE_INVENTORY_V3_REPORTS.md). */
-export const MORE_TOOLS: { route: RouteName; glyph: string; title: StringKey; sub?: StringKey }[] = [
-  { route: 'Refunds', glyph: '↩️', title: 'rep.more.refunds', sub: 'plan.tile.refundsNone' },
-  { route: 'PlanningSettings', glyph: '🏷️', title: 'rep.more.rules', sub: 'rep.more.rulesSub' },
-  { route: 'SafeToSpend', glyph: '🧮', title: 'rep.more.safe', sub: 'rep.more.safeSub' },
-  { route: 'EmergencyFund', glyph: '🛟', title: 'rep.more.fund' },
-  { route: 'NetWorth', glyph: '🏠', title: 'rep.more.worth' },
-  { route: 'Forecast', glyph: '🔮', title: 'rep.more.last' },
-  { route: 'ComparePeriods', glyph: '⚖️', title: 'rep.more.compare' },
-  { route: 'AnnualSummary', glyph: '🗓', title: 'rep.more.year' },
-  { route: 'MoneyLeaks', glyph: '☕', title: 'rep.more.leaks' },
+export const MORE_TOOLS: {
+  route: RouteName;
+  icon: IconName;
+  title: StringKey;
+}[] = [
+  { route: 'Regular', icon: 'calendar', title: 'v5.r.title' },
+  { route: 'Refunds', icon: 'swap', title: 'rep.more.refunds' },
+  { route: 'PlanningSettings', icon: 'filter', title: 'rep.more.rules' },
+  { route: 'SafeToSpend', icon: 'plan', title: 'rep.more.safe' },
+  { route: 'EmergencyFund', icon: 'alert', title: 'rep.more.fund' },
+  { route: 'NetWorth', icon: 'bank', title: 'rep.more.worth' },
+  { route: 'Forecast', icon: 'calendar', title: 'rep.more.last' },
+  { route: 'ComparePeriods', icon: 'swap', title: 'rep.more.compare' },
+  { route: 'AnnualSummary', icon: 'calendar', title: 'rep.more.year' },
+  { route: 'MoneyLeaks', icon: 'receipt', title: 'rep.more.leaks' },
 ];
 
 export function ReportsScreen() {
@@ -112,18 +119,20 @@ export function ReportsScreen() {
         title={t('rep.more')}
         tall
       >
-        {MORE_TOOLS.map(m => (
-          <ListRow
-            key={m.route}
-            title={`${m.glyph} ${t(m.title)}`}
-            chevron
-            onPress={() => {
-              setMore(false);
-              (nav.push as (n: RouteName) => void)(m.route);
-            }}
-            accessibilityLabel={t(m.title)}
-          />
-        ))}
+        <Section>
+          {MORE_TOOLS.map(m => (
+            <Row
+              key={m.route}
+              icon={m.icon}
+              title={t(m.title)}
+              onPress={() => {
+                setMore(false);
+                (nav.push as (n: RouteName) => void)(m.route);
+              }}
+              testID={`rep-more-${m.route}`}
+            />
+          ))}
+        </Section>
       </Sheet>
     </Screen>
   );
