@@ -243,6 +243,16 @@ function HomeBody({
         </View>
 
         <View accessible accessibilityLabel={summaryA11y} style={styles.hero}>
+          <View style={styles.totalLine}>
+            <Text style={styles.colLabel}>{t('v6.home.total')}</Text>
+            <AmountText
+              paise={got + paid}
+              size="sm"
+              arrow={false}
+              decimals="never"
+              color={colors.textMuted}
+            />
+          </View>
           <View style={styles.labelLine}>
             <Text style={styles.colLabel}>{t('v4.home.left')}</Text>
             <Pressable
@@ -269,23 +279,23 @@ function HomeBody({
             color={colors.text}
             style={styles.heroNum}
           />
-          <View style={styles.pills}>
-            <View style={[styles.pill, { backgroundColor: colors.accentSoft }]}>
+          <View style={styles.gotPaid}>
+            <View style={styles.gpCol}>
               <Text style={styles.pillLabel}>↓ {t('h3.got')}</Text>
               <AmountText
                 paise={got}
                 direction="in"
-                size="sm"
+                size="md"
                 arrow={false}
                 decimals="never"
               />
             </View>
-            <View style={[styles.pill, { backgroundColor: colors.surface2 }]}>
+            <View style={[styles.gpCol, styles.gpRight]}>
               <Text style={styles.pillLabel}>↑ {t('h3.paid')}</Text>
               <AmountText
                 paise={paid}
                 direction="out"
-                size="sm"
+                size="md"
                 arrow={false}
                 decimals="never"
               />
@@ -419,6 +429,14 @@ const makeStyles = (c: Palette) =>
       color: c.text,
       marginHorizontal: spacing.xs,
     },
+    totalLine: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    gotPaid: { flexDirection: 'row', marginTop: spacing.md },
+    gpCol: { flex: 1 },
+    gpRight: { alignItems: 'flex-end' },
     labelLine: { flexDirection: 'row', alignItems: 'center' },
     eye: {
       minHeight: 44,

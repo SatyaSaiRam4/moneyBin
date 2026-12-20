@@ -6,6 +6,7 @@
 type Row = readonly [en: string, te: string, hi: string];
 
 const ROWS = {
+  'v6.home.total': ['Total', 'మొత్తం', 'कुल'],
   'set5.tracking.sub': ['Saves your payments by itself', 'మీ పేమెంట్‌లు ఆటోమేటిక్‌గా సేవ్ అవుతాయి', 'आपके पेमेंट अपने आप सेव होते हैं'],
   'set5.bank.sub': ['Your banks and cash', 'మీ బ్యాంకులు, నగదు', 'आपके बैंक और नकद'],
   'set5.alerts.sub': ['Payment and bill reminders', 'పేమెంట్, బిల్ రిమైండర్లు', 'पेमेंट और बिल रिमाइंडर'],
