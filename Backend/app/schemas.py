@@ -341,6 +341,23 @@ class EventIn(In):
     device: OptStr = Field(None, max_length=200)
     # "What was it for?" typed or spoken on the phone before this event was uploaded (notification reply)
     purpose: OptStr = Field(None, max_length=100)
+    # "Who was it?" given on the phone (notification Name / Contact / Maya) before this event was uploaded
+    person_name: OptStr = Field(None, max_length=100)
+    person_phone: OptStr = Field(None, max_length=30)
+
+
+class PaymentNameIn(In):
+    """Who a payment was with, given on the phone: ONE payment (captured event key or transaction id)."""
+    event_key: Optional[str] = Field(None, min_length=1, max_length=300)
+    transaction_id: Optional[uuid.UUID] = None
+    name: str = Field(min_length=1, max_length=100)
+    phone: OptStr = Field(None, max_length=30)
+
+    @model_validator(mode="after")
+    def _one_target(self):
+        if not self.event_key and not self.transaction_id:
+            raise ValueError("event_key or transaction_id is required")
+        return self
 
 
 class PaymentNoteIn(In):
@@ -349,6 +366,8 @@ class PaymentNoteIn(In):
     transaction_id: Optional[uuid.UUID] = None
     text: str = Field(min_length=1, max_length=300)
     lang: Optional[Literal["en", "te", "hi"]] = None
+    # "purpose": what it was for (default). "name": who it was ("Munawar" / "Munawar for food") - Maya card only.
+    kind: Literal["purpose", "name"] = "purpose"
 
     @model_validator(mode="after")
     def _one_target(self):

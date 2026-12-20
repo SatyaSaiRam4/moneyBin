@@ -14,7 +14,7 @@ from .. import schemas
 from ..auth import CurrentUser, current_user
 from ..errors import bad_request, conflict, not_found, validation_error
 from ..models import Account, Category, Person, Transaction, TransactionSource, TransactionSplit
-from ..services import person_identity, capture, ledger
+from ..services import person_identity, capture, ledger, notifications
 from ..services.planning_db import learn_category
 from ..services.common import (
     audit, check_owned, find_or_create_person, get_owned, paginate, parse_bound, tx_out, tx_snapshot,
@@ -142,6 +142,7 @@ def merge(body: schemas.MergeIn, user: CurrentUser = Depends(current_user), db: 
         tx.merged_into_id = keep.id
     other.merged_into_id = keep.id
     other.needs_review = False
+    notifications.close_for_transaction(db, user.user_id, other.id)  # the loser's centre items are done
     for src in db.execute(select(TransactionSource).where(
             TransactionSource.owner_id == user.user_id, TransactionSource.transaction_id == other.id)).scalars():
         src.transaction_id = keep.id

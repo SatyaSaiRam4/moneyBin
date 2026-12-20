@@ -287,7 +287,7 @@ def test_window_merge_without_ref_on_one_side(user):
 
 def test_never_merge_on_amount_alone(user):
     # outside the window
-    post(user, phonepe("p3"), sms("b3", amount_paise=25000, direction="out", occurred_at=DEC(14, 10, 5)))
+    post(user, phonepe("p3"), sms("b3", amount_paise=25000, direction="out", occurred_at=DEC(14, 10, 20)))  # beyond the 15-minute window
     # conflicting references inside the window
     post(user, phonepe("p4", reference="111111111111", occurred_at=DEC(15)),
          sms("b4", amount_paise=25000, direction="out", reference="222222222222", occurred_at=DEC(15, 10, 1)))

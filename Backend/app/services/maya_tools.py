@@ -840,6 +840,9 @@ def execute_action(db: Session, owner: uuid.UUID, action: MayaAction, payload: d
             tx.amount_paise = int(payload["amount_paise"])
         if payload.get("direction"):
             tx.direction = payload["direction"]
+        if payload.get("set_person") and payload.get("person_name") and tx.person_id is None:
+            from . import questions  # local: questions imports this package's siblings
+            questions.give_name(db, owner, tx, str(payload["person_name"]))
         if payload.get("set_purpose") and payload.get("purpose"):
             tx.purpose = str(payload["purpose"])[:100]     # the "What was it for?" answer (quick-pick or own words)
         elif payload.get("purpose"):

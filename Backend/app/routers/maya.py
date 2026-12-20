@@ -514,6 +514,8 @@ def propose_payment_note(body: schemas.PaymentNoteIn, user: CurrentUser = Depend
         tx = get_owned(db, Transaction, body.transaction_id, owner, "payment")
     else:
         tx = payment_notes.find_by_event(db, owner, body.event_key or "")
+    if body.kind == "name":
+        return _propose_payment_name(db, owner, tx, body.text)
     it = payment_notes.interpret(db, owner, body.text)
     label = it.purpose.capitalize() if it.quick_pick else f"“{it.purpose}”"
     payload: dict[str, Any] = {"transaction_id": str(tx.id), "was_amount_paise": tx.amount_paise,
@@ -521,6 +523,25 @@ def propose_payment_note(body: schemas.PaymentNoteIn, user: CurrentUser = Depend
                                "purpose": it.purpose, "set_purpose": True, "quick_pick": it.quick_pick}
     if it.category is not None and tx.category_id is None:
         payload["category_id"], payload["category_name"] = str(it.category.id), it.category.name
+    ctx = maya_tools.MayaContext(db=db, owner_id=owner, evidence=Evidence())
+    maya_tools._propose(ctx, "correct_transaction", payload, f"Record this payment as {label}?")
+    db.commit()
+    return _action_out(db.get(MayaAction, uuid.UUID(ctx.proposals[0]["id"])))
+
+
+def _propose_payment_name(db: Session, owner: uuid.UUID, tx: Transaction, text: str) -> ActionOut:
+    """"Munawar" / "Munawar for food": a card to confirm "Record this as Munawar?" (person, plus purpose if said)."""
+    name, purpose = payment_notes.split_name_purpose(text)
+    payload: dict[str, Any] = {"transaction_id": str(tx.id), "was_amount_paise": tx.amount_paise,
+                               "was_date": finance.ist_date(tx.occurred_at).isoformat(),
+                               "person_name": name, "set_person": True}
+    label = name
+    if purpose:
+        it = payment_notes.interpret(db, owner, purpose)
+        payload.update({"purpose": it.purpose, "set_purpose": True, "quick_pick": it.quick_pick})
+        if it.category is not None and tx.category_id is None:
+            payload["category_id"], payload["category_name"] = str(it.category.id), it.category.name
+        label = f"{name} · {it.purpose.capitalize() if it.quick_pick else it.purpose}"
     ctx = maya_tools.MayaContext(db=db, owner_id=owner, evidence=Evidence())
     maya_tools._propose(ctx, "correct_transaction", payload, f"Record this payment as {label}?")
     db.commit()

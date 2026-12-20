@@ -87,34 +87,37 @@ def _known_person_paid(user, key, **kw):
     return post(user, sms(key, **kw))["transactions"][0]["id"]
 
 
-def test_centre_item_once_per_payment_and_closes_from_the_note(user):
+def pending_purpose(u, tid):
+    return [q for q in u.get("/v1/questions", params={"kind": "purpose"}).json()["items"]
+            if q["transaction_id"] == tid]
+
+
+def test_purpose_is_an_in_app_question_never_a_centre_item(user):
+    """"What was it for?" stays in "needs your answer"; it is no longer a Notification Centre item or a push."""
     tid = _known_person_paid(user, "c1")
     post(user, sms("c1"))  # re-upload: same event
-    items = centre(user)
-    assert len(items) == 1 and items[0]["action_state"] == "needed"
-    assert items[0]["params"]["transaction_id"] == tid
+    assert centre(user) == []
+    assert len(pending_purpose(user, tid)) == 1
     user.post("/v1/events/note", json={"event_key": "c1", "text": "rent"})
-    items = centre(user)
-    assert len(items) == 1 and items[0]["action_state"] == "done" and items[0]["resolved_at"]
+    assert centre(user) == []
 
 
-def test_centre_item_closes_when_purpose_is_set_on_another_screen(user):
+def test_purpose_question_closes_when_set_on_another_screen(user):
     tid = _known_person_paid(user, "c2")
-    assert centre(user)[0]["action_state"] == "needed"
+    assert len(pending_purpose(user, tid)) == 1
     assert user.patch(f"/v1/transactions/{tid}", json={"purpose": "gift"}).status_code == 200
-    assert centre(user)[0]["action_state"] == "done"
+    assert pending_purpose(user, tid) == []
 
 
-def test_centre_item_closes_through_the_question_answer(user):
+def test_purpose_question_closes_through_the_question_answer(user):
     tid = post(user, sms("c3"))["transactions"][0]["id"]
     qs = user.get("/v1/questions").json()["items"]
     who = next(q for q in qs if q["transaction_id"] == tid and q["kind"] == "who")
     r = user.post(f"/v1/questions/{who['id']}/answer", json={"new_person_name": "Boset"})
     assert r.status_code == 200, r.text
-    pq = next(q for q in user.get("/v1/questions", params={"kind": "purpose"}).json()["items"]
-              if q["transaction_id"] == tid)
+    pq = pending_purpose(user, tid)[0]
     assert user.post(f"/v1/questions/{pq['id']}/answer", json={"purpose": "bills"}).status_code == 200
-    assert len(centre(user)) == 1 and centre(user)[0]["action_state"] == "done"
+    assert centre(user) == [] and pending_purpose(user, tid) == []
 
 
 def test_note_is_private_to_the_owner(make_user):
@@ -144,7 +147,7 @@ def test_maya_card_for_the_payment_then_confirm(user):
     assert c.status_code == 200 and c.json()["status"] == "done", c.text
     t = tx_of(user, tid)
     assert t["purpose"] == "food" and t["category_name"] == "Food"
-    assert centre(user)[0]["action_state"] == "done"
+    assert pending_purpose(user, tid) == []
 
 
 def test_maya_card_no_is_not_saved(user):

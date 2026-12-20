@@ -12,7 +12,7 @@ from .. import schemas
 from ..auth import CurrentUser, current_user
 from ..errors import AppError, conflict, not_found
 from ..models import SourceEvent, Transaction
-from ..services import capture, notifications, payment_notes
+from ..services import capture, notifications, payment_notes, questions
 from ..services.banks import bank_name
 from ..services.common import audit, get_owned, tx_out
 from .devices import DEVICE_HEADER, check_event_device
@@ -32,6 +32,21 @@ def payment_note(body: schemas.PaymentNoteIn, user: CurrentUser = Depends(curren
     else:
         tx = payment_notes.find_by_event(db, owner, body.event_key or "")
     out = payment_notes.apply_note(db, owner, tx, body.text)
+    db.commit()
+    return out
+
+
+@router.post("/name")
+def payment_name(body: schemas.PaymentNameIn, user: CurrentUser = Depends(current_user),
+                 db: Session = Depends(get_db)):
+    """Save "who was it?" on a captured payment WITHOUT the app UI (notification Name / Contact). Idempotent.
+    404 while the payment has not been uploaded yet (the phone keeps the name and sends it with the event)."""
+    owner = user.user_id
+    if body.transaction_id is not None:
+        tx = get_owned(db, Transaction, body.transaction_id, owner, "payment")
+    else:
+        tx = payment_notes.find_by_event(db, owner, body.event_key or "")
+    out = questions.give_name(db, owner, tx, body.name, body.phone)
     db.commit()
     return out
 

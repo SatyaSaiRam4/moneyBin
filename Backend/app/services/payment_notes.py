@@ -84,6 +84,24 @@ def interpret(db: Session, owner: uuid.UUID, text: str) -> Interpreted:
     return Interpreted(t, False, match_category(cats, t))
 
 
+_FOR = re.compile(r"\s+(?:for|about|కోసం|के लिए|के लिये)\s+", re.I)
+_LEAD = re.compile(r"^(?:it\s+was|it's|its|this\s+is|from|to|by|ఇది|ये|यह)\s+", re.I)
+
+
+def split_name_purpose(text: str) -> tuple[str, Optional[str]]:
+    """"Munawar for food" -> ("Munawar", "food"); "Munawar" -> ("Munawar", None). The name is what comes first."""
+    t = re.sub(r"\s+", " ", (text or "").strip())
+    t = _LEAD.sub("", t)
+    parts = _FOR.split(t, maxsplit=1)
+    name = re.sub(r"[.,!?]+$", "", parts[0].strip())
+    purpose = parts[1].strip(" .,!?") if len(parts) > 1 and parts[1].strip(" .,!?") else None
+    if not name:
+        raise validation_error("say or type a name")
+    if name.islower():
+        name = name.title()
+    return name[:100], (purpose[:MAX_PURPOSE] if purpose else None)
+
+
 def purpose_known(tx: Transaction) -> bool:
     return bool(tx.purpose) or bool((tx.note or "").strip()) or tx.category_id is not None
 
