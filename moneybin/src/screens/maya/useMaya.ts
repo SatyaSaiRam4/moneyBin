@@ -972,7 +972,8 @@ export function useMaya(deps: MayaDeps) {
             await speechToText.cancel(); // fresh recogniser
           }
           const r = await speechToText.listen(d.lang, {
-            mode: v.onlineListening ? 'auto' : 'offline',
+            // Telugu and Hindi voice packs are rarely on the phone: use the phone first, then Google's online recogniser.
+            mode: v.onlineListening || d.lang !== 'en' ? 'auto' : 'offline',
             autoDetect: v.autoLanguage,
           });
           return {

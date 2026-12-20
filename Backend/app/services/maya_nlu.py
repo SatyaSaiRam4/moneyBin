@@ -23,7 +23,7 @@ from . import maya_lex as L
 
 FAST_THRESHOLD = 0.85
 SCREEN_WORDS: list[tuple[set[str], str]] = [
-    ({"people", "persons", "contacts", "friends", "manushulu", "log", "మనుషులు", "వ్యక్తులు", "लोग", "लोगों"}, "People"),
+    ({"people", "persons", "contacts", "friends", "manushulu", "log", "మనుషులు", "వ్యక్తులు", "लोग", "लोगों", "పీపుల్", "పీపుల్స్", "పీపుల్‌", "पीपल", "पीपुल", "पीपल्स"}, "People"),
     ({"payments", "transactions", "lenden", "chellimpulu", "చెల్లింపులు", "లావాదేవీలు", "लेनदेन", "पेमेंट्स", "भुगतान",
       "payment", "పేమెంట్స్"}, "Transactions"),
     ({"budget", "budgets", "బడ్జెట్", "बजट"}, "Budgets"),
@@ -518,7 +518,8 @@ def _parse(a: Analysis) -> Parsed:
         return Parsed("greeting", confidence=0.95)
     # language
     lang = next((LANG_WORDS[x] for x in t if x in LANG_WORDS), None)
-    if lang and ("LANGUAGE" in c or "SPEAK" in c):
+    if lang and ("LANGUAGE" in c or "SPEAK" in c or any(
+            w in t for w in ("మార్చు", "మార్చండి", "మార్చు.", "బదులు", "बदलो", "बदल", "बदलिए", "करो", "కావాలి", "चाहिए", "లో"))):
         return Parsed("language", args={"lang": lang}, confidence=0.95)
     # explain how something works
     topic = [x for x in t if x in TOPIC_WORDS or x in L.CATEGORY_ALIASES]

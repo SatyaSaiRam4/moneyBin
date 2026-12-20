@@ -279,7 +279,7 @@ VOCAB: dict[str, list[str]] = {
               "పంపించింది", "వేశాడు", "vesaadu", "pampinchaadu", "ichaadu"],
     "OWE": ["owe", "owes", "owed", "baki", "baaki", "bakaya", "బాకీ", "బాకి", "ravali", "రావాలి", "udhar",
             "udhaar", "ఉద్దెర", "उधार", "बकाया", "dena", "lena", "देना", "लेना", "dega", "degi", "denge", "देने", "dene", "have to pay", "need to pay", "has to pay", "will pay", "ivvali", "ఇవ్వాలి", "dues", "due",
-            "pending", "outstanding", "credit", "payable", "receivable", "karz", "कर्ज", "appu", "అప్పు", "lene", "लेने"],
+            "pending", "outstanding", "credit", "payable", "receivable", "karz", "कर्ज", "appu", "అప్పు", "lene", "लेने", "मिलने", "मिलना", "बाकी", "రావాల్సిన", "ఇవ్వాల్సిన"],
     "WHO": ["who", "kiska", "किसका", "evariki", "evarikini", "kaun", "kon", "evaru", "evaranna", "ఎవరు", "కౌన్", "कौन", "kisko", "kiske", "kis", "whom",
             "ఎవరికి", "किसको", "किसके", "kaun kaun", "who all"],
     "ME": ["me", "my", "mine", "mujhe", "muje", "mera", "meri", "mere", "naku", "naaku", "naa", "nenu", "nannu",
