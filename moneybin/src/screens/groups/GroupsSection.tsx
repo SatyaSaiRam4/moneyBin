@@ -3,13 +3,14 @@ import { StyleSheet, Text, View } from 'react-native';
 import type { Group } from '../../api/groups/types';
 import {
   Badge,
-  BigActionButton,
   Button,
   Card,
   ErrorState,
   ListRow,
   LoadingSkeleton,
-  PlainEmptyState,
+  EmptyState,
+  PrimaryButton,
+  TextButton,
   SegmentedControl,
 } from '../../components';
 import { useNav } from '../../navigation/NavContext';
@@ -111,19 +112,15 @@ export function GroupsSection() {
           </Text>
         </Card>
       </View>
-      <BigActionButton
-        glyph="＋"
+      <PrimaryButton
+        icon="plus"
         label={t('grp.list.new')}
-        hint={t('grp.list.newHint')}
         onPress={() => setCreating(true)}
         testID="groups-new"
         style={styles.mtL}
       />
-      <BigActionButton
-        glyph="🔗"
-        variant="secondary"
+      <TextButton
         label={t('grp.list.join')}
-        hint={t('grp.list.joinHint')}
         onPress={() => setJoining(true)}
         testID="groups-join"
         style={styles.mtS}
@@ -134,14 +131,10 @@ export function GroupsSection() {
       ) : groups.error && !groups.data ? (
         <ErrorState error={groups.error} onRetry={groups.reload} />
       ) : active.length === 0 && archived.length === 0 ? (
-        <PlainEmptyState
-          glyph="👨‍👩‍👧"
+        <EmptyState
+          icon="people"
           title={t('grp.list.none')}
           body={t('grp.list.noneBody')}
-          actionLabel={t('grp.list.new')}
-          actionGlyph="＋"
-          onAction={() => setCreating(true)}
-          testID="groups-empty"
         />
       ) : (
         <>
@@ -244,7 +237,7 @@ function GroupRow({
           <BalanceBadge paise={g.my_balance_paise} />
           {toCheck && (
             <View style={styles.badgeGap}>
-              <Badge tone="warning" label={`⚠ ${toCheck}`} />
+              <Badge tone="warning" label={toCheck} />
             </View>
           )}
         </View>

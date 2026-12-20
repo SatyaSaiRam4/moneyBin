@@ -270,7 +270,7 @@ export function SubscriptionsScreen() {
   );
 }
 
-function SuggestionCard({ s }: { s: RecurringSuggestion }) {
+export function SuggestionCard({ s }: { s: RecurringSuggestion }) {
   const t = useT();
   const styles = useStyles(makeStyles);
   const { colors } = useTheme();

@@ -10,7 +10,7 @@ jest.useFakeTimers();
 test('Home is light: summary, 3 actions, recent payments; the heavy cards are gone', async () => {
   const h = await renderApp({}, 'light');
   const t = h.text();
-  for (const w of ['Got', 'Paid', 'Left over', 'Add', 'Who owes', 'Maya', 'Recent payments', 'Today']) {
+  for (const w of ['Got', 'Paid', 'Left over', 'Add', 'Dues', 'Maya', 'Recent payments', 'Today']) {
     expect(t).toContain(w);
   }
   for (const gone of ['Bills coming up', 'Daily spending', 'Top categories', 'Scan & shop', 'Shopping cart', 'What do you want to do?', 'Records ']) {
@@ -23,7 +23,9 @@ test('Home is light: summary, 3 actions, recent payments; the heavy cards are go
 test('quick actions go to the right tabs; the Add action opens a payment', async () => {
   const h = await renderApp({}, 'light');
   await h.press('home-tile-owes');
-  expect(h.nav.tab).toBe('people');
+  const stack = h.nav.stacks[h.nav.tab];
+  expect(stack[stack.length - 1].name).toBe('Money');
+  expect(h.text()).toContain('To get');
   await h.press('tab-home');
   await h.press('home-ask');
   expect(h.nav.tab).toBe('maya');

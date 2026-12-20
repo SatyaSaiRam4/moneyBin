@@ -47,15 +47,19 @@ describe('translations', () => {
     const partKeys = Object.keys(part.en) as (keyof typeof part.en)[];
     expect(partKeys.length).toBeGreaterThan(0);
     for (const k of partKeys) {
-      // Parts don't redefine base keys, except Maya (part #0), which renames the old "Ask" labels on purpose.
-      if (n !== '0') {
+      // Parts don't redefine base keys, except Maya (part #0), which renames the old "Ask" labels on purpose,
+      // and the LAST part (People v5 glossary: "To get / To give", paid back…), which overrides on purpose.
+      const isLast = part === PARTS[PARTS.length - 1];
+      if (n !== '0' && !isLast) {
         expect((en as Record<string, string>)[k]).toBeUndefined();
       }
       for (const table of [part.te, part.hi]) {
         expect(table[k]?.trim().length).toBeGreaterThan(0);
         expect([k, holes(table[k])]).toEqual([k, holes(part.en[k])]);
       }
-      expect(translate('en', k as StringKey)).toBe(part.en[k]);
+      // a key the last part overrides shows the last part's wording
+      const winner = PARTS[PARTS.length - 1].en[k] ?? part.en[k];
+      expect(translate('en', k as StringKey)).toBe(winner);
     }
   });
   test('interpolates', () => {
@@ -94,7 +98,7 @@ describe('reminders', () => {
       t,
     );
     expect(plans).toHaveLength(1);
-    expect(plans[0].note.title).toBe('Ravi owes you ₹2,000');
+    expect(plans[0].note.title).toBe('Ravi will give you ₹2,000');
     expect(plans[0].note.link).toBe('moneytrack://person/p1');
   });
   test('budget alerts fire once per period and level', () => {

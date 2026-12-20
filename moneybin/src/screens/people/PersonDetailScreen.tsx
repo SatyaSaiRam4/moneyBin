@@ -1,29 +1,36 @@
-import React, { useMemo, useState } from 'react';
-import { Pressable, Share, StyleSheet, Text, View } from 'react-native';
-import type { AliasType, Obligation, PersonSummary } from '../../api/types';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { FlatList, Pressable, Share, StyleSheet, Text, View } from 'react-native';
+import type {
+  Obligation,
+  PersonSummary,
+  PersonTimelineRow,
+  Transaction,
+} from '../../api/types';
 import {
-  ActionTile,
-  AmountText,
   Avatar,
   Badge,
-  BigActionButton,
   BreakdownList,
   Button,
   Card,
+  Chip,
   ErrorState,
+  Icon,
   InfoNote,
   ListRow,
   LoadingSkeleton,
-  PlainEmptyState,
-  ProgressBar,
-  QueryView,
+  EmptyState,
   Screen,
+  SearchBar,
   SectionHeader,
   SegmentedControl,
+  Section,
+  Row,
   Sheet,
+  PrimaryButton,
   TextField,
-  TileGrid,
 } from '../../components';
+import { SCREEN_PAD } from '../../theme/tokens';
+import { TAB_BAR_SPACE } from '../../components/Screen';
 import type { StringKey } from '../../i18n';
 import { useNav } from '../../navigation/NavContext';
 import type { ScreenProps } from '../../navigation/routes';
@@ -33,73 +40,56 @@ import { useApi } from '../../state/SessionContext';
 import { useToast } from '../../state/ToastContext';
 import { errorMessage, useMutate, useQuery } from '../../state/useQuery';
 import { spacing, type, useTheme } from '../../theme';
-import {
-  addDaysToKey,
-  dayHeading,
-  formatDate,
-  formatTime,
-  formatDayKey,
-  isDayKey,
-  istDayKey,
-} from '../../utils/date';
+import { istDayKey } from '../../utils/date';
 import { KIND_LABELS } from '../../utils/labels';
 import { ShareLedgerButton } from '../groups/ShareLedgerButton';
 import { useMoneyText } from '../insights/widgets';
 import { ConfirmSheet, PersonPickerSheet } from '../shared/Pickers';
+import { useContactPick } from '../shared/ContactPick';
+import {
+  AliasSheet,
+  ObligationCard,
+  ObligationSheet,
+} from './PersonDetailParts';
 import { PersonAccuracySection } from './PersonAccuracy';
 import { PersonProfileExtras } from './PersonProfileExtras';
+import {
+  ActionButton,
+  DayHeader,
+  MonthHeader,
+  PeriodSheet,
+  TimelineRow,
+  YearHeader,
+} from './PersonTimelineParts';
+import {
+  balanceOf,
+  buildEntries,
+  periodRange,
+  PERIOD_CHIPS,
+  type Entry,
+  type PeriodSel,
+} from './personTimeline';
 
-type Range = 'all' | '30d' | '90d' | 'year';
-const RANGES: Range[] = ['all', '30d', '90d', 'year'];
-
-function rangeOf(r: Range): { from?: string; to?: string } {
-  const today = istDayKey(new Date());
-  if (r === '30d') {
-    return { from: addDaysToKey(today, -29), to: today };
-  }
-  if (r === '90d') {
-    return { from: addDaysToKey(today, -89), to: today };
-  }
-  if (r === 'year') {
-    return { from: `${today.slice(0, 4)}-01-01`, to: today };
-  }
-  return {};
-}
-
+/** A person's page. With only a name (a payment not linked to anyone yet) it shows the draft page. */
 export function PersonDetailScreen({ params }: ScreenProps<'PersonDetail'>) {
-  const t = useT();
-  const [range, setRange] = useState<Range>('all');
-  const r = useMemo(() => rangeOf(range), [range]);
-  const summary = useQuery(
-    api => api.getPersonSummary(params.id, r),
-    [params.id, r.from, r.to],
-  );
-  const name = summary.data?.person.display_name;
-  return (
-    <Screen
-      back
-      title={name ?? t('person.title')}
-      refreshing={summary.refreshing}
-      onRefresh={summary.refetch}
-    >
-      <QueryView query={summary}>
-        {s => <Body s={s} range={range} setRange={setRange} r={r} />}
-      </QueryView>
-    </Screen>
-  );
+  if (params?.id) {
+    return <PersonPage id={params.id} />;
+  }
+  return <DraftPerson name={params?.name ?? ''} txId={params?.txId} />;
 }
 
-function Body({
-  s,
-  range,
-  setRange,
-  r,
-}: {
-  s: PersonSummary;
-  range: Range;
-  setRange: (r: Range) => void;
-  r: { from?: string; to?: string };
-}) {
+const PAGE = 40;
+
+type SheetState =
+  | null
+  | 'edit'
+  | 'more'
+  | 'merge'
+  | 'period'
+  | 'alias'
+  | { ob: Obligation };
+
+function PersonPage({ id }: { id: string }) {
   const t = useT();
   const nav = useNav();
   const api = useApi();
@@ -108,27 +98,122 @@ function Body({
   const { show } = useToast();
   const { colors } = useTheme();
   const { hiddenIds } = useData();
-  const p = s.person;
-  const name = p.display_name;
-  const history = useQuery(
-    a => a.listPersonTransactions(p.id, { ...r, limit: 100 }),
-    [p.id, r.from, r.to],
-  );
-  const [sheet, setSheet] = useState<
-    null | 'alias' | 'merge' | 'edit' | { ob: Obligation }
-  >(null);
+  const [view, setView] = useState<'payments' | 'details'>('payments');
+  const [period, setPeriod] = useState<PeriodSel>({ key: 'all' });
+  const [dir, setDir] = useState<'all' | 'in' | 'out'>('all');
+  const [searching, setSearching] = useState(false);
+  const [q, setQ] = useState('');
+  const [dq, setDq] = useState('');
+  const [sheet, setSheet] = useState<SheetState>(null);
   const [mergeTarget, setMergeTarget] = useState<{
     id: string;
     display_name: string;
   } | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [exporting, setExporting] = useState(false);
-  const [tab, setTab] = useState<'activity' | 'details'>('activity');
-  const kindLabel = (k: string) => {
-    const key = `ui.kind.${k}`;
-    const v = t(key as StringKey);
-    return v === key ? KIND_LABELS[k as keyof typeof KIND_LABELS] ?? k : v;
-  };
-  const rangeLabel = (x: Range) => t(`person.range.${x}` as StringKey);
+  const today = istDayKey(new Date());
+  const range = useMemo(() => periodRange(period, today), [period, today]);
+
+  useEffect(() => {
+    const h = setTimeout(() => setDq(q.trim()), 250);
+    return () => clearTimeout(h);
+  }, [q]);
+
+  const summary = useQuery(a => a.getPersonSummary(id), [id]);
+  const first = useQuery(
+    a =>
+      a.getPersonTimeline(id, {
+        ...range,
+        direction: dir === 'all' ? undefined : dir,
+        q: dq || undefined,
+        limit: PAGE,
+      }),
+    [id, range.from, range.to, dir, dq],
+  );
+  const [extra, setExtra] = useState<PersonTimelineRow[]>([]);
+  const [extraCursor, setExtraCursor] = useState<string | null | undefined>(
+    undefined,
+  );
+  const [loadingMore, setLoadingMore] = useState(false);
+  useEffect(() => {
+    setExtra([]);
+    setExtraCursor(undefined);
+  }, [first.data]);
+  const cursor =
+    extraCursor === undefined ? first.data?.next_cursor ?? null : extraCursor;
+  const loadMore = useCallback(async () => {
+    if (!cursor || loadingMore) {
+      return;
+    }
+    setLoadingMore(true);
+    try {
+      const page = await api.getPersonTimeline(id, {
+        ...range,
+        direction: dir === 'all' ? undefined : dir,
+        q: dq || undefined,
+        limit: PAGE,
+        cursor,
+      });
+      setExtra(e => [...e, ...page.items]);
+      setExtraCursor(page.next_cursor);
+    } catch (e) {
+      show({ message: errorMessage(e), tone: 'error' });
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [api, id, range, dir, dq, cursor, loadingMore, show]);
+
+  const rows = useMemo(
+    () => [...(first.data?.items ?? []), ...extra].filter(x => !hiddenIds.has(x.id)),
+    [first.data, extra, hiddenIds],
+  );
+  const { entries, sticky } = useMemo(
+    () => buildEntries(rows, first.data?.months ?? []),
+    [rows, first.data],
+  );
+
+  const s = summary.data;
+  if (view === 'details' && s) {
+    return (
+      <PersonDetails
+        s={s}
+        range={range}
+        onBack={() => setView('payments')}
+        onAlias={() => setSheet('alias')}
+        sheet={sheet}
+        setSheet={setSheet}
+      />
+    );
+  }
+  if (summary.loading || !s) {
+    return (
+      <Screen back>
+        {summary.error ? (
+          <ErrorState error={summary.error} onRetry={summary.reload} />
+        ) : (
+          <LoadingSkeleton hero={false} rows={5} />
+        )}
+      </Screen>
+    );
+  }
+
+  const p = s.person;
+  const name = p.display_name;
+  const bal = balanceOf(s.receivable_outstanding_paise, s.payable_outstanding_paise);
+  const sentence =
+    bal.kind === 'get'
+      ? t('up.p.owesYou', { n: name, a: money(bal.paise) })
+      : bal.kind === 'give'
+      ? t('up.p.youOwe', { n: name, a: money(bal.paise) })
+      : t('up.p.clear', { n: name });
+  const sentenceColor =
+    bal.kind === 'get'
+      ? colors.moneyIn
+      : bal.kind === 'give'
+      ? colors.moneyOut
+      : colors.text;
+  const totals = first.data?.totals;
+  const owed = bal.kind !== 'clear';
 
   const exportReport = async () => {
     setExporting(true);
@@ -137,12 +222,9 @@ function Body({
         type: 'person',
         person_id: p.id,
         format: 'csv',
-        ...r,
+        ...range,
       });
-      await Share.share({
-        title: t('person.exportTitle', { name }),
-        message: csv,
-      });
+      await Share.share({ title: t('person.exportTitle', { name }), message: csv });
     } catch (e) {
       show({ message: errorMessage(e), tone: 'error' });
     } finally {
@@ -150,171 +232,112 @@ function Body({
     }
   };
 
-  const openObs = s.obligations.filter(
-    o => o.state === 'open' || o.state === 'disputed',
-  );
-  const closedObs = s.obligations.filter(
-    o => !(o.state === 'open' || o.state === 'disputed'),
-  );
-  const theyOwe = s.receivable_outstanding_paise;
-  const iOwe = s.payable_outstanding_paise;
-
   const pay = {
-    theyRepaid: () =>
+    paidBack: () =>
       nav.openAddPayment({
-        direction: 'in',
-        kind: 'repayment_received',
-        person_id: p.id,
-        person_name: name,
-      }),
-    iRepaid: () =>
-      nav.openAddPayment({
-        direction: 'out',
-        kind: 'repayment_made',
-        person_id: p.id,
-        person_name: name,
-      }),
-    lend: () =>
-      nav.openAddPayment({
-        direction: 'out',
-        kind: 'loan_given',
+        direction: bal.kind === 'get' ? 'in' : 'out',
+        kind: bal.kind === 'get' ? 'repayment_received' : 'repayment_made',
         person_id: p.id,
         person_name: name,
       }),
     add: () => nav.openAddPayment({ person_id: p.id, person_name: name }),
   };
-  const actions: {
-    key: keyof typeof pay;
-    glyph: string;
-    label: string;
-    hint: string;
-    testID: string;
-  }[] = [
-    {
-      key: 'theyRepaid',
-      glyph: '💰',
-      label: t('person.theyRepaid', { name }),
-      hint: t('person.theyRepaidHint'),
-      testID: 'person-they-repaid',
-    },
-    {
-      key: 'iRepaid',
-      glyph: '💸',
-      label: t('person.iRepaid', { name }),
-      hint: t('person.iRepaidHint'),
-      testID: 'person-i-repaid',
-    },
-    {
-      key: 'lend',
-      glyph: '🤲',
-      label: t('person.lend'),
-      hint: t('person.lendHint'),
-      testID: 'person-lend',
-    },
-    {
-      key: 'add',
-      glyph: '✍️',
-      label: t('person.addPay'),
-      hint: t('person.addPayHint'),
-      testID: 'person-add-payment',
-    },
-  ];
-
-  const net = theyOwe - iOwe;
-  const sentence =
-    net > 0
-      ? t('up.p.owesYou', { n: name, a: money(net) })
-      : net < 0
-      ? t('up.p.youOwe', { n: name, a: money(-net) })
-      : t('up.p.clear', { n: name });
-  const sentenceColor =
-    net > 0 ? colors.moneyIn : net < 0 ? colors.moneyOut : colors.text;
-  const request = () =>
+  const remind = () =>
     Share.share({
-      message: t('up.p.requestMsg', { n: name, a: money(Math.max(net, 0)) }),
+      message: t('v5.p.requestMsg', { n: name, a: money(bal.paise) }),
     }).catch(() => undefined);
-  const owed = net !== 0;
-  const bigBtn = (
-    glyph: string,
-    label: string,
-    onPress: () => void,
-    testID: string,
-  ) => (
-    <Pressable
-      key={testID}
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      testID={testID}
-      style={({ pressed }) => [
-        styles.act,
-        {
-          backgroundColor: colors.surface2,
-          borderColor: colors.border,
-          opacity: pressed ? 0.8 : 1,
-        },
-      ]}
-    >
-      <Text style={type.heading}>{glyph}</Text>
-      <Text
-        style={[type.caption, styles.actText, { color: colors.text }]}
-        maxFontSizeMultiplier={1.4}
-      >
-        {label}
-      </Text>
-    </Pressable>
-  );
-  const visibleTxns = (history.data?.items ?? []).filter(
-    x => !hiddenIds.has(x.id),
-  );
-  const days: { key: string; items: typeof visibleTxns }[] = [];
-  visibleTxns.forEach(x => {
-    const key = istDayKey(x.occurred_at);
-    const last = days[days.length - 1];
-    if (last && last.key === key) {
-      last.items.push(x);
-    } else {
-      days.push({ key, items: [x] });
-    }
-  });
 
-  return (
-    <>
+  const chipLabel = (k: PeriodSel['key']) =>
+    t(
+      k === 'month'
+        ? 'v5.chip.month'
+        : k === 'lastMonth'
+        ? 'v5.chip.lastMonth'
+        : k === 'year'
+        ? 'v5.chip.year'
+        : k === 'all'
+        ? 'v5.chip.all'
+        : 'v5.chip.pick',
+    );
+
+  const header = (
+    <View>
       <View style={styles.hero}>
-        <Avatar name={name} size={56} />
-        {p.note ? (
-          <Text style={[type.body, styles.center, { color: colors.textMuted }]}>
-            {p.note}
+        <Pressable
+          onPress={() => setSheet('edit')}
+          accessibilityRole="button"
+          accessibilityLabel={t('v5.a.edit')}
+          testID="person-name"
+          style={styles.heroTap}
+        >
+          <Avatar name={name} size={56} />
+          <Text style={[type.title, styles.center, { color: colors.text }]} numberOfLines={2}>
+            {name}
           </Text>
-        ) : null}
+        </Pressable>
         <Text
-          style={[type.heading, styles.center, { color: sentenceColor }]}
+          style={[type.bodyStrong, styles.center, { color: sentenceColor }]}
           testID={
-            net > 0 ? 'person-owes-you' : net < 0 ? 'person-you-owe' : undefined
+            bal.kind === 'get'
+              ? 'person-owes-you'
+              : bal.kind === 'give'
+              ? 'person-you-owe'
+              : undefined
           }
-          accessibilityRole="header"
         >
           {sentence}
         </Text>
+        {totals ? (
+          <Text style={[type.caption, styles.center, { color: colors.textMuted }]}>
+            {t('v5.p.period', {
+              g: money(totals.got_paise),
+              p: money(totals.paid_paise),
+            })}
+          </Text>
+        ) : null}
       </View>
-      <View style={styles.actRow}>
-        {net > 0
-          ? bigBtn('📩', t('up.p.request'), request, 'person-request')
-          : null}
-        {owed
-          ? bigBtn(
-              '✅',
-              t('up.p.paidBack'),
-              net > 0 ? pay.theyRepaid : pay.iRepaid,
-              'person-main-action',
-            )
-          : null}
-        {bigBtn(
-          '✍️',
-          t('up.p.addPayment'),
-          pay.add,
-          owed ? 'person-add-payment' : 'person-main-action',
-        )}
+
+      <View style={styles.actions}>
+        <ActionButton
+          icon="plus"
+          label={t('v5.a.add')}
+          onPress={pay.add}
+          testID={owed ? 'person-add-payment' : 'person-main-action'}
+        />
+        {owed ? (
+          <ActionButton
+            icon="check"
+            label={t('v5.a.paidBack')}
+            onPress={pay.paidBack}
+            testID="person-main-action"
+          />
+        ) : null}
+        {bal.kind === 'get' ? (
+          <ActionButton
+            icon="share"
+            label={t('v5.a.remind')}
+            onPress={remind}
+            testID="person-request"
+          />
+        ) : null}
+        <ActionButton
+          icon="edit"
+          label={t('v5.a.edit')}
+          onPress={() => setSheet('edit')}
+          testID="person-edit"
+        />
+        <ActionButton
+          icon="merge"
+          label={t('v5.a.merge')}
+          onPress={() => setSheet('merge')}
+          testID="person-merge"
+        />
+        <ActionButton
+          icon="dots"
+          label={t('v5.a.more')}
+          onPress={() => setSheet('more')}
+          testID="person-more"
+        />
       </View>
 
       {s.unclassified_count > 0 ? (
@@ -327,327 +350,189 @@ function Body({
         />
       ) : null}
 
-      <SegmentedControl<'activity' | 'details'>
-        accessibilityLabel={t('v4.pd.tabs')}
-        value={tab}
-        onChange={setTab}
-        options={[
-          { value: 'activity', label: t('v4.pd.activity') },
-          { value: 'details', label: t('v4.pd.details') },
-        ]}
-      />
-      <View style={styles.mtSm} />
-
-      {tab === 'activity' ? (
-        <>
-      {history.loading ? (
-        <LoadingSkeleton hero={false} rows={4} />
-      ) : history.error && !history.data ? (
-        <ErrorState error={history.error} onRetry={history.reload} compact />
-      ) : visibleTxns.length === 0 ? (
-        <PlainEmptyState
-          glyph="📋"
-          title={t('up.p.noChat')}
-          actionLabel={t('up.p.addPayment')}
-          actionGlyph="＋"
-          onAction={pay.add}
+      <View style={styles.chips}>
+        {PERIOD_CHIPS.map(k => (
+          <Chip
+            key={k}
+            compact
+            label={chipLabel(k)}
+            selected={period.key === k}
+            onPress={() => setPeriod({ key: k } as PeriodSel)}
+          />
+        ))}
+        <Chip
+          compact
+          label={
+            period.key === 'pick'
+              ? period.month
+                ? `${period.year}-${period.month}`
+                : period.year
+              : t('v5.chip.pick')
+          }
+          selected={period.key === 'pick'}
+          onPress={() => setSheet('period')}
+          accessibilityLabel={t('v5.chip.pick')}
         />
-      ) : (
-        <View testID="person-chat">
-          {days.map(d => (
-            <View key={d.key}>
-              <Text
-                style={[
-                  type.caption,
-                  styles.dayHead,
-                  { color: colors.textMuted },
-                ]}
-              >
-                {dayHeading(d.key)}
-              </Text>
-              {d.items.map(x => {
-                const got = x.direction === 'in';
-                return (
-                  <View
-                    key={x.id}
-                    style={[styles.bubbleRow, got ? styles.left : styles.right]}
-                  >
-                    <Pressable
-                      onPress={() =>
-                        nav.push('TransactionDetail', { id: x.id })
-                      }
-                      accessibilityRole="button"
-                      accessibilityLabel={`${t(
-                        got ? 'up.p.gotBubble' : 'up.p.paidBubble',
-                      )} ${money(x.amount_paise)}, ${formatDate(
-                        x.occurred_at,
-                      )}`}
-                      style={[
-                        styles.bubble,
-                        {
-                          backgroundColor: got
-                            ? colors.moneyInBg
-                            : colors.moneyOutBg,
-                        },
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          type.body,
-                          {
-                            color: got ? colors.moneyIn : colors.moneyOut,
-                            fontWeight: '700',
-                          },
-                        ]}
-                      >
-                        {got ? '↓ ' : '↑ '}
-                        {money(x.amount_paise)}
-                      </Text>
-                      {x.purpose || x.note || x.category_name ? (
-                        <Text
-                          style={[type.caption, { color: colors.text }]}
-                          numberOfLines={2}
-                        >
-                          {x.purpose ?? x.note ?? x.category_name}
-                        </Text>
-                      ) : null}
-                      <Text
-                        style={[
-                          type.caption,
-                          styles.time,
-                          { color: colors.textMuted },
-                        ]}
-                      >
-                        {formatTime(x.occurred_at)}
-                      </Text>
-                    </Pressable>
-                  </View>
-                );
-              })}
-            </View>
-          ))}
-        </View>
-      )}
-
-        </>
-      ) : null}
-
-      {tab === 'details' ? (
-        <View>
-          <Text style={[type.caption, { color: colors.textMuted }]}>
-            {t(
-              s.transaction_count === 1
-                ? 'person.count.one'
-                : 'person.count.other',
-              { n: s.transaction_count },
-            )}
-          </Text>
-          <Button
-            label={t('person.edit')}
-            variant="outline"
-            onPress={() => setSheet('edit')}
-            testID="person-edit"
+      </View>
+      <View style={styles.filterRow}>
+        <View style={styles.flex}>
+          <SegmentedControl<'all' | 'in' | 'out'>
+            accessibilityLabel={t('v5.f.tabs')}
+            testIDPrefix="person-filter"
+            value={dir}
+            onChange={setDir}
+            options={[
+              { value: 'all', label: t('v5.f.all') },
+              { value: 'in', label: t('v5.f.got') },
+              { value: 'out', label: t('v5.f.paid') },
+            ]}
           />
-          <View style={styles.mtSm}>
-            <TileGrid>
-              {actions
-                .filter(a => a.key !== 'add')
-                .map(a => (
-                  <ActionTile
-                    key={a.key}
-                    glyph={a.glyph}
-                    title={a.label}
-                    
-                    onPress={pay[a.key]}
-                    testID={a.testID}
-                  />
-                ))}
-            </TileGrid>
-          </View>
+        </View>
+        <Pressable
+          onPress={() => {
+            if (searching) {
+              setQ('');
+            }
+            setSearching(!searching);
+          }}
+          accessibilityRole="button"
+          accessibilityLabel={t('v5.search')}
+          testID="person-search-toggle"
+          style={styles.searchBtn}
+        >
+          <Icon name="search" size={22} color={colors.accent} />
+        </Pressable>
+      </View>
+      {searching ? (
+        <View style={styles.searchWrap}>
+          <SearchBar
+            value={q}
+            onChangeText={setQ}
+            placeholder={t('v5.search')}
+            autoFocus
+            testID="person-search"
+          />
+        </View>
+      ) : null}
+    </View>
+  );
 
-          <SectionHeader title={t('person.loans')} />
-          {s.obligations.length === 0 ? (
-            <Text style={[type.body, { color: colors.textMuted }]}>
-              {t('person.loansNone')}
-            </Text>
+  const renderItem = ({ item }: { item: Entry }) => {
+    switch (item.type) {
+      case 'year':
+        return <YearHeader year={item.year} />;
+      case 'month':
+        return <MonthHeader month={item.month} total={item.total} />;
+      case 'day':
+        return <DayHeader day={item.day} />;
+      default:
+        return (
+          <TimelineRow
+            tx={item.tx}
+            onPress={() => nav.push('TransactionDetail', { id: item.tx.id })}
+          />
+        );
+    }
+  };
+
+  return (
+    <Screen back scroll={false}>
+      <FlatList
+        testID="person-chat"
+        data={entries}
+        keyExtractor={e => e.key}
+        renderItem={renderItem}
+        stickyHeaderIndices={sticky}
+        initialNumToRender={24}
+        windowSize={9}
+        onEndReachedThreshold={0.6}
+        onEndReached={loadMore}
+        refreshing={first.refreshing}
+        onRefresh={() => {
+          first.refetch();
+          summary.refetch();
+        }}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={styles.list}
+        ListHeaderComponent={header}
+        ListEmptyComponent={
+          first.loading ? (
+            <LoadingSkeleton hero={false} rows={4} />
+          ) : first.error && !first.data ? (
+            <ErrorState error={first.error} onRetry={first.reload} compact />
           ) : (
-            <>
-              {openObs.map(o => (
-                <ObligationCard
-                  key={o.id}
-                  o={o}
-                  onPress={() => setSheet({ ob: o })}
-                />
-              ))}
-              {closedObs.map(o => (
-                <ObligationCard
-                  key={o.id}
-                  o={o}
-                  onPress={() => setSheet({ ob: o })}
-                />
-              ))}
-            </>
-          )}
-
-          <SectionHeader title={t('person.totals', { name })} />
-          <SegmentedControl
-            options={RANGES.map(x => ({ value: x, label: rangeLabel(x) }))}
-            value={range}
-            onChange={setRange}
-            accessibilityLabel={t('person.range')}
-          />
-          <Card style={styles.mt}>
-            <View style={styles.row}>
-              <View style={styles.flex}>
-                <Text style={[type.body, { color: colors.textMuted }]}>
-                  {t('person.paidThem')}
-                </Text>
-                <AmountText
-                  paise={s.total_sent_paise}
-                  direction="out"
-                  size="md"
-                />
-              </View>
-              <View style={styles.flex}>
-                <Text style={[type.body, { color: colors.textMuted }]}>
-                  {t('person.gotFrom')}
-                </Text>
-                <AmountText
-                  paise={s.total_received_paise}
-                  direction="in"
-                  size="md"
-                />
-              </View>
-            </View>
-            <View
-              style={[styles.divider, { backgroundColor: colors.border }]}
+            <EmptyState
+              icon="receipt"
+              title={t(dq || dir !== 'all' ? 'v5.empty.found' : 'v5.empty')}
+              actionLabel={t('v5.a.add')}
+              onAction={pay.add}
             />
-            <Text style={[type.body, { color: colors.textMuted }]}>
-              {t('person.diff')}
-            </Text>
-            <AmountText
-              paise={s.net_outgoing_paise}
-              size="large"
-              arrow={false}
-              color={colors.text}
+          )
+        }
+        ListFooterComponent={
+          cursor ? (
+            <Button
+              label={t('v5.more.show')}
+              variant="outline"
+              loading={loadingMore}
+              onPress={loadMore}
+              testID="person-show-more"
+              style={styles.mtSm}
             />
-            <Text
-              style={[
-                type.body,
-                { color: colors.warning, marginTop: spacing.xs },
-              ]}
-            >
-              {t('person.diffWarn')}
-            </Text>
-          </Card>
-
-          {s.by_kind.length ? (
-            <>
-              <SectionHeader title={t('person.byKind')} />
-              <Card>
-                <BreakdownList
-                  rows={s.by_kind.map(k => ({
-                    key: `${k.kind}-${k.direction}`,
-                    label: `${k.direction === 'in' ? '↓' : '↑'} ${kindLabel(
-                      k.kind,
-                    )}`,
-                    value: k.total_paise,
-                    sub: t(
-                      k.count === 1
-                        ? 'person.byKindCount.one'
-                        : 'person.byKindCount.other',
-                      { n: k.count },
-                    ),
-                  }))}
-                  limit={10}
-                />
-              </Card>
-            </>
-          ) : null}
-
-          <SectionHeader
-            title={t('person.aliases')}
-            actionLabel={t('common.add')}
-            onAction={() => setSheet('alias')}
-          />
-          <Card padded={false} style={styles.listCard}>
-            {p.aliases.length === 0 ? (
-              <Text
-                style={[type.body, styles.pad, { color: colors.textMuted }]}
-              >
-                {t('person.aliasNone')}
-              </Text>
-            ) : (
-              p.aliases.map((a, i) => (
-                <ListRow
-                  key={a.id}
-                  title={a.value}
-                  subtitle={t(`person.alias.${a.alias_type}` as StringKey)}
-                  divider={i < p.aliases.length - 1}
-                  right={
-                    a.confirmed ? (
-                      <Badge label={t('person.alias.ok')} tone="in" />
-                    ) : (
-                      <Button
-                        label={t('person.alias.confirm')}
-                        size="sm"
-                        variant="outline"
-                        onPress={() =>
-                          mutate(
-                            x =>
-                              x.addAlias(p.id, {
-                                alias_type: a.alias_type,
-                                value: a.value,
-                                confirmed: true,
-                              }),
-                            { success: t('person.alias.confirmed') },
-                          )
-                        }
-                        accessibilityHint={t('person.alias.confirmHint', {
-                          value: a.value,
-                          name,
-                        })}
-                      />
-                    )
-                  }
-                />
-              ))
-            )}
-          </Card>
-
-          <PersonAccuracySection person={p} range={r} />
-
-          <PersonProfileExtras person={p} range={r} />
-
-          <Button
-            label={t('person.export')}
-            variant="outline"
-            onPress={exportReport}
-            loading={exporting}
-            testID="person-export"
-            style={styles.mtSm}
-          />
-          <ShareLedgerButton personId={p.id} name={name} />
-          <Button
-            label={t('person.merge')}
-            variant="outline"
-            onPress={() => setSheet('merge')}
-            style={styles.mtSm}
-            testID="person-merge"
-          />
-        </View>
-      ) : null}
-
-      <AliasSheet
-        visible={sheet === 'alias'}
-        personId={p.id}
-        onClose={() => setSheet(null)}
+          ) : (
+            <View />
+          )
+        }
       />
-      <EditPersonSheet
+
+      <PeriodSheet
+        visible={sheet === 'period'}
+        onClose={() => setSheet(null)}
+        value={period}
+        onPick={setPeriod}
+        today={today}
+      />
+      <EditNameSheet
         visible={sheet === 'edit'}
         s={s}
         onClose={() => setSheet(null)}
       />
+      <Sheet
+        visible={sheet === 'more'}
+        onClose={() => setSheet(null)}
+        title={t('v5.m.title')}
+      >
+        <Section>
+          <Row
+            icon="list"
+            title={t('v5.m.details')}
+            onPress={() => {
+              setSheet(null);
+              setView('details');
+            }}
+            testID="person-details"
+          />
+          <Row
+            icon="share"
+            title={exporting ? '…' : t('v5.m.export')}
+            onPress={() => {
+              setSheet(null);
+              exportReport();
+            }}
+            testID="person-export"
+          />
+          <Row
+            icon="close"
+            danger
+            title={t('v5.m.delete')}
+            onPress={() => {
+              setSheet(null);
+              setConfirmDelete(true);
+            }}
+            testID="person-delete"
+          />
+        </Section>
+      </Sheet>
       <PersonPickerSheet
         visible={sheet === 'merge'}
         title={t('person.mergePick', { name })}
@@ -664,297 +549,38 @@ function Body({
       <ConfirmSheet
         visible={!!mergeTarget}
         onClose={() => setMergeTarget(null)}
-        title={t('person.mergeQ', {
-          other: mergeTarget?.display_name ?? '',
-          name,
-        })}
-        body={t('person.mergeBody', {
-          other: mergeTarget?.display_name ?? '',
-          name,
-        })}
+        title={t('person.mergeQ', { other: mergeTarget?.display_name ?? '', name })}
+        body={t('person.mergeBody', { other: mergeTarget?.display_name ?? '', name })}
         confirmLabel={t('person.mergeOk')}
         onConfirm={async () => {
           const target = mergeTarget;
           setMergeTarget(null);
           if (target) {
             await mutate(x => x.mergePersons(p.id, target.id), {
-              success: t('person.merged', {
-                other: target.display_name,
-                name,
-              }),
+              success: t('person.merged', { other: target.display_name, name }),
             });
           }
         }}
       />
-      {typeof sheet === 'object' && sheet ? (
-        <ObligationSheet o={sheet.ob} onClose={() => setSheet(null)} />
-      ) : null}
-    </>
-  );
-}
-
-function ObligationCard({
-  o,
-  onPress,
-}: {
-  o: Obligation;
-  onPress: () => void;
-}) {
-  const t = useT();
-  const { colors } = useTheme();
-  const money = useMoneyText();
-  const receivable = o.direction === 'receivable';
-  const today = istDayKey(new Date());
-  const overdue = !!o.due_date && o.due_date < today && o.state === 'open';
-  const stateLabel = t(`person.loan.state.${o.state}` as StringKey);
-  const left = money(o.outstanding_paise);
-  const total = money(o.principal_paise);
-  return (
-    <Card
-      style={styles.obCard}
-      onPress={onPress}
-      accessibilityLabel={t(
-        receivable ? 'person.loan.a11yIn' : 'person.loan.a11yOut',
-        { left, total, state: stateLabel },
-      )}
-    >
-      <View style={styles.rowBetween}>
-        <Text style={[type.body, styles.flex, { color: colors.textMuted }]}>
-          {t(receivable ? 'person.loan.lent' : 'person.loan.borrowed')}
-        </Text>
-        <Badge
-          label={stateLabel}
-          tone={
-            o.state === 'settled'
-              ? 'in'
-              : o.state === 'open'
-              ? overdue
-                ? 'out'
-                : 'gold'
-              : 'neutral'
-          }
-        />
-      </View>
-      <Text style={[type.lead, styles.mtSm, { color: colors.text }]}>
-        {t('person.loan.left', { left, total })}
-      </Text>
-      <View style={styles.mtSm}>
-        <ProgressBar
-          progress={
-            o.principal_paise ? o.allocated_paise / o.principal_paise : 0
-          }
-          color={colors.moneyIn}
-          accessibilityLabel={t('person.loan.repaidBar')}
-        />
-      </View>
-      <Text style={[type.caption, styles.mtSm, { color: colors.textMuted }]}>
-        {t('person.loan.repaid', { amount: money(o.allocated_paise) })}
-        {' · '}
-        {o.due_date
-          ? t('person.loan.due', { date: formatDayKey(o.due_date, true) })
-          : t('person.loan.noDue')}
-        {o.note ? ` · ${o.note}` : ''}
-      </Text>
-      {overdue ? (
-        <Text style={[type.body, styles.mtSm, { color: colors.moneyOut }]}>
-          {t('person.loan.overdue')}
-        </Text>
-      ) : null}
-      <Text style={[type.caption, styles.mtSm, { color: colors.gold }]}>
-        {t('person.loan.tap')} ›
-      </Text>
-    </Card>
-  );
-}
-
-function ObligationSheet({
-  o,
-  onClose,
-}: {
-  o: Obligation;
-  onClose: () => void;
-}) {
-  const t = useT();
-  const mutate = useMutate();
-  const money = useMoneyText();
-  const [due, setDue] = useState(o.due_date ?? '');
-  const [forgive, setForgive] = useState(false);
-  const dueErr = due && !isDayKey(due) ? t('person.loanSheet.dueBad') : null;
-  const act = async (fn: Parameters<typeof mutate>[0], msg: string) => {
-    const r = await mutate(fn, { success: msg });
-    if (r) {
-      onClose();
-    }
-  };
-  return (
-    <Sheet
-      visible
-      onClose={onClose}
-      title={t(
-        o.direction === 'receivable'
-          ? 'person.loanSheet.lent'
-          : 'person.loanSheet.borrowed',
-      )}
-      subtitle={t('person.loan.left', {
-        left: money(o.outstanding_paise),
-        total: money(o.principal_paise),
-      })}
-    >
-      <TextField
-        label={t('person.loanSheet.dueQ')}
-        hint={t('person.loanSheet.dueHint')}
-        value={due}
-        onChangeText={setDue}
-        placeholder="2026-12-31"
-        error={dueErr}
-        keyboardType="numbers-and-punctuation"
-        testID="loan-due"
-      />
-      <BigActionButton
-        glyph="📅"
-        label={t('person.loanSheet.saveDue')}
-        disabled={!!dueErr}
-        onPress={() =>
-          act(
-            a => a.updateObligation(o.id, { due_date: due || null }),
-            t('person.loanSheet.dueSaved'),
-          )
-        }
-        testID="loan-save-due"
-      />
-      {o.state === 'open' ? (
-        <>
-          <Button
-            label={t('person.loanSheet.dispute')}
-            variant="outline"
-            style={styles.mtSm}
-            onPress={() =>
-              act(
-                a => a.updateObligation(o.id, { state: 'disputed' }),
-                t('person.loanSheet.disputed'),
-              )
-            }
-            testID="loan-dispute"
-          />
-          <Button
-            label={t('person.loanSheet.forgive')}
-            variant="danger"
-            style={styles.mtSm}
-            onPress={() => setForgive(true)}
-            testID="loan-forgive"
-          />
-        </>
-      ) : o.state !== 'settled' ? (
-        <Button
-          label={t('person.loanSheet.reopen')}
-          variant="outline"
-          style={styles.mtSm}
-          onPress={() =>
-            act(
-              a => a.updateObligation(o.id, { state: 'open' }),
-              t('person.loanSheet.reopened'),
-            )
-          }
-          testID="loan-reopen"
-        />
-      ) : null}
       <ConfirmSheet
-        visible={forgive}
-        onClose={() => setForgive(false)}
+        visible={confirmDelete}
+        onClose={() => setConfirmDelete(false)}
         danger
-        title={t('person.loanSheet.forgiveQ')}
-        body={t('person.loanSheet.forgiveBody')}
-        confirmLabel={t('person.loanSheet.forgive')}
-        onConfirm={() => {
-          setForgive(false);
-          act(
-            a => a.updateObligation(o.id, { state: 'written_off' }),
-            t('person.loanSheet.forgiven'),
-          );
+        title={t('person.deleteQ', { name })}
+        body={t('person.deleteBody')}
+        confirmLabel={t('person.deleteOk')}
+        onConfirm={async () => {
+          setConfirmDelete(false);
+          await mutate(a => a.deletePerson(p.id), { success: t('person.deleted') });
+          nav.pop();
         }}
       />
-    </Sheet>
+    </Screen>
   );
 }
 
-function AliasSheet({
-  visible,
-  personId,
-  onClose,
-}: {
-  visible: boolean;
-  personId: string;
-  onClose: () => void;
-}) {
-  const t = useT();
-  const mutate = useMutate();
-  const [kind, setKind] = useState<AliasType>('upi_id');
-  const [value, setValue] = useState('');
-  const err =
-    kind === 'upi_id' && value && !/^[\w.-]+@[\w.-]+$/.test(value.trim())
-      ? t('people.new.upiBad')
-      : null;
-  return (
-    <Sheet
-      visible={visible}
-      onClose={onClose}
-      title={t('person.aliasSheet.title')}
-    >
-      <Text style={[type.body, styles.mbSm]}>
-        {t('person.aliasSheet.typeQ')}
-      </Text>
-      <SegmentedControl
-        options={[
-          { value: 'upi_id', label: t('person.alias.upi_id') },
-          { value: 'phone', label: t('person.alias.phone') },
-          { value: 'name', label: t('person.alias.name') },
-        ]}
-        value={kind}
-        onChange={v => setKind(v as AliasType)}
-        accessibilityLabel={t('person.aliasSheet.typeQ')}
-      />
-      <TextField
-        label={t(`person.alias.${kind}` as StringKey)}
-        value={value}
-        onChangeText={setValue}
-        placeholder={
-          kind === 'upi_id'
-            ? 'name@okbank'
-            : kind === 'phone'
-            ? '98xxxxxx10'
-            : t('person.aliasSheet.namePh')
-        }
-        autoCapitalize="none"
-        error={err}
-        style={styles.mt}
-        testID="alias-value"
-      />
-      <BigActionButton
-        glyph="✓"
-        label={t('person.aliasSheet.save')}
-        disabled={!value.trim() || !!err}
-        testID="alias-save"
-        onPress={async () => {
-          const res = await mutate(
-            a =>
-              a.addAlias(personId, {
-                alias_type: kind,
-                value: value.trim(),
-                confirmed: true,
-              }),
-            { success: t('person.aliasSheet.saved') },
-          );
-          if (res) {
-            setValue('');
-            onClose();
-          }
-        }}
-      />
-    </Sheet>
-  );
-}
-
-function EditPersonSheet({
+/** Rename by typing or from the phone's contacts (the phone number is saved so payments match later). */
+function EditNameSheet({
   visible,
   s,
   onClose,
@@ -965,16 +591,61 @@ function EditPersonSheet({
 }) {
   const t = useT();
   const mutate = useMutate();
-  const nav = useNav();
+  const api = useApi();
+  const { show } = useToast();
   const [name, setName] = useState(s.person.display_name);
   const [note, setNote] = useState(s.person.note ?? '');
-  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [phone, setPhone] = useState<string | null>(null);
+  useEffect(() => {
+    if (visible) {
+      setName(s.person.display_name);
+      setNote(s.person.note ?? '');
+      setPhone(null);
+    }
+  }, [visible, s.person.display_name, s.person.note]);
+  const contact = useContactPick(c => {
+    setName(c.name);
+    setPhone(c.phone || null);
+  });
+  const save = async () => {
+    const old = s.person.display_name;
+    const next = name.trim();
+    const res = await mutate(
+      a =>
+        a.updatePerson(s.person.id, { display_name: next, note: note.trim() || null }),
+      { success: t('v5.e.nameSaved') },
+    );
+    if (!res) {
+      return;
+    }
+    if (next !== old) {
+      // keep the old name matching this person (payments often arrive under it)
+      await api
+        .addAlias(s.person.id, { alias_type: 'name', value: old, confirmed: true })
+        .catch(() => undefined);
+    }
+    if (phone) {
+      try {
+        await api.addIdentity(s.person.id, { kind: 'phone', value: phone });
+        show({ message: t('v5.e.phoneSaved') });
+      } catch (e) {
+        show({ message: errorMessage(e), tone: 'error' });
+      }
+    }
+    onClose();
+  };
   return (
-    <Sheet
-      visible={visible}
-      onClose={onClose}
-      title={t('person.editSheet.title')}
-    >
+    <Sheet visible={visible} onClose={onClose} title={t('v5.e.title')}>
+      {contact.supported ? (
+        <Section>
+          <Row
+            icon="contact"
+            title={t('v5.e.pick')}
+            onPress={contact.busy ? undefined : contact.pick}
+            testID="person-pick-contact"
+          />
+        </Section>
+      ) : null}
       <TextField
         label={t('people.new.name')}
         value={name}
@@ -988,93 +659,278 @@ function EditPersonSheet({
         onChangeText={setNote}
         testID="person-edit-note"
       />
-      <BigActionButton
-        glyph="✓"
+      <PrimaryButton
         label={t('person.editSheet.save')}
         disabled={!name.trim()}
+        onPress={save}
         testID="person-edit-save"
-        onPress={async () => {
-          const res = await mutate(
-            a =>
-              a.updatePerson(s.person.id, {
-                display_name: name.trim(),
-                note: note.trim() || null,
-              }),
-            { success: t('person.editSheet.saved') },
-          );
-          if (res) {
-            onClose();
-          }
-        }}
-      />
-      <Button
-        label={t('person.editSheet.delete')}
-        variant="danger"
-        style={styles.mt}
-        onPress={() => setConfirmDelete(true)}
-        testID="person-delete"
-      />
-      <ConfirmSheet
-        visible={confirmDelete}
-        onClose={() => setConfirmDelete(false)}
-        danger
-        title={t('person.deleteQ', { name: s.person.display_name })}
-        body={t('person.deleteBody')}
-        confirmLabel={t('person.deleteOk')}
-        onConfirm={async () => {
-          setConfirmDelete(false);
-          onClose();
-          await mutate(a => a.deletePerson(s.person.id), {
-            success: t('person.deleted'),
-          });
-          nav.pop();
-        }}
+        style={styles.mtSm}
       />
     </Sheet>
   );
 }
 
+/** Loans, payment details, groups and the rest, kept off the main view. */
+function PersonDetails({
+  s,
+  range,
+  onBack,
+  onAlias,
+  sheet,
+  setSheet,
+}: {
+  s: PersonSummary;
+  range: { from?: string; to?: string };
+  onBack: () => void;
+  onAlias: () => void;
+  sheet: SheetState;
+  setSheet: (x: SheetState) => void;
+}) {
+  const t = useT();
+  const mutate = useMutate();
+  const { colors } = useTheme();
+  const p = s.person;
+  const name = p.display_name;
+  const kindLabel = (k: string) => {
+    const key = `ui.kind.${k}`;
+    const v = t(key as StringKey);
+    return v === key ? KIND_LABELS[k as keyof typeof KIND_LABELS] ?? k : v;
+  };
+  const open = s.obligations.filter(o => o.state === 'open' || o.state === 'disputed');
+  const closed = s.obligations.filter(o => !(o.state === 'open' || o.state === 'disputed'));
+  return (
+    <Screen back={onBack} title={name}>
+      <Text style={[type.caption, { color: colors.textMuted }]}>
+        {t(s.transaction_count === 1 ? 'person.count.one' : 'person.count.other', {
+          n: s.transaction_count,
+        })}
+      </Text>
+
+      <SectionHeader title={t('person.loans')} />
+      {s.obligations.length === 0 ? (
+        <Text style={[type.body, { color: colors.textMuted }]}>
+          {t('person.loansNone')}
+        </Text>
+      ) : (
+        [...open, ...closed].map(o => (
+          <ObligationCard key={o.id} o={o} onPress={() => setSheet({ ob: o })} />
+        ))
+      )}
+
+      {s.by_kind.length ? (
+        <>
+          <SectionHeader title={t('person.byKind')} />
+          <Card>
+            <BreakdownList
+              rows={s.by_kind.map(k => ({
+                key: `${k.kind}-${k.direction}`,
+                label: `${k.direction === 'in' ? '↓' : '↑'} ${kindLabel(k.kind)}`,
+                value: k.total_paise,
+                sub: t(
+                  k.count === 1 ? 'person.byKindCount.one' : 'person.byKindCount.other',
+                  { n: k.count },
+                ),
+              }))}
+              limit={10}
+            />
+          </Card>
+        </>
+      ) : null}
+
+      <SectionHeader
+        title={t('person.aliases')}
+        actionLabel={t('common.add')}
+        onAction={onAlias}
+      />
+      <Card padded={false} style={styles.listCard}>
+        {p.aliases.length === 0 ? (
+          <Text style={[type.body, styles.pad, { color: colors.textMuted }]}>
+            {t('person.aliasNone')}
+          </Text>
+        ) : (
+          p.aliases.map((a, i) => (
+            <ListRow
+              key={a.id}
+              title={a.value}
+              subtitle={t(`person.alias.${a.alias_type}` as StringKey)}
+              divider={i < p.aliases.length - 1}
+              right={
+                a.confirmed ? (
+                  <Badge label={t('person.alias.ok')} tone="in" />
+                ) : (
+                  <Button
+                    label={t('person.alias.confirm')}
+                    size="sm"
+                    variant="outline"
+                    onPress={() =>
+                      mutate(
+                        x =>
+                          x.addAlias(p.id, {
+                            alias_type: a.alias_type,
+                            value: a.value,
+                            confirmed: true,
+                          }),
+                        { success: t('person.alias.confirmed') },
+                      )
+                    }
+                  />
+                )
+              }
+            />
+          ))
+        )}
+      </Card>
+
+      <PersonAccuracySection person={p} range={range} />
+      <PersonProfileExtras person={p} range={range} />
+      <ShareLedgerButton personId={p.id} name={name} />
+
+      <AliasSheet
+        visible={sheet === 'alias'}
+        personId={p.id}
+        onClose={() => setSheet(null)}
+      />
+      {typeof sheet === 'object' && sheet && 'ob' in sheet ? (
+        <ObligationSheet o={sheet.ob} onClose={() => setSheet(null)} />
+      ) : null}
+    </Screen>
+  );
+}
+
+/** A payment name that is not in People yet: one clear button adds it and links every matching payment. */
+function DraftPerson({ name, txId }: { name: string; txId?: string }) {
+  const t = useT();
+  const api = useApi();
+  const nav = useNav();
+  const mutate = useMutate();
+  const money = useMoneyText();
+  const { colors } = useTheme();
+  const { show: toast } = useToast();
+  const [adding, setAdding] = useState(false);
+  const [personId, setPersonId] = useState<string | null>(null);
+  const found = useQuery(async a => {
+    const people = await a.listPersons(name);
+    const key = name.trim().toLowerCase();
+    const person = people.find(
+      p =>
+        p.display_name.trim().toLowerCase() === key ||
+        p.aliases.some(x => x.value.trim().toLowerCase() === key),
+    );
+    const page = await a.listTransactions({ q: name, limit: 100 });
+    const mine = page.items.filter(
+      x =>
+        x.id === txId ||
+        (x.counterparty_raw ?? '').trim().toLowerCase() === key ||
+        (x.person_name ?? '').trim().toLowerCase() === key,
+    );
+    return { person: person ?? null, mine };
+  }, [name, txId]);
+  const resolved = personId ?? found.data?.person?.id ?? null;
+  if (resolved) {
+    return <PersonPage id={resolved} />;
+  }
+  const mine: Transaction[] = found.data?.mine ?? [];
+  const got = mine.filter(x => x.direction === 'in' && x.status === 'success');
+  const paid = mine.filter(x => x.direction === 'out' && x.status === 'success');
+  const sum = (l: Transaction[]) => l.reduce((n, x) => n + x.amount_paise, 0);
+
+  const add = async () => {
+    setAdding(true);
+    try {
+      const person = await mutate(a => a.createPerson({ display_name: name.trim() }));
+      if (!person) {
+        return;
+      }
+      const upis = new Set<string>();
+      let linked = 0;
+      for (const x of mine) {
+        if (!x.person_id) {
+          const r = await mutate(a => a.updateTransaction(x.id, { person_id: person.id }), {
+            silentError: true,
+          });
+          if (r) {
+            linked += 1;
+          }
+        }
+        if (x.upi_id) {
+          upis.add(x.upi_id);
+        }
+      }
+      // remember who this is, so the next payment from the same name or UPI id links by itself
+      await api
+        .addIdentity(person.id, { kind: 'name_alias', value: name.trim() })
+        .catch(() => undefined);
+      for (const u of upis) {
+        await api.addIdentity(person.id, { kind: 'upi_id', value: u }).catch(() => undefined);
+      }
+      const msg = t('v5.d.added', { n: name });
+      toast({
+        message: linked > 0 ? `${msg} · ${t('v5.d.linked', { c: linked })}` : msg,
+      });
+      setPersonId(person.id);
+    } finally {
+      setAdding(false);
+    }
+  };
+  return (
+    <Screen back>
+      <View style={styles.hero}>
+        <Avatar name={name} size={56} muted />
+        <Text style={[type.title, styles.center, { color: colors.text }]} numberOfLines={2}>
+          {name}
+        </Text>
+        <Text style={[type.caption, styles.center, { color: colors.textMuted }]}>
+          {t('v5.d.sub')}
+        </Text>
+        {mine.length ? (
+          <Text style={[type.caption, styles.center, { color: colors.textMuted }]}>
+            {t('v5.p.period', { g: money(sum(got)), p: money(sum(paid)) })}
+          </Text>
+        ) : null}
+      </View>
+      <PrimaryButton
+        label={t('v5.d.add')}
+        icon="plus"
+        loading={adding}
+        onPress={add}
+        testID="person-draft-add"
+      />
+      <View style={styles.mtSm} />
+      {found.loading ? (
+        <LoadingSkeleton hero={false} rows={3} />
+      ) : (
+        mine.map(x => (
+          <TimelineRow
+            key={x.id}
+            tx={{ ...x, source_labels: [], account_label: null }}
+            onPress={() => nav.push('TransactionDetail', { id: x.id })}
+          />
+        ))
+      )}
+    </Screen>
+  );
+}
+
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  hero: { alignItems: 'center', marginBottom: spacing.md },
-  center: { textAlign: 'center', marginTop: spacing.sm },
-  actRow: { flexDirection: 'row', marginBottom: spacing.lg },
-  act: {
-    flex: 1,
-    minHeight: 64,
-    marginHorizontal: spacing.xs,
-    borderRadius: 20,
-    borderWidth: 1,
+  hero: { alignItems: 'center', marginBottom: spacing.lg, gap: spacing.xs },
+  heroTap: { alignItems: 'center', gap: spacing.sm },
+  center: { textAlign: 'center' },
+  actions: { flexDirection: 'row', marginBottom: spacing.lg },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', marginBottom: spacing.xs },
+  filterRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  searchBtn: {
+    width: 48,
+    height: 48,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: spacing.sm,
   },
-  actText: { textAlign: 'center', marginTop: 2 },
-  dayHead: { textAlign: 'center', marginVertical: spacing.md },
-  bubbleRow: { flexDirection: 'row', marginBottom: spacing.sm },
-  left: { justifyContent: 'flex-start' },
-  right: { justifyContent: 'flex-end' },
-  bubble: {
-    maxWidth: '78%',
-    minHeight: 56,
-    borderRadius: 18,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
+  searchWrap: { marginTop: spacing.sm },
+  list: {
+    paddingHorizontal: SCREEN_PAD,
+    paddingBottom: TAB_BAR_SPACE + spacing.xl,
   },
-  time: { alignSelf: 'flex-end' },
-  row: { flexDirection: 'row' },
-  rowBetween: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  mt: { marginTop: spacing.lg },
   mtSm: { marginTop: spacing.sm },
-  mtXs: { marginTop: spacing.xs },
-  divider: { height: StyleSheet.hairlineWidth, marginVertical: spacing.lg },
-  obCard: { marginBottom: spacing.md },
   listCard: { paddingHorizontal: spacing.lg },
   pad: { padding: spacing.lg },
-  owe: { marginBottom: spacing.sm },
-  mbSm: { marginBottom: spacing.sm },
 });

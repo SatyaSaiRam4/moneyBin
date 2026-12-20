@@ -62,7 +62,7 @@ describe('alert text', () => {
       params: { amount_paise: 50000, match_amount_paise: 50000, owed_paise: 200000, person_name: 'Sagar', direction: 'in' },
     });
     expect(notificationText(n, t, p => `₹${p / 100}`).body).toBe(
-      'Sagar sent you ₹500. Deduct it from the ₹2000 they owe you?',
+      'Sagar sent you ₹500. Count it against the ₹2000 they will give you?',
     );
   });
   test('links', () => {
@@ -78,7 +78,7 @@ describe('demo flows', () => {
     expect(h.has('header-settings')).toBe(true);
     expect(await h.settle(h.api.getUnreadCount())).toBeGreaterThan(0);
     await h.press('header-bell');
-      expect(h.text()).toContain('Is this a repayment?');
+      expect(h.text()).toContain('Is this paid back?');
     await h.press('nc-mark-all');
     const n = await h.settle(h.api.getUnreadCount());
     expect(n).toBe(0);
@@ -122,16 +122,24 @@ describe('demo flows', () => {
     ).rejects.toMatchObject({ status: 409 });
   });
 
-  test('Money opens with three tabs; Regular payments keeps the old screens one tap away', async () => {
+  test('Dues has To get and To give; Regular payments is one list reached from To give', async () => {
     const h = await renderApp({ seenGuides: ['money2'] });
     await h.go('home', 'Money');
-    expect(h.text()).toContain('To receive');
-    expect(h.text()).toContain('To pay');
+    expect(h.text()).toContain('To get');
+    expect(h.text()).toContain('To give');
+    expect(h.text()).not.toContain('To receive');
+    expect(h.text()).not.toContain('Regular payments');
+    await h.pressText('To give');
     expect(h.text()).toContain('Regular payments');
-    await h.pressText('Regular payments');
-    expect(h.has('regular-bills')).toBe(true);
-    expect(h.has('regular-subs')).toBe(true);
-    expect(h.has('regular-dues')).toBe(true);
+    await h.press('money-regular');
+    expect(h.text()).toContain('Next 30 days');
+    for (const f of ['Bills', 'EMIs', 'Subscriptions']) {
+      expect(h.text()).toContain(f);
+    }
+    // the old three screens are gone as separate buttons
+    expect(h.has('regular-bills')).toBe(false);
+    expect(h.has('regular-subs')).toBe(false);
+    expect(h.has('regular-dues')).toBe(false);
     await h.unmount();
   }, 30000);
 

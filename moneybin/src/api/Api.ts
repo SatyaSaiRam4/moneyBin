@@ -29,6 +29,8 @@ import type {
   ObligationPatch,
   ObligationState,
   Page,
+  PersonTimeline,
+  PersonTimelineParams,
   Person,
   PersonCreate,
   PersonSummary,
@@ -131,6 +133,11 @@ export interface Api extends PlanningApi {
     id: UUID,
     params?: { limit?: number; offset?: number; from?: string; to?: string },
   ): Promise<Page<Transaction>>;
+  /** The full history with one person across every app and bank, with month totals. */
+  getPersonTimeline(
+    id: UUID,
+    params?: PersonTimelineParams,
+  ): Promise<PersonTimeline>;
 
   // obligations
   listObligations(filter?: {

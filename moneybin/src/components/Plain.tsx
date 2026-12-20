@@ -4,7 +4,25 @@ import { useT } from '../state/PrefsContext';
 import { MIN_TOUCH, radii, spacing, type, useStyles, useTheme } from '../theme';
 import type { Palette } from '../theme';
 import { BigActionButton } from './BigActionButton';
-import { Icon } from './Icon';
+import { Icon, type IconName } from './Icon';
+
+/** Old empty-state emoji → the drawn icon that replaces them (no emoji is ever drawn). */
+const EMPTY_ICON: Record<string, IconName> = {
+  '🧾': 'receipt',
+  '✅': 'check',
+  '💸': 'arrowOut',
+  '📨': 'share',
+  '📤': 'arrowOut',
+  '📥': 'arrowIn',
+  '🤝': 'people',
+  '👥': 'people',
+  '🏠': 'people',
+  '📅': 'calendar',
+  '🕘': 'calendar',
+  '🔎': 'search',
+  '🔔': 'bell',
+  '🏦': 'bank',
+};
 
 /**
  * Empty state that says what to do next, with a big button.
@@ -34,6 +52,7 @@ export function PlainEmptyState({
   testID?: string;
 }) {
   const styles = useStyles(makeStyles);
+  const { colors } = useTheme();
   return (
     <View style={styles.empty} testID={testID}>
       <View
@@ -41,9 +60,9 @@ export function PlainEmptyState({
         accessibilityLabel={body ? `${title}. ${body}` : title}
         style={styles.center}
       >
-        <Text style={styles.bigGlyph} allowFontScaling={false}>
-          {glyph}
-        </Text>
+        <View style={styles.bigIcon}>
+          <Icon name={EMPTY_ICON[glyph] ?? 'inbox'} size={30} color={colors.accent} />
+        </View>
         <Text style={styles.title}>{title}</Text>
         {body ? <Text style={styles.body}>{body}</Text> : null}
       </View>
@@ -151,7 +170,15 @@ const makeStyles = (c: Palette) =>
   StyleSheet.create({
     empty: { paddingVertical: spacing.xxl },
     center: { alignItems: 'center' },
-    bigGlyph: { fontSize: 44, lineHeight: 54, marginBottom: spacing.md },
+    bigIcon: {
+      width: 64,
+      height: 64,
+      borderRadius: 32,
+      backgroundColor: c.accentSoft,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: spacing.md,
+    },
     title: { ...type.heading, color: c.text, textAlign: 'center' },
     body: {
       ...type.lead,

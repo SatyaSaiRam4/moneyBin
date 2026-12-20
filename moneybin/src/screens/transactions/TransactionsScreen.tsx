@@ -1,4 +1,5 @@
 import { showAccountChip } from '../../utils/accountChip';
+import { useNameTap } from '../people/openPerson';
 import React, { useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import type {
@@ -97,6 +98,7 @@ type SheetKind =
 export function TransactionsScreen({ params }: ScreenProps<'Transactions'>) {
   const tr = useT();
   const nav = useNav();
+  const nameTap = useNameTap();
   const { colors } = useTheme();
   const { hiddenIds } = useData();
   const { prefs } = usePrefs();
@@ -374,6 +376,7 @@ export function TransactionsScreen({ params }: ScreenProps<'Transactions'>) {
                             onPress={() =>
                               nav.push('TransactionDetail', { id: t.id })
                             }
+                            onPressName={nameTap(t)}
                           />
                         ))}
                       </Card>

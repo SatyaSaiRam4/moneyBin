@@ -20,28 +20,27 @@ test('Home: one hero, three actions, no floating button, at most 6 recent paymen
   await h.unmount();
 }, 30000);
 
-test('People: compact "You\'ll get / You owe" card opens Money; rows show balance on the right', async () => {
+test('People: compact "To get / To give" card opens Money; rows show balance on the right', async () => {
   const h = await renderApp({}, 'light');
   await h.go('people', 'People' as never);
   await h.press('tab-people');
-  expect(h.text()).toContain("You'll get");
-  expect(h.text()).toContain('You owe');
+  expect(h.text()).toContain('To get');
+  expect(h.text()).toContain('To give');
   await h.press('people-money-row');
   const stack = h.nav.stacks.people;
   expect(stack[stack.length - 1].name).toBe('Money');
   await h.unmount();
 }, 30000);
 
-test('Person page has Activity and Details tabs; Details holds export and merge', async () => {
+test('Person page: payments first; Export and Details are under More', async () => {
   const h = await renderApp({}, 'light');
   const p = (await h.settle(h.api.listPersons('Sagar K')))[0];
   await h.go('people', 'PersonDetail', { id: p.id });
   expect(h.has('person-export')).toBe(false);
-  await h.pressText('Details');
-  expect(h.has('person-export')).toBe(true);
   expect(h.has('person-merge')).toBe(true);
-  await h.pressText('Activity');
-  expect(h.has('person-export')).toBe(false);
+  await h.press('person-more');
+  expect(h.has('person-export')).toBe(true);
+  expect(h.has('person-details')).toBe(true);
   await h.unmount();
 }, 30000);
 

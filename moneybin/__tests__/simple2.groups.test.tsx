@@ -40,8 +40,8 @@ test('Groups has a small ⓘ and has one big "Start a new group" button', async 
   const h = await renderApp({ seenGuides: ['people'] });
   await openGroups(h);
   expect(h.text()).not.toContain('How do groups work?');
-  expect(h.text()).toContain('You will get back');
-  expect(h.text()).toContain('You need to pay');
+  expect(h.text()).toContain('To get');
+  expect(h.text()).toContain('To give');
   expect(h.text()).toContain('1 to check');
   expect(h.has('groups-new')).toBe(true);
   expect(h.has('groups-join')).toBe(true);

@@ -16,6 +16,7 @@ import { parseImport } from '../../utils/importParse';
 import { formatPaise } from '../../utils/money';
 import { KIND_LABELS } from '../../utils/labels';
 import type { MockDb } from './db';
+import { buildPersonTimeline } from './personTimeline';
 import {
   budgetWithSpent,
   computeDashboard,
@@ -652,6 +653,14 @@ export function createMockApi(opts: MockOptions = {}): Api & { db: MockDb } {
       respond(() => computePersonSummary(db, id, range)),
     listPersonTransactions: (id, params) =>
       respond(() => filterTx({ person_id: id, limit: 100, ...params })),
+
+    getPersonTimeline: (id, params) =>
+      respond(() =>
+        buildPersonTimeline(db.transactions, id, params, accId => {
+          const a = db.accounts.find(x => x.id === accId);
+          return a ? a.nickname || a.bank_name || a.label : null;
+        }),
+      ),
 
     listObligations: filter =>
       respond(() =>

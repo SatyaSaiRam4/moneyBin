@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { personRefOf, useOpenPerson } from '../people/openPerson';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Category, Transaction, TxnStatus } from '../../api/types';
 import {
@@ -80,6 +81,7 @@ export function TransactionDetailScreen({
 
 function Detail({ t }: { t: Transaction }) {
   const nav = useNav();
+  const openPerson = useOpenPerson();
   const api = useApi();
   const tr = useT();
   const mutate = useMutate();
@@ -117,6 +119,7 @@ function Detail({ t }: { t: Transaction }) {
     });
   };
 
+  const ref = personRefOf(t);
   const estimated = t.status === 'pending' || t.needs_review;
   const name = t.person_name ?? t.counterparty_raw ?? tr('detail.unknown');
   const kindLabel = tr(`ui.kind.${t.kind}`);
@@ -190,8 +193,23 @@ function Detail({ t }: { t: Transaction }) {
               muted={!t.person_name}
             />
           }
+          right={
+            ref.id || ref.name ? (
+              <Pressable
+                onPress={() => setSheet('person')}
+                accessibilityRole="button"
+                accessibilityLabel={tr('v5.t.change')}
+                hitSlop={10}
+                testID="detail-change-person"
+              >
+                <Text style={[type.label, { color: colors.accent }]}>
+                  {tr('v5.t.change')}
+                </Text>
+              </Pressable>
+            ) : undefined
+          }
           chevron
-          onPress={() => setSheet('person')}
+          onPress={() => (ref.id || ref.name ? openPerson(ref) : setSheet('person'))}
           accessibilityLabel={tr('detail.personA11y', {
             name: t.person_name ?? tr('detail.notSet'),
           })}
