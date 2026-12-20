@@ -94,7 +94,7 @@ object TxnParser {
   /** Requests, reminders, mandates and other "not happened yet" messages. */
   private val NON_TRANSACTION =
       r(
-          "\\brequest(?:ed|ing|s)?\\b|\\bremind(?:er)?\\b|\\bdue\\b(?!\\s+to\\b)|\\bwill\\s+be\\s+(?:debited|credited|deducted)\\b" +
+          "\\brequest(?:ed|ing|s)?\\b|\\bwill\\s+(?:receive|get|be\\s+received)\\b|\\bonce\\s+(?:approved|accepted)\\b|\\bremind(?:er)?\\b|\\bdue\\b(?!\\s+to\\b)|\\bwill\\s+be\\s+(?:debited|credited|deducted)\\b" +
               "|\\bis\\s+scheduled\\b|\\bgenerated\\b|\\bstatement\\b|\\bcollect\\s+request\\b" +
               // UPI AutoPay mandate notices ("mandate ... created / revoked for Rs.59") are not payments;
               // the actual charge arrives as its own "debited" message.
@@ -126,6 +126,11 @@ object TxnParser {
   // App alerts joined as "<title>. <text>": title = who, text = "sent ₹10 to you."
   private val ACTOR_TITLE_SENT_TO_YOU =
       r("(?:^|\\n)([^.!:\\n]{2,40}?)\\s*[.:]\\s+(?:has\\s+)?(?:paid|sent)\\s+(?:(?:rs\\.?|inr|₹)\\s*)?[\\d,]+(?:\\.\\d+)?\\s+to\\s+you\\b")
+  // "You paid Ravi Kumar ₹500" and "Money sent to Ravi Kumar ₹500" (the amount comes AFTER the name)
+  private val YOU_PAID_NAME =
+      r("\\byou\\s+(?:paid|sent)\\s+([^.!:\\n₹\\d]{2,40}?)\\s+(?:(?:rs\\.?|inr|₹)\\s*)?[\\d,]+")
+  private val SENT_TO_NAME_AMOUNT =
+      r("\\b(?:sent|paid)\\s+to\\s+([^.!:\\n₹\\d]{2,40}?)\\s+(?:rs\\.?|inr|₹)\\s*[\\d,]+")
   private val ACTOR_PAID_YOU = r("(?:^|[.!:\\n]\\s+)([^.!:\\n]+?)\\s+(?:has\\s+)?(?:paid|sent)\\s+(?:(?:(?:rs\\.?|inr|₹)\\s*)?[\\d,]+(?:\\.\\d+)?\\s+to\\s+)?you\\b")
 
   private const val STOP =
@@ -349,6 +354,10 @@ object TxnParser {
       ACTOR_PAID_YOU.find(text)?.let { m -> clean(m.groupValues[1])?.let { return it } }
       ACTOR_TITLE_SENT_TO_YOU.find(text)?.let { m -> clean(m.groupValues[1])?.let { return it } }
     }
+    if (direction == "out") {
+      YOU_PAID_NAME.find(text)?.let { m -> clean(m.groupValues[1])?.let { return it } }
+      SENT_TO_NAME_AMOUNT.find(text)?.let { m -> clean(m.groupValues[1])?.let { return it } }
+    }
     val regexes = if (direction == "out") listOf(TO_PARTY, AT_PARTY) else listOf(FROM_PARTY)
     for (regex in regexes) {
       for (m in regex.findAll(text)) clean(m.groupValues[1])?.let { return it }
@@ -359,6 +368,7 @@ object TxnParser {
   private fun clean(candidate: String): String? {
     val s = candidate.trim().removePrefix("VPA ").removePrefix("vpa ").trim().trim('.', '-', ' ', '\'', '"', '/')
     if (s.length < 2 || s.length > 80) return null
+    if (s.lowercase() in setOf("has", "have", "had", "you", "your", "who", "just", "amount")) return null
     if (NOT_A_PARTY.containsMatchIn(s)) return null
     if (AMOUNT.containsMatchIn(s)) return null
     return s
