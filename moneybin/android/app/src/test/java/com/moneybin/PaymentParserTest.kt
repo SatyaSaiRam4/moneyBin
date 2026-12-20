@@ -51,6 +51,19 @@ class PaymentParserTest {
   }
 
   @Test
+  fun phonePeFriendSentToYouIsMoneyIn() {
+    // the real PhonePe alert: title "shekar Ad", text "sent ₹10 to you." (must NOT be read as money going out)
+    for (text in listOf("shekar Ad sent ₹10 to you.", "shekar Ad\nsent ₹10 to you.", "shekar Ad. sent ₹10 to you.")) {
+      val p = ok(text)
+      assertEquals(text, 1000L, p.amountPaise)
+      assertEquals(text, Direction.IN, p.direction)
+      assertEquals(text, "shekar Ad", p.counterparty)
+    }
+    assertEquals(Direction.IN, ok("Rohan paid ₹250 to you").direction)
+    assertEquals(Direction.OUT, ok("Sent ₹10 to Rahul using PhonePe UPI").direction)
+  }
+
+  @Test
   fun gpayReceivedFrom() {
     val p = ok("Received ₹75 from Amit via Google Pay")
     assertEquals(7500L, p.amountPaise)

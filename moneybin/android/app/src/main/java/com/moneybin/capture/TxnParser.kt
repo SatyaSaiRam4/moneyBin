@@ -114,7 +114,7 @@ object TxnParser {
   private val OUT_WEAK = r("\\bfrom\\s+(?:your\\s+)?(?:[A-Za-z]+\\s+){0,3}(?:a/c|acct|account|ac\\b)")
   private val IN_STRONG =
       r(
-          "\\breceived\\b|\\bcredited\\b|\\badded\\s+to\\s+your\\b|\\bpaid\\s+you\\b|\\bsent\\s+you\\b|\\bdeposited\\b|\\bcr\\b\\.?" +
+          "\\breceived\\b|\\bcredited\\b|\\badded\\s+to\\s+your\\b|\\bpaid\\s+you\\b|\\bsent\\s+you\\b|\\b(?:paid|sent)\\s+(?:(?:rs\\.?|inr|₹)\\s*)?[\\d,]+(?:\\.\\d+)?\\s+to\\s+you\\b|\\bdeposited\\b|\\bcr\\b\\.?" +
               "|\\brefund(?:ed)?\\b|\\brevers(?:ed|al)\\b")
   private val IN_WEAK = r("\\bfrom\\b")
   // Words that say money moved, without saying which way ("transaction of Rs 500", "txn", "UPI", "A/c ... card").
@@ -123,7 +123,10 @@ object TxnParser {
   private val TXN_WORD = r("\\b(?:txn|transaction|transfer(?:red)?|trf|neft|imps|rtgs|upi)\\b")
 
   // Incoming phrasing where the actor precedes the verb, e.g. "Rahul paid you ₹500".
-  private val ACTOR_PAID_YOU = r("(?:^|[.!:\\n]\\s+)([^.!:\\n]+?)\\s+(?:has\\s+)?(?:paid|sent)\\s+you\\b")
+  // App alerts joined as "<title>. <text>": title = who, text = "sent ₹10 to you."
+  private val ACTOR_TITLE_SENT_TO_YOU =
+      r("(?:^|\\n)([^.!:\\n]{2,40}?)\\s*[.:]\\s+(?:has\\s+)?(?:paid|sent)\\s+(?:(?:rs\\.?|inr|₹)\\s*)?[\\d,]+(?:\\.\\d+)?\\s+to\\s+you\\b")
+  private val ACTOR_PAID_YOU = r("(?:^|[.!:\\n]\\s+)([^.!:\\n]+?)\\s+(?:has\\s+)?(?:paid|sent)\\s+(?:(?:(?:rs\\.?|inr|₹)\\s*)?[\\d,]+(?:\\.\\d+)?\\s+to\\s+)?you\\b")
 
   private const val STOP =
       "(?=\\s+(?:on|via|using|ref|refno|reference|upi|utr|for|at|is|has|was|and|successful|successfully|failed|pending|avl|avbl|avail|bal|balance|txn|by|info|imps|neft|rtgs|if|not|dated|credited|debited|received|sent|from|to)\\b|\\s+-\\s|[,;:!()\\[\\]\\n|]|\\.(?:\\s|$)|\\.(?=[A-Z][a-z])|-(?=[A-Z][a-z]|[A-Z]{2,}\\b)|\\s*$)"
@@ -344,6 +347,7 @@ object TxnParser {
     }
     if (direction == "in") {
       ACTOR_PAID_YOU.find(text)?.let { m -> clean(m.groupValues[1])?.let { return it } }
+      ACTOR_TITLE_SENT_TO_YOU.find(text)?.let { m -> clean(m.groupValues[1])?.let { return it } }
     }
     val regexes = if (direction == "out") listOf(TO_PARTY, AT_PARTY) else listOf(FROM_PARTY)
     for (regex in regexes) {
