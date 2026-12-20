@@ -98,7 +98,6 @@ export function createBackgroundProvider(deps: BackgroundDeps) {
             if (isDefinitiveAuthFailure(e)) {
               const stored = await readStored(deps.store);
               if (stored && stored.refresh_token !== rt) {
-                manager.set(stored);
                 return await auth.refresh(stored.refresh_token);
               }
             }

@@ -10,7 +10,7 @@ import type { Api } from '../api/Api';
 import { ApiError } from '../api/client';
 import type { PaymentNoteResult } from '../api/quickpayTypes';
 import { translate, type Lang, type StringKey } from '../i18n';
-import type { PendingNote } from '../native/quickPay';
+import type { PendingName, PendingNote } from '../native/quickPay';
 
 export interface NoteNative {
   pendingNotes(): Promise<PendingNote[]>;
@@ -73,6 +73,48 @@ export async function sendPendingNotes(
           await native.noteResult(n.key, 'saved');
         }
         out.kept += 1;
+      }
+    }
+  }
+  return out;
+}
+
+export interface NameNative {
+  pendingNames(): Promise<PendingName[]>;
+  nameResult(
+    key: string,
+    status: 'sent' | 'saved',
+    label?: string | null,
+  ): Promise<void>;
+  answered(key: string): Promise<void>;
+}
+
+/**
+ * Sends the names given on a payment notification (typed, picked from contacts, or confirmed offline with Maya).
+ * Kept on the phone first; the server links the payment to that person. sent → one line "Got ₹500 · Munawar ✓";
+ * offline / signed out / not uploaded yet → stays on the phone and is retried (it also rides with the event upload).
+ */
+export async function sendPendingNames(
+  api: Pick<Api, 'postPaymentName'>,
+  native: NameNative,
+): Promise<SendSummary> {
+  const out: SendSummary = { sent: 0, kept: 0, dropped: 0 };
+  for (const n of await native.pendingNames()) {
+    try {
+      const r = await api.postPaymentName({
+        event_key: n.key,
+        name: n.name,
+        phone: n.phone,
+      });
+      await native.nameResult(n.key, 'sent', r.person_name || n.name);
+      out.sent += 1;
+    } catch (e) {
+      const status = e instanceof ApiError ? e.status : 0;
+      if (status === 400 || status === 422) {
+        await native.answered(n.key); // the server will never take it
+        out.dropped += 1;
+      } else {
+        out.kept += 1; // offline, signed out, not uploaded yet (404): stays on the phone
       }
     }
   }

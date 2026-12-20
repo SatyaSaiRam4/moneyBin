@@ -17,13 +17,30 @@ export interface PaymentNoteResult {
   category_name: string | null;
 }
 
+/** Result of giving a payment a name ("Who was it?"). */
+export interface PaymentNameResult {
+  person_id: string;
+  person_name: string;
+  /** true = the payment already had a person; nothing was changed */
+  kept: boolean;
+}
+
 export interface QuickPayApi {
+  /** Link the payment to a person by name (creating them when new). 404 while the payment is not uploaded yet. */
+  postPaymentName(
+    body: PaymentNoteTarget & { name: string; phone?: string | null },
+  ): Promise<PaymentNameResult>;
   /** Save the note on the payment. 404 (`not_found`) while the payment has not been uploaded yet. */
   postPaymentNote(
     body: PaymentNoteTarget & { text: string; lang?: 'en' | 'te' | 'hi' },
   ): Promise<PaymentNoteResult>;
   /** Maya heard it: a card to confirm (nothing is saved until Yes). */
   mayaPaymentNote(
-    body: PaymentNoteTarget & { text: string; lang?: 'en' | 'te' | 'hi' },
+    body: PaymentNoteTarget & {
+      text: string;
+      lang?: 'en' | 'te' | 'hi';
+      /** "name" = "Munawar" / "Munawar for food" (who it was, optional purpose) */
+      kind?: 'purpose' | 'name';
+    },
   ): Promise<MayaAction>;
 }

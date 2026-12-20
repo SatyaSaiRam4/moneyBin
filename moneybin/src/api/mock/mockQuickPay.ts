@@ -10,5 +10,5 @@ export function createMockQuickPay(_db: MockDb, respond: Respond): QuickPayApi {
     respond<never>(() => {
       throw new ApiError('not_found', 'payment not found', 404);
     });
-  return { postPaymentNote: none, mayaPaymentNote: none };
+  return { postPaymentName: none, postPaymentNote: none, mayaPaymentNote: none };
 }

@@ -61,3 +61,30 @@ export function notificationLink(n: AppNotification): string {
       return 'moneytrack://notifications';
   }
 }
+
+/**
+ * ONE short line for the Notification Centre list (same words as the phone notification):
+ * "Got ₹500 · Ravi", "Paid ₹200 · who was it?". Other alerts use their short title (plus a name when they have one).
+ */
+export function notificationLine(
+  n: AppNotification,
+  t: T,
+  money: (paise: number) => string,
+): string {
+  const p = n.params;
+  const amount = money(num(p.amount_paise));
+  const who = str(p.person_name) ?? str(p.counterparty);
+  const incoming = p.direction === 'in';
+  if (n.type === 'incoming_transaction' || n.type === 'outgoing_transaction') {
+    return t(incoming ? 'nc.line.got' : 'nc.line.paid', {
+      amount,
+      who: who ?? t('nc.someone'),
+    });
+  }
+  if (n.type === 'unknown_counterparty') {
+    return t(incoming ? 'nc.line.askIn' : 'nc.line.askOut', { amount });
+  }
+  const title = t(n.title_key as StringKey);
+  const extra = str(p.name) ?? str(p.person_name) ?? str(p.label);
+  return extra ? `${title} · ${extra}` : title;
+}

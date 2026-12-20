@@ -13,7 +13,21 @@ export interface PendingNote {
   text: string;
 }
 
+export interface PendingName {
+  key: string;
+  name: string;
+  phone: string | null;
+}
+
 type Native = {
+  pendingNames(): Promise<string>;
+  queueName(key: string, name: string, phone: string | null): Promise<boolean>;
+  nameResult(
+    key: string,
+    status: 'sent' | 'saved',
+    label: string | null,
+  ): Promise<void>;
+  openApp(): Promise<void>;
   getRequest(): Promise<string | null>;
   pendingNotes(): Promise<string>;
   queueNote(key: string, text: string): Promise<boolean>;
@@ -50,6 +64,30 @@ export const quickPay = {
     } catch {
       return [];
     }
+  },
+  async pendingNames(): Promise<PendingName[]> {
+    try {
+      return JSON.parse((await native?.pendingNames()) ?? '[]') as PendingName[];
+    } catch {
+      return [];
+    }
+  },
+  async queueName(
+    key: string,
+    name: string,
+    phone?: string | null,
+  ): Promise<boolean> {
+    return native ? native.queueName(key, name, phone ?? null).catch(() => false) : false;
+  },
+  async nameResult(
+    key: string,
+    status: 'sent' | 'saved',
+    label?: string | null,
+  ): Promise<void> {
+    await native?.nameResult(key, status, label ?? null).catch(swallow);
+  },
+  async openApp(): Promise<void> {
+    await native?.openApp().catch(swallow);
   },
   async queueNote(key: string, text: string): Promise<boolean> {
     return native ? native.queueNote(key, text).catch(() => false) : false;

@@ -458,6 +458,9 @@ export interface EventIn {
   parser_version: string;
   /** typed/spoken on the notification before upload (max 100 chars) */
   purpose?: string;
+  /** "Who was it?" given on the notification before upload (name; phone from the contact picker) */
+  person_name?: string;
+  person_phone?: string;
 }
 
 export interface EventBatchResult {
