@@ -338,21 +338,20 @@ function Flow({
 
   const save = async () => {
     setSaving(true);
-    const r = await mutate(
-      a =>
-        a.createTransaction({
-          amount_paise: paise,
-          direction,
-          kind: mapping.kind,
-          status,
-          occurred_at: occurredAt(),
-          account_id: account?.id ?? null,
-          person_id: person?.id ?? null,
-          person_name: person && !person.id ? person.display_name : null,
-          note: note.trim() || null,
-          category_id: categoryId,
-          app_source: account?.type === 'cash' ? 'cash' : null,
-        }),
+    const r = await mutate(a =>
+      a.createTransaction({
+        amount_paise: paise,
+        direction,
+        kind: mapping.kind,
+        status,
+        occurred_at: occurredAt(),
+        account_id: account?.id ?? null,
+        person_id: person?.id ?? null,
+        person_name: person && !person.id ? person.display_name : null,
+        note: note.trim() || null,
+        category_id: categoryId,
+        app_source: account?.type === 'cash' ? 'cash' : null,
+      }),
     );
     setSaving(false);
     if (r) {
@@ -625,7 +624,11 @@ function Flow({
                     >
                       <View style={styles.keyFace}>
                         {k === 'backspace' ? (
-                          <Icon name="backspace" size={28} color={colors.textMuted} />
+                          <Icon
+                            name="backspace"
+                            size={28}
+                            color={colors.textMuted}
+                          />
                         ) : (
                           <Text style={styles.keyText}>{k}</Text>
                         )}
@@ -734,7 +737,8 @@ function Flow({
                   {PURPOSES.map(p => (
                     <Chip
                       key={p}
-                      label={`${PURPOSE_GLYPH[p]}  ${purposeLabel(p)}`}
+                      icon={PURPOSE_GLYPH[p]}
+                      label={purposeLabel(p)}
                       accessibilityLabel={purposeLabel(p)}
                       selected={purpose === p}
                       onPress={() => setPurpose(purpose === p ? null : p)}
@@ -830,7 +834,8 @@ function Flow({
                         ) : (
                           <View key={d.key} style={styles.draftItem}>
                             <Chip
-                              icon="play" label={formatDuration(d.durationMs)}
+                              icon="play"
+                              label={formatDuration(d.durationMs)}
                               accessibilityLabel={t('media.voice.draftA11y', {
                                 time: formatDuration(d.durationMs),
                               })}
@@ -940,7 +945,11 @@ function Flow({
                     accessibilityLabel={t('add.statusA11y')}
                   />
                   <Text
-                    style={[type.body, styles.help, { color: colors.textMuted }]}
+                    style={[
+                      type.body,
+                      styles.help,
+                      { color: colors.textMuted },
+                    ]}
                   >
                     {t('add.pendingNote')}
                   </Text>
@@ -997,18 +1006,27 @@ function Flow({
                     size="hero"
                     alwaysVisible
                   />
-                  <Text style={[type.lead, styles.center, { color: colors.text }]}>
+                  <Text
+                    style={[type.lead, styles.center, { color: colors.text }]}
+                  >
                     {sentence}
                   </Text>
                 </Card>
-                <Text style={[type.body, styles.tapToChange, { color: colors.textMuted }]}>
+                <Text
+                  style={[
+                    type.body,
+                    styles.tapToChange,
+                    { color: colors.textMuted },
+                  ]}
+                >
                   {t('add.tapToChange')}
                 </Text>
                 <Card padded={false} style={styles.listCard}>
                   <ListRow
+                    icon={purpose ? PURPOSE_GLYPH[purpose] : undefined}
                     title={
                       purpose
-                        ? `${PURPOSE_GLYPH[purpose]}  ${purposeLabel(purpose)}`
+                        ? purposeLabel(purpose)
                         : t(`add.kind.${mapping.kind}`)
                     }
                     subtitle={`${t('add.kv.purpose')} · ${t(

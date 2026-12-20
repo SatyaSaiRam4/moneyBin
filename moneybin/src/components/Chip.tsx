@@ -35,7 +35,7 @@ export function Chip({
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ selected: !!selected }}
-      hitSlop={compact ? 6 : 0}
+      hitSlop={compact ? 6 : 4}
       style={({ pressed }) => [
         styles.chip,
         compact && styles.compact,
@@ -57,7 +57,7 @@ export function Chip({
 const makeStyles = (c: Palette) =>
   StyleSheet.create({
     chip: {
-      minHeight: 44,
+      minHeight: 40,
       paddingHorizontal: spacing.lg,
       borderRadius: radii.pill,
       borderWidth: 1,

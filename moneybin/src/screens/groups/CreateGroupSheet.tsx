@@ -189,7 +189,8 @@ export function CreateGroupSheet({
             {GROUP_TYPES.map(k => (
               <Chip
                 key={k}
-                label={`${TYPE_GLYPH[k]} ${w.typeLabel(k)}`}
+                icon={TYPE_GLYPH[k]}
+                label={w.typeLabel(k)}
                 accessibilityLabel={w.typeLabel(k)}
                 selected={kind === k}
                 onPress={() => setKind(k)}
@@ -300,7 +301,8 @@ export function CreateGroupSheet({
               onPress={() => setStep(0)}
             />
             <ListRow
-              title={`${TYPE_GLYPH[kind]} ${w.typeLabel(kind)}`}
+              icon={TYPE_GLYPH[kind]}
+              title={w.typeLabel(kind)}
               subtitle={t('grp.new.rowType')}
               chevron
               onPress={() => setStep(1)}

@@ -132,7 +132,7 @@ export const te: Record<StringKey, string> = {
   'notify.budgetBody': '{limit}లో {spent} ఖర్చయింది',
   'notify.notSynced':
     'ఆ చెల్లింపు ఇంకా సింక్ కాలేదు. కారణం కావాల్సిన చెల్లింపులు చూపిస్తున్నాం.',
-  'contacts.pick': "నా ఫోన్ కాంటాక్ట్స్ నుంచి ఎంచుకోండి",
+  'contacts.pick': "కాంటాక్ట్స్ నుంచి ఎంచుకోండి",
   'contacts.hint': "మీరు ఎంచుకున్న పేరు, నంబర్ మాత్రమే వాడతాం.",
   'contacts.failed': 'ఈ ఫోన్‌లో కాంటాక్ట్‌లు తెరవలేకపోయాం',
   'settings.lockOnSub': "ఆన్ · మీ PIN లేదా వేలిముద్ర అడుగుతుంది",

@@ -129,7 +129,7 @@ export const en = {
   'notify.budgetBody': '{spent} of {limit} spent',
   'notify.notSynced':
     "That payment hasn't synced yet. Showing payments that need a purpose.",
-  'contacts.pick': "Pick from my phone contacts",
+  'contacts.pick': "Pick from contacts",
   'contacts.hint': "Only the name and number you pick are used.",
   'contacts.failed': "Couldn't open contacts on this phone",
   'settings.lockOnSub': "On · asks for your PIN or fingerprint",

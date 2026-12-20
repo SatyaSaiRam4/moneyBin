@@ -1,4 +1,4 @@
-import type { IconName } from '../../components/Icon';
+import { Icon, type IconName } from '../../components/Icon';
 import React, { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import {
@@ -124,9 +124,14 @@ export function SignInWaysScreen() {
       ) : null}
       {(list?.items ?? []).map(i => (
         <Card key={i.id} style={styles.mb}>
-          <Text style={[type.small, { color: colors.textMuted }]}>
-            {GLYPH[i.provider]} {kindLabel(i)}
-          </Text>
+          <View style={styles.kindRow}>
+            <Icon name={GLYPH[i.provider]} size={16} color={colors.textMuted} />
+            <Text
+              style={[type.small, styles.kindText, { color: colors.textMuted }]}
+            >
+              {kindLabel(i)}
+            </Text>
+          </View>
           <Text style={[type.heading, styles.mtXs, { color: colors.text }]}>
             {i.display}
           </Text>
@@ -138,8 +143,8 @@ export function SignInWaysScreen() {
             ) : null}
             {i.is_primary &&
             !i.is_first &&
-            (list?.items ?? []).filter(x => x.provider === i.provider)
-              .length > 1 ? (
+            (list?.items ?? []).filter(x => x.provider === i.provider).length >
+              1 ? (
               <Badge label={t('ways.main')} tone="gold" />
             ) : null}
             <Badge
@@ -441,6 +446,8 @@ function AddWithCode({
 }
 
 const styles = StyleSheet.create({
+  kindRow: { flexDirection: 'row', alignItems: 'center' },
+  kindText: { marginLeft: 6 },
   mb: { marginBottom: spacing.md },
   mtXs: { marginTop: spacing.xs },
   mtS: { marginTop: spacing.md },

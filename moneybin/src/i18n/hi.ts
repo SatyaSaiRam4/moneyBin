@@ -131,7 +131,7 @@ export const hi: Record<StringKey, string> = {
   'notify.budgetBody': '{limit} में से {spent} खर्च',
   'notify.notSynced':
     'वह भुगतान अभी सिंक नहीं हुआ है। जिन भुगतानों का कारण चाहिए, वे दिखा रहे हैं।',
-  'contacts.pick': "फ़ोन के कॉन्टैक्ट से चुनें",
+  'contacts.pick': "कॉन्टैक्ट से चुनें",
   'contacts.hint': "सिर्फ़ चुना हुआ नाम और नंबर इस्तेमाल होता है।",
   'contacts.failed': 'इस फ़ोन पर कॉन्टैक्ट नहीं खुल सके',
   'settings.lockOnSub': "चालू · आपका PIN या फ़िंगरप्रिंट माँगता है",
