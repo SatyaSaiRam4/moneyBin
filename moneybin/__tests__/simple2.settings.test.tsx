@@ -99,7 +99,7 @@ test('Add a bank or cash: kind → name → last 4 → start money → check →
   await h.type('account-opening', '500');
   await h.press('account-next');
   expect(h.text()).toContain('Check and save');
-  expect(h.text()).toContain('💵 Cash');
+  expect(h.text()).toContain('Cash');
   expect(h.text()).toContain('Not given');
   await h.press('account-save');
   expect(h.text()).toContain('“Purse cash” is ready.');

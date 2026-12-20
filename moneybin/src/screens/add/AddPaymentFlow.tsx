@@ -624,7 +624,11 @@ function Flow({
                       ]}
                     >
                       <View style={styles.keyFace}>
-                        <Text style={styles.keyText}>{k}</Text>
+                        {k === 'backspace' ? (
+                          <Icon name="backspace" size={28} color={colors.textMuted} />
+                        ) : (
+                          <Text style={styles.keyText}>{k}</Text>
+                        )}
                       </View>
                     </Pressable>
                   ))}

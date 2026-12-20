@@ -254,9 +254,11 @@ function HomeBody({
             style={styles.eye}
             testID="home-privacy"
           >
-            <Text style={styles.eyeText} allowFontScaling={false}>
-              {hidden ? 'eye' : 'eyeOff'}
-            </Text>
+            <Icon
+              name={hidden ? 'eyeOff' : 'eye'}
+              size={24}
+              color={colors.textMuted}
+            />
           </Pressable>
         </View>
 

@@ -327,8 +327,8 @@ describe('groups screens', () => {
       await flush();
       expect(allText(tree!)).toContain(needle);
     };
-    await expectAfterTab('⚖️ Who pays whom', 'Who should pay whom');
-    await expectAfterTab('🕘 History', 'created Goa trip');
+    await expectAfterTab('Who pays whom', 'Who should pay whom');
+    await expectAfterTab('History', 'created Goa trip');
 
     const add = tree!.root.find(
       n => n.props.testID === 'group-add-expense' && !!n.props.onPress,

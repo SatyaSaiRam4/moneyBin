@@ -35,14 +35,14 @@ test('Reports: with one account there is no account chip', async () => {
   }
   expect(await h.settle(h.api.listAccounts())).toHaveLength(1);
   await h.press('tab-reports');
-  expect(h.text()).toContain('📅');
-  expect(h.text()).not.toContain('🏦');
+  expect(h.text()).toContain('This month');
+  expect(h.text()).not.toContain('This month All accounts');
   await h.unmount();
 }, 30000);
 
 test('Reports: with two accounts the chip is there', async () => {
   const h = await renderApp({}, 'light');
   await h.press('tab-reports');
-  expect(h.text()).toContain('🏦 All accounts');
+  expect(h.text()).toContain('This month All accounts');
   await h.unmount();
 }, 30000);

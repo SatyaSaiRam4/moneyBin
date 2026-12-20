@@ -1,3 +1,4 @@
+import { Icon } from '../../components/Icon';
 /**
  * Settings → Maya (voice). Plain words, white design. Sections: on/off, talking, language, voice
  * (with ▶ preview), speed and tone, privacy of voice, microphone, "Hey Maya" anytime, phone assistant,
@@ -381,9 +382,11 @@ export function MayaSettingsScreen() {
                       style={[styles.preview, { borderColor: colors.accent }]}
                       testID={`voice-preview-${i}`}
                     >
-                      <Text style={[type.label, { color: colors.accent }]}>
-                        {previewing === o.name ? '…' : 'play'}
-                      </Text>
+                      {previewing === o.name ? (
+                        <Text style={[type.label, { color: colors.accent }]}>…</Text>
+                      ) : (
+                        <Icon name="play" size={24} color={colors.accent} />
+                      )}
                     </Pressable>
                   </View>
                 }
