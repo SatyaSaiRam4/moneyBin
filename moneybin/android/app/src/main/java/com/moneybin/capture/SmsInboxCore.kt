@@ -24,46 +24,72 @@ object SmsInboxCore {
     fun body(id: Long): String?
   }
 
-  data class Plan(val sinceMillis: Long, val afterId: Long, val firstRun: Boolean)
+  /**
+   * What to read. [sinceMillis] = never read messages older than this; [afterId] = only rows newer than this id.
+   * - Normal run (already started): since = the start floor, after = the stored high-water mark.
+   * - History import (explicit opt-in): the last [LOOKBACK_DAYS] days, any id; never moves the mark backwards.
+   */
+  data class Plan(val sinceMillis: Long, val afterId: Long)
 
-  /** First run: the last 90 days, no id limit. Later runs: only rows newer than the stored id. */
-  fun plan(highWaterId: Long?, now: Long): Plan =
-      if (highWaterId == null) Plan(now - LOOKBACK_DAYS * DAY, 0L, true) else Plan(0L, highWaterId, false)
+  fun incremental(floorMillis: Long, highWaterId: Long) = Plan(floorMillis, highWaterId)
+
+  fun history(now: Long, days: Int = LOOKBACK_DAYS) = Plan(now - days * DAY, 0L)
 
   data class Result(
       /** Messages whose sender passed the gate. */
       val bank: Int,
-      /** Messages that were completed transactions. */
+      /** Messages that were completed (or kept-for-review) transactions. */
       val captured: Int,
+      /** Gated bank messages that are deliberately not payments (balance, promo, request, OTP). */
+      val skipped: Int,
       val scanned: Int,
-      /** New high-water mark: the biggest _id seen (null when the inbox was empty and none stored). */
+      /**
+       * New high-water mark, or null = leave it alone. It only moves past rows that were parsed or deliberately
+       * skipped: never past a message whose body could not be read, never past rows beyond the per-run cap.
+       */
       val highWaterId: Long?,
+      /** More bank messages are waiting (cap reached or a body could not be read): run again. */
+      val more: Boolean,
   )
 
   /** Reads, gates and parses; each parsed outcome goes to [sink] (oldest first). */
   fun run(
       source: Source,
-      highWaterId: Long?,
+      plan: Plan,
       now: Long,
       device: String?,
       sink: (CaptureEngine.Outcome) -> Unit,
   ): Result {
-    val p = plan(highWaterId, now)
-    val rows = source.headers(p.sinceMillis, p.afterId).filter { it.id > p.afterId }.sortedBy { it.id }
-    var maxId = highWaterId
-    for (r in rows) if (maxId == null || r.id > maxId) maxId = r.id
+    val rows = source.headers(plan.sinceMillis, plan.afterId).filter { it.id > plan.afterId }.sortedBy { it.id }
     var bank = 0
     var captured = 0
+    var skipped = 0
+    // Rows up to and including this id have each been parsed or deliberately skipped.
+    var doneUpTo: Long? = null
+    var more = false
     // Gate on the sender column BEFORE any body is read.
-    val gated = rows.mapNotNull { r -> CaptureEngine.gateSender(r.address)?.let { r to it } }
-    for ((row, sender) in gated.takeLast(MAX_BANK_MESSAGES)) {
+    for (row in rows) {
+      val sender = CaptureEngine.gateSender(row.address)
+      if (sender == null) {
+        doneUpTo = row.id // personal / non-bank: deliberately skipped, never read
+        continue
+      }
+      if (bank >= MAX_BANK_MESSAGES) {
+        more = true // the rest waits for the next pass; nothing is skipped silently
+        break
+      }
+      val body = source.body(row.id)
+      if (body == null) {
+        more = true // unreadable right now: retry it, do not move the mark past it
+        break
+      }
       bank++
-      val body = source.body(row.id) ?: continue
       val ts = if (row.dateMillis > 0) row.dateMillis else now
       val out = CaptureEngine.parseSms(SmsReceiver.PSEUDO_PACKAGE, sender, body, ts, device)
-      if (out is CaptureEngine.Outcome.Captured) captured++
+      if (out is CaptureEngine.Outcome.Captured) captured++ else skipped++
       sink(out)
+      doneUpTo = row.id
     }
-    return Result(bank, captured, rows.size, maxId)
+    return Result(bank, captured, skipped, rows.size, doneUpTo, more)
   }
 }

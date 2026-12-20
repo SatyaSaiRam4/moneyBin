@@ -151,6 +151,8 @@ class NotificationCaptureModule(private val ctx: ReactApplicationContext) :
               .put("smsReadPermission", SmsInboxReader.hasReadPermission(ctx))
               .put("lastInboxReadAt", iso(SmsInboxReader.lastReadAt(ctx)))
               .put("lastInboxFound", SmsInboxReader.lastFound(ctx))
+              .put("inboxStarted", SmsInboxReader.started(ctx))
+              .put("historyImportedAt", iso(SmsInboxReader.historyImportedAt(ctx)))
               .put("manufacturer", Build.MANUFACTURER)
               .put("model", Build.MODEL)
               .put("sdkInt", Build.VERSION.SDK_INT)
@@ -186,6 +188,59 @@ class NotificationCaptureModule(private val ctx: ReactApplicationContext) :
           }
         }
         .start()
+  }
+
+  /** Fix the starting point of recording: bank SMS older than [sinceMillis] are never read. No-op once started. */
+  @ReactMethod
+  fun startSmsInbox(sinceMillis: Double, promise: Promise) {
+    try {
+      promise.resolve(SmsInboxReader.start(ctx, sinceMillis.toLong()))
+    } catch (e: Exception) {
+      promise.reject("E_CAPTURE", e)
+    }
+  }
+
+  /** Has recording got a starting point yet? (false = nothing is read until the app sets one) */
+  @ReactMethod
+  fun smsInboxStarted(promise: Promise) {
+    try {
+      promise.resolve(SmsInboxReader.started(ctx))
+    } catch (e: Exception) {
+      promise.reject("E_CAPTURE", e)
+    }
+  }
+
+  /** Explicit opt-in: read the last 3 months of bank SMS. */
+  @ReactMethod
+  fun importSmsHistory(promise: Promise) {
+    Thread {
+          try {
+            promise.resolve(SmsInboxReader.importHistory(ctx).toString())
+          } catch (e: Exception) {
+            promise.reject("E_CAPTURE", e)
+          }
+        }
+        .start()
+  }
+
+  /** Waiting-payment counts per profile (counts only). */
+  @ReactMethod
+  fun queueSummary(promise: Promise) {
+    try {
+      promise.resolve(CaptureQueue.summary(ctx))
+    } catch (e: Exception) {
+      promise.reject("E_CAPTURE", e)
+    }
+  }
+
+  /** Move waiting payments from one profile to another (only after the user's explicit choice). */
+  @ReactMethod
+  fun retagQueue(from: String, to: String, promise: Promise) {
+    try {
+      promise.resolve(CaptureQueue.retag(ctx, from, to))
+    } catch (e: Exception) {
+      promise.reject("E_CAPTURE", e)
+    }
   }
 
   /** Ask Android to reconnect the listener (only when access is granted). Resolves true if asked. */

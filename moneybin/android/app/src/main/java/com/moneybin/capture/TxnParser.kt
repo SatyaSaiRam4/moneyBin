@@ -112,6 +112,9 @@ object TxnParser {
           "\\breceived\\b|\\bcredited\\b|\\badded\\s+to\\s+your\\b|\\bpaid\\s+you\\b|\\bsent\\s+you\\b|\\bdeposited\\b|\\bcr\\b\\.?" +
               "|\\brefund(?:ed)?\\b|\\brevers(?:ed|al)\\b")
   private val IN_WEAK = r("\\bfrom\\b")
+  // Words that say money moved, without saying which way ("transaction of Rs 500", "txn", "UPI", "A/c ... card").
+  private val MONEY_MOVED =
+      r("\\b(?:txn|transaction|transacted|transfer(?:red)?|trf|neft|imps|rtgs|upi|payment|debit|credit|card\\s+(?:txn|purchase|payment)|a/c|acct|account)\\b")
   private val TXN_WORD = r("\\b(?:txn|transaction|transfer(?:red)?|trf|neft|imps|rtgs|upi)\\b")
 
   // Incoming phrasing where the actor precedes the verb, e.g. "Rahul paid you ₹500".
@@ -209,6 +212,10 @@ object TxnParser {
     if (direction == null && reversalOrRefund) direction = "in"
     if (direction == null) {
       if (ctx.allowUnknownDirection && accountSuffix != null && TXN_WORD.containsMatchIn(core)) direction = "unknown"
+      // A bank SMS that clearly moves money (amount + a money word) but whose direction we could not read is
+      // KEPT for the user to resolve in the unsure list, never dropped. Requests, reminders, mandates, promos
+      // and balance-only messages were already ruled out above.
+      else if (ctx.allowUnknownDirection && ctx.isSms && MONEY_MOVED.containsMatchIn(core)) direction = "unknown"
       else return Result.NotTransaction
     }
 
