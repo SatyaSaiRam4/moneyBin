@@ -4,19 +4,17 @@
  * "These are different" button that makes it its own payment again (after a plain confirm).
  */
 import React, { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { View } from 'react-native';
 import type { Transaction, TxnSourceInfo } from '../../api/types';
-import { Button, Card, SectionHeader } from '../../components';
+import { Row, Section, TextButton } from '../../components';
 import { useT } from '../../state/PrefsContext';
 import { useMutate } from '../../state/useQuery';
-import { spacing, type, useTheme } from '../../theme';
 import { formatDateTime } from '../../utils/date';
 import { ConfirmSheet } from '../shared/Pickers';
 import { useAppLabel } from './TransactionsScreen';
 
 export function SourcesSection({ t }: { t: Transaction }) {
   const tr = useT();
-  const { colors } = useTheme();
   const appLabel = useAppLabel();
   const mutate = useMutate();
   const [splitting, setSplitting] = useState<TxnSourceInfo | null>(null);
@@ -38,32 +36,25 @@ export function SourcesSection({ t }: { t: Transaction }) {
   };
   return (
     <View testID="detail-sources">
-      <SectionHeader title={tr('src.title')} />
-      <Text style={[type.body, { color: colors.textMuted }]}>
-        {tr('src.sub')}
-      </Text>
-      {sources.map(s => (
-        <Card key={s.id} style={styles.card}>
-          <Text style={[type.bodyStrong, { color: colors.text }]}>
-            {label(s)}
-          </Text>
-          {s.reference ? (
-            <Text style={[type.body, { color: colors.textMuted }]}>
-              {tr('src.ref', { ref: s.reference })}
-            </Text>
-          ) : null}
-          <Text style={[type.caption, { color: colors.textMuted }]}>
-            {formatDateTime(s.created_at)}
-          </Text>
-          <Button
-            icon="swap" label={tr('src.different')}
-            variant="outline"
-            onPress={() => setSplitting(s)}
-            accessibilityHint={tr('src.differentHint')}
-            testID={`source-split-${s.id}`}
+      <Section title={tr('src.title')}>
+        {sources.map(s => (
+          <Row
+            key={s.id}
+            compact
+            icon={s.source === 'sms' ? 'mail' : 'phone'}
+            title={label(s)}
+            subtitle={formatDateTime(s.created_at)}
+            right={
+              <TextButton
+                label={tr('src.different')}
+                onPress={() => setSplitting(s)}
+                testID={`source-split-${s.id}`}
+              />
+            }
+            accessibilityLabel={`${label(s)}. ${tr('src.differentHint')}`}
           />
-        </Card>
-      ))}
+        ))}
+      </Section>
       <ConfirmSheet
         visible={!!splitting}
         onClose={() => setSplitting(null)}
@@ -89,7 +80,3 @@ export function SourcesSection({ t }: { t: Transaction }) {
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  card: { marginTop: spacing.sm },
-});

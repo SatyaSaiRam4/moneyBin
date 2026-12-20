@@ -40,9 +40,8 @@ export function SegmentedControl<T extends string>({
           >
             <Text
               style={[styles.text, sel && styles.textSel]}
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.7}
+              numberOfLines={2}
+              maxFontSizeMultiplier={1.3}
             >
               {o.label}
             </Text>
@@ -76,7 +75,7 @@ const makeStyles = (c: Palette) =>
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: c.borderStrong,
     },
-    text: { ...type.label, color: c.textMuted },
+    text: { ...type.label, color: c.textMuted, textAlign: 'center' },
     textSel: { color: c.accent },
   });
 

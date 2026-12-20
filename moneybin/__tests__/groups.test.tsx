@@ -314,7 +314,7 @@ describe('groups screens', () => {
     await flush();
     text = allText(tree!);
     expect(text).toContain('Villa booking');
-    expect(text).toContain('Someone paid back');
+    expect(text).toContain('Paid back');
     expect(text).not.toContain("Couldn't load this");
 
     const expectAfterTab = async (label: string, needle: string) => {

@@ -4,14 +4,13 @@ import React, { useMemo, useState } from 'react';
 import { Share, StyleSheet, Text, View } from 'react-native';
 import type { Group, GroupExpense, Transfer } from '../../api/groups/types';
 import {
-  ActionTile,
+  ActionBar,
   AmountText,
   Avatar,
   Badge,
   BigActionButton,
   Button,
   Card,
-  Chip,
   ErrorState,
   InfoNote,
   ListRow,
@@ -24,7 +23,8 @@ import {
   SectionHeader,
   Sheet,
   SwitchRow,
-  TileGrid,
+  PrimaryButton,
+  SegmentedTabs,
   TxnRow,
 } from '../../components';
 import { useNav } from '../../navigation/NavContext';
@@ -215,32 +215,37 @@ function GroupBody({
 
       {!g.archived && (
         <>
-          <BigActionButton
-            glyph="plus"
+          <PrimaryButton
+            icon="plus"
             label={t('grp.page.add')}
-            hint={t('grp.page.addHint')}
             onPress={() => setAdding(true)}
             testID="group-add-expense"
             style={styles.mt}
           />
-          <TileGrid>
-            <ActionTile
-              glyph="cash"
-              title={t('grp.page.paidBack')}
-              subtitle={t('grp.page.paidBackSub')}
-              onPress={() => setSettle({ s: null })}
-              testID="group-settle"
-            />
-            {canInvite ? (
-              <ActionTile
-                glyph="inbox"
-                title={t('grp.page.invite')}
-                subtitle={t('grp.page.inviteSub')}
-                onPress={() => setInvite({ member: null })}
-                testID="group-invite"
-              />
-            ) : null}
-          </TileGrid>
+          <ActionBar
+            items={[
+              {
+                key: 'settle',
+                icon: 'cash',
+                label: t('set5.paidBack'),
+                accessibilityLabel: t('grp.page.paidBack'),
+                onPress: () => setSettle({ s: null }),
+                testID: 'group-settle',
+              },
+              ...(canInvite
+                ? [
+                    {
+                      key: 'invite',
+                      icon: 'send' as IconName,
+                      label: t('set5.invite'),
+                      accessibilityLabel: t('grp.page.invite'),
+                      onPress: () => setInvite({ member: null }),
+                      testID: 'group-invite',
+                    },
+                  ]
+                : []),
+            ]}
+          />
         </>
       )}
 
@@ -254,21 +259,13 @@ function GroupBody({
         />
       )}
 
-      <Text
-        style={[type.label, styles.sectionsLabel, { color: colors.textMuted }]}
-        accessibilityRole="header"
-      >
-        {t('grp.page.sections')}
-      </Text>
-      <View style={styles.tabs}>
-        {tabs.map(o => (
-          <Chip
-            key={o.value}
-            label={o.label}
-            selected={tab === o.value}
-            onPress={() => setTab(o.value)}
-          />
-        ))}
+      <View style={styles.mt}>
+        <SegmentedTabs<Tab>
+          value={tab}
+          onChange={setTab}
+          testIDPrefix="group-tab"
+          options={tabs}
+        />
       </View>
 
       {tab === 'expenses' && (

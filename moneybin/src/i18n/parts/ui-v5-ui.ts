@@ -28,6 +28,8 @@ const ROWS = {
   'set5.more': ['More', 'మరిన్ని', 'और'],
   'set5.addPhoto': ['Bill photo', 'బిల్ ఫోటో', 'बिल फ़ोटो'],
   'set5.addVoice': ['Voice note', 'వాయిస్ నోట్', 'वॉइस नोट'],
+  'set5.paidBack': ['Paid back', 'తిరిగి చెల్లించారు', 'वापस दिया'],
+  'set5.invite': ['Invite', 'ఆహ్వానించు', 'बुलाएँ'],
   'set5.sec.talk': ['Talking', 'మాట్లాడటం', 'बोलना'],
 } as const satisfies Record<string, Row>;
 

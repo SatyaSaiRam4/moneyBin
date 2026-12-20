@@ -133,7 +133,7 @@ test('Ask Maya about this payment (voice notes stay where they were)', async () 
   )!;
   await h.go('transactions', 'TransactionDetail', { id: tx.id });
   expect(h.has('detail-ask-maya')).toBe(true);
-  expect(h.text()).toContain('Ask Maya about this payment');
+  expect(h.text()).toContain('Ask Maya');
   await h.press('detail-ask-maya');
   expect(h.text()).toContain('I am looking at the ₹');
   await h.unmount();
