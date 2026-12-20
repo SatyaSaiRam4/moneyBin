@@ -3,7 +3,7 @@
  * Listens at once ("Munawar" or "Munawar for food"), shows what she heard, proposes "Record this as Munawar?
  * Yes / No" and saves only after Yes
  * (a spoken yes carries the voice safety fields; a tap always works). Then speaks a very short "Done." and closes.
- * Rendered in the app's single JS runtime, with its own tiny providers, so it never shows the MoneyTrack screen.
+ * Rendered in the app's single JS runtime, with its own tiny providers, so it never shows the Money Bin screen.
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {

@@ -179,13 +179,13 @@ export function createMockReports(db: MockDb, respond: Respond): ReportsApi {
           expires_at: new Date(db.now().getTime() + 600000).toISOString(),
           filename: `moneytrack-report.${body.format}`,
           content_type: body.format === 'pdf' ? 'application/pdf' : 'text/csv',
-          note: 'MoneyTrack report (not a bank statement)',
+          note: 'Money Bin report (not a bank statement)',
           count: scoped2.length,
           includes: [
             'Your payments for the dates you chose',
             'Totals: money got, spent, left over',
             'UPI IDs are hidden (sa****@okaxis)',
-            'MoneyTrack report (not a bank statement)',
+            'Money Bin report (not a bank statement)',
           ],
         };
       }),

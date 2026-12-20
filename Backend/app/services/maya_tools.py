@@ -302,7 +302,7 @@ def query_transactions(ctx: MayaContext, a: QueryTxArgs) -> dict:
         "total_received_paise": received, "total_received": inr(received),
         "transactions": [tx_view(ctx, t) for t in rows[:a.limit]],
         "more": max(0, len(rows) - a.limit),
-        "note": "Totals are computed by MoneyTrack over ALL matching successful payments, not only those listed.",
+        "note": "Totals are computed by Money Bin over ALL matching successful payments, not only those listed.",
     }
 
 

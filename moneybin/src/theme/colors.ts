@@ -1,5 +1,5 @@
 /**
- * "Pearl" — the MoneyTrack look: clean white, one deep-emerald accent, soft grey surfaces.
+ * "Pearl" — the Money Bin look: clean white, one deep-emerald accent, soft grey surfaces.
  * Always use `useTheme().colors` / `useStyles`; never hard-code a colour (see DESIGN_WHITE.md).
  *
  * `gold*` / `onGold` / `hairlineGold` are the OLD names of the accent. They still exist so older

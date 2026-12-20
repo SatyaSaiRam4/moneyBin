@@ -855,7 +855,7 @@ def household(gid: uuid.UUID, month: Optional[str] = Query(None, pattern=r"^\d{4
 # ---------------- public HTTPS fallback for invite links ----------------
 _JOIN_PAGE = """<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex"><title>Join a group on MoneyTrack</title>
+<meta name="robots" content="noindex"><title>Join a group on Money Bin</title>
 <style>
 body{{margin:0;background:#0b0b0d;color:#f3efe6;font-family:-apple-system,Segoe UI,Roboto,sans-serif;
 display:flex;min-height:100vh;align-items:center;justify-content:center}}
@@ -867,7 +867,7 @@ a.btn{{display:block;margin:12px 0;padding:15px 18px;border-radius:14px;text-dec
 small{{color:#7d776b}}
 </style></head><body><main>
 <h1>{title}</h1><p>{body}</p>{buttons}
-<small>MoneyTrack never shows your group's details on the web. Open the link in the app to see and accept the invite.</small>
+<small>Money Bin never shows your group's details on the web. Open the link in the app to see and accept the invite.</small>
 </main></body></html>"""
 
 
@@ -879,11 +879,11 @@ def join_page(token: str):
             body="The link may be incomplete. Ask the person who invited you to share it again.", buttons=""),
             status_code=404)
     app_url, _ = svc.invite_links(token)
-    buttons = (f'<a class="btn primary" href="{html.escape(app_url)}">Open in MoneyTrack</a>'
+    buttons = (f'<a class="btn primary" href="{html.escape(app_url)}">Open in Money Bin</a>'
                '<a class="btn ghost" href="https://play.google.com/store/apps/details?id=com.moneybin">'
-               'Get MoneyTrack for Android</a>')
+               'Get Money Bin for Android</a>')
     return HTMLResponse(_JOIN_PAGE.format(
         title="You're invited to a shared group",
-        body="Someone invited you to split expenses with them on MoneyTrack. Install the app, sign in, then "
-             "tap “Open in MoneyTrack” (or open this link again) to join.", buttons=buttons))
+        body="Someone invited you to split expenses with them on Money Bin. Install the app, sign in, then "
+             "tap “Open in Money Bin” (or open this link again) to join.", buttons=buttons))
 

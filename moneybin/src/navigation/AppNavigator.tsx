@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { Animated, Dimensions, StyleSheet, View } from 'react-native';
+import { ScreenBoundary } from './ScreenBoundary';
 import { AddPaymentFlow } from '../screens/add/AddPaymentFlow';
 import { AiSettingsScreen } from '../screens/ai/AiSettingsScreen';
 import { MayaScreen } from '../screens/maya/MayaScreen';
@@ -252,7 +253,11 @@ function Main({ initialAction }: { initialAction?: StartAction | null }) {
 
 function RouteView({ route }: { route: Route }) {
   const Comp = SCREENS[route.name] as React.ComponentType<{ params: unknown }>;
-  return <Comp params={route.params} />;
+  return (
+    <ScreenBoundary resetKey={route.name}>
+      <Comp params={route.params} />
+    </ScreenBoundary>
+  );
 }
 
 /** Inactive tabs stay mounted (state preserved) but hidden; activation fades in. */

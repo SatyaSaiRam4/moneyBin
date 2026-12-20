@@ -43,7 +43,7 @@ def _env(name: str) -> str:
 
 
 def _code_text(code: str) -> str:
-    return f"{code} is your MoneyTrack code. It is valid for 10 minutes. Do not share it with anyone."
+    return f"{code} is your Money Bin code. It is valid for 10 minutes. Do not share it with anyone."
 
 
 class ConsoleSender:

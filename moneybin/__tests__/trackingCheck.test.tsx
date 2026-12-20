@@ -67,7 +67,7 @@ test('shows each check in plain words with fix-it buttons', async () => {
   expect(txt).toContain('5 min ago');
   expect(txt).toContain('Skipped');
   expect(txt).toContain('Google Messages');
-  expect(txt).not.toContain('Your phone may stop MoneyTrack');
+  expect(txt).not.toContain('Your phone may stop Money Bin');
   expect(txt).toContain('Messages we could not fully read');
   // access is fine, so no "open access" button; battery and restart are offered
   expect(h.has('track-open-access')).toBe(false);

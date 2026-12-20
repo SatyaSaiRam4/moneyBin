@@ -12,9 +12,9 @@ const ROWS = {
     'सिर्फ़ बैंक के मैसेज पढ़ता है, पिछले 3 महीने के भी। निजी चैट कभी नहीं।',
   ],
   'setup.smsWhy': [
-    'Why: your bank texts you every payment. MoneyTrack reads those texts, and only those, to note them for you. The phone asks for “receive” and “read” SMS together.',
-    'ఎందుకు: బ్యాంక్ ప్రతి పేమెంట్‌ను మెసేజ్‌గా పంపుతుంది. ఆ మెసేజ్‌లను మాత్రమే MoneyTrack చదివి రాస్తుంది. ఫోన్ “receive”, “read” SMS అనుమతులు కలిపి అడుగుతుంది.',
-    'क्यों: बैंक हर पेमेंट का मैसेज भेजता है। MoneyTrack सिर्फ़ वही मैसेज पढ़कर लिखता है। फ़ोन “receive” और “read” SMS की अनुमति साथ में माँगेगा।',
+    'Why: your bank texts you every payment. Money Bin reads those texts, and only those, to note them for you. The phone asks for “receive” and “read” SMS together.',
+    'ఎందుకు: బ్యాంక్ ప్రతి పేమెంట్‌ను మెసేజ్‌గా పంపుతుంది. ఆ మెసేజ్‌లను మాత్రమే Money Bin చదివి రాస్తుంది. ఫోన్ “receive”, “read” SMS అనుమతులు కలిపి అడుగుతుంది.',
+    'क्यों: बैंक हर पेमेंट का मैसेज भेजता है। Money Bin सिर्फ़ वही मैसेज पढ़कर लिखता है। फ़ोन “receive” और “read” SMS की अनुमति साथ में माँगेगा।',
   ],
   'setup.found': [
     'Found {n} bank messages from the last 3 months. Saving them now.',

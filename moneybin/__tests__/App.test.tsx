@@ -58,7 +58,7 @@ test('renders onboarding when signed out', async () => {
     );
   });
   const texts = JSON.stringify(tree!.toJSON());
-  expect(texts).toContain('MoneyTrack');
+  expect(texts).toContain('Money Bin');
   expect(texts).toContain('Know where every rupee goes.');
   expect(texts).toContain('Get started');
   await ReactTestRenderer.act(async () => {

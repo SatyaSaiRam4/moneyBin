@@ -116,7 +116,7 @@ function Welcome({ onNext }: { onNext: () => void }) {
     <View style={styles.welcome}>
       <Monogram size={88} />
       <Text style={styles.brand} accessibilityRole="header">
-        MoneyTrack
+        Money Bin
       </Text>
       <Text style={styles.tagline}>{t('brand.tagline')}</Text>
       <View style={styles.langs}>

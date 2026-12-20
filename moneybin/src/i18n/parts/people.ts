@@ -6,7 +6,7 @@
 type Row = readonly [en: string, te: string, hi: string];
 
 const ROWS = {
-  // ---- header (settings · MoneyTrack · bell)
+  // ---- header (settings · Money Bin · bell)
   'phead.settings': ['Settings', 'సెట్టింగ్స్', 'सेटिंग्स'],
   'phead.alerts': ['Alerts', 'అలర్ట్‌లు', 'अलर्ट'],
   'phead.alertsA11y': [
@@ -23,14 +23,14 @@ const ROWS = {
   // ---- Notification Centre
   'nc.title': ['Alerts', 'అలర్ట్‌లు', 'अलर्ट'],
   'nc.sub': [
-    'Everything MoneyTrack noticed for you, in one place.',
-    'MoneyTrack గమనించినవన్నీ ఒకే చోట.',
-    'MoneyTrack ने जो देखा, सब एक जगह।',
+    'Everything Money Bin noticed for you, in one place.',
+    'Money Bin గమనించినవన్నీ ఒకే చోట.',
+    'Money Bin ने जो देखा, सब एक जगह।',
   ],
   'nc.guide.1': [
-    'MoneyTrack tells you about every payment it sees.',
-    'MoneyTrack చూసిన ప్రతి పేమెంట్ గురించి చెబుతుంది.',
-    'MoneyTrack हर पेमेंट के बारे में बताता है।',
+    'Money Bin tells you about every payment it sees.',
+    'Money Bin చూసిన ప్రతి పేమెంట్ గురించి చెబుతుంది.',
+    'Money Bin हर पेमेंट के बारे में बताता है।',
   ],
   'nc.guide.2': [
     'If it needs your help, you will see a button.',

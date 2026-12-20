@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  KeyboardAvoidingView,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -134,7 +135,10 @@ export function Screen({
     ) : null;
 
   return (
-    <View style={[styles.root, { paddingTop: insets.top }]}>
+    <KeyboardAvoidingView
+      style={[styles.root, { paddingTop: insets.top }]}
+      behavior="padding"
+    >
       <OfflineBanner />
       {scroll ? (
         <>
@@ -174,7 +178,7 @@ export function Screen({
           <View style={[styles.flex, contentStyle]}>{children}</View>
         </View>
       )}
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 

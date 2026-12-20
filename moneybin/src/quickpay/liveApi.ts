@@ -13,7 +13,7 @@
  *  2. a refresh that failed definitively left the manager empty, same result.
  * Now: the stored session is re-read on every start (a newer one is adopted), a refresh that fails for good is
  * retried ONCE with whatever the app stored meanwhile, and a client with no token never sends a request: it
- * throws `SignedOutError`, which the card turns into "Sign in to MoneyTrack first" + an Open MoneyTrack button.
+ * throws `SignedOutError`, which the card turns into "Sign in to Money Bin first" + an Open Money Bin button.
  */
 import type { Api } from '../api/Api';
 import { ApiError } from '../api/client';

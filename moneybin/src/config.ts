@@ -1,7 +1,7 @@
 /**
  * App configuration.
  *
- * API_BASE_URL — the MoneyTrack backend (see Backend/API_CONTRACT.md). It also
+ * API_BASE_URL — the Money Bin backend (see Backend/API_CONTRACT.md). It also
  * owns authentication (/v1/auth/*), including the Google web client ID that
  * the app fetches from GET /v1/auth/config.
  */
@@ -11,7 +11,7 @@ export const API_BASE_URLS: readonly string[] = [
 ];
 
 /**
- * The MoneyTrack backend runs on TWO identical servers that share one database. The app tries the one
+ * The Money Bin backend runs on TWO identical servers that share one database. The app tries the one
  * that worked last and switches to the other when it is down (src/api/serverPool.ts). This is the
  * first (usual) one: used for display and as the fallback when no server has answered yet.
  */

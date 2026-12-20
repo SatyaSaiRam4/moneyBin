@@ -393,9 +393,9 @@ const ROWS = {
   ],
   'pa.shareTitle': ['Our money together', 'మన డబ్బు లెక్క', 'हमारा आपसी हिसाब'],
   'pa.shareMessage': [
-    'Here are our loans and what was paid back, on MoneyTrack. Please tap “Yes, correct” or “No” (no sign-in needed, works for 7 days): {url}',
-    'MoneyTrack లో మన అప్పులు, తిరిగి ఇచ్చినవి ఇక్కడ ఉన్నాయి. “అవును, సరే” లేదా “కాదు” నొక్కండి (సైన్-ఇన్ అవసరం లేదు, 7 రోజులు): {url}',
-    'MoneyTrack पर हमारे उधार और लौटाए पैसे यहाँ हैं। “हाँ, सही है” या “नहीं” दबाइए (साइन-इन नहीं चाहिए, 7 दिन): {url}',
+    'Here are our loans and what was paid back, on Money Bin. Please tap “Yes, correct” or “No” (no sign-in needed, works for 7 days): {url}',
+    'Money Bin లో మన అప్పులు, తిరిగి ఇచ్చినవి ఇక్కడ ఉన్నాయి. “అవును, సరే” లేదా “కాదు” నొక్కండి (సైన్-ఇన్ అవసరం లేదు, 7 రోజులు): {url}',
+    'Money Bin पर हमारे उधार और लौटाए पैसे यहाँ हैं। “हाँ, सही है” या “नहीं” दबाइए (साइन-इन नहीं चाहिए, 7 दिन): {url}',
   ],
   'pa.inc.1': [
     'Name, dates and totals (paid, got, still to come)',

@@ -61,7 +61,7 @@ def export_document(body: schemas.ExportIn, user: CurrentUser, db: Session):
         token, exp = _sign_export(user.user_id, {"k": "all_json"})
         return {"token": token, "path": f"/v1/exports/{token}", "expires_at": iso(exp),
                 "filename": "moneytrack-export.json", "content_type": "application/json",
-                "includes": ["Everything you own in MoneyTrack: accounts, categories, people, payments, loans, "
+                "includes": ["Everything you own in Money Bin: accounts, categories, people, payments, loans, "
                              "budgets, goals, recurring items, refunds, imports and history",
                              "Receipt & voice-note details (OCR fields, transcripts); the files themselves are "
                              "not included",
@@ -116,7 +116,7 @@ async def restore_account(request: Request, user: CurrentUser = Depends(current_
     try:
         payload = json.loads(await request.body())
     except (ValueError, UnicodeDecodeError):
-        raise bad_request("body must be a MoneyTrack export (JSON)")
+        raise bad_request("body must be a Money Bin export (JSON)")
     result = portability.restore(db, user.user_id, payload)
     audit(db, user.user_id, "account", user.user_id, "restore", None, result["counts"])
     db.commit()
@@ -255,7 +255,7 @@ font-weight:600;border:1px solid #c9a96e;cursor:pointer}} .ok{{background:#c9a96
 
 
 def _gone() -> HTMLResponse:
-    return _page("Link expired", """<p class="eyebrow">MoneyTrack</p><h1>This link has expired</h1>
+    return _page("Link expired", """<p class="eyebrow">Money Bin</p><h1>This link has expired</h1>
 <p class="muted">Settlement links work for 7 days and can be switched off by the sender.
 Ask them to share a new one.</p>""", 410)
 
@@ -289,7 +289,7 @@ def _summary_html(db: Session, link: ShareLink, token: str, notice: str = "") ->
     if link.response:
         answered = (f"<p class='muted'>You {esc(link.response)} this on "
                     f"{esc(finance.ist_date(link.responded_at).strftime('%d %b %Y'))}. You can change your answer.</p>")
-    body = f"""<p class="eyebrow">MoneyTrack · Settlement summary</p>
+    body = f"""<p class="eyebrow">Money Bin · Settlement summary</p>
 <h1>{esc(person.display_name if person else 'Summary')}</h1>
 <p class="muted">Shared by {owner}. Read-only — no sign-in needed. Expires
 {esc(finance.ist_date(link.expires_at).strftime('%d %b %Y'))}.</p>
@@ -312,7 +312,7 @@ def share_page(token: str, db: Session = Depends(get_db)):
     if link is None:
         return _gone()
     body = _summary_html(db, link, token)
-    return _page("Settlement summary · MoneyTrack", body)
+    return _page("Settlement summary · Money Bin", body)
 
 
 @public.post("/s/{token}/respond", response_class=HTMLResponse, include_in_schema=False)
@@ -334,5 +334,5 @@ def share_respond(token: str, action: Literal["confirm", "dispute"] = Form(...),
     msg = "Thanks — you confirmed this summary." if status == "confirmed" else \
         "Thanks — your dispute was sent. They’ll see your note."
     body = _summary_html(db, link, token, msg)
-    return _page("Settlement summary · MoneyTrack", body)
+    return _page("Settlement summary · Money Bin", body)
 

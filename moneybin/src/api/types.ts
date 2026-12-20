@@ -670,7 +670,7 @@ export interface SafeToSpendParams {
   buffer_paise: number;
 }
 
-// ---------- AI assistant ("Ask MoneyTrack", Google Gemini) ----------
+// ---------- AI assistant ("Ask Money Bin", Google Gemini) ----------
 export type AiCitationType = 'transaction' | 'person' | 'summary';
 
 export interface AiCitation {

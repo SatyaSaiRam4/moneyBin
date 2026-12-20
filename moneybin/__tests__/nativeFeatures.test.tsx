@@ -218,7 +218,7 @@ test('cold start with app lock shows the lock screen and the PIN unlocks it', as
   expect(
     tree!.root.findAllByProps({ testID: 'lock-screen' }).length,
   ).toBeGreaterThan(0);
-  expect(texts(tree!)).toContain('MoneyTrack is locked');
+  expect(texts(tree!)).toContain('Money Bin is locked');
   const press = async (k: string) => {
     await ReactTestRenderer.act(async () => {
       tree!.root.findAllByProps({ testID: `pin-${k}` })[0].props.onPress();

@@ -57,7 +57,7 @@ test('after the user allows the microphone, listening continues by itself; a ref
   jest.spyOn(speechToText, 'listen').mockRejectedValue({ code: 'PERMISSION_BLOCKED' });
   const h2 = await renderApp({ seenGuides: ['home', 'maya'] });
   await h2.go('home', 'Maya', { listen: true, source: 'appbar' });
-  expect(h2.text()).toContain('Microphone is off for MoneyTrack.');
+  expect(h2.text()).toContain('Microphone is off for Money Bin.');
   expect(h2.has('maya-open-settings')).toBe(true);
   await h2.unmount();
 }, 30000);

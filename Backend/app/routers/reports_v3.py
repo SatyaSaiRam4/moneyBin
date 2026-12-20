@@ -31,7 +31,7 @@ from .transactions import list_query
 
 router = APIRouter(prefix="/reports", tags=["reports"])
 public = APIRouter(prefix="/reports", tags=["reports"])
-NOTE = "MoneyTrack report (not a bank statement)"
+NOTE = "Money Bin report (not a bank statement)"
 
 
 def _account(value: Optional[str]) -> Optional[str]:
@@ -171,12 +171,12 @@ def _pdf(txs: list, label: str, body: ReportExportIn) -> bytes:
     income, expense = finance.total_income(counted), finance.total_expense(counted)
     pdf = FPDF(format="A4")
     pdf.set_title(lat(NOTE))
-    pdf.set_author("MoneyTrack")
+    pdf.set_author("Money Bin")
     pdf.set_auto_page_break(True, margin=16)
     pdf.set_margins(16, 16, 16)
     pdf.add_page()
     pdf.set_font("Helvetica", "B", 16)
-    pdf.cell(0, 9, "MoneyTrack report", new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(0, 9, "Money Bin report", new_x="LMARGIN", new_y="NEXT")
     pdf.set_font("Helvetica", "I", 9)
     pdf.cell(0, 5, NOTE, new_x="LMARGIN", new_y="NEXT")
     pdf.set_font("Helvetica", "", 10)

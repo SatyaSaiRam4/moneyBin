@@ -1,5 +1,5 @@
 /**
- * Demo-mode "Ask MoneyTrack": a small deterministic intent engine over the
+ * Demo-mode "Ask Money Bin": a small deterministic intent engine over the
  * in-memory mock db. Mirrors the server's rules — every figure is computed
  * from records, purposes are only what was recorded, unknown is said aloud.
  */
@@ -35,7 +35,7 @@ import {
 } from './rules';
 
 export const AI_DISCLAIMER =
-  'Answers use only your MoneyTrack records and may be incomplete. Tap a citation to check. Not financial advice.';
+  'Answers use only your Money Bin records and may be incomplete. Tap a citation to check. Not financial advice.';
 
 const MONTH_NAMES = [
   'january',
@@ -313,7 +313,7 @@ export function answerQuestion(db: MockDb, question: string): Draft {
     if (!overall) {
       return {
         answer:
-          "I can't tell a safe daily amount: there's no overall monthly budget and MoneyTrack doesn't read your bank balance. Try Plan → Safe to spend.",
+          "I can't tell a safe daily amount: there's no overall monthly budget and Money Bin doesn't read your bank balance. Try Plan → Safe to spend.",
         citations: [],
         tools_used: ['get_safe_to_spend'],
       };

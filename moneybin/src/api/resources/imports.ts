@@ -9,7 +9,7 @@ export const importsResource = (
     // The backend expects multipart/form-data with a `file` part named import.csv.
     // React Native's FormData cannot reliably carry an in-memory Blob, so the
     // multipart body is encoded by hand (equivalent on the wire).
-    const boundary = `----MoneyTrack${Date.now().toString(16)}`;
+    const boundary = `----Money Bin${Date.now().toString(16)}`;
     const parts = [
       `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="import.csv"\r\nContent-Type: text/csv\r\n\r\n${csvText}\r\n`,
     ];

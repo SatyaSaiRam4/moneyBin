@@ -15,9 +15,9 @@ const ROWS = {
   'set5.account.sub': ['Sign-in and phones', 'సైన్-ఇన్, ఫోన్లు', 'साइन-इन और फ़ोन'],
   'set5.help.sub': ['Contact us, FAQ', 'మమ్మల్ని సంప్రదించండి, FAQ', 'हमसे संपर्क, FAQ'],
   'set5.tracking.intro': [
-    'MoneyTrack saves payments from bank SMS and PhonePe, Paytm, GPay alerts.',
-    'బ్యాంక్ SMS, PhonePe, Paytm, GPay అలర్ట్‌ల నుండి MoneyTrack పేమెంట్‌లు సేవ్ చేస్తుంది.',
-    'MoneyTrack बैंक SMS और PhonePe, Paytm, GPay अलर्ट से पेमेंट सेव करता है।',
+    'Money Bin saves payments from bank SMS and PhonePe, Paytm, GPay alerts.',
+    'బ్యాంక్ SMS, PhonePe, Paytm, GPay అలర్ట్‌ల నుండి Money Bin పేమెంట్‌లు సేవ్ చేస్తుంది.',
+    'Money Bin बैंक SMS और PhonePe, Paytm, GPay अलर्ट से पेमेंट सेव करता है।',
   ],
   'set5.sec.payments': ['Payments', 'పేమెంట్‌లు', 'पेमेंट'],
   'set5.sec.reminders': ['Reminders', 'రిమైండర్లు', 'रिमाइंडर'],

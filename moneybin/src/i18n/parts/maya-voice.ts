@@ -28,7 +28,7 @@ const ROWS = {
   'mv.say.cancelled': ['Okay, cancelled.', 'సరే, రద్దు చేశాను.', 'ठीक है, रद्द कर दिया।'],
 
   // errors
-  'mv.err.micBlocked': ['Microphone is off for MoneyTrack.', 'MoneyTrack కి మైక్ ఆఫ్ లో ఉంది.', 'MoneyTrack के लिए माइक बंद है।'],
+  'mv.err.micBlocked': ['Microphone is off for Money Bin.', 'Money Bin కి మైక్ ఆఫ్ లో ఉంది.', 'Money Bin के लिए माइक बंद है।'],
   'mv.err.micDenied': ['I need the microphone to hear you. You can type.', 'వినడానికి మైక్ కావాలి. టైప్ చేయవచ్చు.', 'सुनने के लिए माइक चाहिए। आप टाइप कर सकते हैं।'],
   'mv.err.noPack': ['I need internet to hear this language.', 'ఈ భాష వినడానికి ఇంటర్నెట్ కావాలి.', 'यह भाषा सुनने के लिए इंटरनेट चाहिए।'],
   'mv.err.network': ['I could not reach the internet to listen. Check your connection or type.', 'వినడానికి ఇంటర్నెట్ దొరకలేదు. కనెక్షన్ చూడండి లేదా టైప్ చేయండి.', 'सुनने के लिए इंटरनेट नहीं मिला। कनेक्शन देखिए या टाइप कीजिए।'],
@@ -100,7 +100,7 @@ const ROWS = {
   'mv.wake.agree': ['Download and turn on', 'డౌన్‌లోడ్ చేసి ఆన్ చేయండి', 'डाउनलोड करके चालू करें'],
   'mv.wake.downloading': ['Downloading… {n}%', 'డౌన్‌లోడ్ అవుతోంది… {n}%', 'डाउनलोड हो रहा है… {n}%'],
   'mv.wake.failed': ['Could not turn it on. Check your internet and try again.', 'ఆన్ చేయలేకపోయాను. ఇంటర్నెట్ చూసి మళ్ళీ ప్రయత్నించండి.', 'चालू नहीं हो सका। इंटरनेट देखकर फिर कोशिश कीजिए।'],
-  'mv.wake.refused': ['Android did not allow it now. Open MoneyTrack and try again.', 'ఇప్పుడు Android అనుమతించలేదు. MoneyTrack తెరిచి మళ్ళీ ప్రయత్నించండి.', 'अभी Android ने अनुमति नहीं दी। MoneyTrack खोलकर फिर कोशिश कीजिए।'],
+  'mv.wake.refused': ['Android did not allow it now. Open Money Bin and try again.', 'ఇప్పుడు Android అనుమతించలేదు. Money Bin తెరిచి మళ్ళీ ప్రయత్నించండి.', 'अभी Android ने अनुमति नहीं दी। Money Bin खोलकर फिर कोशिश कीजिए।'],
   'mv.wake.heard': ['Maya is listening', 'మాయ వింటోంది', 'माया सुन रही है'],
   // first-open polish (premium Maya screen)
   'mq.empty': ['Ask me anything about your money', 'మీ డబ్బు గురించి ఏదైనా అడగండి', 'अपने पैसों के बारे में कुछ भी पूछिए'],

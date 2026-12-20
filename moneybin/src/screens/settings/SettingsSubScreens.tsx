@@ -636,7 +636,7 @@ export function NotificationSettingsScreen() {
   );
 }
 
-/** Shows whether Android lets MoneyTrack post notifications, with a fix-it action. */
+/** Shows whether Android lets Money Bin post notifications, with a fix-it action. */
 function SystemNotificationsRow() {
   const { colors } = useTheme();
   const { t } = usePrefs();
@@ -901,7 +901,7 @@ export function AboutScreen() {
   return (
     <Screen back title={t('about.title')}>
       <Card variant="gold" style={styles.center}>
-        <Text style={[type.display, { color: colors.gold }]}>MoneyTrack</Text>
+        <Text style={[type.display, { color: colors.gold }]}>Money Bin</Text>
         <Text style={[type.small, styles.mtSm, { color: colors.textMuted }]}>
           {t('brand.tagline')}
         </Text>

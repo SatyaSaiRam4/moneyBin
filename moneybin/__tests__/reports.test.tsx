@@ -313,7 +313,7 @@ test('date and account filters open with plain choices', async () => {
 test('Download sheet: dates, scope, format, note, and a demo explanation', async () => {
   const h = await renderReports();
   await h.press('rep-download');
-  expect(h.text()).toContain('MoneyTrack report (not a bank statement)');
+  expect(h.text()).toContain('Money Bin report (not a bank statement)');
   expect(h.text()).toContain('One bank account');
   expect(h.text()).toContain('PDF');
   expect(h.text()).toContain('CSV');

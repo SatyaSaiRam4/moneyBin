@@ -192,7 +192,7 @@ def test_invites_roles_confirmations_and_disputes(make_user, client):
     assert prev.status_code == 200 and prev.json()["member_name"] == "Sagar" and prev.json()["already_member"] is False
     assert friend.get("/v1/groups/invites/AAAAAAAAAAAAAAAAAAAAAA.BBBBBBBBBBBBBBBBBBBBBBBB").status_code == 404
     page = client.get(f"/j/{inv['token']}")
-    assert page.status_code == 200 and "Open in MoneyTrack" in page.text and "Flat 4B" not in page.text
+    assert page.status_code == 200 and "Open in Money Bin" in page.text and "Flat 4B" not in page.text
     assert client.get("/j/not-a-token").status_code == 404
 
     joined = friend.post("/v1/groups/join", json={"token": inv["token"]})

@@ -1,6 +1,6 @@
 """Access-token verification and the ``current_user`` dependency.
 
-Order: MoneyTrack's own HS256 tokens (iss=moneytrack), then legacy Supabase tokens, plus the
+Order: Money Bin's own HS256 tokens (iss=moneytrack), then legacy Supabase tokens, plus the
 ``X-Dev-User`` bypass when ``ALLOW_DEV_AUTH=true``.
 """
 

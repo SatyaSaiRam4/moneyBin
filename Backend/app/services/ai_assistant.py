@@ -1,4 +1,4 @@
-"""Ask MoneyTrack: Gemini function-calling loop + evidence post-checks + deterministic insights.
+"""Ask Money Bin: Gemini function-calling loop + evidence post-checks + deterministic insights.
 
 The model only chooses which read-only tools to call and phrases the answer. All money is
 computed by the tools (``ai_tools``). After the model answers we verify it:
@@ -30,14 +30,14 @@ from .gemini import GeminiClient, GeminiError
 MAX_TOOL_ROUNDS = 5
 HISTORY_TURNS = 6
 MAX_CITATIONS = 8
-DISCLAIMER = ("Answers use only your MoneyTrack records and may be incomplete. Tap a citation to check. "
+DISCLAIMER = ("Answers use only your Money Bin records and may be incomplete. Tap a citation to check. "
               "Not financial advice.")
 
 PURPOSE_Q_RE = re.compile(
     r"\b(why|what\s+for|for\s+what|purpose|reason|note|notes|what\s+did\s+i\s+(pay|send|give|transfer|spend)"
     r"|what\s+was\s+.*\s+for|paid\s+.*\s+for)\b", re.I)
 
-SYSTEM_PROMPT = """You are MoneyTrack's read-only money assistant for a user in India. Today is {today} (Asia/Kolkata).
+SYSTEM_PROMPT = """You are Money Bin's read-only money assistant for a user in India. Today is {today} (Asia/Kolkata).
 
 Hard rules:
 1. Use ONLY facts returned by the tools. Call tools for every money question; never rely on memory or guesses.

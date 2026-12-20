@@ -499,7 +499,7 @@ def get_safe_to_spend(ctx: ToolContext, args: dict) -> dict:
             "recurring_due_paise": recurring_due, "payables_due_paise": payable_due}
     if not overall:
         return {**base, "safe_daily_paise": None,
-                "message": "No overall monthly budget is set and MoneyTrack does not know the bank balance, so a "
+                "message": "No overall monthly budget is set and Money Bin does not know the bank balance, so a "
                            "safe daily amount is unknown. Suggest setting a monthly budget or using the Safe to "
                            "spend tool in Plan."}
     limit = sum(b.limit_paise for b in overall)

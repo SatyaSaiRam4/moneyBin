@@ -20,8 +20,8 @@ from ..errors import AppError
 log = logging.getLogger("moneytrack.email")
 
 BREVO_URL = "https://api.brevo.com/v3/smtp/email"
-BRAND = "MoneyTrack"
-DEFAULT_SENDER_NAME = "MoneyTrack"
+BRAND = "Money Bin"
+DEFAULT_SENDER_NAME = "Money Bin"
 TIMEOUT = 10.0
 
 
@@ -124,23 +124,23 @@ def send_email(to: str, subject: str, html_body: str, text_body: str) -> None:
 _COPY = {
     "verify_email": (
         "Verify your email",
-        "Use this code to verify your email and finish setting up MoneyTrack.",
+        "Use this code to verify your email and finish setting up Money Bin.",
     ),
     "reset_password": (
         "Reset your password",
-        "Use this code to reset your MoneyTrack password.",
+        "Use this code to reset your Money Bin password.",
     ),
     "link_email": (
         "Add this email to your account",
-        "Use this code to add this email as a sign-in way for your MoneyTrack account.",
+        "Use this code to add this email as a sign-in way for your Money Bin account.",
     ),
     "reauth": (
         "Confirm it's you",
-        "Use this code to confirm it's you before a sensitive change in MoneyTrack.",
+        "Use this code to confirm it's you before a sensitive change in Money Bin.",
     ),
     "phone_second_factor": (
         "Confirm it's you",
-        "Someone is signing in to your MoneyTrack account with your mobile number. "
+        "Someone is signing in to your Money Bin account with your mobile number. "
         "Use this code only if it is you.",
     ),
 }

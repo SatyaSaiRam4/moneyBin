@@ -67,7 +67,7 @@ const ROWS = {
   // ---- Set up tracking (wizard)
   'setup.title': ['Set up tracking', 'ట్రాకింగ్ సెటప్', 'ट्रैकिंग सेटअप'],
   'setup.sub': ["One tap turns on tracking.", "ఒక్క నొక్కుతో ట్రాకింగ్ ఆన్ అవుతుంది.", "एक टैप से ट्रैकिंग चालू।"],
-  'setup.why1': ["MoneyTrack reads bank messages to note payments for you.", "చెల్లింపులు నమోదు చేయడానికి MoneyTrack బ్యాంకు మెసేజ్‌లు చదువుతుంది.", "MoneyTrack पेमेंट दर्ज करने के लिए बैंक मैसेज पढ़ता है।"],
+  'setup.why1': ["Money Bin reads bank messages to note payments for you.", "చెల్లింపులు నమోదు చేయడానికి Money Bin బ్యాంకు మెసేజ్‌లు చదువుతుంది.", "Money Bin पेमेंट दर्ज करने के लिए बैंक मैसेज पढ़ता है।"],
   'setup.why2': ["Personal chats and OTPs are never read.", "వ్యక్తిగత చాట్లు, OTPలు ఎప్పుడూ చదవం.", "निजी चैट और OTP कभी नहीं पढ़ते।"],
   'setup.btn': ['Turn everything on', 'అన్నీ ఆన్ చేయండి', 'सब कुछ चालू करें'],
   'setup.btnLeft': ['Turn on what is left', 'మిగిలినవి ఆన్ చేయండి', 'जो बचा है वो चालू करें'],
@@ -77,7 +77,7 @@ const ROWS = {
     'జరుగుతోంది… ఫోన్ స్క్రీన్ చూడండి',
     'चल रहा है… फ़ोन की स्क्रीन देखिए',
   ],
-  'setup.step.alerts': ['Alerts from MoneyTrack', 'MoneyTrack అలర్ట్‌లు', 'MoneyTrack के अलर्ट'],
+  'setup.step.alerts': ['Alerts from Money Bin', 'Money Bin అలర్ట్‌లు', 'Money Bin के अलर्ट'],
   'setup.step.alertsSub': [
     'So we can tell you about new payments.',
     'కొత్త పేమెంట్ల గురించి చెప్పడానికి.',
@@ -95,7 +95,7 @@ const ROWS = {
     'GPay, PhonePe, Paytm, బ్యాంక్ యాప్‌లు.',
     'GPay, PhonePe, Paytm और बैंक ऐप।',
   ],
-  'setup.step.battery': ['Keep MoneyTrack running', 'MoneyTrack ఆగిపోకుండా ఉంచండి', 'MoneyTrack को चलते रहने दें'],
+  'setup.step.battery': ['Keep Money Bin running', 'Money Bin ఆగిపోకుండా ఉంచండి', 'Money Bin को चलते रहने दें'],
   'setup.step.batterySub': [
     'So the phone does not switch it off in the background.',
     'ఫోన్ బ్యాక్‌గ్రౌండ్‌లో దాన్ని ఆపకుండా ఉండడానికి.',
@@ -107,9 +107,9 @@ const ROWS = {
   'setup.turnOn': ['Turn on', 'ఆన్ చేయండి', 'चालू करें'],
   'setup.allOn': ['All on', 'అన్నీ ఆన్‌లో ఉన్నాయి', 'सब चालू है'],
   'setup.allOnSub': [
-    'MoneyTrack is noting your payments for you.',
-    'MoneyTrack మీ పేమెంట్లను రాస్తోంది.',
-    'MoneyTrack आपके पेमेंट लिख रहा है।',
+    'Money Bin is noting your payments for you.',
+    'Money Bin మీ పేమెంట్లను రాస్తోంది.',
+    'Money Bin आपके पेमेंट लिख रहा है।',
   ],
   'setup.needs': ['Needs setup', 'సెటప్ కావాలి', 'सेटअप चाहिए'],
   'setup.restrictedTitle': [
@@ -164,7 +164,7 @@ const ROWS = {
   'set3.demoName': ['Sample data', 'నమూనా డేటా', 'नमूना डेटा'],
 
   // ---- Welcome and sign-in
-  'welcome3.title': ['MoneyTrack', 'MoneyTrack', 'MoneyTrack'],
+  'welcome3.title': ['Money Bin', 'Money Bin', 'Money Bin'],
   'welcome3.p1': ['Your payments are noted for you.', 'మీ పేమెంట్లు తానే రాస్తుంది.', 'आपके पेमेंट अपने आप लिखे जाते हैं।'],
   'welcome3.p2': ['See who owes you and whom you owe.', 'ఎవరు మీకు ఇవ్వాలో, మీరు ఎవరికి ఇవ్వాలో చూడండి.', 'देखिए किसने आपको देना है और आपने किसको।'],
   'welcome3.p3': ['Private. Your messages stay on your phone.', 'ప్రైవేట్. మీ మెసేజ్‌లు మీ ఫోన్‌లోనే ఉంటాయి.', 'निजी। आपके मैसेज आपके फ़ोन में रहते हैं।'],

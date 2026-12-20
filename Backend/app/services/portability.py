@@ -117,7 +117,7 @@ def _coerce(col, value: Any) -> Any:
 
 def restore(db: Session, owner: uuid.UUID, payload: dict) -> dict:
     if not isinstance(payload, dict) or payload.get("format") != EXPORT_FORMAT:
-        raise validation_error("not a MoneyTrack export file")
+        raise validation_error("not a Money Bin export file")
     if int(payload.get("version") or 0) > EXPORT_VERSION:
         raise validation_error("this export was made by a newer app version")
     tables = payload.get("tables")

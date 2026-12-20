@@ -27,7 +27,7 @@ from .tokens import now
 
 def identity_in_use() -> AppError:
     return AppError(409, "identity_in_use",
-                    "this is already used by another MoneyTrack account. Sign in to that account instead, "
+                    "this is already used by another Money Bin account. Sign in to that account instead, "
                     "or use a different one")
 
 

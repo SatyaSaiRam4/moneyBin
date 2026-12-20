@@ -133,7 +133,7 @@ export const mayaEn = {
   'maya.err.micDenied':
     'Maya needs the microphone to hear you. You can also type.',
   'maya.err.micBlocked':
-    'The microphone is turned off for MoneyTrack. Open phone settings to allow it, or type instead.',
+    'The microphone is turned off for Money Bin. Open phone settings to allow it, or type instead.',
   'maya.err.openSettings': 'Open phone settings',
   'maya.err.noMatch': 'I didn’t catch that. Please try again, a little slower.',
   'maya.err.langStt':
@@ -297,7 +297,7 @@ export const mayaTe: Record<MayaKey, string> = {
   'maya.err.micDenied':
     'మీ మాట వినడానికి మాయాకు మైక్రోఫోన్ కావాలి. టైప్ కూడా చేయవచ్చు.',
   'maya.err.micBlocked':
-    'MoneyTrack కి మైక్రోఫోన్ ఆఫ్ చేశారు. ఫోన్ సెట్టింగ్స్ తెరిచి అనుమతించండి, లేదా టైప్ చేయండి.',
+    'Money Bin కి మైక్రోఫోన్ ఆఫ్ చేశారు. ఫోన్ సెట్టింగ్స్ తెరిచి అనుమతించండి, లేదా టైప్ చేయండి.',
   'maya.err.openSettings': 'ఫోన్ సెట్టింగ్స్ తెరువు',
   'maya.err.noMatch':
     'నాకు సరిగా వినిపించలేదు. కొంచెం నెమ్మదిగా మళ్ళీ చెప్పండి.',
@@ -454,7 +454,7 @@ export const mayaHi: Record<MayaKey, string> = {
   'maya.err.micDenied':
     'आपको सुनने के लिए माया को माइक्रोफ़ोन चाहिए। आप लिख भी सकते हैं।',
   'maya.err.micBlocked':
-    'MoneyTrack के लिए माइक्रोफ़ोन बंद है। फ़ोन सेटिंग खोलकर अनुमति दें, या लिखें।',
+    'Money Bin के लिए माइक्रोफ़ोन बंद है। फ़ोन सेटिंग खोलकर अनुमति दें, या लिखें।',
   'maya.err.openSettings': 'फ़ोन सेटिंग खोलें',
   'maya.err.noMatch': 'मैं ठीक से सुन नहीं पाई। कृपया थोड़ा धीरे फिर से बोलिए।',
   'maya.err.langStt':

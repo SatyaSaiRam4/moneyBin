@@ -839,7 +839,7 @@ export function withAccuracyMock<B extends BaseApi & { db: MockDb }>(
     createFullExportLink: () =>
       respond(() =>
         demoLink('moneytrack-export.json', [
-          'Everything you own in MoneyTrack: accounts, categories, people, payments, loans, budgets, goals, recurring items, refunds, imports and history',
+          'Everything you own in Money Bin: accounts, categories, people, payments, loans, budgets, goals, recurring items, refunds, imports and history',
         ]),
       ),
     restoreAccount: json =>
@@ -853,7 +853,7 @@ export function withAccuracyMock<B extends BaseApi & { db: MockDb }>(
         if (!doc || doc.format !== 'moneytrack-export') {
           throw new ApiError(
             'validation_error',
-            'Not a MoneyTrack export file',
+            'Not a Money Bin export file',
             422,
           );
         }

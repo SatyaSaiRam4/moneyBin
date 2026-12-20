@@ -75,11 +75,11 @@ const ROWS = {
     'इस फ़ोन में सेव हो गया ✓',
   ],
   'qp.signedOut': [
-    'Sign in to MoneyTrack first',
-    'ముందు MoneyTrack లో సైన్ ఇన్ చేయండి',
-    'पहले MoneyTrack में साइन इन करें',
+    'Sign in to Money Bin first',
+    'ముందు Money Bin లో సైన్ ఇన్ చేయండి',
+    'पहले Money Bin में साइन इन करें',
   ],
-  'qp.openApp': ['Open MoneyTrack', 'MoneyTrack తెరవండి', 'MoneyTrack खोलें'],
+  'qp.openApp': ['Open Money Bin', 'Money Bin తెరవండి', 'Money Bin खोलें'],
   'qp.noMic': [
     'Microphone is off. Type instead.',
     'మైక్ ఆఫ్‌లో ఉంది. టైప్ చేయండి.',

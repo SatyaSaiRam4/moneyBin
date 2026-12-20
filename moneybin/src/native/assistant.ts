@@ -1,4 +1,4 @@
-/** Is MoneyTrack the phone's default digital assistant? (long-press power / home opens Maya) */
+/** Is Money Bin the phone's default digital assistant? (long-press power / home opens Maya) */
 import { NativeModules, Platform } from 'react-native';
 
 type NativeAssistant = {

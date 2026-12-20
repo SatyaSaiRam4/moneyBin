@@ -25,6 +25,7 @@ export function TxnRow({
   const { colors } = useTheme();
   const tr = useT();
   const title = txnTitle(t);
+  const unnamed = !t.person_name && !t.counterparty_raw;
   const purpose = t.note || t.category_name || tr(`ui.kind.${t.kind}`);
   const meta = [
     showDate ?? formatTime(t.occurred_at),
@@ -44,10 +45,10 @@ export function TxnRow({
             accessibilityLabel={title}
             hitSlop={6}
           >
-            <Avatar name={title} size={42} muted={!t.person_id} />
+            <Avatar name={title} size={42} muted={!t.person_id} unknown={unnamed} />
           </Pressable>
         ) : (
-          <Avatar name={title} size={42} muted={!t.person_id} />
+          <Avatar name={title} size={42} muted={!t.person_id} unknown={unnamed} />
         )
       }
       title={title}

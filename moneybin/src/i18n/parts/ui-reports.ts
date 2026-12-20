@@ -157,7 +157,7 @@ const ROWS = {
   'rep.dl.button': ['Download report', 'రిపోర్టు డౌన్‌లోడ్ చేయండి', 'रिपोर्ट डाउनलोड करें'],
   'rep.dl.hint': ["PDF or file to keep or share", "ఉంచుకోవడానికి లేదా పంపడానికి PDF/ఫైల్", "रखने या भेजने के लिए PDF/फ़ाइल"],
   'rep.dl.title': ['Download a report', 'రిపోర్టు డౌన్‌లోడ్', 'रिपोर्ट डाउनलोड'],
-  'rep.dl.note': ['MoneyTrack report (not a bank statement)', 'MoneyTrack రిపోర్టు (బ్యాంకు స్టేట్‌మెంట్ కాదు)', 'MoneyTrack रिपोर्ट (बैंक स्टेटमेंट नहीं)'],
+  'rep.dl.note': ['Money Bin report (not a bank statement)', 'Money Bin రిపోర్టు (బ్యాంకు స్టేట్‌మెంట్ కాదు)', 'Money Bin रिपोर्ट (बैंक स्टेटमेंट नहीं)'],
   'rep.dl.when': ['1. Which dates?', '1. ఏ తేదీలు?', '1. कौन सी तारीखें?'],
   'rep.dl.what': ['2. What should be in it?', '2. అందులో ఏమి ఉండాలి?', '2. उसमें क्या हो?'],
   'rep.dl.how': ['3. Which kind of file?', '3. ఏ రకం ఫైల్?', '3. कौन सी फ़ाइल?'],
@@ -178,7 +178,7 @@ const ROWS = {
   'rep.dl.included': ['What is in it', 'అందులో ఉన్నవి', 'इसमें क्या है'],
   'rep.dl.linkNote': ['The link works for 10 minutes.', 'ఈ లింక్ 10 నిమిషాలు పనిచేస్తుంది.', 'यह लिंक 10 मिनट चलेगा।'],
   'rep.dl.demo': ["Sample data can’t be downloaded.", "నమూనా డేటా డౌన్‌లోడ్ కాదు.", "नमूना डेटा डाउनलोड नहीं होता।"],
-  'rep.dl.shareMsg': ['My MoneyTrack report: {url}', 'నా MoneyTrack రిపోర్టు: {url}', 'मेरी MoneyTrack रिपोर्ट: {url}'],
+  'rep.dl.shareMsg': ['My Money Bin report: {url}', 'నా Money Bin రిపోర్టు: {url}', 'मेरी Money Bin रिपोर्ट: {url}'],
 
   // more tools
   'rep.more': ['More tools', 'మరిన్ని సాధనాలు', 'और टूल'],

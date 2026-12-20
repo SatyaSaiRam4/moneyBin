@@ -1,5 +1,5 @@
 /**
- * MoneyTrack authentication client (backend-owned auth, see
+ * Money Bin authentication client (backend-owned auth, see
  * Backend/API_CONTRACT.md → "Authentication (v1)").
  *
  * - `createAuthClient` wraps every /v1/auth endpoint. Auth calls use a long
@@ -397,7 +397,7 @@ export function authErrorMessage(e: unknown): string {
       case 'invalid_phone':
         return e.message || 'Please check the mobile number.';
       case 'identity_in_use':
-        return 'This is already used by another MoneyTrack account. Sign in to that account instead, or use a different one.';
+        return 'This is already used by another Money Bin account. Sign in to that account instead, or use a different one.';
       case 'last_identity':
         return 'This is your only way to sign in. Add another way first, then remove this one.';
       case 'reauth_required':

@@ -616,11 +616,11 @@ def phone_recovery(body: schemas.ChallengeIn, db: Session = Depends(get_db)):
         if email and mailer.email_enabled():
             try:
                 mailer.send_email(
-                    email, "Someone asked to open your MoneyTrack with your mobile number",
-                    "<p>Someone asked to open your MoneyTrack account using only your mobile number. "
-                    "If this was not you, sign in to MoneyTrack with Google or your email now: that cancels it.</p>",
-                    "Someone asked to open your MoneyTrack account using only your mobile number. If this was "
-                    "not you, sign in to MoneyTrack with Google or your email now: that cancels it.")
+                    email, "Someone asked to open your Money Bin with your mobile number",
+                    "<p>Someone asked to open your Money Bin account using only your mobile number. "
+                    "If this was not you, sign in to Money Bin with Google or your email now: that cancels it.</p>",
+                    "Someone asked to open your Money Bin account using only your mobile number. If this was "
+                    "not you, sign in to Money Bin with Google or your email now: that cancels it.")
             except AppError:
                 log.warning("phone recovery notice email failed for %s", user.id)
     db.commit()

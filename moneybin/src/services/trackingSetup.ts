@@ -2,10 +2,10 @@
  * "Set up tracking": one button turns everything on. The steps run one after another; after each
  * system screen the app waits for the user to come back, re-checks, and moves on.
  *
- *   1. alerts   — allow alerts from MoneyTrack (POST_NOTIFICATIONS)
+ *   1. alerts   — allow alerts from Money Bin (POST_NOTIFICATIONS)
  *   2. sms      — allow bank SMS (RECEIVE_SMS + READ_SMS, one dialog), then read the last 90 days
  *   3. access   — allow reading payment notifications (system notification-access page)
- *   4. battery  — don't let the phone stop MoneyTrack (battery exemption)
+ *   4. battery  — don't let the phone stop Money Bin (battery exemption)
  * (The microphone for Maya is asked the first time Maya is used — not here.)
  */
 import { useCallback, useEffect, useRef, useState } from 'react';

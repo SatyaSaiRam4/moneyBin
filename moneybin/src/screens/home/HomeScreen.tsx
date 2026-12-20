@@ -25,13 +25,7 @@ import { useData } from '../../state/DataContext';
 import { usePrefs } from '../../state/PrefsContext';
 import { useSession } from '../../state/SessionContext';
 import { useQuery } from '../../state/useQuery';
-import {
-  radii,
-  spacing,
-  type,
-  useStyles,
-  useTheme,
-} from '../../theme';
+import { radii, spacing, type, useStyles, useTheme } from '../../theme';
 import type { Palette } from '../../theme';
 import {
   istDayKey,
@@ -59,7 +53,7 @@ export function HomeScreen() {
   return (
     <>
       <Screen
-        title="MoneyTrack"
+        title="Money Bin"
         onSearch={() => nav.push('Transactions')}
         refreshing={dash.refreshing}
         onRefresh={dash.refetch}
@@ -230,7 +224,7 @@ function HomeBody({
           </Pressable>
           <View style={styles.flex} />
 
-            {showAccountChip(accounts.data) ? (
+          {showAccountChip(accounts.data) ? (
             <Pressable
               onPress={() => setPicking(true)}
               accessibilityRole="button"
@@ -246,24 +240,26 @@ function HomeBody({
               <Icon name="chevronDown" size={12} color={colors.textMuted} />
             </Pressable>
           ) : null}
-          <Pressable
-            onPress={() => update({ privacyMode: !hidden })}
-            accessibilityRole="switch"
-            accessibilityLabel={t('home.privacyA11y')}
-            accessibilityState={{ checked: hidden }}
-            style={styles.eye}
-            testID="home-privacy"
-          >
-            <Icon
-              name={hidden ? 'eyeOff' : 'eye'}
-              size={24}
-              color={colors.textMuted}
-            />
-          </Pressable>
         </View>
 
         <View accessible accessibilityLabel={summaryA11y} style={styles.hero}>
-          <Text style={styles.colLabel}>{t('v4.home.left')}</Text>
+          <View style={styles.labelLine}>
+            <Text style={styles.colLabel}>{t('v4.home.left')}</Text>
+            <Pressable
+              onPress={() => update({ privacyMode: !hidden })}
+              accessibilityRole="switch"
+              accessibilityLabel={t('home.privacyA11y')}
+              accessibilityState={{ checked: hidden }}
+              style={styles.eye}
+              testID="home-privacy"
+            >
+              <Icon
+                name={hidden ? 'eyeOff' : 'eye'}
+                size={26}
+                color={colors.accent}
+              />
+            </Pressable>
+          </View>
           <AmountText
             paise={left}
             size="hero"
@@ -296,7 +292,6 @@ function HomeBody({
             </View>
           </View>
         </View>
-
       </Card>
 
       <ActionBar items={actions} />
@@ -424,6 +419,7 @@ const makeStyles = (c: Palette) =>
       color: c.text,
       marginHorizontal: spacing.xs,
     },
+    labelLine: { flexDirection: 'row', alignItems: 'center' },
     eye: {
       minHeight: 44,
       justifyContent: 'center',

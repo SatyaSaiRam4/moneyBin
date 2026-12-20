@@ -37,7 +37,7 @@ export function ContactPickButton({
   }
   return (
     <Button
-      icon="contact"
+      icon="phone"
       label={t('contacts.pick')}
       variant="outline"
       loading={busy}
@@ -59,7 +59,7 @@ export function ContactPickRow({
   }
   return (
     <ListRow
-      icon="contact"
+      icon="phone"
       title={t('contacts.pick')}
       subtitle={t('contacts.hint')}
       accessibilityLabel={`${t('contacts.pick')}. ${t('contacts.hint')}`}
