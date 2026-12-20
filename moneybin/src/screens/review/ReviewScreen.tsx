@@ -91,9 +91,10 @@ export function ReviewScreen({ params }: ScreenProps<'Review'>) {
           return (
             <Chip
               key={x.key}
-              label={`${x.glyph} ${
+              icon={x.glyph}
+              label={
                 n !== undefined ? t('review.tabCount', { label, n }) : label
-              }`}
+              }
               selected={tab === x.key}
               onPress={() => choose(x.key)}
               accessibilityLabel={
@@ -112,11 +113,12 @@ export function ReviewScreen({ params }: ScreenProps<'Review'>) {
           />
         ))}
         <Chip
-          icon="list" label={`${
+          icon="list"
+          label={
             hiddenCount
               ? t('review.moreTabsN', { n: hiddenCount })
               : t('review.moreTabs')
-          }`}
+          }
           onPress={() => setMoreOpen(true)}
           accessibilityLabel={
             hiddenCount
@@ -157,7 +159,8 @@ export function ReviewScreen({ params }: ScreenProps<'Review'>) {
           return (
             <ListRow
               key={x.key}
-              title={`${x.glyph} ${label}`}
+              icon={x.glyph}
+              title={label}
               right={
                 n !== undefined ? (
                   <Badge label={String(n)} tone={n ? 'warning' : 'in'} />
@@ -174,7 +177,8 @@ export function ReviewScreen({ params }: ScreenProps<'Review'>) {
         {EXTRA_TABS.map(x => (
           <ListRow
             key={x.key}
-            title={`${x.glyph} ${tabLabel(t, x.key)}`}
+            icon={x.glyph}
+            title={tabLabel(t, x.key)}
             chevron
             onPress={() => choose(x.key)}
             accessibilityLabel={tabLabel(t, x.key)}
@@ -228,6 +232,7 @@ function MissingPurpose({ list }: { list: Transaction[] }) {
       <Intro text={t('review.intro.missing')} />
       <CategorySuggestionsCard ids={items.map(x => x.id)} />
       <BigActionButton
+        glyph="tag"
         label={
           selected.size
             ? t('review.setTypeN', { n: selected.size })
@@ -240,6 +245,7 @@ function MissingPurpose({ list }: { list: Transaction[] }) {
       />
       <View style={styles.bulkBar}>
         <Chip
+          icon={all ? 'checkbox' : 'checkboxOn'}
           label={all ? t('review.clearSelection') : t('review.selectAll')}
           onPress={() =>
             setSelected(all ? new Set() : new Set(items.map(x => x.id)))

@@ -3,6 +3,7 @@ import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Account, Dashboard, Transaction } from '../../api/types';
 import {
+  ActionBar,
   AmountText,
   Card,
   DateGroupHeader,
@@ -299,25 +300,7 @@ function HomeBody({
 
       </Card>
 
-      <View style={styles.actions}>
-        {actions.map(a => (
-          <Pressable
-            key={a.key}
-            onPress={a.onPress}
-            accessibilityRole="button"
-            accessibilityLabel={a.label}
-            style={({ pressed }) => [styles.action, pressed && styles.dim]}
-            testID={a.testID}
-          >
-            <View style={styles.actionMedal}>
-              <Icon name={a.icon} size={24} color={colors.accent} />
-            </View>
-            <Text style={styles.actionText} maxFontSizeMultiplier={1.3}>
-              {a.label}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
+      <ActionBar items={actions} />
 
       {pending > 0 ? (
         <Pressable
@@ -333,7 +316,7 @@ function HomeBody({
           <Text style={[styles.bannerTitle, styles.flex]} numberOfLines={1}>
             {t('v4.home.answer', { n: pending })}
           </Text>
-          <Text style={styles.bannerTitle}>›</Text>
+          <Icon name="chevronRight" size={14} color={colors.accent} />
         </Pressable>
       ) : null}
 
@@ -466,27 +449,6 @@ const makeStyles = (c: Palette) =>
       color: c.text,
       fontWeight: '600',
       flexShrink: 1,
-    },
-    actions: { flexDirection: 'row', marginTop: spacing.lg },
-    action: {
-      flex: 1,
-      alignItems: 'center',
-      minHeight: MIN_TOUCH + 20,
-      paddingHorizontal: 2,
-    },
-    actionMedal: {
-      width: 48,
-      height: 48,
-      borderRadius: 14,
-      backgroundColor: c.accentSoft,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    actionText: {
-      ...type.small,
-      color: c.text,
-      textAlign: 'center',
-      marginTop: spacing.xs,
     },
     banner: {
       flexDirection: 'row',
