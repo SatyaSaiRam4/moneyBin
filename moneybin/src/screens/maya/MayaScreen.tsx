@@ -120,7 +120,9 @@ export function MayaScreen({ params }: { params?: MayaParams }) {
 
   // "Hey Maya" heard by the listener while this screen is open: start a turn
   useEffect(() => {
-    mayaBus.setWakeHandler(() => maya.runner.dispatch({ type: 'WAKE_DETECTED' }));
+    mayaBus.setWakeHandler(() =>
+      maya.runner.dispatch({ type: 'WAKE_DETECTED' }),
+    );
     return () => mayaBus.setWakeHandler(null);
   }, [maya.runner]);
 
@@ -145,7 +147,14 @@ export function MayaScreen({ params }: { params?: MayaParams }) {
             );
           }
         })
-        .catch(() => undefined);
+        .catch(() => {
+          // the payment is not on the server (yet) or there is no network: never send a context that cannot be
+          // checked; Maya simply starts as a normal conversation
+          maya.setContextTxId(undefined);
+          if (u) {
+            maya.handleUtterance(u);
+          }
+        });
       if (params.listen && vp.enabled && !u) {
         maya.startListening('notification');
       }

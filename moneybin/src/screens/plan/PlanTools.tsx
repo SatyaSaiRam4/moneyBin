@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
 import type {
   Cadence,
   Recurring,
@@ -9,21 +9,16 @@ import type {
 import {
   AmountText,
   Badge,
-  BarChart,
   BigActionButton,
-  BreakdownList,
   Button,
   Card,
   Chip,
   ErrorState,
   KeyValue,
-  ListRow,
-  LoadingSkeleton,
   PlainEmptyState,
   QueryView,
   Screen,
   SectionHeader,
-  SegmentedControl,
   Sheet,
   StepButtons,
   StepHeader,
@@ -35,16 +30,13 @@ import type { StringKey } from '../../i18n';
 import { useNav } from '../../navigation/NavContext';
 import { usePrefs, useT } from '../../state/PrefsContext';
 import { useApi } from '../../state/SessionContext';
-import { errorMessage, useMutate, useQuery } from '../../state/useQuery';
+import { useMutate, useQuery } from '../../state/useQuery';
 import { MIN_TOUCH, spacing, type, useTheme } from '../../theme';
 import {
   addDaysToKey,
-  daysInMonth,
   formatDayKey,
   isDayKey,
   istDayKey,
-  monthLabel,
-  weekdayShort,
 } from '../../utils/date';
 import { paiseToInput, parseRupeesToPaise } from '../../utils/money';
 import { useMoneyText } from '../insights/widgets';
@@ -310,117 +302,6 @@ export function SafeToSpendScreen() {
           />
         </>
       )}
-    </Screen>
-  );
-}
-
-// ---------------- Recurring (regular bills) ----------------
-
-export function RecurringScreen() {
-  const t = useT();
-  const list = useQuery(api => api.listRecurring(), []);
-  const { colors } = useTheme();
-  const money = useMoneyText();
-  const [editing, setEditing] = useState<Recurring | 'new' | null>(null);
-  const mutate = useMutate();
-  const today = istDayKey(new Date());
-  return (
-    <Screen
-      back
-      title={t('plan.r.title')}
-      subtitle={t('plan.r.sub')}
-      guide={{
-        key: 'recurring',
-        steps: [
-          { glyph: '🧾', text: t('plan.r.guide.1') },
-          { glyph: '📅', text: t('plan.r.guide.2') },
-          { glyph: '✏️', text: t('plan.r.guide.3') },
-        ],
-      }}
-      refreshing={list.refreshing}
-      onRefresh={list.refetch}
-    >
-      <QueryView query={list}>
-        {items =>
-          items.length === 0 ? (
-            <PlainEmptyState
-              glyph="🧾"
-              title={t('plan.r.emptyTitle')}
-              body={t('plan.r.emptyBody')}
-              actionLabel={t('plan.r.new')}
-              actionGlyph="＋"
-              onAction={() => setEditing('new')}
-              testID="recurring-empty"
-            />
-          ) : (
-            <>
-              <BigActionButton
-                glyph="＋"
-                label={t('plan.r.new')}
-                onPress={() => setEditing('new')}
-                testID="recurring-new"
-                style={styles.mb}
-              />
-              <Card padded={false} style={styles.listCard}>
-                {items.map((r, i) => {
-                  const soon = r.next_due <= addDaysToKey(today, 7);
-                  const when = r.active
-                    ? t('plan.r.due', { date: formatDayKey(r.next_due, true) })
-                    : t('plan.r.paused');
-                  const cad = t(`plan.r.cad.${r.cadence}` as StringKey);
-                  return (
-                    <ListRow
-                      key={r.id}
-                      title={r.name}
-                      subtitle={`${when} · ${cad}`}
-                      accessibilityLabel={t('plan.r.rowA11y', {
-                        name: r.name,
-                        amount: money(r.amount_paise),
-                        when,
-                        cadence: cad,
-                      })}
-                      right={
-                        <View style={styles.right}>
-                          <AmountText
-                            paise={r.amount_paise}
-                            size="sm"
-                            muted={!r.active}
-                          />
-                          {r.active && soon ? (
-                            <Badge
-                              label={`⏰ ${t('plan.r.soon')}`}
-                              tone="warning"
-                            />
-                          ) : null}
-                        </View>
-                      }
-                      onPress={() => setEditing(r)}
-                      onLongPress={() =>
-                        mutate(
-                          api =>
-                            api.updateRecurring(r.id, { active: !r.active }),
-                          {
-                            success: t(
-                              r.active ? 'plan.r.pausedT' : 'plan.r.resumedT',
-                            ),
-                          },
-                        )
-                      }
-                      divider={i < items.length - 1}
-                    />
-                  );
-                })}
-              </Card>
-              <Text
-                style={[type.caption, styles.mtSm, { color: colors.textMuted }]}
-              >
-                {t('plan.r.hintText')}
-              </Text>
-            </>
-          )
-        }
-      </QueryView>
-      <RecurringSheet item={editing} onClose={() => setEditing(null)} />
     </Screen>
   );
 }
@@ -960,281 +841,6 @@ export function RefundsScreen() {
           });
         }}
       />
-    </Screen>
-  );
-}
-
-// ---------------- Reports ----------------
-
-type Period = 'day' | 'week' | 'month' | 'year';
-
-function periodRange(
-  period: Period,
-  anchor: string,
-): { from: string; to: string; label: string } {
-  if (period === 'day') {
-    return { from: anchor, to: anchor, label: formatDayKey(anchor, true) };
-  }
-  if (period === 'week') {
-    const [y, m, d] = anchor.split('-').map(Number);
-    const dow = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
-    const from = addDaysToKey(anchor, -((dow + 6) % 7));
-    const to = addDaysToKey(from, 6);
-    return {
-      from,
-      to,
-      label: `${formatDayKey(from)} – ${formatDayKey(to, true)}`,
-    };
-  }
-  if (period === 'month') {
-    const mk = anchor.slice(0, 7);
-    return {
-      from: `${mk}-01`,
-      to: `${mk}-${daysInMonth(mk)}`,
-      label: monthLabel(mk),
-    };
-  }
-  const y = anchor.slice(0, 4);
-  return { from: `${y}-01-01`, to: `${y}-12-31`, label: y };
-}
-
-function shiftAnchor(period: Period, anchor: string, dir: number): string {
-  if (period === 'day') {
-    return addDaysToKey(anchor, dir);
-  }
-  if (period === 'week') {
-    return addDaysToKey(anchor, 7 * dir);
-  }
-  const [y, m] = anchor.split('-').map(Number);
-  if (period === 'month') {
-    const t = new Date(Date.UTC(y, m - 1 + dir, 1));
-    return t.toISOString().slice(0, 10);
-  }
-  return `${y + dir}-01-01`;
-}
-
-export function ReportsScreen() {
-  const t = useT();
-  const { colors } = useTheme();
-  const today = istDayKey(new Date());
-  const [period, setPeriod] = useState<Period>('month');
-  const [anchor, setAnchor] = useState(today);
-  const range = useMemo(() => periodRange(period, anchor), [period, anchor]);
-  const trendGroup = period === 'year' ? 'month' : 'day';
-  const byCategory = useQuery(
-    api =>
-      api.getReport({ from: range.from, to: range.to, group_by: 'category' }),
-    [range.from, range.to],
-  );
-  const byMerchant = useQuery(
-    api =>
-      api.getReport({ from: range.from, to: range.to, group_by: 'merchant' }),
-    [range.from, range.to],
-  );
-  const trend = useQuery(
-    api =>
-      api.getReport({ from: range.from, to: range.to, group_by: trendGroup }),
-    [range.from, range.to, trendGroup],
-  );
-  const atEnd = range.to >= today;
-
-  const trendData = useMemo(() => {
-    if (!trend.data || period === 'day') {
-      return [];
-    }
-    const map = new Map(trend.data.rows.map(r => [r.key, r.total_paise]));
-    const out: { key: string; label: string; value: number }[] = [];
-    if (period === 'year') {
-      for (let m = 1; m <= 12; m++) {
-        const k = `${range.from.slice(0, 4)}-${m < 10 ? '0' : ''}${m}`;
-        out.push({
-          key: k,
-          label: monthLabel(k, false).slice(0, 3),
-          value: map.get(k) ?? 0,
-        });
-      }
-    } else {
-      for (let k = range.from; k <= range.to; k = addDaysToKey(k, 1)) {
-        out.push({
-          key: k,
-          label:
-            period === 'week' ? weekdayShort(k) : String(Number(k.slice(8))),
-          value: map.get(k) ?? 0,
-        });
-      }
-    }
-    return out;
-  }, [trend.data, period, range]);
-
-  return (
-    <Screen
-      back
-      title={t('plan.rp.title')}
-      subtitle={t('plan.rp.sub')}
-      guide={{
-        key: 'reports',
-        steps: [
-          { glyph: '📅', text: t('plan.rp.guide.1') },
-          { glyph: '↔️', text: t('plan.rp.guide.2') },
-          { glyph: '📊', text: t('plan.rp.guide.3') },
-        ],
-      }}
-      refreshing={byCategory.refreshing}
-      onRefresh={() => {
-        byCategory.refetch();
-        byMerchant.refetch();
-        trend.refetch();
-      }}
-    >
-      <SegmentedControl
-        options={[
-          { value: 'day', label: t('plan.rp.day') },
-          { value: 'week', label: t('plan.rp.week') },
-          { value: 'month', label: t('plan.rp.month') },
-          { value: 'year', label: t('plan.rp.year') },
-        ]}
-        value={period}
-        onChange={v => {
-          setPeriod(v);
-          setAnchor(today);
-        }}
-        accessibilityLabel={t('plan.rp.periodA11y')}
-      />
-      <View style={styles.periodNav}>
-        <Pressable
-          onPress={() => setAnchor(a => shiftAnchor(period, a, -1))}
-          accessibilityRole="button"
-          accessibilityLabel={t('plan.rp.earlierA11y')}
-          style={styles.navBtn}
-          testID="report-earlier"
-        >
-          <Text style={[type.button, { color: colors.gold }]}>
-            {t('plan.rp.earlier')}
-          </Text>
-        </Pressable>
-        <Text style={[type.heading, styles.flexCenter, { color: colors.text }]}>
-          {range.label}
-        </Text>
-        <Pressable
-          onPress={() => !atEnd && setAnchor(a => shiftAnchor(period, a, 1))}
-          accessibilityRole="button"
-          accessibilityLabel={t('plan.rp.laterA11y')}
-          accessibilityState={{ disabled: atEnd }}
-          style={[styles.navBtn, atEnd && styles.disabled]}
-          testID="report-later"
-        >
-          <Text style={[type.button, { color: colors.gold }]}>
-            {t('plan.rp.later')}
-          </Text>
-        </Pressable>
-      </View>
-
-      <QueryView query={byCategory} skeleton={<LoadingSkeleton rows={4} />}>
-        {rep => (
-          <>
-            <Card variant="gold">
-              <View style={styles.row}>
-                <View style={styles.flex}>
-                  <Text style={[type.body, { color: colors.textMuted }]}>
-                    {t('plan.rp.spent')}
-                  </Text>
-                  <AmountText
-                    paise={rep.expense_paise}
-                    direction="out"
-                    size="large"
-                    decimals="never"
-                  />
-                </View>
-                <View style={styles.flex}>
-                  <Text style={[type.body, { color: colors.textMuted }]}>
-                    {t('plan.rp.income')}
-                  </Text>
-                  <AmountText
-                    paise={rep.income_paise}
-                    direction="in"
-                    size="large"
-                    decimals="never"
-                  />
-                </View>
-              </View>
-              <Text
-                style={[type.caption, styles.mtSm, { color: colors.textMuted }]}
-              >
-                {t('plan.rp.caption')}
-              </Text>
-            </Card>
-            {trendData.length ? (
-              <>
-                <SectionHeader
-                  title={t(
-                    period === 'year'
-                      ? 'plan.rp.trendMonth'
-                      : 'plan.rp.trendDay',
-                  )}
-                />
-                <Card>
-                  <BarChart
-                    data={trendData}
-                    highlightKey={period === 'year' ? today.slice(0, 7) : today}
-                    labelEvery={period === 'month' ? 5 : 1}
-                  />
-                </Card>
-              </>
-            ) : null}
-            <SectionHeader title={t('plan.rp.byCat')} />
-            <Card>
-              {rep.rows.length ? (
-                <BreakdownList
-                  rows={rep.rows.map(r => ({
-                    key: r.key,
-                    label: r.label,
-                    value: r.total_paise,
-                    sub:
-                      r.count === 1
-                        ? t('plan.rp.count1')
-                        : t('plan.rp.countN', { n: r.count }),
-                  }))}
-                  limit={12}
-                />
-              ) : (
-                <PlainEmptyState glyph="📭" title={t('plan.rp.noneSpent')} />
-              )}
-            </Card>
-          </>
-        )}
-      </QueryView>
-      <SectionHeader title={t('plan.rp.byShop')} />
-      <Card>
-        {byMerchant.loading ? (
-          <LoadingSkeleton hero={false} rows={3} />
-        ) : byMerchant.error && !byMerchant.data ? (
-          <ErrorState
-            error={byMerchant.error}
-            onRetry={byMerchant.reload}
-            compact
-          />
-        ) : byMerchant.data?.rows.length ? (
-          <BreakdownList
-            rows={byMerchant.data.rows.map(r => ({
-              key: r.key,
-              label: r.label,
-              value: r.total_paise,
-              sub:
-                r.count === 1
-                  ? t('plan.rp.count1')
-                  : t('plan.rp.countN', { n: r.count }),
-            }))}
-            limit={10}
-          />
-        ) : (
-          <PlainEmptyState glyph="📭" title={t('plan.rp.nothing')} />
-        )}
-      </Card>
-      {trend.error && !trend.data ? (
-        <Text style={[type.caption, { color: colors.textMuted }]}>
-          {errorMessage(trend.error)}
-        </Text>
-      ) : null}
     </Screen>
   );
 }

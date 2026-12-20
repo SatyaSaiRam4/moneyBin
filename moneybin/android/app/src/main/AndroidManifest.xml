@@ -73,6 +73,7 @@
       android:allowBackup="false"
       android:theme="@style/AppTheme"
       android:usesCleartextTraffic="${usesCleartextTraffic}"
+      android:networkSecurityConfig="@xml/network_security_config"
       android:supportsRtl="true">
       <!-- Ask Play services to fetch the on-device OCR models ahead of first use -->
       <meta-data
@@ -154,7 +155,7 @@
           <action android:name="android.service.notification.NotificationListenerService" />
         </intent-filter>
       </service>
-      <!-- After reboot / app update: ask Android to bind the payment listener again. -->
+      <!-- Bank SMS (RECEIVE_SMS). Only the system can send this broadcast (BROADCAST_SMS permission). -->
       <receiver
         android:name=".capture.SmsReceiver"
         android:exported="true"
@@ -163,6 +164,7 @@
           <action android:name="android.provider.Telephony.SMS_RECEIVED" />
         </intent-filter>
       </receiver>
+      <!-- After reboot / app update: ask Android to bind the payment listener again. -->
       <receiver
         android:name=".capture.BootReceiver"
         android:exported="false">

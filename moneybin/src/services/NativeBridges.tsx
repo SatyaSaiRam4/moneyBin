@@ -137,7 +137,7 @@ export function NativeBridges() {
           c.nav.pushInTab('plan', 'Budgets');
           break;
         case 'recurring':
-          c.nav.pushInTab('plan', 'Recurring');
+          c.nav.pushInTab('plan', 'Regular');
           break;
         case 'review':
           c.nav.pushInTab('home', 'Review', { tab: 'missing' });

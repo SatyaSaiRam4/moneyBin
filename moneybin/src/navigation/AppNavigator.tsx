@@ -23,7 +23,6 @@ import { BudgetsScreen, GoalsScreen } from '../screens/plan/BudgetsGoals';
 import { PlanScreen } from '../screens/plan/PlanScreen';
 import {
   RefundsScreen,
-  ReportsScreen as ReportsClassicScreen,
   SafeToSpendScreen,
 } from '../screens/plan/PlanTools';
 import { ReportsScreen } from '../screens/reports/ReportsScreen';
@@ -91,7 +90,7 @@ import { TabBar } from './TabBar';
 
 type ScreenMap = { [N in RouteName]: React.ComponentType<ScreenProps<N>> };
 
-const SCREENS: ScreenMap = {
+export const SCREENS: ScreenMap = {
   Home: HomeScreen,
   Transactions: TransactionsScreen,
   TransactionDetail: TransactionDetailScreen,
@@ -106,7 +105,6 @@ const SCREENS: ScreenMap = {
   Regular: RegularPaymentsScreen,
   Refunds: RefundsScreen,
   Reports: ReportsScreen,
-  ReportsClassic: ReportsClassicScreen,
   SetupTracking: SetupTrackingScreen,
   Appearance: AppearanceScreen,
   MayaSettings: MayaSettingsScreen,

@@ -196,7 +196,14 @@ export function useMaya(deps: MayaDeps) {
     choice?: MayaChoice;
     stt?: HeardMeta;
   } | null>(null);
-  const [contextTxId, setContextTxId] = useState<string | undefined>();
+  // a ref as well as state: the first utterance of a notification-opened Maya runs from the closure of the very first
+  // render, which must still see the payment it was opened about
+  const contextTxIdRef = useRef<string | undefined>(undefined);
+  const [, setContextState] = useState<string | undefined>();
+  const setContextTxId = useCallback((id: string | undefined) => {
+    contextTxIdRef.current = id;
+    setContextState(id);
+  }, []);
   const [convState, setConvState] = useState<ConvModelState>('IDLE');
   const turnRef = useRef(0);
   /** bumps on every stop / barge-in: a turn that started before it must not speak any more */
@@ -568,7 +575,9 @@ export function useMaya(deps: MayaDeps) {
           text,
           conversation_id: conversationId,
           lang: d.lang,
-          context: contextTxId ? { transaction_id: contextTxId } : undefined,
+          context: contextTxIdRef.current
+            ? { transaction_id: contextTxIdRef.current }
+            : undefined,
           client_turn_id: uuid(),
           stt: toMayaStt(stt),
           choice,
@@ -654,7 +663,7 @@ export function useMaya(deps: MayaDeps) {
         setMoment(false);
       }
     },
-    [contextTxId, conversationId, errorItem, money, push, say, t],
+    [conversationId, errorItem, money, push, say, t],
   );
 
   // ---------------- one turn ----------------
