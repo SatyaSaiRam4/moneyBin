@@ -26,7 +26,6 @@ import { usePrefs } from '../../state/PrefsContext';
 import { useSession } from '../../state/SessionContext';
 import { useQuery } from '../../state/useQuery';
 import {
-  MIN_TOUCH,
   radii,
   spacing,
   type,

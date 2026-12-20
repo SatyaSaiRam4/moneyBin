@@ -64,7 +64,6 @@ const ACCOUNT_TYPES: {
 export function AccountsScreen() {
   const nav = useNav();
   const { t } = usePrefs();
-  const { colors } = useTheme();
   const accounts = useQuery(api => api.listAccounts(), []);
   const [editing, setEditing] = useState<Account | 'new' | null>(null);
   return (
@@ -94,15 +93,19 @@ export function AccountsScreen() {
             />
           ) : (
             <>
-              <Text
-                style={[type.small, styles.mtL, { color: colors.textMuted }]}
-              >
-                {t('acc.holdHint')}
-              </Text>
-              <Card padded={false} style={[styles.listCard, styles.mtSm]}>
+              <Card padded={false} style={[styles.listCard, styles.mtL]}>
                 {list.map((a, i) => (
                   <ListRow
                     key={a.id}
+                    icon={
+                      a.type === 'cash'
+                        ? 'cash'
+                        : a.type === 'credit_card'
+                        ? 'wallet'
+                        : a.type === 'wallet'
+                        ? 'phone'
+                        : 'bank'
+                    }
                     title={a.label}
                     subtitle={[
                       (() => {

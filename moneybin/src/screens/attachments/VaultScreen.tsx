@@ -8,7 +8,7 @@ import type {
 import { RETENTION_CHOICES } from '../../api/attachmentTypes';
 import {
   BigActionButton,
-  Button,
+  IconButton,
   Card,
   Chip,
   InfoNote,
@@ -53,11 +53,7 @@ export function VaultScreen(_props: ScreenProps<'Vault'>) {
   const { t } = usePrefs();
   const usage = useQuery(a => a.getAttachmentUsage(), []);
   return (
-    <Screen
-      back
-      title={t('vault.title')}
-      tabBarSpace
-    >
+    <Screen back title={t('vault.title')} tabBarSpace>
       <QueryView query={usage}>{u => <Vault usage={u} />}</QueryView>
     </Screen>
   );
@@ -128,9 +124,6 @@ function Vault({ usage }: { usage: AttachmentUsage }) {
       <InfoNote tone="gold" text={t('vault.privacy')} />
 
       <SectionHeader title={t('vault.autoDelete')} />
-      <Text style={[type.body, styles.mb, { color: colors.textMuted }]}>
-        {t('vault.autoDeleteSub')}
-      </Text>
       <View style={styles.chips}>
         {[...RETENTION_CHOICES, null].map(m => (
           <Chip
@@ -195,9 +188,10 @@ function Vault({ usage }: { usage: AttachmentUsage }) {
                       .filter(Boolean)
                       .join(' · ')}
                     right={
-                      <Button
-                        icon="trash" label={t('media.delete')}
-                        variant="ghost"
+                      <IconButton
+                        icon="trash"
+                        danger
+                        accessibilityLabel={t('media.delete')}
                         onPress={() => setToDelete(a)}
                         accessibilityHint={t('vault.rowDeleteA11y', {
                           name:

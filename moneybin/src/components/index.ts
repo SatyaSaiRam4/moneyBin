@@ -33,3 +33,4 @@ export * from './Steps';
 export * from './Plain';
 export * from './MenuRow';
 export * from './ActionBar';
+export * from './IconButton';

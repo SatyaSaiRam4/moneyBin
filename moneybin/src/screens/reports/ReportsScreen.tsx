@@ -32,13 +32,13 @@ export const MORE_TOOLS: {
   { route: 'Regular', icon: 'calendar', title: 'v5.r.title' },
   { route: 'Refunds', icon: 'swap', title: 'rep.more.refunds' },
   { route: 'PlanningSettings', icon: 'filter', title: 'rep.more.rules' },
-  { route: 'SafeToSpend', icon: 'plan', title: 'rep.more.safe' },
-  { route: 'EmergencyFund', icon: 'alert', title: 'rep.more.fund' },
-  { route: 'NetWorth', icon: 'bank', title: 'rep.more.worth' },
-  { route: 'Forecast', icon: 'calendar', title: 'rep.more.last' },
-  { route: 'ComparePeriods', icon: 'swap', title: 'rep.more.compare' },
+  { route: 'SafeToSpend', icon: 'goal', title: 'rep.more.safe' },
+  { route: 'EmergencyFund', icon: 'shield', title: 'rep.more.fund' },
+  { route: 'NetWorth', icon: 'wallet', title: 'rep.more.worth' },
+  { route: 'Forecast', icon: 'clock', title: 'rep.more.last' },
+  { route: 'ComparePeriods', icon: 'chart', title: 'rep.more.compare' },
   { route: 'AnnualSummary', icon: 'calendar', title: 'rep.more.year' },
-  { route: 'MoneyLeaks', icon: 'receipt', title: 'rep.more.leaks' },
+  { route: 'MoneyLeaks', icon: 'search', title: 'rep.more.leaks' },
 ];
 
 export function ReportsScreen() {
