@@ -547,7 +547,7 @@ TOOLS: dict[str, tuple[Callable[[ToolContext, dict], dict], dict]] = {
             "category": {"type": "string", "description": "Category name, e.g. 'Food'."},
             "from": _DATE, "to": _DATE}, "required": ["category"]}}),
     "get_person_summary": (get_person_summary, {
-        "description": "Money paid to / received from a person, what they owe you or you owe them (confirmed "
+        "description": "Money paid to / received from a person, what they will give you or you will give them (confirmed "
                        "loans only) and their recent transactions with recorded purposes. Fuzzy name match; "
                        "returns candidates if ambiguous. Omit dates for all time.",
         "parameters": {"type": "object", "properties": {

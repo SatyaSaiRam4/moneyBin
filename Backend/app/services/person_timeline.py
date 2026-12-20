@@ -12,7 +12,7 @@ import uuid
 from datetime import datetime
 from typing import Optional
 
-from sqlalchemy import String, and_, cast, func, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
 from ..models import Account, PersonIdentity, Transaction, TransactionSource
@@ -71,11 +71,12 @@ def apply_row_filters(stmt, direction: Optional[str], q: Optional[str]):
         stmt = stmt.where(Transaction.direction == direction)
     if q and q.strip():
         like = f"%{q.strip()}%"
-        digits = "".join(ch for ch in q if ch.isdigit())
+        digits = "".join(ch for ch in q.split(".")[0] if ch.isdigit())
         conds = [Transaction.note.ilike(like), Transaction.purpose.ilike(like), Transaction.reference.ilike(like)]
         if digits:
-            # "500" matches ₹500 and ₹500.50; a typed "₹1,200" works too
-            conds.append(cast(Transaction.amount_paise, String).like(f"{digits}%"))
+            # "500" means rupees: matches ₹500 and ₹500.50; a typed "₹1,200" works too
+            rupees = int(digits[:12])
+            conds.append(and_(Transaction.amount_paise >= rupees * 100, Transaction.amount_paise < rupees * 100 + 100))
         stmt = stmt.where(or_(*conds))
     return stmt
 

@@ -82,7 +82,7 @@ export const DUE_TYPE_LABEL: Record<Due['type'], string> = {
   emi: 'EMI',
   card_bill: 'Card bill',
   subscription: 'Subscription',
-  payable: 'You owe',
+  payable: 'To give',
 };
 
 /** "Due tomorrow", "Late · was due 3 Dec". Pass `t` for the user's language. */

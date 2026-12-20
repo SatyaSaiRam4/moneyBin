@@ -89,7 +89,9 @@ export function buildPersonTimeline(
         .toLowerCase();
       return (
         hay.includes(q) ||
-        (digits !== '' && String(t.amount_paise).startsWith(digits))
+        (digits !== '' &&
+          t.amount_paise >= Number(digits) * 100 &&
+          t.amount_paise < Number(digits) * 100 + 100)
       );
     })
     .sort(
