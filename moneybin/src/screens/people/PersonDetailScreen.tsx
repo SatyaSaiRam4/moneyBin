@@ -167,7 +167,7 @@ function PersonPage({ id }: { id: string }) {
     () => [...(first.data?.items ?? []), ...extra].filter(x => !hiddenIds.has(x.id)),
     [first.data, extra, hiddenIds],
   );
-  const { entries, sticky } = useMemo(
+  const { entries } = useMemo(
     () => buildEntries(rows, first.data?.months ?? []),
     [rows, first.data],
   );
@@ -442,7 +442,6 @@ function PersonPage({ id }: { id: string }) {
         data={entries}
         keyExtractor={e => e.key}
         renderItem={renderItem}
-        stickyHeaderIndices={sticky}
         initialNumToRender={24}
         windowSize={9}
         onEndReachedThreshold={0.6}

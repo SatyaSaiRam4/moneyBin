@@ -240,62 +240,68 @@ function HomeBody({
               <Icon name="chevronDown" size={12} color={colors.textMuted} />
             </Pressable>
           ) : null}
+          <Pressable
+            onPress={() => update({ privacyMode: !hidden })}
+            accessibilityRole="switch"
+            accessibilityLabel={t('home.privacyA11y')}
+            accessibilityState={{ checked: hidden }}
+            style={styles.eye}
+            testID="home-privacy"
+          >
+            <Icon
+              name={hidden ? 'eyeOff' : 'eye'}
+              size={28}
+              color={colors.accent}
+            />
+          </Pressable>
         </View>
 
         <View accessible accessibilityLabel={summaryA11y} style={styles.hero}>
           <View style={styles.totalLine}>
-            <Text style={styles.colLabel}>{t('v6.home.total')}</Text>
+            <Text style={styles.totalLabel}>{t('v6.home.total')}</Text>
             <AmountText
               paise={got + paid}
-              size="sm"
+              size="md"
               arrow={false}
               decimals="never"
-              color={colors.textMuted}
+              color={colors.text}
             />
           </View>
-          <View style={styles.labelLine}>
-            <Text style={styles.colLabel}>{t('v4.home.left')}</Text>
-            <Pressable
-              onPress={() => update({ privacyMode: !hidden })}
-              accessibilityRole="switch"
-              accessibilityLabel={t('home.privacyA11y')}
-              accessibilityState={{ checked: hidden }}
-              style={styles.eye}
-              testID="home-privacy"
-            >
-              <Icon
-                name={hidden ? 'eyeOff' : 'eye'}
-                size={26}
-                color={colors.accent}
-              />
-            </Pressable>
+          <View style={styles.leftBox}>
+            <Text style={styles.leftLabel}>{t('v4.home.left')}</Text>
+            <AmountText
+              paise={left}
+              size="hero"
+              showPlus
+              arrow={false}
+              decimals="never"
+              color={colors.text}
+              style={styles.heroNum}
+            />
           </View>
-          <AmountText
-            paise={left}
-            size="hero"
-            showPlus
-            arrow={false}
-            decimals="never"
-            color={colors.text}
-            style={styles.heroNum}
-          />
           <View style={styles.gotPaid}>
-            <View style={styles.gpCol}>
-              <Text style={styles.pillLabel}>↓ {t('h3.got')}</Text>
+            <View style={[styles.gpCol, { backgroundColor: colors.moneyInBg }]}>
+              <Text style={[styles.gpLabel, { color: colors.moneyIn }]}>
+                ↓ {t('h3.got')}
+              </Text>
               <AmountText
                 paise={got}
                 direction="in"
-                size="md"
+                size="large"
                 arrow={false}
                 decimals="never"
               />
             </View>
-            <View style={[styles.gpCol, styles.gpRight]}>
-              <Text style={styles.pillLabel}>↑ {t('h3.paid')}</Text>
+            <View
+              style={[styles.gpCol, { backgroundColor: colors.moneyOutBg }]}
+            >
+              <Text style={[styles.gpLabel, { color: colors.moneyOut }]}>
+                ↑ {t('h3.paid')}
+              </Text>
               <AmountText
                 paise={paid}
                 direction="out"
-                size="md"
+                size="large"
                 arrow={false}
                 decimals="never"
               />
@@ -405,7 +411,24 @@ const makeStyles = (c: Palette) =>
     dim: { opacity: 0.4 },
     summary: { paddingVertical: spacing.lg },
     hero: { marginTop: spacing.sm },
-    heroNum: { fontSize: 34, lineHeight: 40, fontWeight: '600' },
+    heroNum: { fontSize: 52, lineHeight: 60, fontWeight: '700' },
+    totalLine: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingTop: spacing.sm,
+    },
+    totalLabel: { ...type.bodyStrong, color: c.textMuted },
+    leftBox: { alignItems: 'center', paddingVertical: spacing.md },
+    leftLabel: { ...type.bodyStrong, color: c.textMuted, marginBottom: 2 },
+    gotPaid: { flexDirection: 'row', gap: spacing.md, marginTop: spacing.sm },
+    gpCol: {
+      flex: 1,
+      borderRadius: radii.lg,
+      paddingVertical: spacing.md,
+      paddingHorizontal: spacing.md,
+    },
+    gpLabel: { ...type.bodyStrong, marginBottom: 2 },
     pills: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
     pill: {
       flexDirection: 'row',
@@ -429,14 +452,6 @@ const makeStyles = (c: Palette) =>
       color: c.text,
       marginHorizontal: spacing.xs,
     },
-    totalLine: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-    },
-    gotPaid: { flexDirection: 'row', marginTop: spacing.md },
-    gpCol: { flex: 1 },
-    gpRight: { alignItems: 'flex-end' },
     labelLine: { flexDirection: 'row', alignItems: 'center' },
     eye: {
       minHeight: 44,
