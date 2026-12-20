@@ -1,3 +1,5 @@
+> **Status note:** Historical (UI v4 Settings). Current status: `PROJECT_STATUS.md`.
+
 # Feature inventory v4 — Settings, auth, onboarding (before → after)
 
 Nothing was removed as a capability; rarely used things moved.

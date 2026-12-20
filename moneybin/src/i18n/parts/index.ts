@@ -18,7 +18,6 @@ import { uiPeopleEn, uiPeopleHi, uiPeopleTe, type UiPeopleKey } from './ui-peopl
 import { uiReports, type ReportsKey } from './ui-reports';
 import { uiShell, type UiShellKey } from './ui-shell';
 import { uiV4Screens, type UiV4ScreensKey } from './ui-v4-screens';
-import { uiTips, type UiTipsKey } from './ui-tips';
 import { uiV4, type UiV4Key } from './ui-v4';
 import { uiV5Accounts, type UiV5AccountsKey } from './ui-v5-accounts';
 import { uiV5People, type UiV5PeopleKey } from './ui-v5-people';
@@ -31,7 +30,6 @@ export type PartKey =
   | ReportsKey
   | UiPeopleKey
   | Capture2Key
-  | UiTipsKey
   | MayaVoiceKey
   | UiV4ScreensKey
   | UiV4Key
@@ -53,7 +51,7 @@ export const PARTS: {
   en: Record<string, string>;
   te: Record<string, string>;
   hi: Record<string, string>;
-}[] = [maya, people, uiShell, uiReports, uiPeople, capture2, uiTips, mayaVoice, uiV4Screens, uiV4, quickpay, uiV5Accounts, uiV5People, uiV5Ui];
+}[] = [maya, people, uiShell, uiReports, uiPeople, capture2, mayaVoice, uiV4Screens, uiV4, quickpay, uiV5Accounts, uiV5People, uiV5Ui];
 
 /** Merged tables per language (used by the parity tests). */
 export const PART_TABLES = {

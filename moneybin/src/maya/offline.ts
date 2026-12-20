@@ -45,3 +45,17 @@ export function staleTime(at: Date): string {
     h >= 12 ? 'pm' : 'am'
   }`;
 }
+
+/**
+ * What Maya must say INSTEAD of running a routed intent, or null to run it. Online: always null. Offline: null for
+ * what the phone can do alone ('yes' / 'queue'); the plain "that needs internet" line for the rest.
+ */
+export function offlineBlock(
+  intent: MayaIntent | null,
+  online: boolean,
+): string | null {
+  if (!intent || online || offlineSupport(intent) !== 'no') {
+    return null;
+  }
+  return offlineMessageKey(intent);
+}

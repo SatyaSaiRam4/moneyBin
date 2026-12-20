@@ -1,3 +1,5 @@
+> **Status note:** Historical design system (v4). The visual rules in `DESIGN_WHITE.md` (Pearl) are the ones in use.
+
 # MoneyTrack design system v4 — "Premium"
 
 Feel: Revolut / Cred / Google Pay. Calm, whitespace, few elements per screen, ONE accent (emerald),

@@ -1522,5 +1522,357 @@
   "body": "Your HDFC Bank Credit Card bill of Rs 12,345.00 is due on 20-12-26. Pay now to avoid charges",
   "expect": null,
   "reject_reason": "due"
+ },
+ {
+  "id": "c135",
+  "bank": "UNION",
+  "sender": "AD-UNIONB",
+  "body": "A/c *8266 Debited for Rs.8,500.00 on 05-12-2026 towards EMI of loan A/c 4455667788 ref no 634800005001. Avl Bal Rs:20,000.00 -Union Bank of India",
+  "expect": {
+   "amount_paise": 850000,
+   "direction": "out",
+   "account_suffix": "8266",
+   "bank_code": "UNION"
+  }
+ },
+ {
+  "id": "c136",
+  "bank": "SBI",
+  "sender": "AD-SBIINB",
+  "body": "Dear Customer, your a/c no. XXXXXXXX1234 is debited by Rs.12,345.00 on 05-12-26 towards EMI for loan a/c 3099887766. Avl Bal Rs.40,000.00 -SBI",
+  "expect": {
+   "amount_paise": 1234500,
+   "direction": "out",
+   "account_suffix": "1234"
+  }
+ },
+ {
+  "id": "c137",
+  "bank": "HDFC",
+  "sender": "AD-HDFCBK",
+  "body": "Rs. 15,000.00 debited from HDFC Bank A/c XX1234 on 05-12-26 for ECS/NACH EMI 8899001122. Avl bal INR 30,000.00",
+  "expect": {
+   "amount_paise": 1500000,
+   "direction": "out"
+  }
+ },
+ {
+  "id": "c138",
+  "bank": "ICICI",
+  "sender": "AX-ICICIB",
+  "body": "ICICI Bank Acct XX123 debited for Rs 9,999.00 on 05-Dec-26 ACH EMI-BAJAJ FINANCE. Avl Bal Rs 12,000.00",
+  "expect": {
+   "amount_paise": 999900,
+   "direction": "out"
+  }
+ },
+ {
+  "id": "c139",
+  "bank": "AXIS",
+  "sender": "AD-AXISBK",
+  "body": "INR 7,250.00 debited\nA/c no. XX1234\n05-12-26, 08:00:01\nACH/EMI/HDFC LTD LOAN\nAvl Bal INR 11,000.00\nAxis Bank",
+  "expect": {
+   "amount_paise": 725000,
+   "direction": "out"
+  }
+ },
+ {
+  "id": "c140",
+  "bank": "KOTAK",
+  "sender": "AD-KOTAKB",
+  "body": "Rs.6,000.00 debited from Kotak Bank AC X1234 on 05-12-26 towards loan EMI. Avl Bal Rs.14,000.00",
+  "expect": {
+   "amount_paise": 600000,
+   "direction": "out"
+  }
+ },
+ {
+  "id": "c141",
+  "bank": "PNB",
+  "sender": "AD-PNBSMS",
+  "body": "A/c XX1234 debited INR 4,321.00 Dt 05-12-26 thru ECS EMI LOAN.Bal INR 9,000.00-PNB",
+  "expect": {
+   "amount_paise": 432100,
+   "direction": "out"
+  }
+ },
+ {
+  "id": "c142",
+  "bank": "BOB",
+  "sender": "AD-BOBSMS",
+  "body": "Rs.5,500.00 debited from A/C XXXXXX1234 on 05-12-2026 towards EMI. AvlBal:Rs9,500.00 -Bank of Baroda",
+  "expect": {
+   "amount_paise": 550000,
+   "direction": "out"
+  }
+ },
+ {
+  "id": "c143",
+  "bank": "CANARA",
+  "sender": "JD-CANBNK",
+  "body": "An amount of INR 3,300.00 has been DEBITED to your account XXX1234 on 05/12/2026 towards EMI. Total Avail.bal INR 8,000.00 - Canara Bank",
+  "expect": {
+   "amount_paise": 330000,
+   "direction": "out"
+  }
+ },
+ {
+  "id": "c144",
+  "bank": "IDFC",
+  "sender": "AD-IDFCFB",
+  "body": "Your A/C XXXXXXX1234 has been debited with INR 2,200.00 on 05/12/2026 towards loan EMI. Avl Bal INR 6,000.00 - IDFC FIRST Bank",
+  "expect": {
+   "amount_paise": 220000,
+   "direction": "out"
+  }
+ },
+ {
+  "id": "c145",
+  "bank": "YES",
+  "sender": "AD-YESBNK",
+  "body": "INR 1,800.00 debited from YES BANK A/c XX1234 on 05-DEC-26 towards EMI. Avl Bal INR 4,000.00",
+  "expect": {
+   "amount_paise": 180000,
+   "direction": "out"
+  }
+ },
+ {
+  "id": "c146",
+  "bank": "HDFC",
+  "sender": "AD-HDFCBK",
+  "body": "Available balance in your HDFC Bank A/c XX1234 as on 14-DEC-26 is INR 30,123.45. Download the app for more",
+  "expect": null,
+  "reject_reason": "balance only"
+ },
+ {
+  "id": "c147",
+  "bank": "ICICI",
+  "sender": "AX-ICICIB",
+  "body": "Your ICICI Bank Acct XX123 Avl Bal is INR 12,345.67 as of 14-Dec-26. Not you? Call 18002662",
+  "expect": null,
+  "reject_reason": "balance only"
+ },
+ {
+  "id": "c148",
+  "bank": "KOTAK",
+  "sender": "AD-KOTAKB",
+  "body": "Your Kotak Bank AC X1234 balance as on 14-12-26 is Rs.9,876.54",
+  "expect": null,
+  "reject_reason": "balance only"
+ },
+ {
+  "id": "c149",
+  "bank": "PNB",
+  "sender": "AD-PNBSMS",
+  "body": "Your A/c XX1234 balance as on 14-12-26 is INR 5,432.10-PNB",
+  "expect": null,
+  "reject_reason": "balance only"
+ },
+ {
+  "id": "c150",
+  "bank": "BOB",
+  "sender": "AD-BOBSMS",
+  "body": "Your A/C XXXXXX1234 Avl Bal Rs.1,111.11 as on 14-12-2026 -Bank of Baroda",
+  "expect": null,
+  "reject_reason": "balance only"
+ },
+ {
+  "id": "c151",
+  "bank": "CANARA",
+  "sender": "JD-CANBNK",
+  "body": "Your account XXX1234 Total Avail.bal is INR 2,222.22 as on 14/12/2026 - Canara Bank",
+  "expect": null,
+  "reject_reason": "balance only"
+ },
+ {
+  "id": "c152",
+  "bank": "IDFC",
+  "sender": "AD-IDFCFB",
+  "body": "Your A/C XXXXXXX1234 balance as of 14/12/2026 is INR 3,333.33 - IDFC FIRST Bank",
+  "expect": null,
+  "reject_reason": "balance only"
+ },
+ {
+  "id": "c153",
+  "bank": "YES",
+  "sender": "AD-YESBNK",
+  "body": "Your YES BANK A/c XX1234 available balance on 14-DEC-26 is INR 4,444.44",
+  "expect": null,
+  "reject_reason": "balance only"
+ },
+ {
+  "id": "c154",
+  "bank": "AXIS",
+  "sender": "AD-AXISBK",
+  "body": "Congratulations! You have a pre-approved personal loan of INR 5,00,000.00 from Axis Bank. Apply now at axisbank.com/pl",
+  "expect": null,
+  "reject_reason": "promo"
+ },
+ {
+  "id": "c155",
+  "bank": "KOTAK",
+  "sender": "AD-KOTAKB",
+  "body": "Get Rs 2,000 cashback on your next spend with Kotak Credit Card. Offer valid till 31-12-26. T&C apply",
+  "expect": null,
+  "reject_reason": "promo"
+ },
+ {
+  "id": "c156",
+  "bank": "PNB",
+  "sender": "AD-PNBSMS",
+  "body": "Dear Customer, apply for PNB home loan at 8.35%. Processing fee Rs 5,000 waived. Visit branch",
+  "expect": null,
+  "reject_reason": "promo"
+ },
+ {
+  "id": "c157",
+  "bank": "BOB",
+  "sender": "AD-BOBSMS",
+  "body": "Win up to Rs 10,000 rewards on bob World UPI. Register now",
+  "expect": null,
+  "reject_reason": "promo"
+ },
+ {
+  "id": "c158",
+  "bank": "CANARA",
+  "sender": "JD-CANBNK",
+  "body": "Dear Customer, your auto-debit mandate of INR 1,200.00 for SPOTIFY will be executed on 18/12/2026. Reply STOP to cancel",
+  "expect": null,
+  "reject_reason": "mandate"
+ },
+ {
+  "id": "c159",
+  "bank": "ICICI",
+  "sender": "AX-ICICIB",
+  "body": "Mandate created: ICICI Bank Acct XX123 will be debited up to INR 15,000.00 monthly by NETFLIX. Register ID 12345",
+  "expect": null,
+  "reject_reason": "mandate"
+ },
+ {
+  "id": "c160",
+  "bank": "SBI",
+  "sender": "AD-SBIINB",
+  "body": "Dear Customer, your SBI Credit Card bill of Rs 8,765.00 is due on 20-12-26. Minimum due Rs 440.00",
+  "expect": null,
+  "reject_reason": "due"
+ },
+ {
+  "id": "c161",
+  "bank": "YES",
+  "sender": "AD-YESBNK",
+  "body": "Your OTP for adding payee is 884422. Do not share with anyone. -YES BANK",
+  "expect": null,
+  "reject_reason": "otp"
+ },
+ {
+  "id": "c162",
+  "bank": "IDFC",
+  "sender": "AD-IDFCFB",
+  "body": "884422 is the OTP for your IDFC FIRST Bank transaction of INR 2,000.00. Valid for 5 minutes",
+  "expect": null,
+  "reject_reason": "otp"
+ },
+ {
+  "id": "c163",
+  "bank": "AXIS",
+  "sender": "AD-AXISBK",
+  "body": "Your Axis Bank statement for Nov-26 is ready. Total debits INR 45,000.00 and credits INR 60,000.00",
+  "expect": null,
+  "reject_reason": "statement"
+ },
+ {
+  "id": "c164",
+  "bank": "PNB",
+  "sender": "AD-PNBSMS",
+  "body": "Cheque no 123456 for Rs 5,000.00 deposited in your A/c XX1234 is under clearing",
+  "expect": null,
+  "reject_reason": "pending-clearing"
+ },
+ {
+  "id": "c165",
+  "bank": "AXIS",
+  "sender": "AD-AXISBK",
+  "body": "INR 850.00 debited\nA/c no. XX1234\n12-12-26, 11:22:33\nUPI/P2A/634812360001/RAVI K\nAxis Bank",
+  "expect": {
+   "amount_paise": 85000,
+   "direction": "out",
+   "reference": "634812360001"
+  }
+ },
+ {
+  "id": "c166",
+  "bank": "PNB",
+  "sender": "AD-PNBSMS",
+  "body": "A/c XX1234 debited INR 600.00 Dt 12-12-26 thru UPI:634812360002.Bal INR 3,000.00-PNB",
+  "expect": {
+   "amount_paise": 60000,
+   "direction": "out"
+  }
+ },
+ {
+  "id": "c167",
+  "bank": "BOB",
+  "sender": "AD-BOBSMS",
+  "body": "Rs.300.00 Dr. from A/C XXXXXX1234 and Cr. to suresh@okicici. Ref:634812360003. AvlBal:Rs5,000.00(2026:12:12 10:11:12) -Bank of Baroda",
+  "expect": {
+   "amount_paise": 30000,
+   "direction": "out",
+   "reference": "634812360003"
+  }
+ },
+ {
+  "id": "c168",
+  "bank": "CANARA",
+  "sender": "JD-CANBNK",
+  "body": "An amount of INR 450.00 has been DEBITED to your account XXX1234 on 12/12/2026 towards UPI/P2P/634812360004/RAVI. Total Avail.bal INR 3,000.00 - Canara Bank",
+  "expect": {
+   "amount_paise": 45000,
+   "direction": "out",
+   "reference": "634812360004"
+  }
+ },
+ {
+  "id": "c169",
+  "bank": "YES",
+  "sender": "AD-YESBNK",
+  "body": "INR 700.00 debited from YES BANK A/c XX1234 on 12-DEC-26 via UPI to anil@ybl. UPI Ref 634812360005",
+  "expect": {
+   "amount_paise": 70000,
+   "direction": "out",
+   "reference": "634812360005"
+  }
+ },
+ {
+  "id": "c170",
+  "bank": "KOTAK",
+  "sender": "AD-KOTAKB",
+  "body": "Rs.120.00 credited to your Kotak Bank AC X1234 on 12-12-26 from rahul@ybl (UPI Ref 634812360006)",
+  "expect": {
+   "amount_paise": 12000,
+   "direction": "in",
+   "reference": "634812360006"
+  }
+ },
+ {
+  "id": "c171",
+  "bank": "SBI",
+  "sender": "AD-SBIINB",
+  "body": "Dear UPI user A/C X1234 debited by 1,23,456.78 on date 12Dec26 trf to RAVI Refno 634812360007. If not u? call 1800111109",
+  "expect": {
+   "amount_paise": 12345678,
+   "direction": "out",
+   "reference": "634812360007"
+  }
+ },
+ {
+  "id": "c172",
+  "bank": "HDFC",
+  "sender": "AD-HDFCBK",
+  "body": "Rs.1,00,000.00 credited to HDFC Bank A/c XX1234 on 12-12-26 from VPA kiran@okhdfcbank (UPI 634812360008)",
+  "expect": {
+   "amount_paise": 10000000,
+   "direction": "in",
+   "reference": "634812360008"
+  }
  }
 ]

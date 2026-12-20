@@ -206,6 +206,10 @@ def purge_owner(db: Session, owner: uuid.UUID) -> None:
         AuthIdentity.user_id == owner, AuthIdentity.provider.in_(("email", "phone")))).scalars())
     for t in reversed(_owned_tables()):
         db.execute(delete(t).where(t.c.owner_id == owner))
+    # someone else's group this person had joined: keep the group's ledger intact, but the member no longer
+    # points at a deleted login (becomes a name-only placeholder)
+    db.execute(text("UPDATE group_members SET user_id = NULL, status = 'active' WHERE user_id = :o"), {"o": owner})
+    db.execute(text("UPDATE group_invites SET accepted_by_user_id = NULL WHERE accepted_by_user_id = :o"), {"o": owner})
     db.execute(delete(RefreshToken).where(RefreshToken.user_id == owner))
     db.execute(delete(UserIdentity).where(UserIdentity.user_id == owner))
     db.execute(delete(AuthIdentity).where(AuthIdentity.user_id == owner))

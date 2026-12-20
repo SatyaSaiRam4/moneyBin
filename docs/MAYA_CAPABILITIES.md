@@ -33,6 +33,8 @@ Permissions: **mic** = Android `RECORD_AUDIO` (only for speaking; typing always 
 "what about yesterday?", "and last month?" (same question, new period) · "only Union Bank", "gpay only" (adds a filter) · "show me those" (lists the payments behind the last total) · "change it to 600" (replaces the waiting card with a new amount) · "cancel that" (cancels the waiting card) · "what about Ravi?" (after a person question). Context is the last answer's intent and filters, kept 15 minutes.
 
 ## Offline behaviour
+(Enforced in code since the 20 Dec 2026 audit: `src/maya/offline.ts` → `offlineBlock`, called before any routed command runs. A command that needs the server answers "That needs internet. I will not guess…" instead of failing or guessing; tested in `__tests__/mayaOffline.test.ts`.)
+
 The phone says plainly: *"You're offline. I can still help with some actions."* It can open screens, change language, switch privacy mode, greet, stop, and record a cash payment **with no person** (card + Yes; the save is queued until internet returns). Read-only information from the last sync may be shown only with the label *"Saved on your phone, as of 3:40 pm. It may be out of date."* Anything else says it needs internet and **does not guess**. The policy lives in `moneybin/src/maya/offline.ts` (tested); wiring the queue and the cached-answer label into the Maya screen is the voice builder's part and is **awaiting integration**.
 
 ## Not built (honest list)

@@ -43,8 +43,6 @@ export interface RouteParams {
   Refunds: undefined;
   /** Reports tab (first screen of the Reports tab). */
   Reports: undefined;
-  /** The earlier "Where did my money go?" report list. */
-  ReportsClassic: undefined;
   /** Set up tracking: one button that turns everything on. */
   SetupTracking: { auto?: boolean } | undefined;
   /** Settings → Appearance (theme + language). */

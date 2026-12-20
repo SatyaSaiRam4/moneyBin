@@ -1,3 +1,5 @@
+> **Status note:** Historical. The Shopping section is obsolete: Shopping was REMOVED (19 Dec 2026). Current status: `PROJECT_STATUS.md`.
+
 # Feature inventory V3 — People, Money lists, Payments, Shopping, Maya
 
 Before → after. Nothing was deleted; every route and API method is still registered.

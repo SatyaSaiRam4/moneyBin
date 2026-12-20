@@ -1,3 +1,5 @@
+> **Status note:** Historical (UI v3 Reports). Current status: `PROJECT_STATUS.md`.
+
 # Feature inventory V3 — Reports (was Plan / Insights)
 
 Nothing was deleted. Every route is still registered and every API method still exists; only the

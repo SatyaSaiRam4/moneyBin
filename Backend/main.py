@@ -25,8 +25,15 @@ from connections import get_db
 logging.basicConfig(level=logging.INFO)
 
 
+def refuse_dev_auth_in_production() -> None:
+    """ALLOW_DEV_AUTH=true accepts any ``X-Dev-User`` header as a login: never on a hosted server (Render sets RENDER)."""
+    if os.getenv("ALLOW_DEV_AUTH", "").strip().lower() == "true" and os.getenv("RENDER", "").strip():
+        raise RuntimeError("ALLOW_DEV_AUTH=true is not allowed on a hosted server; remove it from the environment")
+
+
 @asynccontextmanager
 async def lifespan(_app):
+    refuse_dev_auth_in_production()
     run_startup_purge()  # deletion grace period passed + expired receipts/voice notes (idempotent)
     yield
 
