@@ -9,13 +9,13 @@ const ROWS = {
   // the notification itself (native)
   'qp.n.paid': ['Paid', 'చెల్లించారు', 'भुगतान'],
   'qp.n.got': ['Got', 'వచ్చింది', 'मिले'],
-  'qp.n.to': ['To', 'గ్రహీత:', 'किसे:'],
-  'qp.n.from': ['From', 'పంపినవారు:', 'किससे:'],
-  'qp.n.ask': ['What was it for?', 'దేనికి?', 'किसलिए था?'],
+  'qp.n.askIn': ['who sent it?', 'ఎవరు పంపారు?', 'किसने भेजा?'],
+  'qp.n.askOut': ['who was it?', 'ఎవరికి?', 'किसे दिया?'],
   'qp.n.public': ['Payment noted', 'చెల్లింపు నమోదైంది', 'भुगतान दर्ज हुआ'],
-  'qp.n.addNote': ['Add note', 'నోట్ రాయండి', 'नोट जोड़ें'],
-  'qp.n.maya': ['🎙 Maya', '🎙 Maya', '🎙 Maya'],
-  'qp.n.hint': ['What was it for?', 'దేనికి?', 'किसलिए था?'],
+  'qp.n.addName': ['Name', 'పేరు', 'नाम'],
+  'qp.n.contact': ['Contact', 'కాంటాక్ట్', 'संपर्क'],
+  'qp.n.maya': ['Maya', 'Maya', 'Maya'],
+  'qp.n.hint': ['Name', 'పేరు', 'नाम'],
   'qp.n.noted': [
     'Noted: {label} ✓',
     'నోట్ అయింది: {label} ✓',
@@ -27,17 +27,26 @@ const ROWS = {
     'इस फ़ोन में सेव हो गया',
   ],
   'qp.n.summary': [
-    '{n} payments to sort',
-    '{n} చెల్లింపులు చూడాలి',
-    '{n} भुगतान देखने हैं',
+    '{n} payments need a name',
+    '{n} చెల్లింపులకు పేరు కావాలి',
+    '{n} भुगतान का नाम चाहिए',
   ],
+
+  // Notification Centre: ONE line per item
+  'nc.line.got': ['Got {amount} · {who}', '{amount} వచ్చింది · {who}', '{amount} मिले · {who}'],
+  'nc.line.paid': ['Paid {amount} · {who}', '{amount} ఇచ్చారు · {who}', '{amount} दिए · {who}'],
+  'nc.line.askIn': ['Got {amount} · who sent it?', '{amount} వచ్చింది · ఎవరు పంపారు?', '{amount} मिले · किसने भेजा?'],
+  'nc.line.askOut': ['Paid {amount} · who was it?', '{amount} ఇచ్చారు · ఎవరికి?', '{amount} दिए · किसे?'],
+  'nc.name': ['Name', 'పేరు', 'नाम'],
+  'nc.yes': ['Yes', 'అవును', 'हाँ'],
+  'nc.no': ['No', 'కాదు', 'नहीं'],
 
   // the small Maya card
   'qp.listening': ['Listening…', 'వింటున్నాను…', 'सुन रही हूँ…'],
   'qp.sayIt': [
-    'Say what it was for',
-    'దేనికో చెప్పండి',
-    'बताइए किसलिए था',
+    'Say a name, like “Munawar for food”',
+    '“మునవర్ భోజనం కోసం” లాగా పేరు చెప్పండి',
+    'नाम बोलिए, जैसे “मुनव्वर खाने के लिए”',
   ],
   'qp.thinking': ['One moment…', 'ఒక్క నిమిషం…', 'एक पल…'],
   'qp.record': [
@@ -55,7 +64,7 @@ const ROWS = {
   'qp.no': ['No', 'వద్దు', 'नहीं'],
   'qp.typeInstead': ['Type instead', 'టైప్ చేయండి', 'लिखकर बताएँ'],
   'qp.speakInstead': ['Use voice', 'వాయిస్ వాడండి', 'आवाज़ से बताएँ'],
-  'qp.typeHint': ['What was it for?', 'దేనికి?', 'किसलिए था?'],
+  'qp.typeHint': ['Name', 'పేరు', 'नाम'],
   'qp.save': ['Save', 'సేవ్', 'सेव'],
   'qp.retry': ['Try again', 'మళ్ళీ ప్రయత్నించండి', 'फिर कोशिश करें'],
   'qp.close': ['Close', 'మూసివేయి', 'बंद करें'],
@@ -66,10 +75,11 @@ const ROWS = {
     'इस फ़ोन में सेव हो गया ✓',
   ],
   'qp.signedOut': [
-    'Open MoneyTrack and sign in first.',
-    'ముందు MoneyTrack తెరిచి సైన్ ఇన్ చేయండి.',
-    'पहले MoneyTrack खोलकर साइन इन करें।',
+    'Sign in to MoneyTrack first',
+    'ముందు MoneyTrack లో సైన్ ఇన్ చేయండి',
+    'पहले MoneyTrack में साइन इन करें',
   ],
+  'qp.openApp': ['Open MoneyTrack', 'MoneyTrack తెరవండి', 'MoneyTrack खोलें'],
   'qp.noMic': [
     'Microphone is off. Type instead.',
     'మైక్ ఆఫ్‌లో ఉంది. టైప్ చేయండి.',

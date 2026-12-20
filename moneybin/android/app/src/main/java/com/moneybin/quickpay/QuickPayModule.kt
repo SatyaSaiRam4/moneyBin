@@ -37,6 +37,60 @@ class QuickPayModule(private val ctx: ReactApplicationContext) : ReactContextBas
     }
   }
 
+  /** Names given on the phone that the server has not confirmed yet: [{key, name, phone}]. */
+  @ReactMethod
+  fun pendingNames(promise: Promise) {
+    try {
+      val a = JSONArray()
+      QuickPayStore.names(ctx).forEach { (k, v) ->
+        a.put(JSONObject().put("key", k).put("name", v.name).put("phone", v.phone ?: JSONObject.NULL))
+      }
+      promise.resolve(a.toString())
+    } catch (ex: Exception) {
+      promise.reject("FAILED", ex)
+    }
+  }
+
+  /** Keep a name on the phone (the payment is not on the server yet); it rides with the event upload. */
+  @ReactMethod
+  fun queueName(key: String, name: String, phone: String?, promise: Promise) {
+    try {
+      NameActions.save(ctx.applicationContext, key, name, phone)
+      promise.resolve(true)
+    } catch (ex: Exception) {
+      promise.reject("FAILED", ex)
+    }
+  }
+
+  /**
+   * Outcome of sending a name: "sent" (the server has it: forget it, show `Got ₹500 · Munawar ✓`), "saved"
+   * (stays on the phone, retried later).
+   */
+  @ReactMethod
+  fun nameResult(key: String, status: String, label: String?, promise: Promise) {
+    try {
+      if (status == "sent") QuickPayStore.removeName(ctx, key)
+      PaymentAsk.confirm(ctx, key, label?.takeIf { it.isNotBlank() })
+      promise.resolve(null)
+    } catch (ex: Exception) {
+      promise.reject("FAILED", ex)
+    }
+  }
+
+  /** The card could not continue (signed out): open the app itself, then close the card. */
+  @ReactMethod
+  fun openApp(promise: Promise) {
+    try {
+      ctx.startActivity(
+          android.content.Intent(ctx, com.moneybin.MainActivity::class.java)
+              .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP))
+      ctx.currentActivity?.runOnUiThread { ctx.currentActivity?.finish() }
+      promise.resolve(null)
+    } catch (ex: Exception) {
+      promise.reject("FAILED", ex)
+    }
+  }
+
   /** Notes typed or spoken that the server has not confirmed yet: [{key, text}]. */
   @ReactMethod
   fun pendingNotes(promise: Promise) {
@@ -80,6 +134,7 @@ class QuickPayModule(private val ctx: ReactApplicationContext) : ReactContextBas
   fun answered(key: String, promise: Promise) {
     try {
       QuickPayStore.removeNote(ctx, key)
+      QuickPayStore.removeName(ctx, key)
       PaymentAsk.cancel(ctx, key)
       promise.resolve(null)
     } catch (ex: Exception) {

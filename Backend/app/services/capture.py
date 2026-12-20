@@ -33,11 +33,15 @@ from sqlalchemy.orm import Session
 
 from .. import schemas
 from ..models import Account, SourceEvent, Transaction, TransactionSource
-from . import ledger, payment_notes
+from . import ledger, notifications, payment_notes
 from .banks import bank_name, normalize_code
 from .transactions import add_source, create_transaction, match_person_by_alias
 
-MERGE_WINDOW = timedelta(minutes=3)
+# One payment seen through several channels (bank SMS, PhonePe / Paytm / GPay alert, inbox catch-up). The SMS can
+# arrive minutes after the app alert (or before it), so the window is wide; the REFERENCE rule keeps it safe:
+# equal references merge with no time limit, different references never merge (see docs/CAPTURE.md).
+MERGE_WINDOW = timedelta(minutes=15)
+NEAREST_MARGIN_S = 60
 DUPLICATE_WINDOW = timedelta(minutes=10)  # near-duplicates outside the merge rule -> review
 SELF_TRANSFER_WINDOW = timedelta(minutes=30)
 CAPTURE_SOURCES = ("notification", "sms")
@@ -238,6 +242,9 @@ def _enrich(db: Session, tx: Transaction, ev: schemas.EventIn, ref: Optional[str
     db.flush()
     if "status_from" in filled or "person_id" in filled or "account_id" in filled:
         ledger.sync_transaction(db, tx)
+    if "counterparty_raw" in filled or "person_id" in filled:
+        # a later source brought the name: the "who was it?" centre item is answered (the phone cancels its own)
+        notifications.close_for_transaction(db, tx.owner_id, tx.id, types=("unknown_counterparty",))
     return filled
 
 
@@ -285,7 +292,22 @@ def _create(db: Session, owner: uuid.UUID, ev: schemas.EventIn, ref: Optional[st
 
 
 def ingest(db: Session, owner: uuid.UUID, ev: schemas.EventIn, se: SourceEvent, *, replay: bool = False) -> Outcome:
-    """Apply one captured event. ``se`` is its (already flushed) SourceEvent."""
+    """Apply one captured event. ``se`` is its (already flushed) SourceEvent.
+
+    A name the user gave on the phone (notification "Name" / "Contact" / Maya) before the event was uploaded
+    rides along as ``person_name`` and is applied to the payment (never over a person already linked)."""
+    out = _ingest(db, owner, ev, se, replay=replay)
+    if out.tx is not None and ev.person_name and out.tx.person_id is None:
+        from . import questions  # local: questions imports this module
+        try:
+            with db.begin_nested():
+                questions.give_name(db, owner, out.tx, ev.person_name, ev.person_phone, alerts=False)
+        except Exception:  # noqa: BLE001 - a bad name never loses the payment itself
+            pass
+    return out
+
+
+def _ingest(db: Session, owner: uuid.UUID, ev: schemas.EventIn, se: SourceEvent, *, replay: bool = False) -> Outcome:
     out = Outcome()
     se.bank_code = normalize_code(ev.bank_code)
     se.account_suffix = ev.account_suffix
@@ -320,6 +342,13 @@ def ingest(db: Session, owner: uuid.UUID, ev: schemas.EventIn, se: SourceEvent, 
 
     # 2. tight window on a different channel
     cands = _window_candidates(db, owner, ev, ref, m.assign)
+    if len(cands) > 1:
+        # several same-amount payments within the window (e.g. a Rs 1 test sent twice): take the one clearly
+        # nearest in time (>= 60 s nearer than the next); otherwise do not guess, keep it apart for review
+        ranked = sorted(cands, key=lambda t: abs((t.occurred_at - ev.occurred_at).total_seconds()))
+        gap = lambda t: abs((t.occurred_at - ev.occurred_at).total_seconds())  # noqa: E731
+        if gap(ranked[1]) - gap(ranked[0]) >= NEAREST_MARGIN_S:
+            cands = ranked[:1]
     if len(cands) == 1:
         _enrich(db, cands[0], ev, ref, m.assign, se)
         out.tx, out.merged = cands[0], True

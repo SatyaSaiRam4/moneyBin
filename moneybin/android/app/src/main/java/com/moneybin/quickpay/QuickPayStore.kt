@@ -15,6 +15,7 @@ object QuickPayStore {
   private const val KEY_SEEN = "seen"
   private const val KEY_EVENTS = "events"
   private const val KEY_NOTES = "notes"
+  private const val KEY_NAMES = "names"
   private const val MAX_EVENTS = 40
 
   @Volatile private var prefs: SharedPreferences? = null
@@ -60,6 +61,46 @@ object QuickPayStore {
   fun event(ctx: Context, key: String): PromptLogic.Evt? {
     val o = synchronized(lock) { obj(ctx, KEY_EVENTS).optJSONObject(key) } ?: return null
     return PromptLogic.Evt.from(o, o.optLong("_at"))
+  }
+
+  fun removeEvent(ctx: Context, key: String) {
+    synchronized(lock) {
+      val all = obj(ctx, KEY_EVENTS)
+      if (all.has(key)) {
+        all.remove(key)
+        p(ctx).edit().putString(KEY_EVENTS, all.toString()).apply()
+      }
+    }
+  }
+
+  // ---- names waiting for the server ("who was it?") ----------------------------------------------
+  data class Name(val name: String, val phone: String?)
+
+  fun putName(ctx: Context, key: String, name: String, phone: String?) {
+    synchronized(lock) {
+      val n = obj(ctx, KEY_NAMES)
+      n.put(key, JSONObject().put("name", name).put("phone", phone ?: JSONObject.NULL)
+          .put("at", System.currentTimeMillis()))
+      p(ctx).edit().putString(KEY_NAMES, n.toString()).apply()
+    }
+  }
+
+  /** event key -> name (+ phone from the contact picker) not yet confirmed by the server. */
+  fun names(ctx: Context): Map<String, Name> =
+      synchronized(lock) {
+        val n = obj(ctx, KEY_NAMES)
+        n.keys().asSequence().associateWith {
+          val o = n.getJSONObject(it)
+          Name(o.optString("name"), if (o.isNull("phone")) null else o.optString("phone"))
+        }
+      }
+
+  fun removeName(ctx: Context, key: String) {
+    synchronized(lock) {
+      val n = obj(ctx, KEY_NAMES)
+      n.remove(key)
+      p(ctx).edit().putString(KEY_NAMES, n.toString()).apply()
+    }
   }
 
   // ---- notes waiting for the server -------------------------------------------------------------

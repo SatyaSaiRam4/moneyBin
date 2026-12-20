@@ -1,6 +1,7 @@
 /**
- * The small Maya card opened from "🎙 Maya" on a payment notification (QuickMayaActivity, translucent).
- * Listens at once, shows what she heard, proposes "Record this as Food?  Yes / No" and saves only after Yes
+ * The small Maya card opened from "Maya" on a "who was it?" payment notification (QuickMayaActivity, translucent).
+ * Listens at once ("Munawar" or "Munawar for food"), shows what she heard, proposes "Record this as Munawar?
+ * Yes / No" and saves only after Yes
  * (a spoken yes carries the voice safety fields; a tap always works). Then speaks a very short "Done." and closes.
  * Rendered in the app's single JS runtime, with its own tiny providers, so it never shows the MoneyTrack screen.
  */
@@ -24,8 +25,8 @@ import { speechToText } from '../native/speechToText';
 import { textToSpeech } from '../native/textToSpeech';
 import { ThemeProvider, useTheme } from '../theme';
 import { uuid } from '../utils/id';
-import { keepOnPhone, proposalLabel } from './cardLogic';
-import { getBackgroundApi } from './liveApi';
+import { keepOnPhone, proposalLabel, splitNamePurpose } from './cardLogic';
+import { getBackgroundApi, isSignedOutError } from './liveApi';
 import { readPrefsLite } from './prefsLite';
 
 type Phase =
@@ -35,6 +36,7 @@ type Phase =
   | 'confirm'
   | 'type'
   | 'done'
+  | 'signedOut'
   | 'error';
 
 interface Card {
@@ -107,6 +109,7 @@ function CardBody() {
           event_key: key,
           text,
           lang: langRef.current,
+          kind: 'name',
         });
         next = {
           action,
@@ -119,12 +122,24 @@ function CardBody() {
           ),
         };
       } catch (e) {
+        if (isSignedOutError(e)) {
+          setPhase('signedOut');
+          return;
+        }
         if (!keepOnPhone(e)) {
-          setMessage(e instanceof ApiError ? e.message : tt('qp.didntCatch'));
+          // never print the server's raw message: a plain line, then the user can retry or type
+          setMessage(tt('qp.didntCatch'));
           setPhase('error');
           return;
         }
-        next = { action: null, text, sttConfidence: confidence, label: text };
+        // offline / not uploaded yet: the words are kept on the phone and sent later
+        const { name, purpose } = splitNamePurpose(text);
+        next = {
+          action: null,
+          text,
+          sttConfidence: confidence,
+          label: purpose ? `${name} · ${purpose}` : name,
+        };
       }
       if (!alive.current) {
         return;
@@ -207,11 +222,14 @@ function CardBody() {
                 : Math.max(0, Date.now() - speechEnd.current),
             sttConfidence: source === 'voice' ? confidence : undefined,
           });
-          await quickPay.noteResult(key, 'sent', c.label);
+          await quickPay.nameResult(
+            key,
+            'sent',
+            splitNamePurpose(c.text).name,
+          );
           setMessage(tt('qp.done', { label: c.label }));
         } else {
-          await quickPay.queueNote(key, c.text);
-          await quickPay.noteResult(key, 'saved');
+          await keepNameOnPhone(key, c.text);
           setMessage(tt('qp.savedPhone'));
         }
         setPhase('done');
@@ -228,21 +246,33 @@ function CardBody() {
           setPhase('confirm');
           return;
         }
+        if (isSignedOutError(e)) {
+          setPhase('signedOut');
+          return;
+        }
         if (keepOnPhone(e)) {
-          await quickPay.queueNote(key, c.text);
-          await quickPay.noteResult(key, 'saved');
+          await keepNameOnPhone(key, c.text);
           setMessage(tt('qp.savedPhone'));
           setPhase('done');
           setTimeout(() => close(), 900);
           return;
         }
-        setMessage(e instanceof ApiError ? e.message : tt('qp.didntCatch'));
+        setMessage(tt('qp.didntCatch'));
         setPhase('error');
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [close, say],
   );
+
+  /** Offline / not uploaded yet: name (and purpose, if said) stay on the phone and ride with the event. */
+  const keepNameOnPhone = async (key: string, text: string) => {
+    const { name, purpose } = splitNamePurpose(text);
+    await quickPay.queueName(key, name);
+    if (purpose) {
+      await quickPay.queueNote(key, purpose);
+    }
+  };
 
   const decline = useCallback(async (c: Card) => {
     if (c.action && apiRef.current) {
@@ -276,8 +306,7 @@ function CardBody() {
         return;
       }
       if (!api) {
-        setMessage(translate(p.language, 'qp.signedOut'));
-        setPhase('error');
+        setPhase('signedOut');
         return;
       }
       if (p.maya.enabled === false) {
@@ -309,6 +338,7 @@ function CardBody() {
               <Text style={s.micGlyph}>🎙</Text>
             </View>
             <Text style={s.status}>{partial || t('qp.listening')}</Text>
+            {partial ? null : <Text style={s.hint}>{t('qp.sayIt')}</Text>}
             <Pressable onPress={() => { speechToText.cancel().catch(() => undefined); setPhase('type'); }}>
               <Text style={s.link}>{t('qp.typeInstead')}</Text>
             </Pressable>
@@ -367,6 +397,26 @@ function CardBody() {
 
         {phase === 'done' ? (
           <Text style={s.question}>{message}</Text>
+        ) : null}
+
+        {phase === 'signedOut' ? (
+          <View>
+            <Text style={s.question}>{t('qp.signedOut')}</Text>
+            <View style={s.row}>
+              <Pressable
+                style={[s.btn, s.btnPrimary]}
+                onPress={() => quickPay.openApp()}
+                accessibilityRole="button">
+                <Text style={s.btnPrimaryText}>{t('qp.openApp')}</Text>
+              </Pressable>
+              <Pressable
+                style={[s.btn, s.btnGhost]}
+                onPress={close}
+                accessibilityRole="button">
+                <Text style={s.btnGhostText}>{t('qp.close')}</Text>
+              </Pressable>
+            </View>
+          </View>
         ) : null}
 
         {phase === 'error' ? (

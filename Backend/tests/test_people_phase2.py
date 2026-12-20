@@ -9,6 +9,10 @@ from connections import engine
 DEC = lambda d, h=10, m=0: f"2026-12-{d:02d}T{h:02d}:{m:02d}:00Z"  # noqa: E731
 
 
+def now_iso(minutes_ago=0):
+    return (datetime.now(timezone.utc) - timedelta(minutes=minutes_ago)).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+
+
 def ev(key, **kw):
     e = {"event_key": key, "source": "notification", "app_source": "phonepe", "package_name": "com.phonepe.app",
          "amount_paise": 25000, "direction": "out", "occurred_at": DEC(14), "parser_version": "2.0.0"}
@@ -140,7 +144,8 @@ def test_merge_moves_identities_and_unmerge_restores(user):
 
 # ---------------- questions ----------------
 def test_unknown_counterparty_gets_question_and_stays_recorded(user):
-    tx = post(user, ev("k1", direction="out", counterparty_raw="Mystery Shop"))["transactions"][0]
+    # a payment with NO name at all: the centre asks who it was (a printed name would answer it)
+    tx = post(user, ev("k1", direction="out", occurred_at=now_iso()))["transactions"][0]
     assert tx["person_id"] is None
     assert [q["kind"] for q in qs(user)] == ["who"]
     n = [x for x in notes(user)["items"] if x["type"] == "unknown_counterparty"]
@@ -218,7 +223,7 @@ def _age_question_reminders(qid_where=""):
 
 
 def test_reminders_stop_after_the_limit(user):
-    post(user, ev("k1", direction="out", counterparty_raw="Shop"))
+    post(user, ev("k1", direction="out", occurred_at=now_iso()))
     assert user.get("/v1/notifications/preferences").json()["purpose_reminder_limit"] == 3
     for _ in range(6):
         _age_question_reminders()
@@ -333,12 +338,12 @@ def test_answering_who_can_trigger_a_repayment_suggestion(user):
 
 # ---------------- notifications ----------------
 def test_one_transaction_never_alerts_twice(user):
-    e = ev("dup1", direction="in", counterparty_raw="Nobody")
+    e = ev("dup1", direction="in", occurred_at=now_iso())
     post(user, e)
     post(user, e)  # same event re-sent
     # same payment seen again from another channel (same reference) merges, no new alert
-    post(user, ev("dup2", direction="in", counterparty_raw="Nobody", source="sms", app_source="bank",
-                  package_name="com.google.android.apps.messaging", occurred_at=DEC(14, 10, 1)))
+    post(user, ev("dup2", direction="in", source="sms", app_source="bank",
+                  package_name="com.google.android.apps.messaging", occurred_at=now_iso(0)))
     types = sorted(x["type"] for x in notes(user, limit=200)["items"])
     assert types == ["incoming_transaction", "unknown_counterparty"]
     user.post("/v1/notifications/check")
@@ -347,8 +352,8 @@ def test_one_transaction_never_alerts_twice(user):
 
 
 def test_notification_read_actions_and_preferences(user):
-    post(user, ev("n1", direction="out", counterparty_raw="Shop A"), ev("n2", direction="out", counterparty_raw="Shop B",
-                                                                       amount_paise=500))
+    post(user, ev("n1", direction="out", occurred_at=now_iso()), ev("n2", direction="out", amount_paise=500,
+                                                                  occurred_at=now_iso()))
     data = notes(user)
     assert data["unread_count"] == 4
     first = data["items"][0]
@@ -367,7 +372,7 @@ def test_notification_read_actions_and_preferences(user):
     # switch a type off: no new alerts of it
     r = user.put("/v1/notifications/preferences", json={"types": {"outgoing_transaction": False}})
     assert r.json()["types"]["outgoing_transaction"] is False and r.json()["types"]["incoming_transaction"] is True
-    post(user, ev("n3", direction="out", counterparty_raw="Shop C", amount_paise=700))
+    post(user, ev("n3", direction="out", amount_paise=700, occurred_at=now_iso()))
     assert not [x for x in notes(user, limit=200)["items"] if x["type"] == "outgoing_transaction"
                 and x["params"]["amount_paise"] == 700]
     assert user.put("/v1/notifications/preferences", json={"types": {"nope": True}}).status_code == 422
@@ -433,7 +438,7 @@ def test_cross_user_isolation(make_user):
         r = getattr(b, method)(path, **({"json": body} if body is not None else {}))
         assert r.status_code == 404, (method, path, r.status_code, r.text)
     # B's own lists are empty and B cannot answer with A's person
-    pb_tx = post(b, ev("b1", direction="out", counterparty_raw="Shop"))["transactions"][0]
+    pb_tx = post(b, ev("b1", direction="out", occurred_at=now_iso()))["transactions"][0]
     qb = qs(b)[0]
     assert qb["transaction_id"] == pb_tx["id"]
     assert b.post(f"/v1/questions/{qb['id']}/answer", json={"person_id": pa["id"]}).status_code == 404

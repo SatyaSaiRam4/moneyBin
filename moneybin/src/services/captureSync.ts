@@ -9,7 +9,7 @@ import {
 import { smsInbox } from '../native/smsInbox';
 import { getCaptureSession } from './captureBinding';
 import { quickPay } from '../native/quickPay';
-import { sendPendingNotes } from '../quickpay/noteSender';
+import { sendPendingNames, sendPendingNotes } from '../quickpay/noteSender';
 import { readPrefsLite } from '../quickpay/prefsLite';
 
 /** Max events per POST /v1/events/batch (server allows 500; keep requests small). */
@@ -41,6 +41,8 @@ export function toEventIn(e: CapturedEvent): EventIn {
     device: opt(e.device),
     parser_version: e.parser_version,
     ...(e.purpose ? { purpose: e.purpose } : {}),
+    ...(e.person_name ? { person_name: e.person_name } : {}),
+    ...(e.person_phone ? { person_phone: e.person_phone } : {}),
   };
 }
 
@@ -201,7 +203,8 @@ export function startCaptureSync(
   // Read bank SMS the live receiver may have missed (app closed, permission just granted), then upload.
   const run = () =>
     catchUpThenSync(api).then(async r => {
-      // notes typed on a payment notification that the server has not confirmed yet
+      // names / notes given on a payment notification that the server has not confirmed yet
+      await sendPendingNames(api, quickPay).catch(() => null);
       await readPrefsLite()
         .then(p => sendPendingNotes(api, quickPay, p.language, true))
         .catch(() => null);

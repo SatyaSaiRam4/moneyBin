@@ -11,7 +11,7 @@ import uuid
 from datetime import date, datetime, timedelta, timezone
 from typing import Iterable, Optional
 
-from sqlalchemy import func, select, update as sa_update
+from sqlalchemy import case, func, select, update as sa_update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
@@ -28,6 +28,9 @@ DUE_SOON_DAYS = 3
 REMIND_EVERY = timedelta(days=1)
 STALE_CAPTURE = timedelta(days=3)
 DEFAULT_REMINDER_LIMIT = 3
+NAME_ASK_MAX_AGE = timedelta(hours=24)
+STALE_ITEM = timedelta(days=2)
+PAYMENT_ITEM_TYPES = ("incoming_transaction", "outgoing_transaction", "unknown_counterparty", "missing_purpose")
 
 
 def _now() -> datetime:
@@ -111,7 +114,8 @@ def resolve_for_entity(db: Session, owner: uuid.UUID, entity_type: str, entity_i
 # ---------------- read side ----------------
 def unread_count(db: Session, owner: uuid.UUID) -> int:
     return db.execute(select(func.count()).select_from(Notification).where(
-        Notification.owner_id == owner, Notification.read_at.is_(None))).scalar_one()
+        Notification.owner_id == owner, Notification.read_at.is_(None),
+        Notification.resolved_at.is_(None))).scalar_one()
 
 
 def mark_read(db: Session, owner: uuid.UUID, nid: uuid.UUID) -> Optional[Notification]:
@@ -137,10 +141,79 @@ def _tx_params(tx: Transaction) -> dict:
             "app_source": tx.app_source}
 
 
+def wants_name(tx: Transaction, now: Optional[datetime] = None) -> bool:
+    """A "who was it?" centre item is worth showing only for a fresh payment that has NO name at all: the name
+    printed on the alert, or a person already linked, answers it. Old (catch-up / imported) payments never ask."""
+    if tx.person_id is not None or (tx.counterparty_raw or "").strip():
+        return False
+    return ((now or _now()) - tx.occurred_at) <= NAME_ASK_MAX_AGE
+
+
 def question_alert(db: Session, owner: uuid.UUID, tx: Transaction, q: PendingQuestion) -> Optional[Notification]:
-    t = "unknown_counterparty" if q.kind == "who" else "missing_purpose"
-    return notify(db, owner, t, dedupe_key=f"txn:{tx.id}:{t}", params=_tx_params(tx),
-                  entity_type="question", entity_id=q.id, action_needed=True)
+    """Centre item for an open question. "Who" only for a nameless fresh payment; "what was it for?" stays a
+    "needs your answer" question in the app and never becomes a centre item or a push (too noisy)."""
+    if q.kind != "who" or not wants_name(tx):
+        return None
+    return notify(db, owner, "unknown_counterparty", dedupe_key=f"txn:{tx.id}:unknown_counterparty",
+                  params=_tx_params(tx), entity_type="question", entity_id=q.id, action_needed=True)
+
+
+def close_for_transaction(db: Session, owner: uuid.UUID, tx_id: uuid.UUID,
+                          types: Optional[tuple[str, ...]] = None) -> int:
+    """Close (resolve + read) the centre items of ONE transaction: it was merged away, or answered elsewhere."""
+    now = _now()
+    stmt = sa_update(Notification).where(
+        Notification.owner_id == owner, Notification.resolved_at.is_(None),
+        Notification.dedupe_key.like(f"txn:{tx_id}:%"))
+    if types:
+        stmt = stmt.where(Notification.type.in_(types))
+    res = db.execute(stmt.values(resolved_at=now, read_at=func.coalesce(Notification.read_at, now),
+                                 action_state=case((Notification.action_state == "needed", "done"),
+                                                   else_=Notification.action_state)))
+    return res.rowcount or 0
+
+
+def tidy(db: Session, owner: uuid.UUID, now: Optional[datetime] = None) -> int:
+    """Idempotent clean-up of one user's centre (also run once by a migration for everybody):
+    close items of merged-away payments, "who" items whose payment now has a name or person, "what was it for?"
+    items (no longer created), exact duplicates (same type, amount and direction within 15 minutes: keep the
+    first), and payment items older than 2 days. Nothing is deleted: the rows stay, read and resolved."""
+    now = now or _now()
+    closed = 0
+    rows = list(db.execute(select(Notification).where(
+        Notification.owner_id == owner, Notification.resolved_at.is_(None)).order_by(
+        Notification.created_at, Notification.id)).scalars())
+    seen: list[tuple[str, int, str, datetime]] = []
+    for n in rows:
+        p = n.params or {}
+        why = None
+        if n.type in PAYMENT_ITEM_TYPES and now - n.created_at > STALE_ITEM:
+            why = "old"
+        elif n.type == "missing_purpose":
+            why = "purpose"
+        elif n.type in ("incoming_transaction", "outgoing_transaction", "unknown_counterparty"):
+            tx = None
+            try:
+                tx = db.get(Transaction, uuid.UUID(str(p.get("transaction_id")))) if p.get("transaction_id") else None
+            except ValueError:
+                tx = None
+            if tx is not None and tx.merged_into_id is not None:
+                why = "merged"
+            elif n.type == "unknown_counterparty" and tx is not None and not wants_name(tx, now):
+                why = "named"
+            elif p.get("amount_paise") is not None and n.dedupe_key.startswith("txn:"):
+                key = (n.type, int(p["amount_paise"]), str(p.get("direction") or ""))
+                if any(k[:3] == key and abs((n.created_at - k[3]).total_seconds()) <= 900 for k in seen):
+                    why = "duplicate"
+                else:
+                    seen.append((*key, n.created_at))
+        if why:
+            n.resolved_at, n.read_at = now, n.read_at or now
+            if n.action_state == "needed":
+                n.action_state = "done"
+            closed += 1
+    db.flush()
+    return closed
 
 
 def repayment_alert(db: Session, owner: uuid.UUID, tx: Transaction, m) -> Optional[Notification]:
@@ -224,6 +297,7 @@ def run_checks(db: Session, owner: uuid.UUID, today: Optional[date] = None) -> d
     """Lightweight checks the app calls when it opens. Idempotent (every alert is dedupe-keyed)."""
     today = today or finance.today_ist()
     created = 0
+    tidy(db, owner)
 
     def add(*a, **kw):
         nonlocal created
@@ -259,15 +333,15 @@ def run_checks(db: Session, owner: uuid.UUID, today: Optional[date] = None) -> d
     now = _now()
     for q in db.execute(select(PendingQuestion).where(
             PendingQuestion.owner_id == owner, PendingQuestion.state == "pending",
-            PendingQuestion.kind.in_(("who", "purpose")), PendingQuestion.reminders_sent < limit,
+            PendingQuestion.kind == "who", PendingQuestion.reminders_sent < limit,
             PendingQuestion.transaction_id.is_not(None)).order_by(PendingQuestion.created_at)).scalars():
         last = q.last_reminded_at or q.created_at
         if now - last < REMIND_EVERY:
             continue
         tx = db.get(Transaction, q.transaction_id)
-        if tx is None:
+        if tx is None or not wants_name(tx):
             continue
-        t = "unknown_counterparty" if q.kind == "who" else "missing_purpose"
+        t = "unknown_counterparty"
         n = notify(db, owner, t, dedupe_key=f"q:{q.id}:remind:{q.reminders_sent + 1}", params=_tx_params(tx),
                    title_key=f"notif.{t}.title", body_key=f"notif.{t}.body",
                    entity_type="question", entity_id=q.id, action_needed=True)

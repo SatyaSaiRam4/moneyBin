@@ -2,8 +2,8 @@
 import { ApiError } from '../src/api/client';
 import { translate } from '../src/i18n';
 import { quickpay } from '../src/i18n/parts/quickpay';
-import { keepOnPhone, proposalLabel } from '../src/quickpay/cardLogic';
-import { noteLabel, sendPendingNotes } from '../src/quickpay/noteSender';
+import { keepOnPhone, proposalLabel, splitNamePurpose } from '../src/quickpay/cardLogic';
+import { noteLabel, sendPendingNames, sendPendingNotes } from '../src/quickpay/noteSender';
 import { quickPayWords } from '../src/quickpay/words';
 import { toEventIn } from '../src/services/captureSync';
 import type { CapturedEvent } from '../src/native/notificationCapture';
@@ -115,10 +115,69 @@ describe('strings', () => {
   test('native words keep {label} and {n} for the phone to fill', () => {
     const w = quickPayWords((k, v) => translate('en', k, v));
     expect(w.noted).toBe('Noted: {label} ✓');
-    expect(w.summary).toBe('{n} payments to sort');
-    expect(w.add_note).toBe('Add note');
+    expect(w.summary).toBe('{n} payments need a name');
+    expect(w.add_name).toBe('Name');
+    expect(w.contact).toBe('Contact');
+    expect(w.maya).toBe('Maya');
+    expect(w.ask_in).toBe('who sent it?');
+    expect(w.ask_out).toBe('who was it?');
   });
   test('the Settings switch is the new wording', () => {
-    expect(translate('en', 'notifSettings.paymentPrompt')).toBe('Payment noted: ask what it was for');
+    expect(translate('en', 'notifSettings.paymentPrompt')).toBe('Ask who it was when a name is missing');
+  });
+});
+
+describe('"who was it?" (name) flow', () => {
+  test('Maya card text: name first, "for ..." is the purpose', () => {
+    expect(splitNamePurpose('Munawar')).toEqual({ name: 'Munawar', purpose: null });
+    expect(splitNamePurpose('munawar for food')).toEqual({ name: 'Munawar', purpose: 'food' });
+    expect(splitNamePurpose("it was Ravi Kumar about rent.")).toEqual({ name: 'Ravi Kumar', purpose: 'rent' });
+    expect(splitNamePurpose('from Sagar')).toEqual({ name: 'Sagar', purpose: null });
+    expect(splitNamePurpose('రవి కోసం భోజనం').name).toBe('రవి');
+    expect(splitNamePurpose('रवि के लिए खाना')).toEqual({ name: 'रवि', purpose: 'खाना' });
+  });
+
+  test('the card label shows the person (and the purpose when said)', () => {
+    expect(proposalLabel({ person_name: 'Munawar' }, 'en', 'x')).toBe('Munawar');
+    expect(proposalLabel({ person_name: 'Munawar', purpose: 'food', quick_pick: true }, 'en', 'x')).toBe('Munawar · Food');
+  });
+
+  function nameNative(names: { key: string; name: string; phone: string | null }[]) {
+    const calls: unknown[][] = [];
+    return {
+      calls,
+      pendingNames: async () => names,
+      nameResult: async (...a: unknown[]) => {
+        calls.push(['nameResult', ...a]);
+      },
+      answered: async (k: string) => {
+        calls.push(['answered', k]);
+      },
+    };
+  }
+  const named = (over = {}) => ({ person_id: 'p1', person_name: 'Munawar', kept: false, ...over });
+
+  test('sent: the server linked the person, the notification shows one confirming line', async () => {
+    const n = nameNative([{ key: 'k1', name: 'munawar', phone: '9876543210' }]);
+    const api = { postPaymentName: jest.fn(async () => named()) };
+    expect(await sendPendingNames(api, n)).toEqual({ sent: 1, kept: 0, dropped: 0 });
+    expect(api.postPaymentName).toHaveBeenCalledWith({ event_key: 'k1', name: 'munawar', phone: '9876543210' });
+    expect(n.calls).toEqual([['nameResult', 'k1', 'sent', 'Munawar']]);
+  });
+
+  test('offline, signed out, or not uploaded yet: the name stays on the phone', async () => {
+    for (const err of [new ApiError('network', 'x'), new ApiError('unauthorized', 'missing bearer token', 401), new ApiError('not_found', 'x', 404)]) {
+      const n = nameNative([{ key: 'k1', name: 'Ravi', phone: null }]);
+      const r = await sendPendingNames({ postPaymentName: async () => { throw err; } }, n);
+      expect(r).toEqual({ sent: 0, kept: 1, dropped: 0 });
+      expect(n.calls).toEqual([]);
+    }
+  });
+
+  test('a name the server refuses is dropped', async () => {
+    const n = nameNative([{ key: 'k1', name: 'x', phone: null }]);
+    const r = await sendPendingNames({ postPaymentName: async () => { throw new ApiError('validation_error', 'x', 422); } }, n);
+    expect(r).toEqual({ sent: 0, kept: 0, dropped: 1 });
+    expect(n.calls).toEqual([['answered', 'k1']]);
   });
 });

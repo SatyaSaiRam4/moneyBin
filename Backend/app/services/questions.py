@@ -6,6 +6,7 @@ an answer is always applied to that stored transaction id, so an answer can neve
 
 from __future__ import annotations
 
+import re
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -202,6 +203,59 @@ def _apply_direction(db: Session, owner: uuid.UUID, q: PendingQuestion, a: Answe
     for tq in on_new_transaction(db, owner, res.tx):
         notifications.question_alert(db, owner, res.tx, tq)
     return {"transaction_id": str(res.tx.id)}
+
+
+def _person_by_name(db: Session, owner: uuid.UUID, name: str) -> Person:
+    """The user's person with exactly this name (any letter case), else a new one."""
+    from sqlalchemy import func
+    found = db.execute(select(Person).where(
+        Person.owner_id == owner, func.lower(Person.display_name) == name.lower()).order_by(Person.created_at)
+    ).scalars().first()
+    return found or find_or_create_person(db, owner, name)
+
+
+def give_name(db: Session, owner: uuid.UUID, tx: Transaction, name: str, phone: Optional[str] = None, *,
+              alerts: bool = True) -> dict:
+    """"Who was it?" given by the user on the phone (notification Name / Contact / Maya): link ``tx`` to that
+    person (created when new), remember the payment's identifiers (UPI id, name as printed, the contact's phone) so
+    the next payment from the same identity is recognised, and close the open "who" question + centre item.
+    Idempotent; a payment that already has a person keeps it (change it from the payment page)."""
+    name = re.sub(r"\s+", " ", (name or "").strip())[:100]
+    if not name:
+        raise validation_error("type or say a name")
+    if tx.person_id is not None:
+        person = db.get(Person, tx.person_id)
+        close_who(db, owner, tx)
+        return {"person_id": str(tx.person_id), "person_name": person.display_name if person else name,
+                "kept": True}
+    person = _person_by_name(db, owner, name)
+    pid_svc.link_transaction(db, owner, tx, person, action="answer_who")
+    learn = pid_svc.learn_from_transaction(db, owner, person, tx)
+    if phone:
+        try:
+            pid_svc.add_identity(db, owner, person, "phone", phone, source="contact")
+        except pid_svc.IdentityConflict:
+            pass  # that number already belongs to someone else: never moved
+    close_who(db, owner, tx)
+    on_new_transaction(db, owner, tx)  # outgoing: "what was it for?" stays an in-app item only
+    if alerts:
+        m = repayments.suggest_for_transaction(db, tx)
+        if m is not None:
+            notifications.repayment_alert(db, owner, tx, m)
+    db.flush()
+    return {"person_id": str(person.id), "person_name": person.display_name, "learned": learn, "kept": False}
+
+
+def close_who(db: Session, owner: uuid.UUID, tx: Transaction) -> None:
+    """The payment has a person: its open "who" question and centre item are done, from any place."""
+    for q in db.execute(select(PendingQuestion).where(
+            PendingQuestion.owner_id == owner, PendingQuestion.transaction_id == tx.id,
+            PendingQuestion.kind == "who", PendingQuestion.state == "pending")).scalars():
+        q.state = "answered"
+        q.answered_at = _now()
+        q.answer = {"via": "name"}
+        notifications.resolve_for_entity(db, owner, "question", q.id)
+    notifications.close_for_transaction(db, owner, tx.id, types=("unknown_counterparty",))
 
 
 def answer(db: Session, owner: uuid.UUID, qid: uuid.UUID, a: Answer, *,

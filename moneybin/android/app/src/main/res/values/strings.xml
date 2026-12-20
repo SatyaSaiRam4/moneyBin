@@ -24,16 +24,16 @@
     <!-- Quick payment question (notification) -->
     <string name="qp_paid">Paid</string>
     <string name="qp_got">Got</string>
-    <string name="qp_to">To</string>
-    <string name="qp_from">From</string>
-    <string name="qp_ask">What was it for?</string>
+    <string name="qp_ask_in">who sent it?</string>
+    <string name="qp_ask_out">who was it?</string>
+    <string name="qp_add_name">Name</string>
+    <string name="qp_contact">Contact</string>
     <string name="qp_public">Payment noted</string>
-    <string name="qp_add_note">Add note</string>
-    <string name="qp_maya">🎙 Maya</string>
-    <string name="qp_hint">What was it for?</string>
+    <string name="qp_maya">Maya</string>
+    <string name="qp_hint">Name</string>
     <string name="qp_noted">Noted: {label} ✓</string>
     <string name="qp_saved">Saved on this phone</string>
-    <string name="qp_summary">{n} payments to sort</string>
+    <string name="qp_summary">{n} payments need a name</string>
     <string name="channel_payment_questions">Payment questions</string>
-    <string name="channel_payment_questions_desc">Asks what a new payment was for</string>
+    <string name="channel_payment_questions_desc">Asks who a payment was with, only when the name is missing</string>
 </resources>
