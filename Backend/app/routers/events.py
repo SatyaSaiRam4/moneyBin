@@ -3,7 +3,7 @@ from __future__ import annotations
 import uuid
 
 from fastapi import APIRouter, Depends, Request, Response
-from sqlalchemy import select
+from sqlalchemy import DateTime, cast, func, select
 from sqlalchemy.orm import Session
 
 from connections import get_db
@@ -34,6 +34,23 @@ def payment_note(body: schemas.PaymentNoteIn, user: CurrentUser = Depends(curren
     out = payment_notes.apply_note(db, owner, tx, body.text)
     db.commit()
     return out
+
+
+@router.get("/watermark")
+def watermark(user: CurrentUser = Depends(current_user), db: Session = Depends(get_db)):
+    """Where this profile's captured data ends, so a phone knows how far back to read its SMS inbox.
+
+    ``last_event_at`` = the newest message time among the profile's captured events (message time, not upload
+    time: a payment uploaded late must not hide older, still-unread messages); ``null`` when the profile has no
+    captured events (a brand-new profile starts fresh from sign-in). Cheap: one aggregate on the owner's rows.
+    """
+    occurred = func.coalesce(cast(SourceEvent.payload["occurred_at"].astext, DateTime(timezone=True)),
+                             SourceEvent.created_at)
+    last, count = db.execute(select(func.max(occurred), func.count(SourceEvent.id))
+                             .where(SourceEvent.owner_id == user.user_id)).one()
+    tx_count = db.execute(select(func.count(Transaction.id)).where(Transaction.owner_id == user.user_id)).scalar_one()
+    return {"last_event_at": last.isoformat() if last else None, "event_count": int(count or 0),
+            "transaction_count": int(tx_count or 0)}
 
 
 @router.post("/batch", response_model=schemas.EventsBatchOut)

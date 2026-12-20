@@ -24,7 +24,8 @@ from connections import get_db
 from .. import schemas
 from ..auth import CurrentUser, current_user, require_recent_auth
 from ..errors import AppError, not_found
-from ..models import DeviceToken
+from ..models import DeviceToken, User
+from ..services import identity as ids
 from ..services import tokens
 from ..services.common import audit
 
@@ -139,6 +140,30 @@ def list_devices(request: Request, user: CurrentUser = Depends(current_user), db
     return [device_out(db, d, here) for d in rows]
 
 
+@router.get("/capture-owner")
+def capture_owner(request: Request, user: CurrentUser = Depends(current_user), db: Session = Depends(get_db)):
+    """Who owns payment capture on THIS phone (the caller's current install id), named safely.
+
+    ``owner``: ``self`` (the caller), ``other`` (another profile, ``masked`` names it as ``s***@gmail.com`` or
+    ``***42``), or ``none``. Only answers for an install id this profile has registered, so it can't be used to
+    probe other phones.
+    """
+    install = header_install_id(request)
+    if not install:
+        raise AppError(422, "validation_error", "X-Device-Install-Id header is required")
+    mine = db.execute(select(DeviceToken).where(DeviceToken.owner_id == user.user_id,
+                                                DeviceToken.install_id == install)).scalar_one_or_none()
+    if mine is None or mine.revoked_at is not None or not mine.authorized:
+        raise not_found("phone")
+    row = capture_owner_row(db, install)
+    if row is None:
+        return {"owner": "none", "masked": None}
+    if row.owner_id == user.user_id:
+        return {"owner": "self", "masked": ids.masked_label(db.get(User, user.user_id))}
+    holder = db.get(User, row.owner_id)
+    return {"owner": "other", "masked": ids.masked_label(holder) if holder is not None else None}
+
+
 @router.patch("/{did}", response_model=schemas.DeviceOut)
 def rename_device(did: uuid.UUID, body: schemas.DevicePatch, request: Request,
                   user: CurrentUser = Depends(current_user), db: Session = Depends(get_db)):
@@ -195,7 +220,9 @@ def set_capture(did: uuid.UUID, body: schemas.DeviceCaptureIn, request: Request,
             _device_audit(db, current.owner_id, current, "capture_moved_away")
             db.flush()
         d.capture_enabled = True
-        _device_audit(db, user.user_id, d, "bind_capture", {"switched": current is not None})
+        _device_audit(db, user.user_id, d, "bind_capture",
+                      {"switched": current is not None,
+                       **({"moved_waiting": body.moved_waiting} if body.moved_waiting is not None else {})})
     db.commit()
     db.refresh(d)
     return device_out(db, d, header_install_id(request))
