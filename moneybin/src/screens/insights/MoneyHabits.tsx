@@ -55,7 +55,6 @@ export function MoneyLeaksScreen() {
     <Screen
       back
       title={t('ins.lk.title')}
-      subtitle={t('ins.lk.sub')}
       guide={{
         key: 'leaks',
         steps: [
@@ -218,7 +217,6 @@ export function SubscriptionsScreen() {
     <Screen
       back
       title={t('ins.sb.title')}
-      subtitle={t('ins.sb.sub')}
       guide={{
         key: 'subscriptions',
         steps: [
@@ -382,7 +380,6 @@ export function UpcomingDuesScreen() {
     <Screen
       back
       title={t('ins.ud.title')}
-      subtitle={t('ins.ud.sub')}
       guide={{
         key: 'dues',
         steps: [

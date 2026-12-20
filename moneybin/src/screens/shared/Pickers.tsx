@@ -1,3 +1,4 @@
+import { BRAND } from '../../theme/brand';
 import React, { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { Category, Direction, Person, TxnKind } from '../../api/types';
@@ -170,7 +171,7 @@ export function CategoryPickerSheet({
               <View
                 style={[
                   styles.swatch,
-                  { backgroundColor: c.color ?? '#8E8A83' },
+                  { backgroundColor: c.color ?? BRAND.neutralSwatch },
                 ]}
               />
             }

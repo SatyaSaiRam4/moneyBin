@@ -76,7 +76,6 @@ export function ForecastScreen() {
     <Screen
       back
       title={t('ins.fc.title')}
-      subtitle={t('ins.fc.sub')}
       guide={{
         key: 'forecast',
         steps: [
@@ -378,7 +377,6 @@ export function CompareScreen() {
     <Screen
       back
       title={t('ins.cmp.title')}
-      subtitle={t('ins.cmp.sub')}
       guide={{
         key: 'compare',
         steps: [
@@ -660,7 +658,6 @@ export function AnnualSummaryScreen() {
     <Screen
       back
       title={t('ins.yr.title', { year })}
-      subtitle={t('ins.yr.sub')}
       guide={{
         key: 'year',
         steps: [

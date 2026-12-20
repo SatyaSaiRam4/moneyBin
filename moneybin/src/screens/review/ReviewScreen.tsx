@@ -1,3 +1,4 @@
+import { BRAND } from '../../theme/brand';
 import type { IconName } from '../../components/Icon';
 import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -696,7 +697,7 @@ const styles = StyleSheet.create({
   cmpRow: {
     paddingVertical: spacing.sm,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: 'rgba(128,128,128,0.15)',
+    borderBottomColor: BRAND.softLine,
   },
   cmpLabel: { marginBottom: 2 },
   cmpCols: { flexDirection: 'row' },

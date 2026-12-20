@@ -1,3 +1,4 @@
+import { BRAND } from '../../theme/brand';
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -349,7 +350,7 @@ export function ReceiptViewer({
             style={styles.closeBtn}
             testID="receipt-viewer-close"
           >
-            <Icon name="close" color="#F4EFE6" />
+            <Icon name="close" color={BRAND.viewer.text} />
             <Text style={[type.button, styles.closeText]}>
               {t('common.close')}
             </Text>
@@ -465,22 +466,22 @@ const styles = StyleSheet.create({
   chipTrack: { height: 3, borderRadius: 3, marginTop: spacing.sm, overflow: 'hidden' },
   chipFill: { height: 3 },
   chipTranscript: { marginTop: spacing.xs, fontStyle: 'italic' },
-  viewer: { flex: 1, backgroundColor: '#0B0B0D' },
+  viewer: { flex: 1, backgroundColor: BRAND.viewer.bg },
   viewerBar: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: spacing.lg,
     marginBottom: spacing.sm,
   },
-  viewerTitle: { flex: 1, textAlign: 'right', color: '#F4EFE6' },
+  viewerTitle: { flex: 1, textAlign: 'right', color: BRAND.viewer.text },
   closeBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     minHeight: MIN_TOUCH,
     paddingRight: spacing.md,
   },
-  closeText: { color: '#F4EFE6', marginLeft: spacing.sm },
+  closeText: { color: BRAND.viewer.text, marginLeft: spacing.sm },
   viewerBody: { flexGrow: 1, alignItems: 'center', justifyContent: 'center' },
-  viewerHint: { textAlign: 'center', color: '#C9C3B8', marginVertical: spacing.sm },
+  viewerHint: { textAlign: 'center', color: BRAND.viewer.hint, marginVertical: spacing.sm },
   viewerActions: { flexDirection: 'row', paddingHorizontal: spacing.lg },
 });

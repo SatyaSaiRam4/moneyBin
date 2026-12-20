@@ -1,3 +1,4 @@
+import { BRAND } from '../../theme/brand';
 import React, { useCallback, useEffect, useState } from 'react';
 import { AppState, StyleSheet, Text, View } from 'react-native';
 import type {
@@ -468,7 +469,7 @@ export function CategoriesScreen() {
           onPress={async () => {
             const r = await mutate(
               api =>
-                api.createCategory({ name: name.trim(), color: '#D4B483' }),
+                api.createCategory({ name: name.trim(), color: BRAND.defaultCategory }),
               { success: t('categories.added') },
             );
             if (r) {

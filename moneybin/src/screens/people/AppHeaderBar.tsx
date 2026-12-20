@@ -1,3 +1,4 @@
+import { BRAND } from '../../theme/brand';
 import { Icon } from '../../components/Icon';
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -87,5 +88,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  badgeText: { color: '#fff', fontSize: 13, fontWeight: '700' },
+  badgeText: { color: BRAND.onDanger, fontSize: 13, fontWeight: '700' },
 });

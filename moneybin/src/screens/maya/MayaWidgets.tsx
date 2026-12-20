@@ -681,7 +681,7 @@ const makeStyles = (c: Palette) =>
     bubble: {
       flexShrink: 1,
       maxWidth: '88%',
-      backgroundColor: c.name === 'pearl' ? '#F2F4F7' : c.surface3,
+      backgroundColor: c.name === 'pearl' ? c.surface2 : c.surface3,
       borderRadius: 20,
       paddingHorizontal: spacing.lg,
       paddingVertical: spacing.md,

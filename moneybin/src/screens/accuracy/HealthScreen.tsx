@@ -27,7 +27,6 @@ export function HealthScreen() {
     <Screen
       back
       title={t('health.title')}
-      subtitle={t('health.sub')}
       guide={{
         key: 'health',
         autoOpen: false,

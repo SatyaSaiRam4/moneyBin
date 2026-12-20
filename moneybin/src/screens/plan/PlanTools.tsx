@@ -158,7 +158,6 @@ export function SafeToSpendScreen() {
     <Screen
       back
       title={t('plan.s.title')}
-      subtitle={t('plan.s.sub')}
       guide={{
         key: 'safe',
         steps: [
@@ -329,7 +328,6 @@ export function RecurringScreen() {
     <Screen
       back
       title={t('plan.r.title')}
-      subtitle={t('plan.r.sub')}
       guide={{
         key: 'recurring',
         steps: [
@@ -837,7 +835,6 @@ export function RefundsScreen() {
     <Screen
       back
       title={t('plan.rf.title')}
-      subtitle={t('plan.rf.sub')}
       guide={{
         key: 'refunds',
         steps: [
@@ -1073,7 +1070,6 @@ export function ReportsScreen() {
     <Screen
       back
       title={t('plan.rp.title')}
-      subtitle={t('plan.rp.sub')}
       guide={{
         key: 'reports',
         steps: [

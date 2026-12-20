@@ -76,7 +76,6 @@ export function BudgetsScreen() {
     <Screen
       back
       title={t('plan.b.title')}
-      subtitle={t('plan.b.sub')}
       guide={{
         key: 'budgets',
         steps: [
@@ -602,7 +601,6 @@ export function GoalsScreen() {
     <Screen
       back
       title={t('plan.goals')}
-      subtitle={t('plan.g.sub')}
       guide={{
         key: 'goals',
         steps: [

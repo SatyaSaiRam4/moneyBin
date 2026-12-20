@@ -8,10 +8,10 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { useT } from '../../state/PrefsContext';
-import { radii, spacing, type } from '../../theme';
+import { BRAND, radii, spacing, type } from '../../theme';
 
-const IVORY = '#FBF8F2';
-const INK = '#1F1F1F';
+const IVORY = BRAND.google.buttonBg;
+const INK = BRAND.google.ink;
 
 /** The multicolour Google "G", drawn from Views (no image assets). */
 export function GoogleG({
@@ -105,23 +105,23 @@ export function GoogleButton({
 
 const styles = StyleSheet.create({
   ring: {
-    borderTopColor: '#EA4335',
-    borderLeftColor: '#FBBC05',
-    borderBottomColor: '#34A853',
-    borderRightColor: '#4285F4',
+    borderTopColor: BRAND.google.red,
+    borderLeftColor: BRAND.google.yellow,
+    borderBottomColor: BRAND.google.green,
+    borderRightColor: BRAND.google.blue,
   },
   abs: { position: 'absolute' },
-  bar: { backgroundColor: '#4285F4' },
+  bar: { backgroundColor: BRAND.google.blue },
   base: {
     minHeight: 52,
     borderRadius: radii.pill,
     backgroundColor: IVORY,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(0,0,0,0.12)',
+    borderColor: BRAND.google.border,
     paddingHorizontal: spacing.xxl,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#000',
+    shadowColor: BRAND.google.shadow,
     shadowOpacity: 0.18,
     shadowRadius: 10,
     shadowOffset: { width: 0, height: 3 },

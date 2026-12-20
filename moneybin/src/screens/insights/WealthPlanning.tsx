@@ -57,7 +57,6 @@ export function EmergencyFundScreen() {
     <Screen
       back
       title={t('ins.ef.title')}
-      subtitle={t('ins.ef.sub')}
       guide={{
         key: 'emergency',
         steps: [
@@ -443,7 +442,6 @@ export function NetWorthScreen() {
     <Screen
       back
       title={t('ins.nw.title')}
-      subtitle={t('ins.nw.sub')}
       guide={{
         key: 'networth',
         steps: [
@@ -751,7 +749,6 @@ export function PlanningSettingsScreen() {
     <Screen
       back
       title={t('ins.ps.title')}
-      subtitle={t('ins.ps.sub')}
       guide={{
         key: 'planSettings',
         steps: [

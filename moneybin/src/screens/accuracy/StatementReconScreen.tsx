@@ -37,7 +37,6 @@ export function StatementReconScreen({
     <Screen
       back
       title={t('recon.title')}
-      subtitle={t('recon.sub')}
       guide={{
         key: 'recon',
         autoOpen: false,

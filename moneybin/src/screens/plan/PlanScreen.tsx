@@ -50,7 +50,6 @@ export function PlanScreen() {
   return (
     <Screen
       title={t('plan.title')}
-      subtitle={t('plan.sub')}
       guide={{
         key: 'plan',
         autoOpen: true,

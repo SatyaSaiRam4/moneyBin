@@ -1,3 +1,4 @@
+import { BRAND } from '../theme/brand';
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useNav } from '../navigation/NavContext';
@@ -146,5 +147,5 @@ const makeStyles = (c: Palette) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
-    badgeText: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
+    badgeText: { color: BRAND.onDanger, fontSize: 12, fontWeight: '700' },
   });

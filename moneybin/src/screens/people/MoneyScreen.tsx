@@ -1,3 +1,4 @@
+import { BRAND } from '../../theme/brand';
 import React, { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import {
@@ -471,5 +472,5 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center' },
   flex: { flex: 1 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginVertical: spacing.sm },
-  err: { color: '#c33', marginTop: spacing.sm },
+  err: { color: BRAND.danger, marginTop: spacing.sm },
 });
