@@ -1,0 +1,43 @@
+Money Bin helps you know where every rupee goes, without typing every payment.
+
+When you pay or receive money, your bank sends an SMS and apps like PhonePe, Google Pay, Paytm and BHIM show an alert. With your permission, Money Bin reads those payment messages on your phone and turns them into a clean, simple record: how much, to whom or from whom, which bank, and when. You can always add or fix a payment by hand.
+
+★ MONEY SORTED BY PERSON
+• See what you sent to and got from each person, in one place
+• One page per person with full history and balance
+• Record loans and money lent; see what is still due
+• Gentle reminders for money to receive and money to pay
+
+★ ASK MAYA, YOUR MONEY HELPER
+• Talk or type in English, తెలుగు (Telugu) or हिंदी (Hindi)
+• "How much did I spend on food this month?" "Who still owes me?"
+• Add a note to a payment just by speaking
+• Maya uses Google's AI only after you say yes, and you can turn it off
+
+★ SIMPLE REPORTS
+• Where your money went this month, by category
+• How much you saved
+• Budgets and goals with clear progress
+• Download a PDF summary for one person
+
+★ MORE
+• Receipt photos and short voice notes on any payment
+• Add a bank statement (PDF / CSV / Excel) to fill gaps
+• Shared groups to split expenses with family and friends
+• Fingerprint / face lock and a "hide amounts" button
+• Big buttons and plain words; easy for everyone at home
+• Try it first with sample data, no sign-up needed
+
+★ PRIVATE BY DESIGN
+• Only messages from banks and payment services are read, never your personal chats or OTPs
+• The message is read on your phone; only the payment details (amount, name, bank, last 4 digits of the account) are saved to your account, never the full message text
+• SMS access, payment alerts, microphone and Maya's AI are each optional. Turn them off any time and add payments by hand
+• No ads. We never sell your data
+• Download all your data, or delete your account, from Settings
+
+GOOD TO KNOW
+Money Bin only records money; it does not make payments, give loans or hold money. It depends on the alerts your bank and payment apps send: some banks skip SMS for small UPI payments, so a payment can occasionally be missed. The "Is tracking working?" check shows what is on and what to fix, and you can add any payment yourself.
+
+Made in India, for Indian banks and UPI. Free.
+
+Privacy policy: https://moneybin-d56a.onrender.com/privacy
