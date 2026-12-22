@@ -14,6 +14,7 @@ export const accountsResource = (
         query: opts?.include_all
           ? { limit: 200, include_all: true }
           : { limit: 200 },
+        cacheMs: 15000,
       }),
     ),
   createAccount: body =>
@@ -35,6 +36,7 @@ export const categoriesResource = (
     unwrapList(
       await http.request<Page<Category> | Category[]>('/v1/categories', {
         query: { limit: 200 },
+        cacheMs: 30000,
       }),
     ),
   createCategory: body =>

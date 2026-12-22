@@ -7,6 +7,9 @@ export const insightsResource = (
 ): Pick<Api, 'getReconciliation' | 'getDashboard' | 'getReport'> => ({
   getReconciliation: () => http.request<ReviewInbox>('/v1/reconciliation'),
   getDashboard: month =>
-    http.request<Dashboard>('/v1/dashboard', { query: { month } }),
+    http.request<Dashboard>('/v1/dashboard', {
+      query: { month },
+      cacheMs: 5000,
+    }),
   getReport: params => http.request<Report>('/v1/reports', { query: params }),
 });

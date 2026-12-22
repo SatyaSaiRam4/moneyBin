@@ -46,10 +46,13 @@ export const attachmentsResource = (
       query: { transaction_id: filter?.transaction_id, kind: filter?.kind },
     }),
   getAttachment: id => http.request<Attachment>(`/v1/attachments/${id}`),
-  getAttachmentLink: async id => {
+  getAttachmentLink: async (id, variant) => {
     const link = await http.request<AttachmentLink>(
       `/v1/attachments/${id}/link`,
-      { method: 'POST' },
+      {
+        method: 'POST',
+        query: variant === 'thumb' ? { variant: 'thumb' } : undefined,
+      },
     );
     return {
       ...link,
