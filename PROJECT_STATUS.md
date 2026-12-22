@@ -76,6 +76,16 @@ Release signing: `moneybin/android/app/moneytrack-release.keystore` + `keystore.
 
 New this round: `test_route_security.py` (every route needs a login, id routes never leak, cross-user, dev-auth guard, deletion detaches groups), `test_capture_reliability.py` (GPay/SMS duplicates, SMS-only, notification-only, reboot resend, half-delivered batch, two accounts same key), `test_docs_in_sync.py`, route-resolution + deep-link + shopping-removed jest tests, Maya offline and notification-context tests, 38 parser corpus cases.
 
+## 5b. Multi-source capture (builder B)
+
+**Implemented (automated tests):** e-mail alerts via the notification listener (separate switch, default OFF, bank-sender allowlist, phishing / promo / statement / OTP rejection, review item when the notification shows no amount), shared receipts (`Share to Money Bin`, text only), official bank-app packages (+ IDFC FIRST, Federal), MobiKwik / Freecharge, per-source switches with native status (`CaptureSourcesModule`), `source` values `email` and `receipt` end to end (migration `d4e8b2a6c1f9`, non-destructive), bank- and account-aware merge (server and phone), review items (`source_events.state = 'review'` + Notification Centre item), Email alerts screen and guide (`EmailTrackingScreen.tsx`; the single Tracking row is wired by the lead), English / Telugu / Hindi strings (`ui-v6-capture.ts`). Amounts ₹1, ₹100, ₹200, ₹200.01, ₹499, ₹500, ₹500.01, ₹501 are parsed identically from SMS, app alerts, e-mails and receipts (no amount-based rejection). Details: `docs/CAPTURE.md` > "Multi-source capture".
+
+**Tests:** Kotlin 131 (111 + e-mail corpus, shared receipts, switches, 8 multi-source dedupe cases); backend 548 (477 + 68 multi-source cases incl. all 6 orders of SMS + e-mail + PhonePe, e-mail-only, notification-only, two Rs 10 payments, offline resend, privacy); jest 716 (710 + 6).
+
+**NOT verified on a device:** real Gmail / Outlook notification shapes (title = sender, text = subject, big text = preview are assumed from Android's mail apps); whether each OEM truncates previews; the share sheet entry and its toast; the Email alerts switch + notification-access hand-off; bank-app package names on real phones; unreadable-mail review items reaching the Notification Centre.
+
+**Limits:** notification-based e-mail tracking sees only what the mail app shows in the notification; the mail app must have notifications on for the label / sender; some OEMs truncate; it cannot read the mailbox; some payments will never be captured. Not 100% automatic, and never claimed to be.
+
 ## 6. Device verification
 
 **Verified on a real device (owner, earlier):** permission screens, notification listener bind and battery-optimisation prompt; SMS capture from Union Bank; Paytm received-payment capture; Maya microphone opening.
@@ -116,4 +126,5 @@ New this round: `test_route_security.py` (every route needs a login, id routes n
 |---|---|
 | 20 Dec 2026 | **Audit & cleanup:** see §2 "Improved in this audit round", `moneybin/SECURITY_REVIEW.md`, `moneybin/RELEASE_REPORT.md`. This file rewritten as the single status file (the earlier per-phase sections were merged here; their details live in `docs/CAPTURE.md`, `docs/MAYA.md`, `Backend/API_CONTRACT.md`). |
 | 19–20 Dec 2026 | Sign-in / accounts / first run, payment notifications and duplicates, "who was it?" notification, Maya voice 2.0, People v5, UI v3 (Pearl), Shopping removed, ⓘ tips removed |
+| Dec 2026 | **Multi-source capture:** e-mail alerts (notification based), shared receipts, per-source switches, bank/account-aware merge, review items (see §5b) |
 | earlier | Blueprint A–F features, release signing, Google / e-mail / phone auth, Phase 1A bank SMS capture, Maya core, attachments vault, groups, planning, accuracy & privacy |

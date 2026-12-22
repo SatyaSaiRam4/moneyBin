@@ -38,6 +38,18 @@ MoneyTrack captures bank SMS in three layers (below): the live SMS broadcast, SM
   - the default SMS app
   - It also has fix-it buttons.
 
+## Multi-source capture (e-mail alerts, bank-app alerts, shared receipts)
+
+Sources, each kept on the payment (`sources[].source` / `package_name`): `sms` (bank SMS), `notification` (UPI / payment-app and official bank-app alerts), `email` (bank transaction e-mails shown as a mail-app notification), `receipt` (text the user shares to Money Bin). Bank-statement import and Maya manual entry are unchanged.
+
+- **E-mail = NotificationListenerService only** (the existing `PaymentNotificationListener`): Gmail, Outlook, Yahoo, Samsung / Mi / Proton / K-9 mail apps. A separate **"Email alerts" switch, OFF by default**, independent of the payment-app switch. The *sender* shown by the mail app must be a known bank / payment sender (names + domains in `EmailAlerts.kt`) or look like one AND carry a transaction word in the subject; anything else is dropped before its text is read, stored or logged. Mail that asks to click / verify / log in, statements, offers and OTPs are dropped. Parsed with the same `TxnParser` (amount, in/out, bank, counterparty, reference, masked account, time from the text else the notification time). The mail text is never stored; only parsed fields go to the encrypted queue and `POST /events/batch`.
+- **Too thin to read** ("You have a new transaction alert", no amount): never a transaction. A minimal *review item* (`review_only`: source, bank if known, time; amount only if printed) is uploaded: server state `review` + one Notification-Centre item (`notif.email_review.*`); with a printed amount it joins the existing "money in or out?" list.
+- **Shared receipts**: `ShareReceiverActivity` (transparent, no service, `text/plain` only) parses the shared text with the same parser; unreadable text becomes a review item. A toast says what happened.
+- **Per-source switches** (`CaptureSwitches`, encrypted prefs; JS wrapper `src/native/captureSources.ts`, native `CaptureSourcesModule`): Bank SMS, Payment apps (UPI + bank apps), Email alerts. A disabled source captures and logs nothing (checked in `SmsReceiver`, `SmsInboxReader`, and the listener before parsing). Defaults: SMS and payments ON as before, email OFF.
+- **One payment, many sources**: reference first (equal = one payment at any distance in time, different = never); else same direction + amount inside the 15-minute window on a *different* channel, with no conflicting reference, compatible account **and no conflicting bank or account suffix**. Never on the amount alone. Same logic on the phone (`PromptLogic`, now bank-aware) and the server (`capture.py`). An e-mail arriving hours after the SMS merges only through the shared reference.
+- **Privacy**: only parsed fields leave the phone; the server schema has no raw-text field and drops unknown keys; no LLM module reads captured events (`tests/test_capture_privacy.py`). Play: notification listener access is already declared; e-mail reading is a user choice inside that, stated on the Email alerts screen (`cap6.email.privacy`). No new permission.
+- **Limits (honest)**: it sees only what the mail app puts in the notification; the mail app must have notifications on for that mail (Gmail label notifications / Outlook focused inbox: see the in-app guide); some phones truncate or hide the preview; it cannot read the mailbox; never 100%.
+
 ## Privacy safeguards
 - Raw notification text lives only in a local variable during parsing. It is never stored, logged or uploaded. Logs carry exception class names only.
 - Personal conversations are never parsed (sender gate first).
