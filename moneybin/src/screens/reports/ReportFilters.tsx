@@ -10,10 +10,11 @@ import {
   TextField,
 } from '../../components';
 import type { TFunction } from '../../i18n';
+import { monthName as localMonth } from '../../i18n/format';
 import { useT } from '../../state/PrefsContext';
 import { spacing } from '../../theme';
 import { showAccountChip } from '../../utils/accountChip';
-import { formatDayKey, isDayKey, monthLabel } from '../../utils/date';
+import { formatDayKey, isDayKey } from '../../utils/date';
 import {
   RANGE_KEYS,
   resolveRange,
@@ -37,7 +38,7 @@ const KEY_LABEL: Record<RangeKey, Parameters<TFunction>[0]> = {
 
 export function rangeLabel(sel: RangeSel, t: TFunction): string {
   if (sel.key === 'month' && sel.month) {
-    return monthLabel(sel.month);
+    return localMonth(t, sel.month);
   }
   if (sel.key === 'day') {
     return formatDayKey(resolveRange(sel).from, true);

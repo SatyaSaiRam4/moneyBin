@@ -17,10 +17,11 @@ import {
 } from '../../components';
 import { ConfirmSheet } from '../shared/Pickers';
 import { useNav } from '../../navigation/NavContext';
-import { useT } from '../../state/PrefsContext';
+import { usePrefs, useT } from '../../state/PrefsContext';
 import { useQuery } from '../../state/useQuery';
 import { MIN_TOUCH, radii, spacing, type, useTheme } from '../../theme';
-import { addDaysToKey, formatDate, istDayKey } from '../../utils/date';
+import { addDaysToKey, istDayKey } from '../../utils/date';
+import { localDate } from '../../i18n/format';
 import {
   buildPeopleRows,
   lastActivityMap,
@@ -110,18 +111,19 @@ export function findDuplicatePeople(persons: Person[]): Person[] | null {
 }
 
 /** "Today" / "Yesterday" (in the user's language) / "12 Dec" for the grey line under a name. */
-function shortDay(t: ReturnType<typeof useT>, iso: string) {
+function shortDay(t: ReturnType<typeof useT>, lang: string, iso: string) {
   const key = istDayKey(iso);
   const today = istDayKey(new Date());
   return key === today
     ? t('add.today')
     : key === addDaysToKey(today, -1)
       ? t('add.yesterday')
-      : formatDate(iso);
+      : localDate(t, lang, iso);
 }
 
 export function PeopleScreen() {
   const t = useT();
+  const lang = usePrefs().prefs.language;
   const nav = useNav();
   const { colors } = useTheme();
   const money = useMoneyText();
@@ -317,7 +319,7 @@ export function PeopleScreen() {
             const sub = r.last
               ? t(r.last.direction === 'in' ? 'up.last.got' : 'up.last.paid', {
                   a: money(r.last.amount),
-                  d: shortDay(t, r.last.at),
+                  d: shortDay(t, lang, r.last.at),
                 })
               : (r.person.note ?? t('up.last.none'));
             const amt =

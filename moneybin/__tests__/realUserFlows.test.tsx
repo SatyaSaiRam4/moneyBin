@@ -365,13 +365,17 @@ describe('Alerts and questions', () => {
 });
 
 describe('Telugu / Hindi', () => {
-  test.each(['te', 'hi'] as const)('%s: day headings on Home, All payments and a person page are translated', async lang => {
+  test.each(['te', 'hi'] as const)('%s: dates on Home, All payments, People, a person page and Reports are translated', async lang => {
     const h = await renderApp({ ...SEEN, language: lang });
     const p = (await h.settle(h.api.listPersons('Sagar K')))[0];
     await h.go('home', 'Transactions');
     await h.go('people', 'PersonDetail', { id: p.id });
     await h.go('people', 'People');
+    await h.go('reports', 'Reports');
+    await h.press('rep-tab-spent');
+    await h.press('rep-tab-save');
     const words = h.text();
+    expect(words).not.toMatch(/\b(Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b/);
     expect(words).not.toMatch(/\b(Today|Yesterday)\b/);
     expect(words).not.toMatch(/\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun), \d/);
     expect(words).not.toMatch(/\b(January|February|March|April|May|June|July|August|September|October|November|December) 20\d\d/);

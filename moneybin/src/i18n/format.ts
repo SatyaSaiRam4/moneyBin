@@ -3,6 +3,7 @@ import {
   addDaysToKey,
   dayHeading,
   dayKeyStartISO,
+  formatDate,
   istDayKey,
   istHour,
   toIST,
@@ -72,6 +73,15 @@ export function localDayHeading(
     sameYear ? '' : ` ${d.getUTCFullYear()}`
   }`;
   return `${t(WEEKDAY_KEYS[d.getUTCDay()])}, ${date}`;
+}
+
+/** "18 Dec" in English (as before); "18 డిసెంబర్" / "18 दिसंबर" in Telugu / Hindi. */
+export function localDate(t: T, lang: string, iso: string): string {
+  if (lang === 'en') {
+    return formatDate(iso);
+  }
+  const d = toIST(iso);
+  return `${d.getUTCDate()} ${t(MONTH_KEYS[d.getUTCMonth()])}`;
 }
 
 /** "December 2026" from "2026-12". */
