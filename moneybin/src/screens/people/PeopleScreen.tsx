@@ -20,7 +20,7 @@ import { useNav } from '../../navigation/NavContext';
 import { useT } from '../../state/PrefsContext';
 import { useQuery } from '../../state/useQuery';
 import { MIN_TOUCH, radii, spacing, type, useTheme } from '../../theme';
-import { dayHeading, formatDate, istDayKey } from '../../utils/date';
+import { addDaysToKey, formatDate, istDayKey } from '../../utils/date';
 import {
   buildPeopleRows,
   lastActivityMap,
@@ -109,11 +109,15 @@ export function findDuplicatePeople(persons: Person[]): Person[] | null {
   return null;
 }
 
-/** "Today" / "Yesterday" / "12 Dec" for the grey line under a name. */
-function shortDay(iso: string) {
+/** "Today" / "Yesterday" (in the user's language) / "12 Dec" for the grey line under a name. */
+function shortDay(t: ReturnType<typeof useT>, iso: string) {
   const key = istDayKey(iso);
-  const h = dayHeading(key);
-  return h === 'Today' || h === 'Yesterday' ? h : formatDate(iso);
+  const today = istDayKey(new Date());
+  return key === today
+    ? t('add.today')
+    : key === addDaysToKey(today, -1)
+      ? t('add.yesterday')
+      : formatDate(iso);
 }
 
 export function PeopleScreen() {
@@ -313,7 +317,7 @@ export function PeopleScreen() {
             const sub = r.last
               ? t(r.last.direction === 'in' ? 'up.last.got' : 'up.last.paid', {
                   a: money(r.last.amount),
-                  d: shortDay(r.last.at),
+                  d: shortDay(t, r.last.at),
                 })
               : (r.person.note ?? t('up.last.none'));
             const amt =

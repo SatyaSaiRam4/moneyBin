@@ -112,7 +112,8 @@ function MonthSwitcher({
         {monthName(t, month)}
       </Text>
       <Pressable
-        onPress={() => setMonth(shiftMonth(month, 1))}
+        // (never into a month that has not come yet, even if a tap slips through)
+        onPress={() => (atEnd ? undefined : setMonth(shiftMonth(month, 1)))}
         disabled={atEnd}
         accessibilityRole="button"
         accessibilityLabel={t('h3.nextMonth')}

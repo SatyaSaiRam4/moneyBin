@@ -1,5 +1,12 @@
 /** Localized date helpers (wrap src/utils/date with translated words). */
-import { istHour, toIST } from '../utils/date';
+import {
+  addDaysToKey,
+  dayHeading,
+  dayKeyStartISO,
+  istDayKey,
+  istHour,
+  toIST,
+} from '../utils/date';
 import type { StringKey } from './en';
 
 type T = (key: StringKey, vars?: Record<string, string | number>) => string;
@@ -37,6 +44,34 @@ export function longToday(t: T, now: Date = new Date()): string {
     day: d.getUTCDate(),
     month: t(MONTH_KEYS[d.getUTCMonth()]),
   });
+}
+
+/**
+ * Day heading in the user's language: "Today" / "Yesterday" / "Fri, 11 Dec" in English (as before),
+ * "ఈరోజు" / "నిన్న" / "శుక్రవారం, 11 డిసెంబర్" in Telugu, and the same in Hindi.
+ */
+export function localDayHeading(
+  t: T,
+  lang: string,
+  key: string,
+  now: Date = new Date(),
+): string {
+  const today = istDayKey(now);
+  if (key === today) {
+    return t('add.today');
+  }
+  if (key === addDaysToKey(today, -1)) {
+    return t('add.yesterday');
+  }
+  if (lang === 'en') {
+    return dayHeading(key, now);
+  }
+  const d = toIST(dayKeyStartISO(key));
+  const sameYear = key.slice(0, 4) === today.slice(0, 4);
+  const date = `${d.getUTCDate()} ${t(MONTH_KEYS[d.getUTCMonth()])}${
+    sameYear ? '' : ` ${d.getUTCFullYear()}`
+  }`;
+  return `${t(WEEKDAY_KEYS[d.getUTCDay()])}, ${date}`;
 }
 
 /** "December 2026" from "2026-12". */
