@@ -23,6 +23,7 @@ QUALITY_STEP = 10
 THUMB_QUALITY = 60
 # keep anything already this small and clean as it is (re-encoding a good JPEG only loses quality)
 KEEP_BYTES = 300 * 1024
+FALLBACK_MIN_SIDE = 1024  # a very busy photo is made smaller (never below this) to meet TARGET_BYTES
 MAX_PIXELS = 40_000_000  # ~ a 7300 x 5500 photo; a 2 MB file claiming more is a decompression bomb
 
 
@@ -106,6 +107,12 @@ def _open(data: bytes, max_side: int):
     return img
 
 
+def _lanczos():
+    from PIL import Image
+
+    return Image.Resampling.LANCZOS
+
+
 def _encode(img, quality: int) -> bytes:
     buf = io.BytesIO()
     # no exif=..., no icc_profile=...: nothing but pixels is written
@@ -114,17 +121,24 @@ def _encode(img, quality: int) -> bytes:
 
 
 def shrink_receipt(data: bytes, mime: str) -> Shrunk:
-    """Re-encode to JPEG ≤ 1600 px, quality 70 stepping down to 50 until ≤ 250 KB, with no metadata.
+    """Re-encode to JPEG ≤ 1600 px, quality 70 stepping down to 50 (then smaller sides, down to 1024 px) until
+    ≤ 250 KB, with no metadata.
     Returns the input unchanged when it is already a small clean JPEG (or re-encoding would not help)."""
     if not needs_shrink(data, mime):
         w, h = _jpeg_size(data) or (0, 0)
         return Shrunk(data, mime, w, h, False)
     img = _open(data, MAX_SIDE)
-    quality = START_QUALITY
-    out = _encode(img, quality)
-    while len(out) > TARGET_BYTES and quality > MIN_QUALITY:
-        quality = max(MIN_QUALITY, quality - QUALITY_STEP)
+    while True:
+        quality = START_QUALITY
         out = _encode(img, quality)
+        while len(out) > TARGET_BYTES and quality > MIN_QUALITY:
+            quality = max(MIN_QUALITY, quality - QUALITY_STEP)
+            out = _encode(img, quality)
+        # still too big at the lowest quality (a very busy photo): make it smaller, down to 1024 px
+        if len(out) <= TARGET_BYTES or max(img.size) <= FALLBACK_MIN_SIDE:
+            break
+        side = max(FALLBACK_MIN_SIDE, int(max(img.size) * 0.8))
+        img.thumbnail((side, side), _lanczos())
     w, h = img.size
     img.close()
     # A tiny already-clean JPEG might grow slightly; metadata must still go, so only keep the original when
