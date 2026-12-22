@@ -6,7 +6,9 @@ import android.content.SharedPreferences
 /**
  * The user's per-source tracking switches ("Bank SMS", "Payment apps", "Email alerts"), stored in encrypted prefs.
  * A disabled source is checked BEFORE anything is read: it captures nothing and logs nothing.
- * Defaults keep today's behaviour for existing users: SMS and payment apps ON, email OFF until the user turns it on.
+ * Every source is ON by default, email included (it uses the same notification access the payment apps already have).
+ * A stored value exists ONLY after the user touched the switch, so an install that never touched it flips to ON on update,
+ * and one where the user turned it off keeps it off ([isUserSet]).
  */
 object CaptureSwitches {
   const val SMS = "sms"
@@ -17,7 +19,7 @@ object CaptureSwitches {
   private const val PREFS = "moneytrack_capture_sources"
 
   /** Default of each switch when the user has never touched it. */
-  fun defaultOn(group: String): Boolean = group != EMAIL
+  fun defaultOn(@Suppress("UNUSED_PARAMETER") group: String): Boolean = true
 
   /** The switch that governs a [CaptureSources] kind; null = not switchable (user-initiated receipts). */
   fun groupOfKind(kind: String): String? =
@@ -44,6 +46,9 @@ object CaptureSwitches {
               .also { cache = it }
         }
       }
+
+  /** True once the user explicitly set this switch (on or off); false = still the default. */
+  fun isUserSet(ctx: Context, group: String): Boolean = prefs(ctx.applicationContext).contains("on_$group")
 
   fun isEnabled(ctx: Context, group: String): Boolean = load(ctx.applicationContext)[group] ?: defaultOn(group)
 
