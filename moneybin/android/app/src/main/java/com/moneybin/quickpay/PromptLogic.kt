@@ -187,12 +187,16 @@ object PromptLogic {
       val named: Boolean,
       val notified: Boolean,
       val at: Long,
+      /** Bank codes seen for this payment (any source); two different banks are never one payment. */
+      val banks: Set<String> = emptySet(),
   )
 
   fun normRef(ref: String?): String? {
     val r = ref?.filter { it.isLetterOrDigit() }?.lowercase().orEmpty()
     return if (r.length >= 6) r else null
   }
+
+  private fun bankOf(e: Evt): String? = e.bankCode?.trim()?.lowercase()?.ifEmpty { null }
 
   private fun accountOf(e: Evt): String? {
     val last4 = e.accountSuffix?.filter { it.isDigit() }?.takeLast(4)?.ifEmpty { null } ?: return null
@@ -214,6 +218,9 @@ object PromptLogic {
     if (ref != null && s.refs.isNotEmpty()) return ref in s.refs
     val acc = accountOf(e)
     if (acc != null && s.account != null && acc != s.account) return false
+    // an e-mail / receipt may name the bank without an account number: different banks are never one payment
+    val bank = bankOf(e)
+    if (bank != null && s.banks.isNotEmpty() && bank !in s.banks) return false
     if (e.channel in s.channels) return false
     return Math.abs(e.occurredAtMs - s.occurredAtMs) <= DUP_WINDOW_MS
   }
@@ -240,6 +247,7 @@ object PromptLogic {
               refs = hit.refs + listOfNotNull(normRef(e.reference)),
               account = hit.account ?: accountOf(e),
               channels = hit.channels + e.channel,
+              banks = hit.banks + listOfNotNull(bankOf(e)),
               named = nowNamed,
               notified = hit.notified)
       val list = kept.map { if (it.key == hit.key) merged else it }
@@ -258,6 +266,7 @@ object PromptLogic {
             occurredAtMs = e.occurredAtMs,
             account = accountOf(e),
             channels = setOf(e.channel),
+            banks = listOfNotNull(bankOf(e)).toSet(),
             named = e.named,
             notified = notify,
             at = nowMs)
@@ -284,6 +293,7 @@ object PromptLogic {
                 .put("o", s.occurredAtMs)
                 .put("ac", s.account ?: JSONObject.NULL)
                 .put("ch", JSONArray(s.channels.toList()))
+                .put("bk", JSONArray(s.banks.toList()))
                 .put("n", s.named)
                 .put("nt", s.notified)
                 .put("t", s.at))
@@ -309,6 +319,7 @@ object PromptLogic {
               occurredAtMs = o.optLong("o"),
               account = if (o.isNull("ac")) null else o.optString("ac"),
               channels = strings(o.optJSONArray("ch")),
+              banks = strings(o.optJSONArray("bk")),
               named = o.optBoolean("n"),
               notified = o.optBoolean("nt"),
               at = o.optLong("t"))

@@ -212,4 +212,74 @@ class PromptLogicTest {
     assertEquals(PromptLogic.notificationId("a"), PromptLogic.notificationId("a"))
     assertNotEquals(PromptLogic.notificationId("a"), PromptLogic.notificationId("b"))
   }
+
+  // ---- multi-source: bank SMS + e-mail alert + payment-app alert (+ bank-app / shared receipt) -----------------------
+  private fun email(key: String = "mail", at: Long = now - 60_000, ref: String? = "603412345678", bank: String? = "UNION",
+      suffix: String? = "8266", name: String? = null, paise: Long = 100) =
+      evt(key = key, ref = ref, bank = bank, suffix = suffix, name = name, app = "bank", kind = "email", at = at, paise = paise)
+  private fun bankApp(key: String = "yono", at: Long = now - 60_000, ref: String? = "603412345678") =
+      evt(key = key, ref = ref, bank = null, suffix = null, app = "bank", kind = "notification", at = at)
+  private fun receipt(key: String = "rcpt", at: Long = now - 60_000, ref: String? = "603412345678") =
+      evt(key = key, ref = ref, bank = null, suffix = null, app = "phonepe", kind = "receipt", at = at, name = "Test Person Alpha")
+
+  private fun <T> perms(l: List<T>): List<List<T>> =
+      if (l.size <= 1) listOf(l) else l.flatMap { x -> perms(l - x).map { listOf(x) + it } }
+
+  @Test fun smsEmailAndPhonePeWithTheSameReferenceAreOnePaymentInEverySixOrders() {
+    val all = listOf(sms(), email(), evt(key = "pp", name = "Test Person Alpha", bank = null, suffix = null, app = "phonepe", kind = "notification"))
+    val os = perms(all)
+    assertEquals(6, os.size)
+    for (o in os) {
+      val (posted, cancelled) = run(*o.toTypedArray())
+      assertEquals("${o.map { it.eventKey }}: $posted / $cancelled", 1, (posted - cancelled.toSet()).size)
+    }
+  }
+
+  @Test fun fiveSourcesOneReferenceOnePaymentInAnyOrder() {
+    val all = listOf(sms(), email(), bankApp(), receipt(), phonepe().copy(reference = "603412345678"))
+    for (o in perms(all).filterIndexed { i, _ -> i % 7 == 0 }) {
+      val (posted, cancelled) = run(*o.toTypedArray())
+      assertEquals("${o.map { it.eventKey }}", 1, (posted - cancelled.toSet()).size)
+    }
+  }
+
+  @Test fun emailOnlyIsOnePayment() {
+    val (posted, _) = run(email(), email(), spacingMs = 60_000)
+    assertEquals(listOf("mail"), posted)
+  }
+
+  @Test fun notificationOnlyIsOnePayment() {
+    val (posted, _) = run(paytm(), paytm(), spacingMs = 60_000)
+    assertEquals(listOf("paytm"), posted)
+  }
+
+  @Test fun twoTenRupeePaymentsWithDifferentReferencesStayTwo() {
+    val (posted, cancelled) = run(email("a", ref = "603400000001", paise = 1000), email("b", ref = "603400000002", paise = 1000),
+        evt(key = "c", paise = 1000, ref = "603400000001", app = "paytm", kind = "notification", name = "X Y"), spacingMs = 30_000)
+    // c carries a's reference and a name: it replaces a's "who was it?" question; b stays its own payment
+    assertEquals(listOf("b", "c"), posted - cancelled.toSet())
+  }
+
+  @Test fun noReferencesSameMinuteDifferentBanksAreTwoPayments() {
+    val (posted, _) = run(sms("a", at = now).copy(reference = null),
+        email("b", ref = null, bank = "ICICI", suffix = null, at = now), spacingMs = 10_000)
+    assertEquals(listOf("a", "b"), posted)
+    val (p2, _) = run(sms("a", at = now).copy(reference = null),
+        email("b", ref = null, bank = "UNION", suffix = null, at = now), spacingMs = 10_000)
+    assertEquals(listOf("a"), p2) // same bank, other channel, inside the window -> one payment
+  }
+
+  @Test fun emailHoursLaterMergesOnlyWithTheSameReference() {
+    val h = 40 * 60 * 1000L
+    val (withRef, _) = run(sms("a", at = now), email("b", at = now + h), spacingMs = h)
+    assertEquals(listOf("a"), withRef)
+    val (noRef, _) = run(sms("a", at = now).copy(reference = null), email("b", ref = null, at = now + h), spacingMs = h)
+    assertEquals(listOf("a", "b"), noRef)
+  }
+
+  @Test fun offlineResendOfTheSameEventsIsHarmless() {
+    // a queue that was uploaded late and re-sent after a restart: same keys, any number of times
+    val (posted, _) = run(sms(), email(), sms(), email(), sms(), spacingMs = 5_000)
+    assertEquals(1, posted.size)
+  }
 }
