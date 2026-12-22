@@ -74,7 +74,7 @@ const flush = async () => {
 
 const textOf = (tree: ReactTestRenderer.ReactTestRenderer) =>
   tree.root
-    .findAll(n => typeof n.type === 'string' && n.type === 'Text')
+    .findAll(n => (n.type as unknown) === 'Text')
     .map(n => n.children.filter(c => typeof c === 'string').join(''))
     .join(' | ');
 
