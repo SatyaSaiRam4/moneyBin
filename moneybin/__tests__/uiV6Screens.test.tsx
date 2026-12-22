@@ -41,18 +41,24 @@ describe('To get / To give explainer', () => {
     expect(dueSourceKey({ category: 'loan', origin_transaction_id: null })).toBe('v6s.src.loan');
   });
 
-  test('Dues screen: explainer card, Add due button, "How this works" row, dismissible', async () => {
+  test('Dues screen: compact — chips, one info line, tabs, list, header + row Add due, no explainer card', async () => {
     const h = await renderApp({}, 'light');
     await h.go('people', 'Money');
-    expect(has(h, 'dues-explainer')).toBe(true);
-    expect(h.text()).toContain('To get = money someone has to give you.');
-    expect(h.text()).toContain('They do NOT become To get or To give by themselves');
-    expect(has(h, 'money-add-receive')).toBe(true);
-    expect(h.text()).toContain('Add due');
-    expect(has(h, 'dues-how')).toBe(true);
-    await h.press('dues-explainer-ok');
     expect(has(h, 'dues-explainer')).toBe(false);
-    expect(has(h, 'dues-how')).toBe(true);
+    expect(has(h, 'due-chips')).toBe(true);
+    expect(has(h, 'dues-chip-get')).toBe(true);
+    expect(has(h, 'dues-chip-give')).toBe(true);
+    expect(h.text()).toMatch(/To get\s*₹/);
+    expect(h.text()).toMatch(/To give\s*₹/);
+    expect(h.text()).toContain("You or Maya add these. SMS payments don't create them.");
+    expect(h.text()).not.toContain('They do NOT become To get or To give by themselves');
+    expect(has(h, 'dues-list')).toBe(true);
+    expect(has(h, 'money-add-receive')).toBe(true); // header button
+    expect(has(h, 'money-add-row')).toBe(true); // last row of the list
+    expect(h.text()).toContain('Add due');
+    // the "i" opens the details sheet
+    await h.press('dues-how');
+    expect(h.text()).toContain('To get = money someone has to give you.');
     await h.unmount();
   }, 30000);
 });

@@ -795,5 +795,5 @@ const styles = StyleSheet.create({
   ignore: { alignSelf: 'center' },
   mtXs: { marginTop: spacing.xs },
   mtSm: { marginTop: spacing.md },
-  mtL: { marginTop: spacing.xl },
+  mtL: { marginTop: spacing.lg },
 });

@@ -7,12 +7,10 @@
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Obligation } from '../../api/types';
-import { Card, Icon, IconTile, Sheet, Tag } from '../../components';
+import { Icon, IconTile, Sheet, Tag } from '../../components';
 import type { StringKey } from '../../i18n';
 import { usePrefs } from '../../state/PrefsContext';
 import { spacing, type, useTheme } from '../../theme';
-
-export const DUES_GUIDE_KEY = 'dues-explainer';
 
 /** Where a due came from, in the user's words: "added by you" / "from Maya" / "from a loan payment". */
 export function dueSourceKey(
@@ -23,6 +21,14 @@ export function dueSourceKey(
     return 'v6s.src.loan';
   }
   return o.origin_transaction_id ? 'v6s.src.maya' : 'v6s.src.you';
+}
+
+/** The short grey-line version: "from you" / "from Maya" / "loan payment". */
+export function dueFromKey(
+  o: Pick<Obligation, 'category' | 'origin_transaction_id'>,
+): StringKey {
+  const k = dueSourceKey(o);
+  return k === 'v6s.src.loan' ? 'dd.src.loan' : k === 'v6s.src.maya' ? 'dd.src.maya' : 'dd.src.you';
 }
 
 /** The four plain lines: two definitions, what is automatic, and how a due is made. */
@@ -79,38 +85,94 @@ export function HowThisWorks({ testID = 'dues-how' }: { testID?: string }) {
   );
 }
 
-/** Compact card at the top of Dues; "Got it" hides it for good (the row above stays). */
-export function DuesExplainerCard() {
-  const { t, prefs, update } = usePrefs();
+/**
+ * ONE compact strip with two small tone chips side by side: "To get ₹X" (green) and "To give ₹Y"
+ * (red). Used on Dues, the People tab and a person's page (height 48, never a big card).
+ */
+export function DueChips({
+  get,
+  give,
+  money,
+  onGet,
+  onGive,
+  ids = ['dues-chip-get', 'dues-chip-give'],
+}: {
+  get: number;
+  give: number;
+  money: (paise: number) => string;
+  onGet?: () => void;
+  onGive?: () => void;
+  ids?: [string, string];
+}) {
+  const { t } = usePrefs();
   const { colors } = useTheme();
-  if (prefs.seenGuides.includes(DUES_GUIDE_KEY)) {
-    return null;
-  }
-  return (
-    <View testID="dues-explainer">
-    <Card style={styles.card}>
-      <View style={styles.head}>
-        <IconTile icon="info" tone="info" />
-        <Text style={[type.bodyStrong, styles.defText, { color: colors.text }]}>
-          {t('v6s.due.title')}
-        </Text>
-      </View>
-      <DuesExplainerBody />
+  const chip = (
+    side: 'in' | 'out',
+    amount: number,
+    onPress: (() => void) | undefined,
+    id: string,
+  ) => {
+    const c = side === 'in' ? colors.moneyIn : colors.moneyOut;
+    return (
       <Pressable
-        onPress={() =>
-          update({ seenGuides: [...prefs.seenGuides, DUES_GUIDE_KEY] })
-        }
-        accessibilityRole="button"
-        accessibilityLabel={t('v6s.due.gotIt')}
-        style={styles.gotIt}
-        testID="dues-explainer-ok"
+        key={id}
+        onPress={onPress}
+        disabled={!onPress}
+        accessibilityRole={onPress ? 'button' : 'text'}
+        accessibilityLabel={`${t(side === 'in' ? 'v6s.tag.get.a' : 'v6s.tag.give.a')} ${money(amount)}`}
+        testID={id}
+        style={[
+          styles.chip,
+          { backgroundColor: side === 'in' ? colors.moneyInBg : colors.moneyOutBg },
+        ]}
       >
-        <Text style={[type.button, { color: colors.accent }]}>
-          {t('v6s.due.gotIt')}
+        <Icon name={side === 'in' ? 'arrowIn' : 'arrowOut'} size={16} color={c} />
+        <Text style={[type.caption, styles.chipLabel, { color: c }]} numberOfLines={1}>
+          {t(side === 'in' ? 'v6s.tag.get.a' : 'v6s.tag.give.a')}
+        </Text>
+        <Text style={[type.bodyStrong, { color: c }]} numberOfLines={1}>
+          {money(amount)}
         </Text>
       </Pressable>
-    </Card>
+    );
+  };
+  return (
+    <View style={styles.chips} testID="due-chips">
+      {chip('in', get, onGet, ids[0])}
+      {chip('out', give, onGive, ids[1])}
     </View>
+  );
+}
+
+/** One muted line + a small "i" that opens the full "How this works" sheet. */
+export function DueInfoLine({
+  line = 'dd.line',
+  testID = 'dues-how',
+}: {
+  line?: StringKey;
+  testID?: string;
+}) {
+  const { t } = usePrefs();
+  const { colors } = useTheme();
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Pressable
+        onPress={() => setOpen(true)}
+        accessibilityRole="button"
+        accessibilityLabel={t('v6s.due.link')}
+        style={styles.infoLine}
+        testID={testID}
+      >
+        <Text style={[type.caption, styles.howText, { color: colors.textMuted }]} numberOfLines={2}>
+          {t(line)}
+        </Text>
+        <Icon name="info" size={16} color={colors.accent} />
+      </Pressable>
+      <Sheet visible={open} onClose={() => setOpen(false)} title={t('v6s.due.title')}>
+        <DuesExplainerBody />
+      </Sheet>
+    </>
   );
 }
 
@@ -139,13 +201,22 @@ export function DueSourceTag({
 }
 
 const styles = StyleSheet.create({
-  card: { marginTop: spacing.md },
-  head: { flexDirection: 'row', alignItems: 'center', marginBottom: spacing.md },
+  chips: { flexDirection: 'row', gap: spacing.sm },
+  chip: {
+    flex: 1,
+    height: 48,
+    borderRadius: 14,
+    paddingHorizontal: spacing.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  chipLabel: { flex: 1, fontWeight: '700' },
+  infoLine: { flexDirection: 'row', alignItems: 'center', minHeight: 32, marginTop: spacing.xs },
   def: { flexDirection: 'row', alignItems: 'center', marginBottom: spacing.sm },
   defText: { flex: 1, marginLeft: spacing.md },
   para: { marginTop: spacing.sm },
-  gotIt: { alignSelf: 'flex-end', paddingVertical: spacing.sm, marginTop: spacing.sm },
   how: { flexDirection: 'row', alignItems: 'center', marginTop: spacing.md },
   howText: { marginLeft: spacing.xs, flexShrink: 1 },
-  hint: { flexDirection: 'row', alignItems: 'center', marginVertical: spacing.sm },
+  hint: { flexDirection: 'row', alignItems: 'center', marginVertical: spacing.xs },
 });

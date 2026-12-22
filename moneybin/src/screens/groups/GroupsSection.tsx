@@ -261,7 +261,7 @@ const styles = StyleSheet.create({
   listCard: { paddingHorizontal: spacing.lg, marginTop: spacing.lg },
   badges: { alignItems: 'flex-end', maxWidth: 170 },
   badgeGap: { marginTop: spacing.xs },
-  archivedLabel: { marginTop: spacing.xl, marginBottom: spacing.sm },
+  archivedLabel: { marginTop: spacing.md, marginBottom: spacing.sm },
   mt: { marginTop: spacing.md },
   mtL: { marginTop: spacing.lg },
   mtS: { marginTop: spacing.sm },

@@ -26,6 +26,11 @@ export const EMPTY_STATUS: SetupStatus = {
   battery: false,
 };
 
+/** Tracking cannot work without these (battery is only a "keep running" nicety). */
+export const REQUIRED_STEPS: SetupStep[] = ['alerts', 'sms', 'access'];
+export const requiredOn = (s: SetupStatus): boolean =>
+  REQUIRED_STEPS.every(k => s[k]);
+
 /** Everything is on. */
 export const allOn = (s: SetupStatus): boolean => SETUP_STEPS.every(k => s[k]);
 
@@ -194,6 +199,8 @@ export interface TrackingSetup {
   /** Do just one step again. */
   doStep: (step: SetupStep) => Promise<void>;
   refresh: () => Promise<void>;
+  /** The system settings page for ONE step (for a permission that was blocked); status re-checks on return. */
+  openSettings: (step: SetupStep) => Promise<void>;
   openAppSettings: () => void;
 }
 
@@ -288,6 +295,27 @@ export function useTrackingSetup(deps: SetupDeps = nativeDeps): TrackingSetup {
     [deps, refresh],
   );
 
+  const openSettings = useCallback(
+    async (step: SetupStep) => {
+      try {
+        if (step === 'alerts') {
+          await localNotify.openSettings();
+        } else if (step === 'sms') {
+          await notificationCapture.openAppDetails();
+        } else if (step === 'access') {
+          await notificationCapture.openPermissionSettings();
+        } else {
+          await notificationCapture.openBatterySettings();
+        }
+        await waitForReturn();
+      } catch {
+        // no settings page on this phone: nothing to open
+      }
+      await refresh();
+    },
+    [refresh],
+  );
+
   return {
     supported: trackingSupported(),
     status,
@@ -300,6 +328,7 @@ export function useTrackingSetup(deps: SetupDeps = nativeDeps): TrackingSetup {
     turnOn,
     doStep,
     refresh,
+    openSettings,
     openAppSettings: () => {
       notificationCapture.openAppDetails().catch(() => undefined);
     },

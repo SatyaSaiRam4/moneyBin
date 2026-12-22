@@ -124,7 +124,7 @@ export function BanksScreen(_: { params?: unknown }) {
 
 const styles = StyleSheet.create({
   sub: { marginVertical: spacing.md },
-  cta: { marginTop: spacing.xl },
+  cta: { marginTop: spacing.md },
   miss: { gap: spacing.sm, marginBottom: spacing.sm },
   skip: { alignSelf: 'center', marginTop: spacing.sm },
 });

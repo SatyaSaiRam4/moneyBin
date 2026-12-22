@@ -97,10 +97,7 @@ export function Onboarding({
               <Text style={styles.h1} accessibilityRole="header">
                 {t('v4.tracking')}
               </Text>
-              <TrackingWizard
-                onDone={() => setStep('banks')}
-                onLater={() => setStep('banks')}
-              />
+              <TrackingWizard onDone={() => setStep('banks')} />
             </>
           ) : null}
           {step === 'banks' ? <BanksStep onDone={() => onFinish(null)} /> : null}
@@ -182,8 +179,8 @@ const makeStyles = (c: Palette) =>
       flexDirection: 'row',
       flexWrap: 'wrap',
       justifyContent: 'center',
-      marginTop: spacing.xxl,
+      marginTop: spacing.lg,
     },
-    cta: { marginTop: spacing.xxl, alignSelf: 'stretch' },
+    cta: { marginTop: spacing.lg, alignSelf: 'stretch' },
     h1: { ...type.title, color: c.text, marginBottom: spacing.sm },
   });

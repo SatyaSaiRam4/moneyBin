@@ -19,3 +19,14 @@ Notes
 - A due's source is inferred (no source field on the API): loan / EMI category → "from a loan payment", has an origin payment → "from Maya", else "added by you".
 - The Home quick action hint belongs to D1's `src/screens/home/**`; use `<DueSourceHint />` from `src/screens/people/DuesExplainer.tsx`.
 - `src/components/Tag.tsx` and the extended `Tone` union in `Premium.tsx` are temporary shims for D1's versions.
+
+## E2 pass: Dues list-first, required permissions, density (before → after)
+
+| Screen | Before | After |
+|---|---|---|
+| Dues (To get / To give) | Big dismissible explainer card, big total card with "How this works", big centred "Add due" button, big empty state | ONE strip of two 48px chips ("To get ₹X" green, "To give ₹Y" red), one muted line with an "i" (opens the details sheet), the two tabs, then the LIST straight away. "+ Add due" is a 36px pill in the header (right) and the last row of the list. Empty = one muted row "No dues yet · Tell Maya “Ravi borrowed 500”". Gaps ≤ 12. |
+| People tab | Two 112px summary cards, filter chips wrap | Same two-chip strip + one-line hint; filters in one scrollable row; rows 56px; banner "2 people look the same · Merge" (identical lowercase/space-collapsed names) opens the merge confirm (first person kept). |
+| Person page, dues part | Two tone blocks + big soft button + link | Same two-chip strip, 44px "Add due", one info line. |
+| Onboarding → Tracking | "Turn everything on" hero, Continue always on, "Do this later" | Alerts, SMS and notification access are REQUIRED (tag "Required", one plain reason, "Allow" → after a refusal "Open settings", re-checked on return). Keep-running is "Optional". Continue disabled until every required one is on. No "later". Demo (sample data) never reaches this step. Settings → Tracking keeps the one-button view. |
+| Banks you use | Illustrated empty block (~150px) | One 48px row: small bank icon + "No bank chosen yet". |
+| Settings, Groups, Plan, Onboarding | Section gaps 24–32 | 12–16 |

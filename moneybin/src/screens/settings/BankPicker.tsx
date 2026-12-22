@@ -372,9 +372,8 @@ export function BankPicker({
         </View>
       ) : (
         <View style={styles.empty} testID="bank-empty">
-          <IconTile icon="bank" tone="slate" />
+          <Icon name="bank" size={18} color={colors.textMuted} />
           <Text style={styles.emptyTitle}>{t('v6s.bank.emptyTitle')}</Text>
-          <Text style={styles.emptyBody}>{t('v6s.bank.emptyBody')}</Text>
         </View>
       )}
       <Text style={styles.note}>{t('cov.small')}</Text>
@@ -389,7 +388,7 @@ const makeStyles = (c: Palette) =>
     sectionTitle: {
       ...type.bodyStrong,
       color: c.text,
-      marginTop: spacing.xl,
+      marginTop: spacing.md,
     },
     pickedRow: {
       flexDirection: 'row',
@@ -405,18 +404,18 @@ const makeStyles = (c: Palette) =>
     },
     remove: { padding: spacing.sm },
     empty: {
+      flexDirection: 'row',
       alignItems: 'center',
-      marginTop: spacing.md,
-      paddingVertical: spacing.xxl,
-      paddingHorizontal: spacing.lg,
-      borderRadius: radii.xl,
+      marginTop: spacing.sm,
+      height: 48,
+      paddingHorizontal: spacing.md,
+      borderRadius: radii.md,
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: c.border,
       backgroundColor: c.surface2,
       gap: spacing.sm,
     },
-    emptyTitle: { ...type.bodyStrong, color: c.text },
-    emptyBody: { ...type.caption, color: c.textMuted, textAlign: 'center' },
+    emptyTitle: { ...type.caption, color: c.textMuted },
     card: {
       marginTop: spacing.md,
       backgroundColor: c.surface,

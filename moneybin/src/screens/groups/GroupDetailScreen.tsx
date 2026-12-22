@@ -981,7 +981,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  sectionsLabel: { marginTop: spacing.xl, marginBottom: spacing.sm },
+  sectionsLabel: { marginTop: spacing.md, marginBottom: spacing.sm },
   tabs: {
     flexDirection: 'row',
     flexWrap: 'wrap',
