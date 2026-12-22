@@ -1,12 +1,23 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Monogram, PinDots, PinPad, type PinKey } from '../../components';
+import {
+  FingerprintMark,
+  Monogram,
+  PinDots,
+  PinPad,
+  type PinKey,
+} from '../../components';
 import { appLock, type BiometricStatus } from '../../native/appLock';
 import { usePrefs } from '../../state/PrefsContext';
-import { spacing, type, useTheme } from '../../theme';
+import { radii, spacing, type, useTheme } from '../../theme';
 
-/** Full-screen lock: PIN pad with fingerprint / screen-lock fallback. */
+/**
+ * Full-screen lock. With fingerprint unlock on, it opens on a big fingerprint button and shows the
+ * system prompt at once (the phone's screen lock works inside that prompt too); "Use PIN" switches to the
+ * PIN pad. Cancel → PIN pad; too many fingerprint tries (lockout) → PIN pad with a plain message.
+ * Without a PIN (fingerprint-only lock) it stays on the fingerprint button.
+ */
 export function LockScreen({
   onUnlock,
   onForgot,
@@ -27,33 +38,64 @@ export function LockScreen({
   const shake = useRef(new Animated.Value(0)).current;
   const prompted = useRef(false);
 
+  const [hasPin, setHasPin] = useState<boolean | null>(null);
+  const [mode, setMode] = useState<'bio' | 'pin' | null>(null);
+
   const pinLength = Math.min(6, Math.max(4, prefs.pinLength || 4));
   const bioOn = prefs.lockBiometric && !!bio?.deviceAuth;
 
   const tryBiometric = useCallback(async () => {
-    try {
-      const ok = await appLock.authenticate(
-        t('lock.promptTitle'),
-        t('lock.promptSub'),
-      );
-      if (ok) {
-        onUnlock();
-      }
-    } catch {
-      setError(t('lock.bioFailed'));
+    const r = await appLock.authenticateResult(
+      t('lock.promptTitle'),
+      t('lock.promptSub'),
+    );
+    if (r === 'success') {
+      setError(null);
+      onUnlock();
+      return;
     }
-  }, [onUnlock, t]);
+    if (hasPin) {
+      // cancel, lockout or a sensor problem: the PIN is the way in
+      setMode('pin');
+      setError(
+        r === 'lockout'
+          ? t('lk.lockout')
+          : r === 'cancelled'
+          ? null
+          : t('lock.bioFailed'),
+      );
+      return;
+    }
+    setError(r === 'lockout' ? t('lk.lockoutNoPin') : t('lk.notDone'));
+  }, [hasPin, onUnlock, t]);
 
   useEffect(() => {
-    appLock.getBiometricStatus().then(setBio);
+    let live = true;
+    Promise.all([
+      appLock.getBiometricStatus(),
+      appLock.hasPin().catch(() => false),
+    ]).then(([b, p]) => {
+      if (!live) {
+        return;
+      }
+      setBio(b);
+      setHasPin(p);
+      const canBio = prefs.lockBiometric && b.deviceAuth;
+      setMode(canBio && (b.biometric === 'available' || !p) ? 'bio' : 'pin');
+    });
+    return () => {
+      live = false;
+    };
+    // decided once per showing of the lock
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
-    if (bioOn && !prompted.current) {
+    if (mode !== null && bioOn && !prompted.current) {
       prompted.current = true;
       tryBiometric();
     }
-  }, [bioOn, tryBiometric]);
+  }, [mode, bioOn, tryBiometric]);
 
   useEffect(() => {
     if (lockedUntil <= Date.now()) {
@@ -121,19 +163,99 @@ export function LockScreen({
     }
   };
 
-  return (
-    <View
+  const rootStyle = [
+    styles.root,
+    {
+      backgroundColor: colors.bg,
+      paddingTop: insets.top + spacing.xxxl,
+      paddingBottom: insets.bottom + spacing.lg,
+    },
+  ];
+  const message = (
+    <Text
       style={[
-        styles.root,
-        {
-          backgroundColor: colors.bg,
-          paddingTop: insets.top + spacing.xxxl,
-          paddingBottom: insets.bottom + spacing.lg,
-        },
+        type.small,
+        styles.msg,
+        { color: waitSec > 0 || error ? colors.moneyOut : colors.bg },
       ]}
-      accessibilityViewIsModal
-      testID="lock-screen"
+      accessibilityLiveRegion="polite"
     >
+      {waitSec > 0 ? t('lock.tooMany', { s: waitSec }) : error ?? ' '}
+    </Text>
+  );
+  const forgotLink = (
+    <Pressable
+      onPress={onForgot}
+      accessibilityRole="button"
+      accessibilityLabel={hasPin === false ? t('lk.cantOpen') : t('lock.forgot')}
+      hitSlop={8}
+      style={styles.link}
+      testID="lock-forgot"
+    >
+      <Text style={[type.body, { color: colors.textMuted }]}>
+        {hasPin === false ? t('lk.cantOpen') : t('lock.forgot')}
+      </Text>
+    </Pressable>
+  );
+
+  if (mode === 'bio') {
+    return (
+      <View style={rootStyle} accessibilityViewIsModal testID="lock-screen">
+        <View style={styles.top}>
+          <Monogram size={84} />
+          <Text
+            style={[type.title, styles.title, { color: colors.text }]}
+            accessibilityRole="header"
+          >
+            {t('lock.title')}
+          </Text>
+          <Text style={[type.body, styles.sub, { color: colors.textMuted }]}>
+            {t('lk.touch')}
+          </Text>
+        </View>
+        <View style={styles.bioMid}>
+          <Pressable
+            onPress={tryBiometric}
+            accessibilityRole="button"
+            accessibilityLabel={t('lk.touchA11y')}
+            testID="lock-fingerprint"
+            style={({ pressed }) => [
+              styles.bioBtn,
+              {
+                backgroundColor: pressed ? colors.accentSoft : colors.surface,
+                borderColor: colors.accentLine,
+              },
+            ]}
+          >
+            <FingerprintMark size={64} color={colors.accent} />
+          </Pressable>
+          {message}
+        </View>
+        <View style={styles.links}>
+          {hasPin ? (
+            <Pressable
+              onPress={() => {
+                setError(null);
+                setMode('pin');
+              }}
+              accessibilityRole="button"
+              hitSlop={8}
+              style={styles.link}
+              testID="lock-use-pin"
+            >
+              <Text style={[type.bodyStrong, { color: colors.accent }]}>
+                {t('lk.usePin')}
+              </Text>
+            </Pressable>
+          ) : null}
+          {forgotLink}
+        </View>
+      </View>
+    );
+  }
+
+  return (
+    <View style={rootStyle} accessibilityViewIsModal testID="lock-screen">
       <View style={styles.top}>
         <Monogram size={84} />
         <Text
@@ -142,55 +264,42 @@ export function LockScreen({
         >
           {t('lock.title')}
         </Text>
-        <Animated.View style={{ transform: [{ translateX: shake }] }}>
-          <PinDots length={pinLength} filled={pin.length} error={!!error} />
-        </Animated.View>
-        <Text
-          style={[
-            type.small,
-            styles.msg,
-            { color: waitSec > 0 || error ? colors.moneyOut : colors.bg },
-          ]}
-          accessibilityLiveRegion="polite"
-        >
-          {waitSec > 0 ? t('lock.tooMany', { s: waitSec }) : error ?? ' '}
-        </Text>
+        {mode === 'pin' ? (
+          <>
+            <Animated.View style={{ transform: [{ translateX: shake }] }}>
+              <PinDots length={pinLength} filled={pin.length} error={!!error} />
+            </Animated.View>
+            {message}
+          </>
+        ) : null}
       </View>
-      <View style={styles.bottom}>
-        <PinPad
-          onKey={onKey}
-          showBiometric={bioOn}
-          biometricLabel={t('lock.useFingerprint')}
-          deleteLabel={t('common.delete')}
-          disabled={checking}
-        />
-        <View style={styles.links}>
-          {bioOn ? (
-            <Pressable
-              onPress={tryBiometric}
-              accessibilityRole="button"
-              hitSlop={8}
-              style={styles.link}
-            >
-              <Text style={[type.bodyStrong, { color: colors.gold }]}>
-                {t('lock.useFingerprint')}
-              </Text>
-            </Pressable>
-          ) : null}
-          <Pressable
-            onPress={onForgot}
-            accessibilityRole="button"
-            accessibilityLabel={t('lock.forgot')}
-            hitSlop={8}
-            style={styles.link}
-            testID="lock-forgot"
-          >
-            <Text style={[type.body, { color: colors.textMuted }]}>
-              {t('lock.forgot')}
-            </Text>
-          </Pressable>
+      {mode === 'pin' ? (
+        <View style={styles.bottom}>
+          <PinPad
+            onKey={onKey}
+            showBiometric={bioOn}
+            biometricLabel={t('lock.useFingerprint')}
+            deleteLabel={t('common.delete')}
+            disabled={checking}
+          />
+          <View style={styles.links}>
+            {bioOn ? (
+              <Pressable
+                onPress={tryBiometric}
+                accessibilityRole="button"
+                hitSlop={8}
+                style={styles.link}
+                testID="lock-use-fingerprint"
+              >
+                <Text style={[type.bodyStrong, { color: colors.accent }]}>
+                  {t('lock.useFingerprint')}
+                </Text>
+              </Pressable>
+            ) : null}
+            {forgotLink}
+          </View>
         </View>
-      </View>
+      ) : null}
     </View>
   );
 }
@@ -207,6 +316,17 @@ const styles = StyleSheet.create({
   },
   top: { alignItems: 'center' },
   title: { marginTop: spacing.xl, marginBottom: spacing.xs },
+  sub: { textAlign: 'center' },
+  bioMid: { alignItems: 'center' },
+  bioBtn: {
+    width: 128,
+    height: 128,
+    borderRadius: radii.pill,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: spacing.lg,
+  },
   msg: { minHeight: 18, textAlign: 'center' },
   bottom: { alignItems: 'center' },
   links: { alignItems: 'center', marginTop: spacing.sm },

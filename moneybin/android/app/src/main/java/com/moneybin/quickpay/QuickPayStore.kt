@@ -17,6 +17,8 @@ object QuickPayStore {
   private const val KEY_NOTES = "notes"
   private const val KEY_NAMES = "names"
   private const val KEY_AWAIT = "await"
+  private const val KEY_PEOPLE = "people"
+  private const val MAX_PEOPLE = 2000
   private const val MAX_EVENTS = 40
 
   @Volatile private var prefs: SharedPreferences? = null
@@ -159,5 +161,50 @@ object QuickPayStore {
         p(ctx).edit().putString(KEY_AWAIT, n.toString()).apply()
       }
     }
+  }
+
+  // ---- the user's people, names only ("Is it Gangadhar?") ------------------------------------------
+  /**
+   * Replace the list (synced by the app when it opens: [{id, name, aliases}]). Names only, never amounts; kept in
+   * the same encrypted prefs. A list that cannot be read is ignored (the old one stays).
+   */
+  fun setPeople(ctx: Context, json: String) {
+    val list = decodePeople(json) ?: return
+    synchronized(lock) { p(ctx).edit().putString(KEY_PEOPLE, encodePeople(list.take(MAX_PEOPLE))).apply() }
+  }
+
+  fun people(ctx: Context): List<NameMatch.Person> =
+      synchronized(lock) { decodePeople(p(ctx).getString(KEY_PEOPLE, "[]")) ?: emptyList() }
+
+  /** The user said "yes, it is Gangadhar": the printed name is one of that person's names from now on. */
+  fun addPersonAlias(ctx: Context, id: String, alias: String) {
+    if (alias.isBlank()) return
+    synchronized(lock) {
+      val list = decodePeople(p(ctx).getString(KEY_PEOPLE, "[]")) ?: return
+      val next = list.map { if (it.id == id && alias !in it.aliases) it.copy(aliases = it.aliases + alias) else it }
+      p(ctx).edit().putString(KEY_PEOPLE, encodePeople(next)).apply()
+    }
+  }
+
+  fun decodePeople(json: String?): List<NameMatch.Person>? =
+      try {
+        val a = org.json.JSONArray(json ?: "[]")
+        (0 until a.length()).mapNotNull { i ->
+          val o = a.optJSONObject(i) ?: return@mapNotNull null
+          val id = o.optString("id")
+          val name = o.optString("name")
+          if (id.isBlank() || name.isBlank()) return@mapNotNull null
+          val al = o.optJSONArray("aliases")
+          NameMatch.Person(id, name, if (al == null) emptyList() else (0 until al.length()).map { al.optString(it) }
+              .filter { it.isNotBlank() })
+        }
+      } catch (_: Exception) {
+        null
+      }
+
+  fun encodePeople(list: List<NameMatch.Person>): String {
+    val a = org.json.JSONArray()
+    for (p in list) a.put(JSONObject().put("id", p.id).put("name", p.name).put("aliases", org.json.JSONArray(p.aliases)))
+    return a.toString()
   }
 }

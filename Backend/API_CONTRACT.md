@@ -655,8 +655,11 @@ All numbers come from `analytics.counting_transactions` + `finance` (same as `/d
 # Payment notes and names — "who was it?" without opening the app
 
 - `EventIn.person_name` (≤100) / `person_phone` (≤30), optional: a name given on the phone's notification (Name / Contact / Maya) before the event was uploaded. After the event is stored or merged, the payment is linked to that person (created when new) unless it already has one. `EventIn.purpose` (≤100) works as before (words for what it was for; fills an empty purpose).
-- `POST /v1/events/name` `{event_key | transaction_id, name (≤100), phone?}` → `{person_id, person_name, kept}`. Links the payment to the person with that name (any letter case), saves the payment's UPI id and the phone as that person's identities, closes the "who" question and centre item. Idempotent; a payment that already has a person keeps it (`kept: true`). `404` while the event has not been uploaded (the phone keeps the name and sends it with the event); another user's event is 404.
+- `POST /v1/events/name` `{event_key | transaction_id, name (≤100), phone?, person_id?}` → `{person_id, person_name, kept}`. `person_id` = the user said Yes to "Is it Gangadhar?": the payment goes to that existing person (another user's person → 404) and `name` (as printed on the alert) is remembered as that person's name identity. Without `person_id`, a name that is the same after normalising (case, spaces, dots, honorifics such as Mr / Sri / garu / bhai, word order: "Mr. Gangadhar Bosetti" = "BOSETTI GANGADHAR") attaches to that person; a merely similar name never does. Links the payment to the person with that name (any letter case), saves the payment's UPI id and the phone as that person's identities, closes the "who" question and centre item. Idempotent; a payment that already has a person keeps it (`kept: true`). `404` while the event has not been uploaded (the phone keeps the name and sends it with the event); another user's event is 404.
 - `POST /v1/maya/payment-note` `{event_key | transaction_id, text, lang?, kind?: "purpose" | "name"}` → a Maya `correct_transaction` proposal, `201`, no model call. `kind:"name"`: text is "Munawar" or "Munawar for food" → `fields.person_name`, optional `purpose` / `category_*`; Confirm applies the name (and purpose) through the same code as `/events/name`. Voice-confirm guards apply.
+  `kind:"name"` with a name only SIMILAR to existing people ("shekar" vs "Shekar Ad"): `summary` "Is it Shekar Ad?" and `fields.person_choices: [{person_id, person_name}]` (max 3). Confirm with `changes: {person_id}` for a choice, or with no changes for "someone new" (the name as said). An exactly matching person is used as is (`fields.person_id`).
+- `GET /v1/persons/names` → `{items:[{id, name, aliases:[…≤10]}]}` (≤2000 people): names only, for the phone's "Is it Gangadhar?" matcher (kept encrypted on the phone; the app refreshes it at most every 10 minutes when it opens).
+- Maya chat: a person said that only LOOKS like one of the user's people ("paid shekar 500" when only "Shekar Ad" exists) gets `clarification {slot:"person", choices:[{label:"Shekar Ad", value:"Shekar Ad"}, {label:"Someone new", value:{new:"shekar"}}]}` and the reply "Is it Shekar Ad?" before any card; send the choice back as usual (`choice:{slot:"person", value}`).
 - `POST /v1/events/note` `{event_key | transaction_id, text (≤300), lang?}` → `{transaction_id, purpose, quick_pick, category_id, category_name}` (what it was for) is unchanged.
 - Capture merge window is 15 minutes (was 3): see `docs/CAPTURE.md` → Duplicate algorithm. Several equally-near candidates are no longer all skipped: the clearly nearest wins, otherwise the event stays its own transaction flagged for review.
 - Notification Centre: `unread_count` counts unread AND unresolved items. "unknown_counterparty" items are created only for a payment with no name and no person, younger than 24 h; "missing_purpose" items are no longer created (the purpose stays a `GET /questions` item). `POST /notifications/check` also tidies the user's centre (duplicates, answered, merged, payment items older than 2 days, left read + resolved, never deleted). Migration `c3a9d1e7b5f2` does the same once for every user.
@@ -718,12 +721,22 @@ guarantee), `unconfirmed` (limit known, start date not confirmed).
 Bank = `{id, name, short_names, kind, products: [{product, out_threshold_paise, in_threshold_paise}],
 out_threshold_paise, in_threshold_paise, effective_date|null, status, source_note, active}`.
 
+## Legal pages for the Play Store (public, no login, no database) — `app/routers/legal.py`
+- `GET /privacy` → HTML privacy policy; `GET /terms` → HTML terms of use; `GET /delete-account` → HTML: how to delete
+  the account in the app (Settings → Privacy → Delete my account) or by email, what is deleted and what is kept.
+- Env: `SUPPORT_EMAIL` (contact shown on the pages; without it they point to the Play listing's email),
+  `LEGAL_DEVELOPER_NAME` (optional). `Cache-Control: public, max-age=3600`. Play Console URLs:
+  `https://moneybin-d56a.onrender.com/privacy` and `/delete-account` (same pages on `moneybin.onrender.com`).
+
 <!-- ENDPOINT-INDEX:BEGIN -->
 | Method | Path | Login |
 |---|---|---|
 | GET | `/` | public |
 | GET | `/db-check` | public |
+| GET | `/delete-account` | public |
 | GET | `/health` | public |
+| GET | `/privacy` | public |
+| GET | `/terms` | public |
 | DELETE | `/v1/account` | bearer |
 | POST | `/v1/account/cancel-deletion` | bearer |
 | POST | `/v1/account/delete-now` | bearer |
@@ -888,6 +901,7 @@ out_threshold_paise, in_threshold_paise, effective_date|null, status, source_not
 | POST | `/v1/obligations/{oid}/settlements` | bearer |
 | GET | `/v1/persons` | bearer |
 | POST | `/v1/persons` | bearer |
+| GET | `/v1/persons/names` | bearer |
 | GET | `/v1/persons/{pid}` | bearer |
 | PATCH | `/v1/persons/{pid}` | bearer |
 | DELETE | `/v1/persons/{pid}` | bearer |

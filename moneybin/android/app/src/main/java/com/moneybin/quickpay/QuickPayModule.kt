@@ -29,11 +29,17 @@ class QuickPayModule(private val ctx: ReactApplicationContext) : ReactContextBas
       val line =
           if (e != null) PromptLogic.cardLine(e, PaymentAsk.words(ctx, cfg), cfg.hideAmounts) else ""
       val km = ctx.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
+      // "Is it Gangadhar?": the alert's name is only similar to one of the user's people
+      val ask = if (e != null && e.named) PaymentAsk.candidate(ctx, key, e) else null
       promise.resolve(
           JSONObject().put("eventKey", key).put("line", line).put("hidden", cfg.hideAmounts)
               .put("locked", km?.isKeyguardLocked == true)
               .put("named", e?.named == true)
-              .put("who", PromptLogic.cleanName(e?.personName ?: e?.counterparty) ?: JSONObject.NULL).toString())
+              .put("who", PromptLogic.cleanName(e?.personName ?: e?.counterparty) ?: JSONObject.NULL)
+              .put("printed", e?.counterparty ?: JSONObject.NULL)
+              .put("candidate",
+                  if (ask == null) JSONObject.NULL else JSONObject().put("id", ask.id).put("name", ask.name))
+              .toString())
     } catch (ex: Exception) {
       promise.reject("FAILED", ex)
     }
@@ -77,6 +83,7 @@ class QuickPayModule(private val ctx: ReactApplicationContext) : ReactContextBas
         // the Maya card asks "what for?" next: the SAME notification asks it too (no "✓ saved" line yet)
         next == "purpose" -> {
           QuickPayStore.putAwait(ctx, key)
+          if (text != null && status == "sent") QuickPayStore.setEventName(ctx, key, text)
           PaymentAsk.post(ctx, key)
         }
         next == "none" -> {
@@ -155,6 +162,28 @@ class QuickPayModule(private val ctx: ReactApplicationContext) : ReactContextBas
       QuickPayStore.removeName(ctx, key)
       QuickPayStore.clearAwait(ctx, key)
       PaymentAsk.cancel(ctx, key)
+      promise.resolve(null)
+    } catch (ex: Exception) {
+      promise.reject("FAILED", ex)
+    }
+  }
+
+  /** The user's people, names only, for "Is it Gangadhar?" (the app sends them when it opens). */
+  @ReactMethod
+  fun setPeople(json: String, promise: Promise) {
+    try {
+      QuickPayStore.setPeople(ctx, json)
+      promise.resolve(null)
+    } catch (ex: Exception) {
+      promise.reject("FAILED", ex)
+    }
+  }
+
+  /** "Yes, it is Gangadhar": remember the printed name for that person on the phone too. */
+  @ReactMethod
+  fun addPersonAlias(id: String, alias: String, promise: Promise) {
+    try {
+      QuickPayStore.addPersonAlias(ctx, id, alias)
       promise.resolve(null)
     } catch (ex: Exception) {
       promise.reject("FAILED", ex)

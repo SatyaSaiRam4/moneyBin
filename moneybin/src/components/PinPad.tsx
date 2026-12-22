@@ -113,21 +113,53 @@ export function PinPad({
 
 /** Concentric arcs suggesting a fingerprint, drawn with plain Views. */
 function FingerprintGlyph() {
-  const styles = useStyles(makeStyles);
+  return <FingerprintMark size={26} />;
+}
+
+/**
+ * The fingerprint mark at any size (lock screen hero button, Maya card). Gold by default; arcs open at
+ * the bottom like a finger's ridges.
+ */
+export function FingerprintMark({
+  size = 26,
+  color,
+}: {
+  size?: number;
+  color?: string;
+}) {
+  const { colors } = useTheme();
+  const c = color ?? colors.gold;
+  const ratios = size > 40 ? [1, 0.78, 0.56, 0.34] : [1, 0.69, 0.38];
+  const bw = Math.max(1.5, Math.round(size / 18));
   return (
-    <View style={styles.fp}>
-      {[26, 18, 10].map(s => (
-        <View
-          key={s}
-          style={[
-            styles.fpRing,
-            { width: s, height: s, borderRadius: s / 2, top: 13 - s / 2 },
-          ]}
-        />
-      ))}
+    <View style={[fpStyles.box, { width: size, height: size }]}>
+      {ratios.map(r => {
+        const d = size * r;
+        return (
+          <View
+            key={r}
+            style={[
+              fpStyles.ring,
+              {
+                width: d,
+                height: d,
+                borderRadius: d / 2,
+                top: size / 2 - d / 2,
+                borderWidth: bw,
+                borderColor: c,
+              },
+            ]}
+          />
+        );
+      })}
     </View>
   );
 }
+
+const fpStyles = StyleSheet.create({
+  box: { alignItems: 'center' },
+  ring: { position: 'absolute', borderBottomColor: 'transparent' },
+});
 
 const makeStyles = (c: Palette) =>
   StyleSheet.create({
@@ -158,11 +190,4 @@ const makeStyles = (c: Palette) =>
     keyPressed: { backgroundColor: c.surface2 },
     keyText: { fontFamily: type.serif, fontSize: 28, color: c.text },
     delText: { fontSize: 24, color: c.textMuted },
-    fp: { width: 26, height: 26, alignItems: 'center' },
-    fpRing: {
-      position: 'absolute',
-      borderWidth: 1.5,
-      borderColor: c.gold,
-      borderBottomColor: 'transparent',
-    },
   });

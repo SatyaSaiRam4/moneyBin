@@ -10,6 +10,17 @@ export interface QuickRequest {
   named?: boolean;
   /** that name, for display (null when nameless) */
   who?: string | null;
+  /** the name exactly as the alert printed it ("BOSETTI GANGADHAR") */
+  printed?: string | null;
+  /** one of the user's people has a SIMILAR name: the card asks "Is it Gangadhar?" first */
+  candidate?: { id: string; name: string } | null;
+}
+
+/** One of the user's people, names only, for the phone's "Is it Gangadhar?" matcher. */
+export interface PersonNames {
+  id: string;
+  name: string;
+  aliases: string[];
 }
 
 export interface PendingNote {
@@ -43,6 +54,8 @@ type Native = {
   ): Promise<void>;
   answered(key: string): Promise<void>;
   closeCard(): Promise<void>;
+  setPeople?(json: string): Promise<void>;
+  addPersonAlias?(id: string, alias: string): Promise<void>;
 };
 
 const native: Native | undefined =
@@ -111,5 +124,13 @@ export const quickPay = {
   },
   async closeCard(): Promise<void> {
     await native?.closeCard().catch(swallow);
+  },
+  /** Replace the phone's encrypted list of the user's people (names only, no amounts). */
+  async setPeople(people: PersonNames[]): Promise<void> {
+    await native?.setPeople?.(JSON.stringify(people)).catch(swallow);
+  },
+  /** "Yes, it is Gangadhar": the printed name belongs to that person on the phone too. */
+  async addPersonAlias(id: string, alias: string): Promise<void> {
+    await native?.addPersonAlias?.(id, alias).catch(swallow);
   },
 };

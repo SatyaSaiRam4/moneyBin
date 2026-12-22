@@ -25,11 +25,28 @@ export interface PaymentNameResult {
   kept: boolean;
 }
 
+/** One of the user's people, names only (the phone's "Is it Gangadhar?" list). */
+export interface PersonNameRow {
+  id: string;
+  name: string;
+  /** other names this person is known by (names printed on earlier payments, confirmed aliases) */
+  aliases: string[];
+}
+
 export interface QuickPayApi {
-  /** Link the payment to a person by name (creating them when new). 404 while the payment is not uploaded yet. */
+  /**
+   * Link the payment to a person by name (creating them when new). 404 while the payment is not uploaded yet.
+   * `person_id` = the user said Yes to "Is it Gangadhar?": that existing person (name = the name as printed).
+   */
   postPaymentName(
-    body: PaymentNoteTarget & { name: string; phone?: string | null },
+    body: PaymentNoteTarget & {
+      name: string;
+      phone?: string | null;
+      person_id?: string;
+    },
   ): Promise<PaymentNameResult>;
+  /** Names only (`GET /v1/persons/names`), kept encrypted on the phone for "Is it Gangadhar?". */
+  personNames(): Promise<{ items: PersonNameRow[] }>;
   /** Save the note on the payment. 404 (`not_found`) while the payment has not been uploaded yet. */
   postPaymentNote(
     body: PaymentNoteTarget & { text: string; lang?: 'en' | 'te' | 'hi' },

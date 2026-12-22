@@ -61,6 +61,8 @@ class MayaContext(ToolContext):
     persist: bool = True  # False in pure unit tests: proposals are returned but not stored
     # what the phone says about its tracking sources: {sms|payments|email: {permitted, enabled, last_capture_at}}
     capture_state: Optional[dict] = None
+    # the user tapped "Someone new" for this name after "Is it Shekar Ad?": never ask again in this turn
+    new_person: Optional[str] = None
 
 
 # ---------------- argument models ----------------
@@ -583,9 +585,42 @@ class AmbiguousPerson(ToolError):
         self.names = names
 
 
-def _person_hint(ctx: MayaContext, name: str) -> dict:
-    """Existing person (owner-scoped, fuzzy) or a new one to be created on confirm."""
+class SimilarPerson(AmbiguousPerson):
+    """The name is only SIMILAR to someone ("shekar" vs "Shekar Ad"): ask "Is it Shekar Ad?" (or someone new)."""
+
+    def __init__(self, names: list[str], typed: str):
+        super().__init__(names)
+        self.typed = typed
+
+
+def _similar_check(ctx: MayaContext, name: str, matches: list) -> None:
+    """Raise SimilarPerson unless ``name`` is the same person by name (case, spaces, honorifics, word order, the same
+    name in another script) or the user already chose "someone new" for it."""
+    from . import maya_lex, person_identity
+    if ctx.new_person and person_identity.compare_names(ctx.new_person, name)[0] == "exact":
+        return
+    people = person_identity.people_names(ctx.db, ctx.owner_id)
+    ranked = person_identity.rank_people(name, people)
+    if any(r["kind"] == "exact" for r in ranked):
+        return
+    if matches and maya_lex.name_score(name.lower().strip(), matches[0][1].display_name.lower().strip()) >= 0.9:
+        return  # Sagar / సాగర్ / सागर: the same name, written in another script
+    names: list[str] = [r["display_name"] for r in ranked]
+    for sc, p in matches:
+        if sc >= 0.9 and p.display_name not in names:
+            names.append(p.display_name)
+    if names:
+        raise SimilarPerson(names[:3], name.strip()[:100])
+
+
+def _person_hint(ctx: MayaContext, name: str, ask_similar: bool = True) -> dict:
+    """Existing person (owner-scoped, fuzzy) or a new one to be created on confirm. A name that is only SIMILAR to
+    someone is asked about first ("Is it Shekar Ad?"), never picked silently."""
     matches = match_persons(ctx, name)
+    if ask_similar:
+        _similar_check(ctx, name, matches)
+    if ctx.new_person and name.strip().lower() == ctx.new_person.strip().lower():
+        return {"person_id": None, "person_name": name.strip()[:100], "new_person": True}
     if matches and matches[0][0] >= 0.9:
         close = [p for sc, p in matches if matches[0][0] - sc < 0.05]
         if len(close) > 1:
@@ -669,7 +704,7 @@ def propose_link_person(ctx: MayaContext, a: LinkPersonArgs) -> dict:
 
 
 def propose_create_person(ctx: MayaContext, a: CreatePersonArgs) -> dict:
-    hint = _person_hint(ctx, a.name)
+    hint = _person_hint(ctx, a.name, ask_similar=False)
     if not hint["new_person"]:
         return {"proposed": False, "message": f"{hint['person_name']} is already in your people."}
     return _propose(ctx, "create_person", {"person_name": hint["person_name"]}, f"Add {hint['person_name']} to people?")
@@ -863,6 +898,9 @@ def run(ctx: MayaContext, name: str, args: Optional[dict]) -> dict:
             ctx.evidence.tools_used.append(name)
         try:
             result = spec.fn(ctx, parsed)  # type: ignore[union-attr]
+        except SimilarPerson as exc:
+            result = {"error": str(exc), "ambiguous": True, "similar": True, "typed": exc.typed,
+                      "candidates": [{"name": n} for n in exc.names]}
         except AmbiguousPerson as exc:
             result = {"error": str(exc), "ambiguous": True, "candidates": [{"name": n} for n in exc.names]}
         except AmbiguousTx as exc:
@@ -887,6 +925,8 @@ class ChangeArgs(Args):
     amount_paise: Optional[int] = Field(None, gt=0, le=MAX_RUPEES * 100)
     direction: Optional[Literal["in", "out"]] = None
     person_name: Optional[str] = Field(None, min_length=1, max_length=100)
+    # "Is it Shekar Ad?" -> that existing person (one of the card's person_choices; owner-scoped on execute)
+    person_id: Optional[uuid.UUID] = None
     purpose: Optional[str] = Field(None, max_length=200)
     date: DateStr = None
     due_date: DateStr = None
@@ -907,7 +947,7 @@ def apply_changes(action: MayaAction, changes: Optional[dict]) -> dict:
         raise AppError(422, "validation_error", "invalid changes", {"errors": exc.errors()[:5]})
     allowed = {"create_cash_transaction": {"amount_paise", "direction", "person_name", "purpose", "date"},
                "add_due": {"amount_paise", "direction", "person_name", "due_date"},
-               "correct_transaction": {"amount_paise", "purpose", "date", "direction"},
+               "correct_transaction": {"amount_paise", "purpose", "date", "direction", "person_id"},
                "link_person": {"person_name"}, "create_person": {"person_name"},
                "delete_transaction": set(), "record_repayment": {"amount_paise"}}[action.kind]
     bad = set(c) - allowed
@@ -917,6 +957,13 @@ def apply_changes(action: MayaAction, changes: Optional[dict]) -> dict:
         c["direction"] = "receivable" if c["direction"] == "in" else "payable"
     if "person_name" in c:
         payload["person_id"] = None  # re-resolved by name on execute
+    if "person_id" in c:
+        pid = str(c.pop("person_id"))
+        payload["person_id"] = pid
+        named = next((ch.get("person_name") for ch in payload.get("person_choices") or []
+                      if ch.get("person_id") == pid), None)
+        if named:
+            payload["person_name"] = named
     payload.update(c)
     return payload
 
@@ -960,9 +1007,11 @@ def execute_action(db: Session, owner: uuid.UUID, action: MayaAction, payload: d
             tx.amount_paise = int(payload["amount_paise"])
         if payload.get("direction"):
             tx.direction = payload["direction"]
-        if payload.get("set_person") and payload.get("person_name") and tx.person_id is None:
+        if payload.get("set_person") and (payload.get("person_name") or payload.get("person_id")) \
+                and tx.person_id is None:
             from . import questions  # local: questions imports this package's siblings
-            questions.give_name(db, owner, tx, str(payload["person_name"]))
+            questions.give_name(db, owner, tx, str(payload.get("person_name") or ""),
+                                person_id=uuid.UUID(payload["person_id"]) if payload.get("person_id") else None)
         if payload.get("set_purpose") and payload.get("purpose"):
             tx.purpose = str(payload["purpose"])[:100]     # the "What was it for?" answer (quick-pick or own words)
         elif payload.get("purpose"):

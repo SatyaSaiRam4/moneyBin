@@ -131,8 +131,22 @@ object PaymentAsk {
         nameIn = w("name_in", R.string.qp_name_in),
         nameOut = w("name_out", R.string.qp_name_out),
         publicTitle = w("public", R.string.qp_public),
+        askPerson = cfg.qp["ask_person"]?.takeIf { it.contains("{name}") } ?: PromptLogic.Words().askPerson,
     )
   }
+
+  /**
+   * The person to ask about for this payment ("Is it Gangadhar?"): the alert printed a name, the user has not named
+   * the payment yet, and one of their people has a SIMILAR (not the same) name. null = nothing to ask.
+   */
+  fun candidate(ctx: Context, key: String, e: PromptLogic.Evt): NameMatch.Candidate? =
+      try {
+        if (!e.personName.isNullOrBlank() || e.counterparty.isNullOrBlank()) null
+        else if (QuickPayStore.awaiting(ctx, key) || QuickPayStore.names(ctx).containsKey(key)) null
+        else NameMatch.askAbout(e.counterparty, QuickPayStore.people(ctx))
+      } catch (_: Exception) {
+        null
+      }
 
   private fun q(ctx: Context, cfg: NotifyConfig.Config, k: String, res: Int): String =
       cfg.qp[k]?.takeIf { it.isNotBlank() } ?: ctx.getString(res)
@@ -194,7 +208,13 @@ object PaymentAsk {
     // name -> what for, one sentence, Contacts, typing. No Name / Contact / Type buttons, no inline reply.
     val card = PendingIntent.getActivity(ctx, id + 1, QuickMayaActivity.intent(ctx, key), flagsImm)
     val maya = NotificationCompat.Action.Builder(0, q(ctx, cfg, "maya", R.string.qp_maya), card).build()
-    val title = if (e.named) PromptLogic.purposeTitle(e, w, cfg.hideAmounts) else PromptLogic.title(e, w, cfg.hideAmounts)
+    val ask = if (e.named) candidate(ctx, key, e) else null
+    val title =
+        when {
+          ask != null -> PromptLogic.askPersonTitle(e, w, cfg.hideAmounts, ask.name)
+          e.named -> PromptLogic.purposeTitle(e, w, cfg.hideAmounts)
+          else -> PromptLogic.title(e, w, cfg.hideAmounts)
+        }
     val b = base(ctx, cfg, w).setContentTitle(title).setContentIntent(card).addAction(maya)
     try {
       NotificationManagerCompat.from(ctx).notify(id, b.build())

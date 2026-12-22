@@ -1,4 +1,8 @@
-import { setAppLocked } from '../../state/lockState';
+import {
+  markUnlocked,
+  noteBackground,
+  setAppLocked,
+} from '../../state/lockState';
 import React, { useEffect, useRef, useState } from 'react';
 import { AppState, StyleSheet, View } from 'react-native';
 import { ConfirmSheet } from '../shared/Pickers';
@@ -52,12 +56,14 @@ export function AppLockGate({
           return;
         }
         bgAt.current = Date.now();
+        noteBackground(bgAt.current);
         if (timeoutMs === 0) {
           setLocked(true); // also hides content in the recents thumbnail
         }
       } else if (next === 'active') {
         const at = bgAt.current;
         bgAt.current = null;
+        noteBackground(null);
         if (at !== null && Date.now() - at >= timeoutMs) {
           setLocked(true);
         }
@@ -81,7 +87,10 @@ export function AppLockGate({
       </View>
       {showLock ? (
         <LockScreen
-          onUnlock={() => setLocked(false)}
+          onUnlock={() => {
+            markUnlocked();
+            setLocked(false);
+          }}
           onForgot={() => setForgot(true)}
         />
       ) : null}

@@ -10,7 +10,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-PUBLIC = ("/", "/health", "/db-check", "/v1/ready", "/v1/auth/config", "/v1/auth/google", "/v1/auth/login",
+PUBLIC = ("/", "/health", "/db-check", "/privacy", "/terms", "/delete-account", "/v1/ready", "/v1/auth/config", "/v1/auth/google", "/v1/auth/login",
           "/v1/auth/signup", "/v1/auth/verify-email", "/v1/auth/resend-code", "/v1/auth/refresh",
           "/v1/auth/logout", "/v1/auth/password/forgot", "/v1/auth/password/reset", "/v1/auth/phone/start",
           "/v1/auth/phone/verify", "/v1/auth/phone/recovery", "/v1/auth/phone/second-factor",

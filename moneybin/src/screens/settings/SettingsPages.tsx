@@ -17,6 +17,7 @@ import { useToast } from '../../state/ToastContext';
 import { errorMessage } from '../../state/useQuery';
 import { spacing } from '../../theme';
 import { AccountScreen } from './AccountScreen';
+import { FingerprintSetting } from './FingerprintSetting';
 
 /** Settings → Appearance: two segmented controls (theme, language). */
 export function AppearanceScreen() {
@@ -91,6 +92,7 @@ export function PrivacyLockScreen() {
           onPress={() => nav.push('Security')}
           testID="privacy-lock"
         />
+        <FingerprintSetting glyph="shield" />
         <SwitchRow
           glyph="eyeOff"
           title={t('settings.privacyMode')}

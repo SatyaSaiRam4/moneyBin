@@ -159,6 +159,8 @@ export interface MayaChanges {
   amount_paise?: number;
   direction?: 'in' | 'out';
   person_name?: string;
+  /** "Is it Shekar Ad?" -> that existing person (one of `fields.person_choices`) */
+  person_id?: string;
   purpose?: string;
   date?: string;
   due_date?: string;

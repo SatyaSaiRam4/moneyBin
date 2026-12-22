@@ -81,6 +81,9 @@ class Parsed:
     period: Optional[str] = None         # today | yesterday | week | month | last_month | ... (for templates)
     focus: Optional[str] = None          # paid | received | both (for templates)
     route: str = "llm"                   # fast | local | llm | clarify
+    # the word(s) the user said for a person that only LOOKS like the person picked ("shekar" -> "Shekar Ad"):
+    # Maya asks "Is it Shekar Ad?" before making the card
+    said_person: Optional[str] = None
 
     def as_dict(self) -> dict:
         return {"intent": self.intent, "tool": self.tool, "args": self.args, "clarify": self.clarify,
@@ -481,6 +484,7 @@ def parse(text: str, people: Optional[list[str]] = None, today: Optional[date] =
         return cov
     a = analyze(text, people, today or date.today())
     p = _parse(a)
+    p.said_person = _said_person(a, p)
     penalty = 0.0
     if len(a.leftover) >= 3:
         penalty = 0.3
@@ -496,6 +500,24 @@ def parse(text: str, people: Optional[list[str]] = None, today: Optional[date] =
     else:
         p.route = "fast"
     return p
+
+
+_SAID_TOOLS = {"propose_cash_transaction", "propose_money_due", "propose_link_person", "propose_record_repayment"}
+
+
+def _said_person(a: Analysis, p: Parsed) -> Optional[str]:
+    """What the user actually said for the person of a new card, when it is NOT that person's full name (the same
+    name in any script / spelling counts as the full name): "shekar" for "Shekar Ad". None otherwise."""
+    if p.tool not in _SAID_TOOLS or p.clarify or not a.people:
+        return None
+    i, name, _score = a.people[0]
+    if p.args.get("person_name") != name or i >= len(a.toks):
+        return None
+    one = a.toks[i]
+    two = f"{one} {a.toks[i + 1]}" if i + 1 < len(a.toks) else one
+    if L.name_score(one, name) >= 1.0 or L.name_score(two, name) >= 1.0:
+        return None
+    return L.to_latin(one).capitalize() if not one.isascii() else one
 
 
 LOCAL_INTENTS = {"payment_request", "sensitive", "stop", "language", "privacy", "navigate", "greeting", "tracking_status", "open_report",
