@@ -428,14 +428,14 @@ export function MayaScreen({ params }: { params?: MayaParams }) {
 const makeStyles = (c: Palette) =>
   StyleSheet.create({
     flex: { flex: 1 },
-    scroll: { paddingHorizontal: spacing.xl, paddingBottom: spacing.lg },
+    scroll: { paddingHorizontal: spacing.lg, paddingBottom: spacing.lg },
     scrollEmpty: { flexGrow: 1, justifyContent: 'center' },
-    emptyWrap: { alignItems: 'center', paddingVertical: spacing.xxl },
+    emptyWrap: { alignItems: 'center', paddingVertical: spacing.lg },
     emptyLine: {
       ...type.heading,
       color: c.text,
       textAlign: 'center',
-      marginTop: spacing.xl,
+      marginTop: spacing.lg,
     },
     offlineLine: {
       color: c.warning,
@@ -447,7 +447,7 @@ const makeStyles = (c: Palette) =>
       flexWrap: 'wrap',
       justifyContent: 'center',
       gap: spacing.sm,
-      marginTop: spacing.xl,
+      marginTop: spacing.lg,
     },
     chip: {
       minHeight: 40,
@@ -469,7 +469,7 @@ const makeStyles = (c: Palette) =>
       backgroundColor: c.accentSoft,
     },
     composer: {
-      paddingHorizontal: spacing.xl,
+      paddingHorizontal: spacing.lg,
       paddingTop: spacing.xs,
       backgroundColor: c.bg,
     },

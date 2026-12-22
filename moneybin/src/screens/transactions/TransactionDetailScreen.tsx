@@ -1,14 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { personRefOf, useOpenPerson } from '../people/openPerson';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { Category, Transaction, TxnStatus } from '../../api/types';
 import {
   AmountText,
   Avatar,
-  ActionBar,
   BigActionButton,
   Button,
   Card,
+  Chip,
   EmptyState,
   InfoNote,
   KeyValue,
@@ -40,7 +40,7 @@ import {
   formatTime,
   istDayKey,
 } from '../../utils/date';
-import { STATUS_LABELS, txnTitle } from '../../utils/labels';
+import { STATUS_LABELS } from '../../utils/labels';
 import {
   formatPaise,
   paiseToInput,
@@ -71,29 +71,37 @@ type SheetName =
 export function TransactionDetailScreen({
   params,
 }: ScreenProps<'TransactionDetail'>) {
-  const tr = useT();
   const query = useQuery(api => api.getTransaction(params.id), [params.id]);
-  const t = query.data;
   return (
-    <Screen
-      back
-      title={t ? txnTitle(t) : tr('detail.title')}
-      tabBarSpace
-    >
+    <Screen back tabBarSpace>
       <QueryView query={query}>{x => <Detail t={x} />}</QueryView>
     </Screen>
   );
 }
 
-const FROM_LINE: Record<string, StringKey> = {
-  sms: 'd6.detail.fromSms',
-  email: 'd6.detail.fromEmail',
-  notification: 'd6.detail.fromApp',
-  receipt: 'd6.detail.fromReceipt',
-  csv_import: 'd6.detail.fromImport',
-  pdf_import: 'd6.detail.fromImport',
-  manual: 'd6.detail.fromManual',
+const QUICK_TAGS = ['food', 'groceries', 'bills', 'travel', 'shopping', 'medical', 'rent', 'family'] as const;
+
+const FROM_PHRASE: Record<string, StringKey> = {
+  sms: 'dt.from.sms',
+  email: 'dt.from.email',
+  notification: 'dt.from.app',
+  receipt: 'dt.from.receipt',
+  csv_import: 'dt.from.import',
+  pdf_import: 'dt.from.import',
+  manual: 'dt.from.manual',
 };
+
+/** The category whose name appears in the text (or is the chip word), if any. */
+export function matchCategory(text: string, cats: Category[]): Category | null {
+  const words = text.toLowerCase().split(/[^a-z\u0900-\u097f\u0c00-\u0c7f]+/).filter(w => w.length > 2);
+  const lower = text.toLowerCase();
+  return (
+    cats.find(c => {
+      const n = c.name.toLowerCase();
+      return lower.includes(n) || words.some(w => n.includes(w) || n.startsWith(w));
+    }) ?? null
+  );
+}
 
 function Detail({ t }: { t: Transaction }) {
   const nav = useNav();
@@ -109,6 +117,7 @@ function Detail({ t }: { t: Transaction }) {
   const [more, setMore] = useState(false);
   const shownNote = t.note ?? t.purpose ?? '';
   const [note, setNote] = useState(shownNote);
+  const [inputH, setInputH] = useState(40);
   useEffect(() => setNote(shownNote), [shownNote]);
 
   const patch = (
@@ -142,28 +151,76 @@ function Detail({ t }: { t: Transaction }) {
   const sourceTag = txnSourceTag(t, tr);
   const kindLabel = tr(`ui.kind.${t.kind}`);
   const statusLabel = tr(`ui.status.${t.status}`);
+  const cats = useCategories();
+  const [pickedCat, setPickedCat] = useState<Category | null>(null);
+  const dirty = note.trim() !== shownNote.trim();
+  const hasName = !!(ref.id || ref.name);
+  const saveNote = () => {
+    const text = note.trim();
+    const cat =
+      pickedCat ?? (t.category_id ? null : matchCategory(text, cats.data ?? []));
+    patch(
+      { note: text || null, ...(cat ? { category_id: cat.id } : {}) },
+      tr('detail.purposeSaved'),
+    );
+    setPickedCat(null);
+  };
+  const fromKey = FROM_PHRASE[t.source] ?? 'dt.from.manual';
+  const history = useQuery(
+    a =>
+      t.person_id
+        ? a.getPersonTimeline(t.person_id, { limit: 4 })
+        : Promise.resolve(null),
+    [t.person_id, t.id],
+  );
+  const past = (history.data?.items ?? []).filter(x => x.id !== t.id).slice(0, 3);
 
   return (
     <>
-      <Card style={styles.hero}>
-        <Text style={[type.label, { color: colors.textMuted }]}>
-          {t.direction === 'in'
-            ? tr('detail.receivedFrom')
-            : tr('detail.sentTo')}
-        </Text>
-        <Text
-          style={[
-            type.heading,
-            { color: colors.text, marginBottom: spacing.sm },
-          ]}
-        >
-          {name}
-        </Text>
+      <Card style={styles.hero} testID="detail-hero">
+        <View style={styles.nameRow}>
+          <Pressable
+            onPress={() => (hasName ? openPerson(ref) : setSheet('person'))}
+            accessibilityRole="button"
+            accessibilityLabel={tr('detail.personA11y', {
+              name: t.person_name ?? tr('detail.notSet'),
+            })}
+            style={styles.nameTap}
+            testID="detail-name"
+          >
+            <Avatar name={name} size={40} muted={!t.person_name} />
+            <View style={styles.flex}>
+              <Text style={[type.caption, { color: colors.textMuted }]}>
+                {t.direction === 'in'
+                  ? tr('detail.receivedFrom')
+                  : tr('detail.sentTo')}
+              </Text>
+              <Text
+                style={[type.bodyStrong, { color: colors.text }]}
+                numberOfLines={1}
+              >
+                {name}
+              </Text>
+            </View>
+          </Pressable>
+          <Pressable
+            onPress={() => setSheet('person')}
+            accessibilityRole="button"
+            accessibilityLabel={tr('dt.change')}
+            hitSlop={10}
+            testID="detail-change-person"
+          >
+            <Text style={[type.label, { color: colors.accent }]}>
+              {tr('dt.change')}
+            </Text>
+          </Pressable>
+        </View>
         <AmountText
           paise={t.amount_paise}
           direction={t.direction}
           size="hero"
           strike={t.status === 'failed'}
+          style={styles.amount}
         />
         <View style={styles.tagRow}>
           <Tag
@@ -185,12 +242,10 @@ function Detail({ t }: { t: Transaction }) {
               testID="detail-source-tag"
             />
           ) : null}
-        </View>
-        {estimated || t.status !== 'success' ? (
-          <View style={styles.badges}>
+          {estimated || t.status !== 'success' ? (
             <StatusBadge status={t.status} estimated={estimated} />
-          </View>
-        ) : null}
+          ) : null}
+        </View>
         {t.status !== 'success' ? (
           <InfoNote
             tone="warning"
@@ -203,140 +258,172 @@ function Detail({ t }: { t: Transaction }) {
         <InfoNote tone="warning" text={tr('detail.mergedNote')} />
       ) : null}
 
-      <SectionHeader title={tr('d6.detail.name')} />
-      <Card padded={false} style={styles.listCard}>
-        <ListRow
-          title={t.person_name ?? tr('d6.detail.nameEmpty')}
-          subtitle={
-            t.person_name
-              ? tr('detail.who')
-              : t.counterparty_raw
-              ? tr('detail.payeeShows', { name: t.counterparty_raw })
-              : tr('detail.whoAsk')
-          }
-          left={
-            <Avatar
-              name={t.person_name ?? '?'}
-              size={40}
-              muted={!t.person_name}
-            />
-          }
-          right={
-            ref.id || ref.name ? (
-              <Pressable
-                onPress={() => setSheet('person')}
-                accessibilityRole="button"
-                accessibilityLabel={tr('v5.t.change')}
-                hitSlop={10}
-                testID="detail-change-person"
-              >
-                <Text style={[type.label, { color: colors.accent }]}>
-                  {tr('v5.t.change')}
-                </Text>
-              </Pressable>
-            ) : undefined
-          }
-          chevron
-          onPress={() => (ref.id || ref.name ? openPerson(ref) : setSheet('person'))}
-          accessibilityLabel={tr('detail.personA11y', {
-            name: t.person_name ?? tr('detail.notSet'),
-          })}
-        />
-        <ListRow
-          title={t.category_name ?? tr('detail.addCategory')}
-          subtitle={tr('detail.category')}
-          chevron
-          onPress={() => setSheet('category')}
-          accessibilityLabel={tr('detail.categoryA11y', {
-            name: t.category_name ?? tr('detail.notSet'),
-          })}
-        />
-        <CategorySuggestionChip t={t} />
-      </Card>
-
-      <SectionHeader title={tr('d6.detail.whatFor')} />
-      <TextField
-        value={note}
-        onChangeText={setNote}
-        placeholder={tr('detail.purposePh')}
-        multiline
-        right={undefined}
-        testID="detail-note"
-      />
-      {note !== shownNote ? (
-        <BigActionButton
-          label={tr('detail.savePurpose')}
-          glyph="check"
-          onPress={() =>
-            patch({ note: note.trim() || null }, tr('detail.purposeSaved'))
-          }
-          testID="detail-save-note"
-        />
-      ) : null}
-
-      <SectionHeader title={tr('d6.detail.when')} />
-      <Card style={styles.whenCard}>
-        <Tag label={formatTime(t.occurred_at)} tone="info" icon="clock" />
-        <Text style={[type.body, { color: colors.textMuted }]}>
-          {formatDate(t.occurred_at, true)}
+      <Card style={styles.block} testID="detail-whatfor-card">
+        <Text style={[type.label, { color: colors.textMuted }]}>
+          {tr('d6.detail.whatFor')}
         </Text>
+        <TextInput
+          value={note}
+          onChangeText={setNote}
+          placeholder={tr('dt.whatForPh')}
+          placeholderTextColor={colors.textFaint}
+          multiline
+          onContentSizeChange={e =>
+            setInputH(Math.min(84, Math.max(40, e.nativeEvent.contentSize.height + 16)))
+          }
+          style={[
+            type.body,
+            styles.input,
+            { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface2, height: inputH },
+          ]}
+          selectionColor={colors.accent}
+          accessibilityLabel={tr('d6.detail.whatFor')}
+          testID="detail-note"
+        />
+        <View style={styles.chips} testID="detail-chips">
+          {QUICK_TAGS.map(k => (
+            <Chip
+              key={k}
+              compact
+              label={tr(`dt.chip.${k}` as StringKey)}
+              selected={note.trim().toLowerCase() === tr(`dt.chip.${k}` as StringKey).toLowerCase()}
+              onPress={() => {
+                const label = tr(`dt.chip.${k}` as StringKey);
+                setNote(label);
+                setPickedCat(matchCategory(k, cats.data ?? []) ?? matchCategory(label, cats.data ?? []));
+              }}
+            />
+          ))}
+        </View>
+        {t.category_name ? (
+          <Text style={[type.caption, { color: colors.textMuted }]}>
+            {t.category_name}
+          </Text>
+        ) : null}
+        {dirty ? (
+          <Button
+            label={tr('dt.save')}
+            size="sm"
+            icon="check"
+            onPress={saveNote}
+            testID="detail-save-note"
+          />
+        ) : null}
       </Card>
 
-      <SectionHeader title={tr('d6.detail.from')} />
-      <Card>
-        <View style={styles.tagRow}>
+      <View style={styles.pair} testID="detail-when-from">
+        <Card style={styles.half} testID="detail-when">
+          <Text style={[type.label, { color: colors.textMuted }]}>
+            {tr('d6.detail.when')}
+          </Text>
+          <Text style={[type.bodyStrong, { color: colors.text }]}>
+            {formatDate(t.occurred_at, true)}
+          </Text>
+          <Tag label={formatTime(t.occurred_at)} tone="info" icon="clock" />
+        </Card>
+        <Card style={styles.half} testID="detail-from">
+          <Text style={[type.label, { color: colors.textMuted }]}>
+            {tr('dt.from')}
+          </Text>
+          <Text
+            style={[type.bodyStrong, { color: colors.text }]}
+            testID="detail-from-line"
+          >
+            {tr(fromKey)}
+          </Text>
           {sourceTag ? (
             <Tag label={sourceTag.label} tone={sourceTag.tone} />
           ) : null}
-          <Tag label={tr(`ui.source.${t.source}`)} tone="neutral" />
-        </View>
-        <Text
-          style={[type.small, { color: colors.textMuted, marginTop: spacing.sm }]}
-          testID="detail-from-line"
-        >
-          {tr(FROM_LINE[t.source] ?? 'd6.detail.fromManual')}
-        </Text>
-      </Card>
+        </Card>
+      </View>
 
       <AttachmentsSection t={t} />
 
-      <ActionBar
-        items={[
-          {
-            key: 'maya',
-            icon: 'maya',
-            tone: 'teal',
-            label: tr('set5.ask'),
-            accessibilityLabel: tr('maya.payment.ask'),
-            onPress: () =>
-              nav.push('Maya', { transactionId: t.id, source: 'payment' }),
-            testID: 'detail-ask-maya',
-          },
-          {
-            key: 'split',
-            icon: 'calculator',
-            tone: 'gold',
-            label: tr('set5.split'),
-            accessibilityLabel: t.splits.length ? tr('detail.splits') : tr('detail.split'),
-            onPress: () => setSheet('split'),
-            testID: 'detail-split',
-          },
-          {
-            key: 'more',
-            icon: 'dots',
-            tone: 'slate',
-            label: tr('set5.more'),
-            accessibilityLabel: tr('detail.more'),
-            onPress: () => setMore(true),
-            testID: 'detail-more',
-          },
-        ]}
+      {t.person_id && past.length ? (
+        <Card style={styles.block} testID="detail-history">
+          <Text style={[type.heading, { color: colors.text }]}>
+            {tr('dt.history', { name: t.person_name ?? name })}
+          </Text>
+          {past.map(x => (
+            <Pressable
+              key={x.id}
+              onPress={() => nav.push('TransactionDetail', { id: x.id })}
+              accessibilityRole="button"
+              style={[styles.histRow, { borderBottomColor: colors.border }]}
+              testID="detail-history-row"
+            >
+              <Text style={[type.caption, { color: colors.textMuted, width: 56 }]}>
+                {formatDate(x.occurred_at)}
+              </Text>
+              <Text
+                style={[type.body, styles.flex, { color: colors.text }]}
+                numberOfLines={1}
+              >
+                {x.purpose || x.note || x.category_name || tr(`ui.kind.${x.kind}`)}
+              </Text>
+              <AmountText
+                paise={x.amount_paise}
+                direction={x.direction}
+                size="sm"
+              />
+            </Pressable>
+          ))}
+          <Button
+            label={tr('dt.seeAll', { name: t.person_name ?? name })}
+            variant="outline"
+            size="sm"
+            onPress={() => openPerson(ref)}
+            testID="detail-history-all"
+          />
+        </Card>
+      ) : null}
+
+      <Button
+        label={tr('set5.more')}
+        icon="dots"
+        variant="outline"
+        onPress={() => setMore(true)}
+        testID="detail-more"
+        style={styles.moreBtn}
       />
 
       <SourcesSection t={t} />
 
       <Sheet visible={more} onClose={() => setMore(false)} title={tr('detail.more')}>
         <Card padded={false} style={styles.listCard}>
+          <ListRow
+            title={tr('set5.ask')}
+            icon="maya"
+            chevron
+            onPress={() => {
+              setMore(false);
+              nav.push('Maya', { transactionId: t.id, source: 'payment' });
+            }}
+            accessibilityLabel={tr('maya.payment.ask')}
+            testID="detail-ask-maya"
+          />
+          <ListRow
+            title={t.splits.length ? tr('detail.splits') : tr('set5.split')}
+            icon="calculator"
+            chevron
+            onPress={() => {
+              setMore(false);
+              setSheet('split');
+            }}
+            testID="detail-split"
+          />
+          <ListRow
+            title={t.category_name ?? tr('detail.addCategory')}
+            subtitle={tr('dt.type')}
+            chevron
+            onPress={() => {
+              setMore(false);
+              setSheet('category');
+            }}
+            accessibilityLabel={tr('detail.categoryA11y', {
+              name: t.category_name ?? tr('detail.notSet'),
+            })}
+          />
           <ListRow
             title={kindLabel}
             subtitle={tr('detail.kind')}
@@ -358,6 +445,7 @@ function Detail({ t }: { t: Transaction }) {
             accessibilityLabel={tr('detail.statusA11y', { name: statusLabel })}
           />
         </Card>
+        <CategorySuggestionChip t={t} />
 
         <SectionHeader
           title={tr('detail.splits')}
@@ -866,8 +954,30 @@ function RefundSheet({
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  hero: { alignItems: 'flex-start' },
-  tagRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.md },
+  hero: { gap: spacing.sm },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  nameTap: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  amount: { alignSelf: 'flex-start' },
+  block: { marginTop: spacing.md, gap: spacing.sm },
+  input: {
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    textAlignVertical: 'top',
+  },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
+  pair: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
+  half: { flex: 1, gap: 4, alignItems: 'flex-start' },
+  histRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    minHeight: 40,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  moreBtn: { marginTop: spacing.md },
+  tagRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   whenCard: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   badges: { flexDirection: 'row', flexWrap: 'wrap', marginTop: spacing.md },
   sp: { width: spacing.sm },

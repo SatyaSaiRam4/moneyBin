@@ -1084,7 +1084,7 @@ function Flow({
 
 const makeStyles = (c: Palette) =>
   StyleSheet.create({
-    root: { flex: 1, backgroundColor: c.bg, paddingHorizontal: spacing.xl },
+    root: { flex: 1, backgroundColor: c.bg, paddingHorizontal: spacing.lg },
     flex: { flex: 1 },
     tipLeft: { marginLeft: 0, alignSelf: 'flex-start' },
     grow: { flexGrow: 1 },
@@ -1159,7 +1159,7 @@ const makeStyles = (c: Palette) =>
       flexDirection: 'row',
       alignItems: 'center',
       marginBottom: spacing.md,
-      paddingVertical: spacing.xxl,
+      paddingVertical: spacing.lg,
     },
     dirIcon: {
       width: 56,
@@ -1176,7 +1176,7 @@ const makeStyles = (c: Palette) =>
     },
     ml: { marginLeft: spacing.lg },
     mtS: { marginTop: spacing.sm },
-    mtL: { marginTop: spacing.xl },
+    mtL: { marginTop: spacing.md },
     chipWrap: {
       flexDirection: 'row',
       flexWrap: 'wrap',

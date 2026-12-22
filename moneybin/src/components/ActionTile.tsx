@@ -94,7 +94,7 @@ const makeStyles = (c: Palette) =>
   StyleSheet.create({
     tile: {
       flexGrow: 1,
-      minHeight: 136,
+      minHeight: 96,
       backgroundColor: c.surface,
       borderRadius: radii.xl,
       borderWidth: 1,

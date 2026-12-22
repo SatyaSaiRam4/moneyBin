@@ -61,7 +61,7 @@ const makeStyles = (c: Palette) =>
     row: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
     btn: {
       flex: 1,
-      minHeight: 72,
+      minHeight: 64,
       borderRadius: radii.xl,
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: c.border,
@@ -70,7 +70,7 @@ const makeStyles = (c: Palette) =>
       justifyContent: 'center',
       paddingHorizontal: spacing.xs,
       paddingVertical: spacing.sm,
-      gap: spacing.xs,
+      gap: 2,
     },
     pressed: { opacity: 0.8 },
     disabled: { opacity: 0.5 },

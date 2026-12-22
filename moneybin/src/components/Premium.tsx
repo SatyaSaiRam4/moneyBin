@@ -507,7 +507,7 @@ const makeStyles = (c: Palette) =>
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      minHeight: 32,
+      minHeight: 28,
       marginBottom: spacing.sm,
     },
     sectionTitle: { ...type.heading, color: c.text },

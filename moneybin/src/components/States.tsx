@@ -183,10 +183,10 @@ const makeStyles = (c: Palette) =>
   StyleSheet.create({
     wrap: {
       alignItems: 'center',
-      paddingVertical: spacing.huge,
+      paddingVertical: spacing.xxl,
       paddingHorizontal: spacing.xxl,
     },
-    compact: { paddingVertical: spacing.xxl },
+    compact: { paddingVertical: spacing.lg },
     medal: {
       width: 56,
       height: 56,

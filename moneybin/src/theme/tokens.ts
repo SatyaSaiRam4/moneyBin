@@ -32,13 +32,13 @@ export const softShadow = {
 } as const;
 
 /** Height of one list row (design system v4): 64, compact 52. */
-export const ROW_HEIGHT = 64;
-export const ROW_HEIGHT_COMPACT = 52;
+export const ROW_HEIGHT = 58;
+export const ROW_HEIGHT_COMPACT = 48;
 /** Icon tile inside a row: 40×40, radius `radii.tile`, filled with `accentSoft`. */
 export const TILE = 40;
 /** Screen side padding and the gap between sections (design system v4). */
-export const SCREEN_PAD = 20;
-export const SECTION_GAP = 24;
+export const SCREEN_PAD = 16;
+export const SECTION_GAP = 16;
 /** Smallest touch target (TalkBack minimum 48 dp). */
 export const TOUCH = 48;
 /** Primary button height (pill). */

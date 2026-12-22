@@ -117,7 +117,6 @@ describe('payment row', () => {
     expect(t).toContain('books');
     expect(t).toContain('3:20 PM');
     expect(t).toContain('PhonePe');
-    expect(t).toContain('Paid');
     // the purpose line holds the purpose only
     const purposeLine = tree.root
       .findAll(n => (n.type as unknown) === 'Text' && n.props.children === 'books')
@@ -129,7 +128,8 @@ describe('payment row', () => {
   test('showSource={false} hides the source tag; Got for money in', async () => {
     const tree = await render(<TxnRow t={{ ...BASE, direction: 'in' }} showSource={false} />);
     expect(tree.root.findAllByProps({ testID: 'txn-source-tag' })).toHaveLength(0);
-    expect(texts(tree)).toContain('Got');
+    // direction shows as the arrow + colour on the amount, no extra word
+    expect(texts(tree)).not.toContain('Got');
   });
   test('an unnamed payment has no purpose line', async () => {
     const tree = await render(

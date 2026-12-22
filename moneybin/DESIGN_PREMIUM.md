@@ -74,3 +74,6 @@ Preview: `ICON_PREVIEW=/tmp/icons.html npx jest __tests__/iconPreview` then open
 - Colour tiles carry meaning, not decoration: use `tone` on `Row` / `IconTile` (teal tracking, slate banks, amber alerts, emerald Maya, violet looks, rose privacy, blue account, gold help; green = money in / To get, red = money out / To give).
 - Search-first lists: never dump a long catalogue (banks); show what was chosen, and results only after typing.
 - One short grey line + one coloured tag per list row (People: last payment + To get / To give tag).
+
+## Density numbers (v6 density pass)
+Row 58 (compact 48; payment row ~68 with two lines) · page padding 16 · between sections 16 · section title→card 8 · card padding 14 · date header top 12 · action tile 64 · hero card padding 12 · empty states 16 vertical.

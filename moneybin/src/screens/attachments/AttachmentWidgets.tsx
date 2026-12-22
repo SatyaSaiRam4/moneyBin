@@ -192,6 +192,7 @@ export function VoiceChip({
   transcript,
   pending,
   onLongPress,
+  onDelete,
 }: {
   attachmentId?: string | null;
   localUri?: string | null;
@@ -199,6 +200,8 @@ export function VoiceChip({
   transcript?: string | null;
   pending?: boolean;
   onLongPress?: () => void;
+  /** A small trash button on the right of the row. */
+  onDelete?: () => void;
 }) {
   const { colors } = useTheme();
   const { t } = usePrefs();
@@ -252,6 +255,12 @@ export function VoiceChip({
 
   const frac = durationMs ? Math.min(1, pos / durationMs) : 0;
   return (
+    <View
+      style={[
+        styles.chip,
+        { borderColor: colors.hairlineGold, backgroundColor: colors.goldMuted },
+      ]}
+    >
     <Pressable
       onPress={toggle}
       onLongPress={onLongPress}
@@ -262,10 +271,7 @@ export function VoiceChip({
           : t('media.voice.chipPlayA11y', { time: formatDuration(durationMs) })
       }
       accessibilityHint={onLongPress ? t('media.voice.chipHint') : undefined}
-      style={[
-        styles.chip,
-        { borderColor: colors.hairlineGold, backgroundColor: colors.goldMuted },
-      ]}
+      style={styles.chipBody}
     >
       <View style={styles.chipTop}>
         <View
@@ -281,7 +287,7 @@ export function VoiceChip({
           )}
         </View>
         <Text style={[type.body, styles.chipText, { color: colors.goldLight }]}>
-          {playing ? formatDuration(pos) : formatDuration(durationMs)}
+          {playing ? `${t('dt.stop')} · ${formatDuration(pos)}` : `${t('dt.play')} · ${formatDuration(durationMs)}`}
         </Text>
         {pending ? <Badge label={t('media.pendingUpload')} tone="warning" /> : null}
       </View>
@@ -302,6 +308,19 @@ export function VoiceChip({
         </Text>
       ) : null}
     </Pressable>
+    {onDelete ? (
+      <Pressable
+        onPress={onDelete}
+        accessibilityRole="button"
+        accessibilityLabel={t('media.delete')}
+        hitSlop={8}
+        style={styles.trash}
+        testID="voice-delete"
+      >
+        <Icon name="trash" size={20} color={colors.moneyOut} />
+      </Pressable>
+    ) : null}
+    </View>
   );
 }
 
@@ -439,10 +458,16 @@ const styles = StyleSheet.create({
   chip: {
     borderWidth: 1,
     borderRadius: radii.lg,
-    padding: spacing.sm,
-    marginBottom: spacing.sm,
-    minHeight: MIN_TOUCH,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs + 2,
+    marginTop: spacing.xs,
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
   },
+  chipBody: { flex: 1 },
+  trash: { padding: spacing.xs },
   chipTop: { flexDirection: 'row', alignItems: 'center' },
   playCircle: {
     width: 30,

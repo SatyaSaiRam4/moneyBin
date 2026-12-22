@@ -36,7 +36,7 @@ const ratio = (a: string, b: string) => {
 };
 
 test('tokens follow the premium spec', () => {
-  expect([SCREEN_PAD, SECTION_GAP, ROW_HEIGHT, ROW_HEIGHT_COMPACT, TILE]).toEqual([20, 24, 64, 52, 40]);
+  expect([SCREEN_PAD, SECTION_GAP, ROW_HEIGHT, ROW_HEIGHT_COMPACT, TILE]).toEqual([16, 16, 58, 48, 40]);
   expect(radii.xl).toBe(20);
   expect(radii.tile).toBe(12);
   expect(BUTTON_HEIGHT).toBe(56);

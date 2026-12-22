@@ -217,7 +217,7 @@ export function OfflineBanner() {
 
 const bannerStyles = StyleSheet.create({
   banner: {
-    marginHorizontal: spacing.xl,
+    marginHorizontal: spacing.lg,
     marginTop: spacing.xs,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.xs + 2,
@@ -230,9 +230,9 @@ const makeStyles = (c: Palette) =>
   StyleSheet.create({
     root: { flex: 1, backgroundColor: c.bg },
     flex: { flex: 1 },
-    content: { paddingHorizontal: spacing.xl },
-    header: { paddingTop: spacing.xs, paddingBottom: spacing.md },
-    sticky: { paddingHorizontal: spacing.xl },
+    content: { paddingHorizontal: spacing.lg },
+    header: { paddingTop: spacing.xs, paddingBottom: spacing.sm },
+    sticky: { paddingHorizontal: spacing.lg },
     headerRow: {
       flexDirection: 'row',
       alignItems: 'center',

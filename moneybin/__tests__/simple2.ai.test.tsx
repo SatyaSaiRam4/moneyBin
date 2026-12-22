@@ -132,6 +132,7 @@ test('Ask Maya about this payment (voice notes stay where they were)', async () 
     t => !t.merged_into_id && t.amount_paise > 0,
   )!;
   await h.go('transactions', 'TransactionDetail', { id: tx.id });
+  await h.press('detail-more');
   expect(h.has('detail-ask-maya')).toBe(true);
   expect(h.text()).toContain('Ask Maya');
   await h.press('detail-ask-maya');

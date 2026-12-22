@@ -419,7 +419,8 @@ describe('screens (demo mode)', () => {
     });
     await flush();
     const text = allText(tree!);
-    expect(text).toContain('Bill photos and voice notes');
+    expect(text).toContain('Photo');
+    expect(text).toContain('Voice note');
     expect(text).toContain('We read this bill');
     expect(text).toContain('PARADISE BIRYANI');
     expect(text).toContain('Use the shop name and date');

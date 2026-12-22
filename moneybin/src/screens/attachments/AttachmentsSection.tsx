@@ -2,12 +2,7 @@ import React, { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import type { Attachment, ParsedReceipt } from '../../api/attachmentTypes';
 import type { Transaction } from '../../api/types';
-import {
-  ActionBar,
-  Button,
-  InfoNote,
-  SectionHeader,
-} from '../../components';
+import { Button, Card, InfoNote } from '../../components';
 import type { CapturedImage } from '../../native/mediaCapture';
 import { isLocalId } from '../../services/offlineQueue';
 import {
@@ -138,108 +133,98 @@ export function AttachmentsSection({ t: tx }: { t: Transaction }) {
 
   return (
     <>
-      <SectionHeader title={t('media.section')} />
-      {cards.map(a => (
-        <ReceiptReadCard
-          key={a.id}
-          t={tx}
-          attachment={a}
-          onDismiss={() => {
-            dismissedCards.add(a.id);
-            rerender(n => n + 1);
-          }}
-        />
-      ))}
-      {receipts.length || pending.some(p => p.kind === 'receipt') ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.mb}>
-          {receipts.map((a, i) => (
-            <ReceiptThumb
-              key={a.id}
-              attachmentId={a.id}
-              label={t('media.receipt.thumbA11y', {
-                n: i + 1,
-                date: formatDateTime(a.created_at),
-              })}
-              onPress={() => setViewing(a)}
-            />
-          ))}
-          {pending
-            .filter(p => p.kind === 'receipt')
-            .map(p => (
+      <Card style={styles.card} testID="attachments-card">
+        <View style={styles.btnRow}>
+          <Button
+            icon="camera"
+            label={t('dt.photo')}
+            variant="outline"
+            size="sm"
+            disabled={!!busy}
+            onPress={() => setSheet('add')}
+            accessibilityHint={t('media.receipt.add')}
+            style={styles.flex}
+            testID="add-receipt"
+          />
+          <Button
+            icon="mic"
+            label={t('dt.voice')}
+            variant="outline"
+            size="sm"
+            disabled={!!busy}
+            onPress={() => setSheet('voice')}
+            accessibilityHint={t('media.voice.add')}
+            style={styles.flex}
+            testID="add-voice-note"
+          />
+        </View>
+        {cards.map(a => (
+          <ReceiptReadCard
+            key={a.id}
+            t={tx}
+            attachment={a}
+            onDismiss={() => {
+              dismissedCards.add(a.id);
+              rerender(n => n + 1);
+            }}
+          />
+        ))}
+        {receipts.length || pending.some(p => p.kind === 'receipt') ? (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+            {receipts.map((a, i) => (
               <ReceiptThumb
-                key={p.id}
-                localUri={p.uri}
-                pending
-                label={t('media.receipt.pendingA11y')}
-                onPress={() => setViewingLocal(p.uri)}
+                key={a.id}
+                attachmentId={a.id}
+                label={t('media.receipt.thumbA11y', {
+                  n: i + 1,
+                  date: formatDateTime(a.created_at),
+                })}
+                onPress={() => setViewing(a)}
               />
             ))}
-        </ScrollView>
-      ) : null}
-      {voices.map(a => (
-        <View key={a.id}>
+            {pending
+              .filter(p => p.kind === 'receipt')
+              .map(p => (
+                <ReceiptThumb
+                  key={p.id}
+                  localUri={p.uri}
+                  pending
+                  label={t('media.receipt.pendingA11y')}
+                  onPress={() => setViewingLocal(p.uri)}
+                />
+              ))}
+          </ScrollView>
+        ) : null}
+        {voices.map(a => (
           <VoiceChip
+            key={a.id}
             attachmentId={a.id}
             durationMs={a.duration_ms ?? 0}
             transcript={a.transcript}
             onLongPress={() => setToDelete(a)}
+            onDelete={() => setToDelete(a)}
           />
-          <Button
-            icon="trash" label={t('media.delete')}
-            variant="ghost"
-            onPress={() => setToDelete(a)}
-            accessibilityHint={t('media.voice.deleteA11y')}
-            style={styles.voiceDelete}
-          />
-        </View>
-      ))}
-      {pending
-        .filter(p => p.kind === 'voice')
-        .map(p => (
-          <View key={p.id}>
+        ))}
+        {pending
+          .filter(p => p.kind === 'voice')
+          .map(p => (
             <VoiceChip
+              key={p.id}
               localUri={p.uri}
               durationMs={p.duration_ms ?? 0}
               transcript={p.transcript}
               pending
               onLongPress={() => pendingAttachments.remove(p.id)}
+              onDelete={() => pendingAttachments.remove(p.id)}
             />
-            <Button
-              icon="close" label={t('media.remove')}
-              variant="ghost"
-              onPress={() => pendingAttachments.remove(p.id)}
-              style={styles.voiceDelete}
-            />
-          </View>
-        ))}
-      {busy ? (
-        <InfoNote
-          tone="gold"
-          text={busy === 'reading' ? t('media.ocr.reading') : t('media.uploading')}
-        />
-      ) : null}
-      <ActionBar
-        items={[
-          {
-            key: 'photo',
-            icon: 'camera',
-            label: t('set5.addPhoto'),
-            accessibilityLabel: t('media.receipt.add'),
-            disabled: !!busy,
-            onPress: () => setSheet('add'),
-            testID: 'add-receipt',
-          },
-          {
-            key: 'voice',
-            icon: 'mic',
-            label: t('set5.addVoice'),
-            accessibilityLabel: t('media.voice.add'),
-            disabled: !!busy,
-            onPress: () => setSheet('voice'),
-            testID: 'add-voice-note',
-          },
-        ]}
-      />
+          ))}
+        {busy ? (
+          <InfoNote
+            tone="gold"
+            text={busy === 'reading' ? t('media.ocr.reading') : t('media.uploading')}
+          />
+        ) : null}
+      </Card>
 
       <AddReceiptSheet
         visible={sheet === 'add'}
@@ -286,7 +271,7 @@ export function AttachmentsSection({ t: tx }: { t: Transaction }) {
 }
 
 const styles = StyleSheet.create({
-  mb: { marginBottom: spacing.sm },
-  row: { marginBottom: spacing.md },
-  voiceDelete: { alignSelf: 'flex-start', marginBottom: spacing.sm },
+  card: { marginTop: spacing.md, gap: spacing.xs },
+  btnRow: { flexDirection: 'row', gap: spacing.sm },
+  flex: { flex: 1 },
 });

@@ -1,6 +1,6 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { spacing, TOUCH, type, useTheme } from '../theme';
+import { spacing, type, useTheme } from '../theme';
 
 export function SectionHeader({
   title,
@@ -48,14 +48,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: spacing.xxl,
+    marginTop: spacing.lg,
     marginBottom: spacing.sm,
-    minHeight: 32,
+    minHeight: 28,
   },
   titleWrap: { flexDirection: 'row', alignItems: 'center', flexShrink: 1 },
   title: { flexShrink: 1 },
   action: {
-    minHeight: TOUCH,
+    minHeight: 36,
     justifyContent: 'center',
     paddingLeft: spacing.md,
   },

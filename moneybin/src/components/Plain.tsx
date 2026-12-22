@@ -153,7 +153,7 @@ export function SuccessPanel({
 
 const makeStyles = (c: Palette) =>
   StyleSheet.create({
-    empty: { paddingVertical: spacing.xxl },
+    empty: { paddingVertical: spacing.lg },
     center: { alignItems: 'center' },
     bigIcon: {
       width: 64,
@@ -171,7 +171,7 @@ const makeStyles = (c: Palette) =>
       textAlign: 'center',
       marginTop: spacing.sm,
     },
-    mtL: { marginTop: spacing.xl, alignSelf: 'stretch' },
+    mtL: { marginTop: spacing.md, alignSelf: 'stretch' },
     mtS: { marginTop: spacing.sm },
     moreLead: { marginRight: spacing.sm },
     more: { marginTop: spacing.md },
@@ -190,7 +190,7 @@ const makeStyles = (c: Palette) =>
     moreText: { ...type.bodyStrong, color: c.gold, flex: 1 },
     flip: { transform: [{ rotate: '180deg' }] },
     moreBody: { paddingTop: spacing.md },
-    success: { flex: 1, justifyContent: 'center', paddingVertical: spacing.xxl },
+    success: { flex: 1, justifyContent: 'center', paddingVertical: spacing.lg },
     tick: {
       width: 88,
       height: 88,

@@ -264,7 +264,7 @@ function HomeBody({
           >
             <Icon
               name={hidden ? 'eyeOff' : 'eye'}
-              size={26}
+              size={22}
               color={heroTone.fg}
             />
           </Pressable>
@@ -338,7 +338,7 @@ function HomeBody({
           testID="home-answers"
         >
           <View style={styles.bannerIcon}>
-            <IconTile icon="alert" tone="warn" size={32} />
+            <IconTile icon="alert" tone="warn" size={28} />
           </View>
           <Text style={[styles.bannerTitle, styles.flex]} numberOfLines={1}>
             {t('v4.home.answer', { n: pending })}
@@ -426,33 +426,31 @@ const makeStyles = (c: Palette) =>
   StyleSheet.create({
     flex: { flex: 1 },
     dim: { opacity: 0.4 },
-    summary: { paddingVertical: spacing.lg, overflow: 'hidden' },
+    summary: { paddingVertical: spacing.md, overflow: 'hidden' },
     heroTint: {
       position: 'absolute',
       left: 0,
       right: 0,
       top: 0,
-      height: 150,
-      borderBottomLeftRadius: 60,
-      borderBottomRightRadius: 60,
-      opacity: 0.7,
+      bottom: 0,
+      opacity: 0.45,
     },
-    hero: { marginTop: spacing.sm },
-    heroNum: { fontSize: 56, lineHeight: 64, fontWeight: '700' },
+    hero: { marginTop: 0 },
+    heroNum: { fontSize: 48, lineHeight: 54, fontWeight: '700' },
     totalLine: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      paddingTop: spacing.sm,
+      paddingTop: 0,
     },
     totalLabel: { ...type.bodyStrong, color: c.textMuted },
-    leftBox: { alignItems: 'center', paddingVertical: spacing.md },
+    leftBox: { alignItems: 'center', paddingVertical: spacing.sm },
     leftLabel: { ...type.bodyStrong, color: c.textMuted, marginBottom: 2 },
-    gotPaid: { flexDirection: 'row', gap: spacing.md, marginTop: spacing.sm },
+    gotPaid: { flexDirection: 'row', gap: spacing.sm, marginTop: 0 },
     gpCol: {
       flex: 1,
       borderRadius: radii.lg,
-      paddingVertical: spacing.md,
+      paddingVertical: spacing.sm,
       paddingHorizontal: spacing.md,
     },
     gpLabel: { ...type.bodyStrong, marginBottom: 2 },
@@ -468,9 +466,9 @@ const makeStyles = (c: Palette) =>
     pillLabel: { ...type.caption, color: c.textMuted },
     monthRow: { flexDirection: 'row', alignItems: 'center' },
     monthBtn: {
-      width: 44,
-      height: 44,
-      borderRadius: 22,
+      width: 40,
+      height: 40,
+      borderRadius: 20,
       alignItems: 'center',
       justifyContent: 'center',
     },
@@ -481,9 +479,9 @@ const makeStyles = (c: Palette) =>
     },
     labelLine: { flexDirection: 'row', alignItems: 'center' },
     eye: {
-      width: 44,
-      height: 44,
-      borderRadius: 22,
+      width: 40,
+      height: 40,
+      borderRadius: 20,
       borderWidth: 1,
       alignItems: 'center',
       justifyContent: 'center',
@@ -497,7 +495,7 @@ const makeStyles = (c: Palette) =>
     chip: {
       flexDirection: 'row',
       alignItems: 'center',
-      minHeight: 44,
+      minHeight: 36,
       paddingHorizontal: spacing.md,
       borderRadius: radii.pill,
       backgroundColor: c.surface2,
@@ -512,8 +510,8 @@ const makeStyles = (c: Palette) =>
     banner: {
       flexDirection: 'row',
       alignItems: 'center',
-      minHeight: 52,
-      marginTop: spacing.lg,
+      minHeight: 44,
+      marginTop: spacing.md,
       paddingHorizontal: spacing.lg,
       borderRadius: radii.lg,
       backgroundColor: c.warningBg,

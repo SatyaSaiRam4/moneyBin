@@ -16,6 +16,7 @@ interface Props {
   onPress?: () => void;
   accessibilityLabel?: string;
   padded?: boolean;
+  testID?: string;
 }
 
 export function Card({
@@ -25,6 +26,7 @@ export function Card({
   onPress,
   accessibilityLabel,
   padded = true,
+  testID,
 }: Props) {
   const styles = useStyles(makeStyles);
   const base = [
@@ -39,6 +41,7 @@ export function Card({
     return (
       <Pressable
         onPress={onPress}
+        testID={testID}
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel}
         style={({ pressed }) => [...base, pressed && styles.pressed]}
@@ -47,7 +50,10 @@ export function Card({
       </Pressable>
     );
   }
-  return <View style={base}>{children}</View>;
+  return (
+    <View style={base} testID={testID}>{children}
+    </View>
+  );
 }
 
 const makeStyles = (c: Palette) =>
@@ -58,7 +64,7 @@ const makeStyles = (c: Palette) =>
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: c.border,
     },
-    padded: { padding: spacing.lg },
+    padded: { padding: spacing.md + 2 },
     /** Highlighted card (accent-tinted border). */
     gold: { borderColor: c.hairlineGold, backgroundColor: c.surface },
     /** v4: no shadows on cards; `raised` is now the same hairline card. */

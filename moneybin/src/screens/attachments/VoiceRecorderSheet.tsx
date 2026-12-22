@@ -365,6 +365,18 @@ export function VoiceRecorderSheet({
             levels={levels}
             color={recording ? colors.gold : colors.goldLight}
           />
+          {recording ? (
+            <View style={styles.recLine} testID="voice-recording-line">
+              <View style={[styles.recDot, { backgroundColor: colors.moneyOut }]} />
+              <Text style={[type.label, { color: colors.moneyOut }]}>
+                {t('dt.recording')} · {t('dt.tapStop')}
+              </Text>
+            </View>
+          ) : phase === 'recorded' ? (
+            <Text style={[type.label, { color: colors.moneyIn, marginTop: spacing.sm }]} testID="voice-saved-line">
+              {t('dt.saved')}
+            </Text>
+          ) : null}
           <Text
             style={[type.amountLarge, styles.timer, { color: colors.text }]}
             accessibilityLabel={t('media.voice.timerA11y', {
@@ -460,7 +472,7 @@ export function VoiceRecorderSheet({
 }
 
 const styles = StyleSheet.create({
-  center: { alignItems: 'center', paddingVertical: spacing.md },
+  center: { alignItems: 'center', paddingVertical: spacing.sm },
   wave: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -468,7 +480,9 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   bar: { width: 4, borderRadius: 2 },
-  timer: { marginTop: spacing.md, marginBottom: spacing.lg },
+  timer: { marginTop: spacing.sm, marginBottom: spacing.md },
+  recLine: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.sm },
+  recDot: { width: 10, height: 10, borderRadius: 5 },
   recOuter: {
     width: 96,
     height: 96,
@@ -491,5 +505,5 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', marginTop: spacing.md },
   flex: { flex: 1 },
   gap: { width: spacing.sm },
-  dictate: { marginTop: spacing.lg },
+  dictate: { marginTop: spacing.md },
 });

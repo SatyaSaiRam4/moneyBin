@@ -54,15 +54,15 @@ test('Reports: two tabs, Download and More are header icons', async () => {
   await h.unmount();
 }, 30000);
 
-test('Payment detail: icon row (Maya, Split, More) and the rest under the More sheet', async () => {
+test('Payment detail: one More button; Maya, Split, Delete … live in its sheet', async () => {
   const h = await renderApp({}, 'light');
   const page = await h.settle(h.api.listTransactions({ limit: 1 }));
   await h.go('home', 'TransactionDetail', { id: page.items[0].id });
-  for (const id of ['detail-ask-maya', 'detail-split', 'detail-more']) {
-    expect(h.has(id)).toBe(true);
-  }
+  expect(h.has('detail-more')).toBe(true);
   expect(h.has('detail-delete')).toBe(false);
   await h.press('detail-more');
-  expect(h.has('detail-delete')).toBe(true);
+  for (const id of ['detail-ask-maya', 'detail-split', 'detail-delete']) {
+    expect(h.has(id)).toBe(true);
+  }
   await h.unmount();
 }, 30000);
