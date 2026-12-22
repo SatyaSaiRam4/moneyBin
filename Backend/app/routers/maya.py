@@ -25,7 +25,8 @@ from ..errors import AppError
 from ..models import AiMessage, AiUsage, MayaAction, Person, Transaction, User
 from .. import schemas
 from ..schemas import UTCDateTime
-from ..services import ai_assistant, finance, gemini, maya, maya_fast, maya_nlu, maya_text, maya_tools, payment_notes
+from ..services import (ai_assistant, finance, gemini, maya, maya_fast, maya_nlu, maya_text, maya_tools, payment_notes,
+                        person_identity)
 from ..services.ai_tools import Evidence, mask_sensitive
 from ..services.common import get_owned
 from .ai import _prune, ai_consent_granted, daily_limit
@@ -406,6 +407,7 @@ def chat(body: ChatIn, user: CurrentUser = Depends(current_user), db: Session = 
     # ---- 4. no-model path for confident commands
     if _fast_path_on() and (parsed.route in ("fast", "local", "clarify") or multi and len(multi) > 1):
         ctx = maya_fast.new_context(db, owner, today, conv, _capture_state(body))
+        ctx.new_person = maya_fast.new_person_choice(body.choice.model_dump() if body.choice else None)
         if parsed.intent == "cancel_pending":
             n = db.execute(update(MayaAction).where(MayaAction.owner_id == owner, MayaAction.id == uuid.UUID(
                 last_meta["proposal_id"])).where(MayaAction.status == "proposed").values(
@@ -555,11 +557,23 @@ def propose_payment_note(body: schemas.PaymentNoteIn, user: CurrentUser = Depend
 
 
 def _propose_payment_name(db: Session, owner: uuid.UUID, tx: Transaction, text: str) -> ActionOut:
-    """"Munawar" / "Munawar for food": a card to confirm "Record this as Munawar?" (person, plus purpose if said)."""
+    """"Munawar" / "Munawar for food": a card to confirm "Record this as Munawar?" (person, plus purpose if said).
+
+    An existing person under the same name ("shekar garu" = "Shekar") is used as is. A merely SIMILAR one ("shekar"
+    vs "Shekar Ad") is never picked silently: ``fields.person_choices`` (max 3) and the summary "Is it Shekar Ad?";
+    the card confirms with ``changes: {person_id}`` for a choice, or without changes for "someone new"."""
     name, purpose = payment_notes.split_name_purpose(text)
     payload: dict[str, Any] = {"transaction_id": str(tx.id), "was_amount_paise": tx.amount_paise,
                                "was_date": finance.ist_date(tx.occurred_at).isoformat(),
                                "person_name": name, "set_person": True}
+    ranked = person_identity.match_people(db, owner, name)
+    exact = [r for r in ranked if r["kind"] == "exact"]
+    if len(exact) == 1:
+        payload["person_id"], payload["person_name"] = exact[0]["person_id"], exact[0]["display_name"]
+        name = exact[0]["display_name"]
+    elif ranked and not exact and tx.person_id is None:
+        payload["person_choices"] = [{"person_id": r["person_id"], "person_name": r["display_name"]}
+                                     for r in ranked[:3]]
     label = name
     if purpose:
         it = payment_notes.interpret(db, owner, purpose)
@@ -568,7 +582,11 @@ def _propose_payment_name(db: Session, owner: uuid.UUID, tx: Transaction, text: 
             payload["category_id"], payload["category_name"] = str(it.category.id), it.category.name
         label = f"{name} · {it.purpose.capitalize() if it.quick_pick else it.purpose}"
     ctx = maya_tools.MayaContext(db=db, owner_id=owner, evidence=Evidence())
-    maya_tools._propose(ctx, "correct_transaction", payload, f"Record this payment as {label}?")
+    choices = payload.get("person_choices") or []
+    summary = (f"Is it {choices[0]['person_name']}?" if len(choices) == 1
+               else f"Is it {' or '.join(c['person_name'] for c in choices)}?" if choices
+               else f"Record this payment as {label}?")
+    maya_tools._propose(ctx, "correct_transaction", payload, summary)
     db.commit()
     return _action_out(db.get(MayaAction, uuid.UUID(ctx.proposals[0]["id"])))
 

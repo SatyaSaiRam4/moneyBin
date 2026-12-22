@@ -97,6 +97,7 @@ object PromptLogic {
       val nameOut: String = "Paid {amount} to {name}",
       val publicTitle: String = "Payment noted",
       val hidden: String = "₹•••",
+      val askPerson: String = "Is it {name}?",
   )
 
   private val SHORT_BANKS =
@@ -148,6 +149,16 @@ object PromptLogic {
     val who = cleanName(e.personName ?: e.counterparty) ?: ""
     val head = (if (e.direction == "in") w.nameIn else w.nameOut).replace("{name}", who).replace("{amount}", amount)
     return "$head · ${w.askPurpose}"
+  }
+
+  /**
+   * The alert printed a name that is only SIMILAR to one of the user's people ("BOSETTI GANGADHAR" vs "Gangadhar"):
+   * `Is it Gangadhar? · Got ₹1` (one line; the Maya card asks the same with Yes / No).
+   */
+  fun askPersonTitle(e: Evt, w: Words, hideAmounts: Boolean, candidate: String): String {
+    val verb = if (e.direction == "in") w.got else w.paid
+    val amount = if (hideAmounts) w.hidden else NotifyLogic.formatRupees(e.amountPaise)
+    return "${w.askPerson.replace("{name}", cleanName(candidate) ?: candidate)} · $verb $amount"
   }
 
   /** The confirmation line after a name: `Got ₹500 · Munawar ✓` (also one line). */

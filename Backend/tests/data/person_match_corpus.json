@@ -1,0 +1,260 @@
+[
+ {
+  "a": "Gangadhar",
+  "b": "BOSETTI GANGADHAR",
+  "kind": "similar",
+  "score": 85
+ },
+ {
+  "a": "BOSETTI GANGADHAR",
+  "b": "Gangadhar Bosetti",
+  "kind": "exact",
+  "score": 100
+ },
+ {
+  "a": "Mr. Gangadhar Bosetti",
+  "b": "BOSETTI  GANGADHAR",
+  "kind": "exact",
+  "score": 100
+ },
+ {
+  "a": "B Gangadhar",
+  "b": "Bosetti Gangadhar",
+  "kind": "similar",
+  "score": 90
+ },
+ {
+  "a": "B. Gangadhar",
+  "b": "Gangadhar",
+  "kind": "similar",
+  "score": 85
+ },
+ {
+  "a": "Gangadhar",
+  "b": "Gangadharam",
+  "kind": "similar",
+  "score": 85
+ },
+ {
+  "a": "Ravi",
+  "b": "Ravi Kumar",
+  "kind": "similar",
+  "score": 85
+ },
+ {
+  "a": "Ravi Kumar",
+  "b": "Ravi Teja",
+  "kind": "none",
+  "score": 0
+ },
+ {
+  "a": "Munawar Gait",
+  "b": "MUNAWAR  GAIT",
+  "kind": "exact",
+  "score": 100
+ },
+ {
+  "a": "Shekar",
+  "b": "Sekhar",
+  "kind": "similar",
+  "score": 95
+ },
+ {
+  "a": "shekar Ad",
+  "b": "Shekar",
+  "kind": "similar",
+  "score": 85
+ },
+ {
+  "a": "shekar",
+  "b": "Shekar Ad",
+  "kind": "similar",
+  "score": 85
+ },
+ {
+  "a": "Sri Shekar Garu",
+  "b": "shekar",
+  "kind": "exact",
+  "score": 100
+ },
+ {
+  "a": "Shekar anna",
+  "b": "Shekar",
+  "kind": "exact",
+  "score": 100
+ },
+ {
+  "a": "Ramesh bhai",
+  "b": "ramesh",
+  "kind": "exact",
+  "score": 100
+ },
+ {
+  "a": "Ramesh",
+  "b": "Rajesh",
+  "kind": "none",
+  "score": 0
+ },
+ {
+  "a": "Suresh",
+  "b": "Naresh",
+  "kind": "none",
+  "score": 0
+ },
+ {
+  "a": "Anil",
+  "b": "Sunil",
+  "kind": "none",
+  "score": 0
+ },
+ {
+  "a": "Srinivas",
+  "b": "Sreenivas",
+  "kind": "similar",
+  "score": 95
+ },
+ {
+  "a": "Lakshmi",
+  "b": "Laxmi",
+  "kind": "similar",
+  "score": 95
+ },
+ {
+  "a": "Mohammed",
+  "b": "Mohammad",
+  "kind": "similar",
+  "score": 85
+ },
+ {
+  "a": "Vijay",
+  "b": "Vijai",
+  "kind": "similar",
+  "score": 95
+ },
+ {
+  "a": "Satish",
+  "b": "Sathish",
+  "kind": "similar",
+  "score": 95
+ },
+ {
+  "a": "Venkatesh",
+  "b": "Wenkatesh",
+  "kind": "similar",
+  "score": 95
+ },
+ {
+  "a": "Pooja",
+  "b": "Puja",
+  "kind": "similar",
+  "score": 95
+ },
+ {
+  "a": "Raju",
+  "b": "Ravi",
+  "kind": "none",
+  "score": 0
+ },
+ {
+  "a": "Kiran",
+  "b": "Karan",
+  "kind": "none",
+  "score": 0
+ },
+ {
+  "a": "Ravi Kumar",
+  "b": "Kumar Ravi",
+  "kind": "exact",
+  "score": 100
+ },
+ {
+  "a": "R K",
+  "b": "Ravi Kumar",
+  "kind": "none",
+  "score": 0
+ },
+ {
+  "a": "Sagar",
+  "b": "",
+  "kind": "none",
+  "score": 0
+ },
+ {
+  "a": "",
+  "b": "",
+  "kind": "none",
+  "score": 0
+ },
+ {
+  "a": "Dr.",
+  "b": "Dr",
+  "kind": "exact",
+  "score": 100
+ },
+ {
+  "a": "Ravi Kumar Reddy",
+  "b": "Ravi",
+  "kind": "similar",
+  "score": 75
+ },
+ {
+  "a": "Sita",
+  "b": "Gita",
+  "kind": "none",
+  "score": 0
+ },
+ {
+  "a": "Munawar",
+  "b": "Munna",
+  "kind": "none",
+  "score": 0
+ },
+ {
+  "a": "సాగర్",
+  "b": "సాగర్",
+  "kind": "exact",
+  "score": 100
+ },
+ {
+  "a": "సాగర్ గారు",
+  "b": "సాగర్",
+  "kind": "exact",
+  "score": 100
+ },
+ {
+  "a": "सागर",
+  "b": "सगर",
+  "kind": "none",
+  "score": 0
+ },
+ {
+  "a": "Venkateswarlu",
+  "b": "Venkateshwarlu",
+  "kind": "similar",
+  "score": 95
+ },
+ {
+  "a": "Abdul",
+  "b": "Abdul Rahman Khan",
+  "kind": "similar",
+  "score": 75
+ },
+ {
+  "a": "श्री सागर जी",
+  "b": "सागर",
+  "kind": "exact",
+  "score": 100
+ },
+ {
+  "a": "Gangadhar",
+  "b": "Ganga",
+  "kind": "similar",
+  "score": 85
+ },
+ {
+  "a": "Ganesh",
+  "b": "Ganga",
+  "kind": "none",
+  "score": 0
+ }
+]

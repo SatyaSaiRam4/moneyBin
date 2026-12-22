@@ -206,17 +206,27 @@ def _apply_direction(db: Session, owner: uuid.UUID, q: PendingQuestion, a: Answe
 
 
 def _person_by_name(db: Session, owner: uuid.UUID, name: str) -> Person:
-    """The user's person with this name (any letter case, any spacing), else a new one."""
-    return find_or_create_person(db, owner, name)
+    """The user's person with this name (any letter case, any spacing, honorifics, word order: "Mr. Gangadhar
+    Bosetti" is "BOSETTI GANGADHAR"), else a new one. A merely SIMILAR name never attaches here."""
+    same = pid_svc.exact_person(db, owner, name)
+    return same if same is not None else find_or_create_person(db, owner, name)
 
 
 def give_name(db: Session, owner: uuid.UUID, tx: Transaction, name: str, phone: Optional[str] = None, *,
-              alerts: bool = True) -> dict:
+              alerts: bool = True, person_id: Optional[uuid.UUID] = None) -> dict:
     """"Who was it?" given by the user on the phone (notification Name / Contact / Maya): link ``tx`` to that
     person (created when new), remember the payment's identifiers (UPI id, name as printed, the contact's phone) so
     the next payment from the same identity is recognised, and close the open "who" question + centre item.
-    Idempotent; a payment that already has a person keeps it (change it from the payment page)."""
+    Idempotent; a payment that already has a person keeps it (change it from the payment page).
+    ``person_id`` = the user said YES to "Is it Gangadhar?": attach to that existing person (owner-scoped, 404
+    otherwise); ``name`` is then only the name as printed (remembered as that person's name identity)."""
     name = re.sub(r"\s+", " ", (name or "").strip())[:100]
+    chosen: Optional[Person] = None
+    if person_id is not None:
+        chosen = db.get(Person, person_id)
+        if chosen is None or chosen.owner_id != owner:
+            raise not_found("person")
+        name = name or chosen.display_name
     if not name:
         raise validation_error("type or say a name")
     if tx.person_id is not None:
@@ -224,7 +234,7 @@ def give_name(db: Session, owner: uuid.UUID, tx: Transaction, name: str, phone: 
         close_who(db, owner, tx)
         return {"person_id": str(tx.person_id), "person_name": person.display_name if person else name,
                 "kept": True}
-    person = _person_by_name(db, owner, name)
+    person = chosen if chosen is not None else _person_by_name(db, owner, name)
     pid_svc.link_transaction(db, owner, tx, person, action="answer_who")
     learn = pid_svc.learn_from_transaction(db, owner, person, tx)
     if phone:

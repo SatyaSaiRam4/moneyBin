@@ -55,13 +55,25 @@ def clarification_result(slot: str, values: list, lang: str, intent: str, args: 
                       meta={"intent": intent, "tool": tool, "args": args or {}, "pending_slot": slot})
 
 
+def similar_person_result(names: list[str], typed: str, lang: str, parsed: maya_nlu.Parsed) -> TurnResult:
+    """"Is it Shekar Ad?" with one button per similar person (max 3) and "Someone new" (keeps the typed name)."""
+    choices = [{"label": n, "value": n} for n in names[:3]]
+    choices.append({"label": TX.someone_new(lang), "value": {"new": typed}})
+    return TurnResult(reply=TX.is_it(lang, names[:3]), route="clarify", intent=parsed.intent,
+                      clarification={"slot": "person", "choices": choices},
+                      meta={"intent": parsed.intent, "tool": parsed.tool, "args": parsed.args or {},
+                            "pending_slot": "person"})
+
+
 def apply_choice(p: maya_nlu.Parsed, choice: dict) -> maya_nlu.Parsed:
     """The user tapped one of the choices of an earlier clarification."""
     slot, value = choice.get("slot"), choice.get("value")
     args = dict(p.args)
     if slot == "person":
         key = next((k for k in ("person_name", "name", "person") if k in args), "person_name")
-        args[key] = value
+        # "Someone new" after "Is it Shekar Ad?": the typed name, as a new person (see ``new_person_choice``)
+        args[key] = value.get("new") if isinstance(value, dict) else value
+        p.said_person = None  # answered: never asked twice
     elif slot in ("amount", "amount_choice"):
         args["amount_rupees"] = float(value)
     elif slot == "direction":
@@ -88,6 +100,8 @@ def _tool_error(lang: str, res: dict, parsed: maya_nlu.Parsed) -> Optional[TurnR
                                     parsed.args, parsed.tool)
     if res.get("ambiguous"):
         names = [c["name"] if isinstance(c, dict) else c for c in res.get("candidates", [])]
+        if res.get("similar"):
+            return similar_person_result(names, res.get("typed") or "", lang, parsed)
         return clarification_result("person", names, lang, parsed.intent, parsed.args, parsed.tool)
     msg = res.get("error") or res.get("message") or ""
     reply = TX.not_found(lang)
@@ -110,6 +124,10 @@ def run_parsed(ctx: maya_tools.MayaContext, parsed: maya_nlu.Parsed, lang: str) 
         return TurnResult(reply=TX.clarify(lang, "unknown", []), route="clarify", intent=intent)
     if parsed.intent == "split":
         args.setdefault("people", [])
+    if parsed.said_person and not ctx.new_person and args.get("person_name") \
+            and maya_tools.REGISTRY[tool].kind == "propose":
+        # "paid shekar 500" when only "Shekar Ad" exists: ask "Is it Shekar Ad?" before any card
+        return similar_person_result([args["person_name"]], parsed.said_person, lang, parsed)
     res = maya_tools.run(ctx, tool, args)
     if intent in maya_coverage.INTENTS and "error" not in res:
         kind_state = ((res.get("sources") or {}).get(res.get("kind") or "sms") or {}).get("state")
@@ -166,6 +184,14 @@ def run_parsed(ctx: maya_tools.MayaContext, parsed: maya_nlu.Parsed, lang: str) 
                       tools_used=list(ctx.evidence.tools_used), proposals=ctx.proposals, navigate=ctx.navigate,
                       flags=flags, tool_ms=ctx.tool_ms, route="fast", intent=intent, meta=meta,
                       llm_ms=0.0, llm_calls=0)
+
+
+def new_person_choice(choice: Optional[dict]) -> Optional[str]:
+    """The name the user chose to keep as "someone new" (a person-choice tap), else None."""
+    if not choice or choice.get("slot") != "person" or not isinstance(choice.get("value"), dict):
+        return None
+    v = choice["value"].get("new")
+    return v.strip()[:100] if isinstance(v, str) and v.strip() else None
 
 
 def new_context(db, owner_id, today, conversation_id=None, capture_state=None) -> maya_tools.MayaContext:
