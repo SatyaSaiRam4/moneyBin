@@ -15,6 +15,7 @@ import {
 } from 'react-native';
 import {
   BigActionButton,
+  ProgressBar,
   Card,
   InfoNote,
   ListRow,
@@ -388,7 +389,9 @@ export function MayaSettingsScreen() {
                       testID={`voice-preview-${i}`}
                     >
                       {previewing === o.name ? (
-                        <Text style={[type.label, { color: colors.accent }]}>…</Text>
+                        <Text style={[type.label, { color: colors.accent }]}>
+                          …
+                        </Text>
                       ) : (
                         <Icon name="play" size={24} color={colors.accent} />
                       )}
@@ -486,6 +489,26 @@ export function MayaSettingsScreen() {
           {t('mv.wake.off')}
         </Text>
         {wakeErr ? <InfoNote tone="warning" text={wakeErr} /> : null}
+        {pct !== null ? (
+          <View style={styles.gap} testID="wake-progress">
+            <ProgressBar
+              progress={pct / 100}
+              color={colors.accent}
+              height={10}
+              accessibilityLabel={t('mv.wake.downloading', { n: pct })}
+            />
+            <Text
+              style={[
+                type.caption,
+                styles.pctText,
+                { color: colors.textMuted },
+              ]}
+            >
+              {Math.round(((wake?.modelMb ?? 38) * pct) / 100)} /{' '}
+              {wake?.modelMb ?? 38} MB
+            </Text>
+          </View>
+        ) : null}
         <BigActionButton
           label={
             pct !== null
@@ -508,6 +531,7 @@ const styles = StyleSheet.create({
   tabs: { marginTop: spacing.lg },
   pad: { paddingHorizontal: spacing.lg },
   gap: { marginTop: spacing.lg },
+  pctText: { marginTop: spacing.xs, textAlign: 'right' },
   note: { paddingHorizontal: spacing.lg, paddingBottom: spacing.md },
   rowRight: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   preview: {

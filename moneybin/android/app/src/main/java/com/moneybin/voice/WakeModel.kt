@@ -18,6 +18,12 @@ import java.util.zip.ZipInputStream
 object WakeModel {
   const val NAME = "vosk-model-small-en-in-0.4"
   const val URL_ZIP = "https://alphacephei.com/vosk/models/$NAME.zip"
+
+  /** Fast CDN copy first (GitHub), the Vosk project's own server as the fallback. Both are SHA-256 checked. */
+  val URLS = listOf(
+      "https://raw.githubusercontent.com/SatyaSaiRam4/moneyBin/main/cdn/$NAME.zip",
+      URL_ZIP,
+  )
   const val APPROX_MB = 38
 
   /**
@@ -59,10 +65,23 @@ object WakeModel {
 
   /** Same as [download], into [root] (testable without an Android Context). */
   fun downloadTo(root: File, progress: (Int) -> Unit) {
+    var last: Exception? = null
+    for (u in URLS) {
+      try {
+        downloadFrom(u, root, progress)
+        return
+      } catch (e: Exception) {
+        last = e // try the next mirror
+      }
+    }
+    throw last ?: java.io.IOException("download failed")
+  }
+
+  private fun downloadFrom(url: String, root: File, progress: (Int) -> Unit) {
     val tmp = File(root, "$NAME.tmp")
     root.mkdirs()
     tmp.deleteRecursively()
-    val conn = URL(URL_ZIP).openConnection() as HttpURLConnection
+    val conn = URL(url).openConnection() as HttpURLConnection
     conn.connectTimeout = 15000
     conn.readTimeout = 30000
     try {
@@ -71,7 +90,22 @@ object WakeModel {
       var read = 0L
       var lastPct = -1
       val md = MessageDigest.getInstance("SHA-256")
-      val hashed = DigestInputStream(conn.inputStream, md)
+      // Progress = bytes actually DOWNLOADED (smooth and honest), reported at every new 1%.
+      var got = 0L
+      val counted = object : java.io.FilterInputStream(conn.inputStream) {
+        private fun add(n: Int) {
+          if (n <= 0) return
+          got += n
+          val pct = ((got * 100) / total).toInt().coerceIn(0, 99)
+          if (pct != lastPct) {
+            lastPct = pct
+            progress(pct)
+          }
+        }
+        override fun read(): Int = super.read().also { if (it >= 0) add(1) }
+        override fun read(b: ByteArray, off: Int, len: Int): Int = super.read(b, off, len).also { add(it) }
+      }
+      val hashed = DigestInputStream(counted, md)
       ZipInputStream(hashed.buffered()).use { zin ->
         var e = zin.nextEntry
         val buf = ByteArray(64 * 1024)
@@ -88,12 +122,6 @@ object WakeModel {
                   out.write(buf, 0, n)
                   read += n
                   if (read > MAX_UNPACKED_BYTES) throw java.io.IOException("model too large")
-                  // smooth progress (every 1%), not just once per file: big model files took minutes
-                  val pct = ((read * 100) / (total * 13 / 10)).toInt().coerceIn(0, 99)
-                  if (pct != lastPct) {
-                    lastPct = pct
-                    progress(pct)
-                  }
                 }
               }
             }

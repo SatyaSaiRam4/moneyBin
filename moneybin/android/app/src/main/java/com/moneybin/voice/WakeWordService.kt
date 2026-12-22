@@ -180,7 +180,8 @@ class WakeWordService : Service() {
         }
       }
     } catch (_: InterruptedException) {
-    } catch (_: Exception) {
+    } catch (t: Throwable) {
+      android.util.Log.w("MoneyBinWake", "listening stopped: ${t.javaClass.simpleName}")
     } finally {
       rec?.let { try { it.stop(); it.release() } catch (_: Exception) {} }
       engine.close()

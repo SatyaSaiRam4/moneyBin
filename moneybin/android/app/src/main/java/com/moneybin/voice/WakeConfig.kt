@@ -5,7 +5,7 @@ import android.content.Context
 /** "Say Hey Maya anytime" settings, stored natively so the service can read them without JS. */
 data class WakeConfig(
     val enabled: Boolean = false,
-    val quietEnabled: Boolean = true,
+    val quietEnabled: Boolean = false,
     val quietStart: Int = 22 * 60, // minutes after midnight
     val quietEnd: Int = 7 * 60,
     val lastError: String = "",
@@ -17,7 +17,7 @@ data class WakeConfig(
       val p = ctx.applicationContext.getSharedPreferences(P, Context.MODE_PRIVATE)
       return WakeConfig(
           enabled = p.getBoolean("enabled", false),
-          quietEnabled = p.getBoolean("quietEnabled", true),
+          quietEnabled = p.getBoolean("quietEnabled", false),
           quietStart = p.getInt("quietStart", 22 * 60),
           quietEnd = p.getInt("quietEnd", 7 * 60),
           lastError = p.getString("lastError", "") ?: "",

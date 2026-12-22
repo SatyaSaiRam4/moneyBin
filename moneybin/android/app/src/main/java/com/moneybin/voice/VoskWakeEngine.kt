@@ -27,7 +27,9 @@ class VoskWakeEngine(private val modelDir: File) : WakeWordEngine {
           rec = Recognizer(m, 16000f, GRAMMAR)
           true
         }
-      } catch (_: Throwable) {
+      } catch (t: Throwable) {
+        // no audio or text here: only which step failed, so a broken native library shows up in logcat
+        android.util.Log.w("MoneyBinWake", "engine prepare failed: ${t.javaClass.simpleName}: ${t.message?.take(120)}")
         close()
         false
       }
