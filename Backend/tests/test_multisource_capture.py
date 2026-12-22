@@ -216,7 +216,7 @@ def test_alert_without_amount_is_a_review_item_not_a_transaction(user):
     with SessionLocal() as db:
         se = db.query(SourceEvent).filter(SourceEvent.owner_id == user.owner).one()
         assert se.state == "review" and se.transaction_id is None
-        assert "body" not in se.payload and se.payload["amount_paise"] is None
+        assert "body" not in se.payload and se.payload.get("amount_paise") is None  # nulls are not stored
     # same alert again: still one item
     post(user, review())
     assert len(user.get("/v1/notifications", params={"limit": 50}).json()["items"]) == 1

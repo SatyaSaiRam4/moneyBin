@@ -1,10 +1,12 @@
 import logging
 import os
+import threading
 from contextlib import asynccontextmanager
 
 from fastapi import APIRouter, Depends, FastAPI
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.middleware.gzip import DEFAULT_EXCLUDED_CONTENT_TYPES, GZipMiddleware
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
@@ -20,6 +22,7 @@ from app.routers import money, notifications, person_profile, questions
 from app.routers import reports_v3
 from app.routers import banks as banks_router
 from app.security import install_security
+from app.services import maintenance
 from app.services.portability import run_startup_purge
 from connections import get_db
 
@@ -35,7 +38,10 @@ def refuse_dev_auth_in_production() -> None:
 @asynccontextmanager
 async def lifespan(_app):
     refuse_dev_auth_in_production()
-    run_startup_purge()  # deletion grace period passed + expired receipts/voice notes (idempotent)
+    # deletion grace period passed + expired receipts/voice notes (idempotent). In a background thread so a
+    # waking Render instance answers /health (and the app's first request) without waiting for the database.
+    threading.Thread(target=run_startup_purge, name="startup-purge", daemon=True).start()
+    maintenance.maybe_run_on_startup()  # MAINTENANCE_ON_STARTUP=true only
     yield
 
 
@@ -51,6 +57,10 @@ app.add_middleware(
 )
 install_error_handlers(app)
 install_security(app)
+# Outermost: JSON/CSV/HTML answers of 1 KB or more go out gzipped (lists shrink ~5-10x on the slow free tier).
+# Photos, audio (already compressed) and PDFs are never re-compressed.
+app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=5,
+                   exclude_content_types=DEFAULT_EXCLUDED_CONTENT_TYPES + ("application/pdf",))
 
 
 # GET and HEAD: uptime monitors (UptimeRobot's free plan only sends HEAD) must be able to use these.

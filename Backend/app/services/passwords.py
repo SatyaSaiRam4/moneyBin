@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from functools import lru_cache
+
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatchError
 
@@ -10,8 +12,13 @@ _hasher = PasswordHasher()  # Type.ID by default
 PASSWORD_MIN_LENGTH = 8
 PASSWORD_MAX_LENGTH = 256
 
-# Verified against when the user has no password so that timing does not reveal it.
-_DUMMY_HASH = _hasher.hash("moneytrack-dummy-password")
+
+
+@lru_cache(maxsize=1)
+def _dummy_hash() -> str:
+    """Verified against when the user has no password so that timing does not reveal it.
+    Computed on first use, not at import: an argon2 hash costs ~80 ms and 64 MB, which slowed cold start."""
+    return _hasher.hash("moneytrack-dummy-password")
 
 
 def hash_password(password: str) -> str:
@@ -20,7 +27,7 @@ def hash_password(password: str) -> str:
 
 def verify_password(password_hash: str | None, password: str) -> bool:
     try:
-        return _hasher.verify(password_hash or _DUMMY_HASH, password) and password_hash is not None
+        return _hasher.verify(password_hash or _dummy_hash(), password) and password_hash is not None
     except (VerifyMismatchError, VerificationError, InvalidHashError):
         return False
 

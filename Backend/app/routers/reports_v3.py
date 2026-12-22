@@ -11,7 +11,6 @@ from typing import Literal, Optional
 
 import jwt
 from fastapi import APIRouter, Depends, Query, Response
-from fpdf import FPDF
 from pydantic import Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -169,6 +168,8 @@ def _pdf(txs: list, label: str, body: ReportExportIn) -> bytes:
     lat, rs = person_report._latin, person_report.rupees
     counted = [t for t in txs if finance.counts(t)]
     income, expense = finance.total_income(counted), finance.total_expense(counted)
+    from fpdf import FPDF  # lazy: fpdf adds ~180 ms / several MB to cold start
+
     pdf = FPDF(format="A4")
     pdf.set_title(lat(NOTE))
     pdf.set_author("Money Bin")

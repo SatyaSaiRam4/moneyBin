@@ -20,6 +20,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    func,
     text,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
@@ -1071,6 +1072,9 @@ class Attachment(Base):
     key_version: Mapped[int] = mapped_column(SmallInteger, nullable=False)
     nonce: Mapped[bytes] = deferred(mapped_column(LargeBinary, nullable=False))
     ciphertext: Mapped[bytes] = deferred(mapped_column(LargeBinary, nullable=False))
+    # 320 px JPEG thumbnail for receipts (same key, AAD "<owner>:<id>:thumb"); NULL for voice notes and old rows
+    thumb_nonce: Mapped[Optional[bytes]] = deferred(mapped_column(LargeBinary))
+    thumb_ciphertext: Mapped[Optional[bytes]] = deferred(mapped_column(LargeBinary))
     ocr_json: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB)
     transcript: Mapped[Optional[str]] = mapped_column(Text)
     duration_ms: Mapped[Optional[int]] = mapped_column(Integer)
@@ -1404,3 +1408,33 @@ class UserBank(Base):
     owner_id: Mapped[uuid.UUID] = _owner()
     bank_id: Mapped[str] = mapped_column(String(30), nullable=False)
     selected_at: Mapped[datetime] = _created()
+
+
+# ---------------- performance indexes (docs/OPTIMISATION.md) ----------------
+# Kept together here (bound to the columns, so each lands in its table's metadata) to stay clear of the
+# model classes other work edits. Partial "IS NOT NULL" indexes cost almost nothing for mostly-NULL columns.
+# Foreign keys without an index make every parent delete (a transaction, a person, an event) scan the child.
+Index("ix_source_events_transaction", SourceEvent.transaction_id,
+      postgresql_where=SourceEvent.transaction_id.is_not(None))
+Index("ix_transaction_sources_source_event", TransactionSource.source_event_id,
+      postgresql_where=TransactionSource.source_event_id.is_not(None))
+Index("ix_transaction_sources_original_tx", TransactionSource.original_transaction_id,
+      postgresql_where=TransactionSource.original_transaction_id.is_not(None))
+Index("ix_pending_questions_transaction", PendingQuestion.transaction_id,
+      postgresql_where=PendingQuestion.transaction_id.is_not(None))
+Index("ix_pending_questions_source_event", PendingQuestion.source_event_id,
+      postgresql_where=PendingQuestion.source_event_id.is_not(None))
+Index("ix_transactions_person", Transaction.person_id, postgresql_where=Transaction.person_id.is_not(None))
+Index("ix_transactions_duplicate_of", Transaction.duplicate_candidate_of_id,
+      postgresql_where=Transaction.duplicate_candidate_of_id.is_not(None))
+Index("ix_transactions_transfer_peer", Transaction.transfer_peer_id,
+      postgresql_where=Transaction.transfer_peer_id.is_not(None))
+# find-or-create person by name (services/common.py person_by_name): lower(collapsed-spaces(trim(name)))
+Index("ix_persons_owner_norm_name", Person.owner_id,
+      func.lower(func.regexp_replace(func.btrim(Person.display_name), r"\s+", " ", "g")))
+# open / unread notifications (badge count, "needs your answer" sweeps) without reading resolved history
+Index("ix_notifications_owner_open", Notification.owner_id, Notification.created_at,
+      postgresql_where=Notification.resolved_at.is_(None))
+Index("ix_notifications_owner_unread", Notification.owner_id, postgresql_where=Notification.read_at.is_(None))
+# TTL clean-up of Maya proposals that were never answered (services/maintenance.py)
+Index("ix_maya_actions_expires", MayaAction.expires_at)

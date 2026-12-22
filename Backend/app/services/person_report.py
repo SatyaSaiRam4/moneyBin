@@ -11,7 +11,6 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Optional
 
-from fpdf import FPDF
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -96,6 +95,8 @@ def build_person_pdf(db: Session, owner: uuid.UUID, person: Person, opts: Report
     payable = sum(obligation_outstanding(o) for o in obligations
                   if o.direction == "payable" and o.state in finance.ACTIVE_OBLIGATION_STATES)
     me = db.execute(select(Profile.display_name).where(Profile.owner_id == owner)).scalar()
+
+    from fpdf import FPDF  # lazy: fpdf adds ~180 ms / several MB to cold start
 
     pdf = FPDF(format="A4")
     pdf.set_title(_latin(f"Money Bin report - {person.display_name}"))

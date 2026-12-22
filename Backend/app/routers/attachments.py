@@ -16,7 +16,7 @@ from typing import Any, Literal, Optional
 
 import jwt
 from cryptography.exceptions import InvalidTag
-from fastapi import APIRouter, Depends, File, Form, Query, Response, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Query, Request, Response, UploadFile
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
@@ -154,6 +154,11 @@ async def upload(
     checked = svc.validate_file(kind, file.content_type, data, duration_ms)
     ocr = _parse_ocr(ocr_json) if kind == "receipt" else None
     check_owned(db, Transaction, transaction_id, user.user_id, "transaction")
+    received = len(data)
+    mime, thumb = checked.mime_type, None
+    if kind == "receipt":  # stored shrunk (≤ 1600 px, ~250 KB, no EXIF) + a 320 px list thumbnail
+        stored = svc.prepare_receipt(data, mime)
+        data, mime, thumb = stored.data, stored.mime_type, stored.thumb
     svc.purge_expired(db, user.user_id)
     svc.check_quota(db, user.user_id, len(data))
     att_id = uuid.uuid4()
@@ -161,14 +166,17 @@ async def upload(
     now = datetime.now(timezone.utc)
     months = _default_retention(db, user.user_id)
     att = Attachment(
-        id=att_id, owner_id=user.user_id, transaction_id=transaction_id, kind=kind, mime_type=checked.mime_type,
+        id=att_id, owner_id=user.user_id, transaction_id=transaction_id, kind=kind, mime_type=mime,
         size_bytes=len(data), sha256=svc.sha256_hex(data), key_version=version, nonce=nonce, ciphertext=ct,
         ocr_json=ocr, transcript=(transcript or None) if kind == "voice" else None,
         duration_ms=checked.duration_ms, retention_months=months, retention_until=svc.retention_until(now, months),
         created_at=now)
+    if thumb is not None:
+        svc.encrypt_thumb(att, thumb)
     db.add(att)
     audit(db, user.user_id, "attachment", att_id, "create", None,
-          {"kind": kind, "size_bytes": len(data), "transaction_id": str(transaction_id) if transaction_id else None})
+          {"kind": kind, "size_bytes": len(data), "received_bytes": received,
+           "transaction_id": str(transaction_id) if transaction_id else None})
     db.commit()
     return _out(att)
 
@@ -211,7 +219,7 @@ def set_retention(body: RetentionIn, user: CurrentUser = Depends(current_user), 
 
 @router.get("", response_model=list[AttachmentOut])
 def list_attachments(transaction_id: Optional[uuid.UUID] = None, kind: Optional[Kind] = None,
-                     limit: int = Query(200, ge=1, le=500), offset: int = Query(0, ge=0),
+                     limit: int = Query(200, ge=1, le=200), offset: int = Query(0, ge=0),
                      user: CurrentUser = Depends(current_user), db: Session = Depends(get_db)):
     if svc.purge_expired(db, user.user_id):
         db.commit()
@@ -239,26 +247,40 @@ def delete_all(kind: Optional[Kind] = None, confirm: str = Query(...), user: Cur
 
 
 @router.get("/file/{token}")
-def download(token: str, db: Session = Depends(get_db)):
-    """Signed 5-minute link (no bearer needed, so an <Image> source can load it). Streams decrypted bytes."""
+def download(token: str, request: Request, db: Session = Depends(get_db)):
+    """Signed 5-minute link (no bearer needed, so an <Image> source can load it). Streams decrypted bytes.
+
+    A link made with ``variant=thumb`` serves the 320 px thumbnail (the full photo when a row has none yet).
+    Files never change, so the ETag is the content hash: a matching ``If-None-Match`` gets a 304 without the
+    blob being read or decrypted. ``no-store`` stays (receipts are private; the app keeps them in memory only).
+    """
     try:
         claims = jwt.decode(token, jwt_secret(), algorithms=["HS256"], audience=LINK_AUD)
         owner = uuid.UUID(claims["sub"])
         att_id = uuid.UUID(claims["aid"])
     except (jwt.PyJWTError, KeyError, ValueError):
         raise AppError(410, "gone", "this file link is invalid or has expired")
+    thumb = claims.get("v") == "thumb"
+    # metadata only first (ciphertext columns are deferred): a 304 never loads the blob
     att = db.execute(select(Attachment).where(Attachment.id == att_id, Attachment.owner_id == owner)
                      ).scalar_one_or_none()
     if att is None:
         raise not_found("attachment")
+    etag = f'"{att.sha256[:32]}{"-t" if thumb else ""}"'
+    base_headers = {"Cache-Control": "no-store", "ETag": etag}
+    if etag in [t.strip() for t in request.headers.get("if-none-match", "").split(",")]:
+        return Response(status_code=304, headers=base_headers)
     try:
-        data = svc.decrypt(att)
+        data = svc.decrypt_thumb(att) if thumb else None
+        mime = "image/jpeg" if data is not None else att.mime_type
+        if data is None:
+            data = svc.decrypt(att)
     except InvalidTag:
         log.error("attachment %s failed authentication on decrypt", att.id)
         raise AppError(500, "integrity_error", "this file could not be decrypted")
     ext = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "audio/mp4": "m4a", "audio/aac": "aac"}
-    return Response(data, media_type=att.mime_type, headers={
-        "Cache-Control": "no-store", "Content-Disposition": f'inline; filename="{att.kind}.{ext.get(att.mime_type, "bin")}"'})
+    return Response(data, media_type=mime, headers={
+        **base_headers, "Content-Disposition": f'inline; filename="{att.kind}.{ext.get(mime, "bin")}"'})
 
 
 @router.get("/{att_id}", response_model=AttachmentOut)
@@ -267,12 +289,19 @@ def get_attachment(att_id: uuid.UUID, user: CurrentUser = Depends(current_user),
 
 
 @router.post("/{att_id}/link")
-def link(att_id: uuid.UUID, user: CurrentUser = Depends(current_user), db: Session = Depends(get_db)):
+def link(att_id: uuid.UUID, variant: Literal["full", "thumb"] = "full", user: CurrentUser = Depends(current_user),
+         db: Session = Depends(get_db)):
+    """``variant=thumb``: a link to the small list thumbnail of a receipt (voice notes: always the file)."""
     att = _owned(db, att_id, user.user_id)
     exp = datetime.now(timezone.utc) + timedelta(seconds=LINK_TTL_SECONDS)
-    token = jwt.encode({"aud": LINK_AUD, "sub": str(user.user_id), "aid": str(att.id), "exp": int(exp.timestamp()),
-                        "jti": secrets.token_hex(8)}, jwt_secret(), algorithm="HS256")
-    return {"url": f"/v1/attachments/file/{token}", "expires_in": LINK_TTL_SECONDS, "mime_type": att.mime_type}
+    thumb = variant == "thumb" and att.kind == "receipt"
+    claims = {"aud": LINK_AUD, "sub": str(user.user_id), "aid": str(att.id), "exp": int(exp.timestamp()),
+              "jti": secrets.token_hex(8)}
+    if thumb:
+        claims["v"] = "thumb"
+    token = jwt.encode(claims, jwt_secret(), algorithm="HS256")
+    return {"url": f"/v1/attachments/file/{token}", "expires_in": LINK_TTL_SECONDS,
+            "mime_type": "image/jpeg" if thumb else att.mime_type, "variant": "thumb" if thumb else "full"}
 
 
 @router.patch("/{att_id}", response_model=AttachmentOut)
