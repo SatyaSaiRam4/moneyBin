@@ -48,7 +48,16 @@ export interface RequestOptions {
   timeoutMs?: number;
   /** Retries on network failure (not on HTTP errors). Defaults: 2 for GET, 0 otherwise. */
   retries?: number;
+  /**
+   * GET only: reuse a successful answer for this many ms (lists that many screens load at once, e.g.
+   * dashboard, people, accounts, categories). Any change sent through this client (POST/PATCH/PUT/DELETE)
+   * clears every cached answer, so the app never shows data older than its own last change.
+   */
+  cacheMs?: number;
 }
+
+/** At most this many cached GET answers are kept (oldest dropped first). */
+export const MAX_CACHED_GETS = 50;
 
 export interface ClientDeps {
   /** One fixed server (tests / dev). Without it the app uses the shared two-server pool and fails over. */
@@ -206,13 +215,84 @@ export function canFailOver(method: string, err: ApiError): boolean {
 
 export class HttpClient {
   private deps: ClientDeps;
+  /** identical GETs in flight share one network request */
+  private inflight = new Map<string, Promise<unknown>>();
+  /** short-lived GET answers (opt-in per request with `cacheMs`) */
+  private cache = new Map<string, { at: number; value: unknown }>();
+  /** bumped by every change: an in-flight GET that started before a change is not cached */
+  private generation = 0;
 
   constructor(deps: ClientDeps) {
     this.deps = deps;
   }
 
+  /** Forget every cached GET answer (also done automatically after any change). */
+  clearCache(): void {
+    this.cache.clear();
+    this.inflight.clear(); // a GET started before the change must not be joined by later readers
+    this.generation += 1;
+  }
+
   async request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
     const method = opts.method ?? 'GET';
+    if (method !== 'GET' || opts.body !== undefined || opts.form || opts.rawBody) {
+      try {
+        return await this.send<T>(path, method, opts);
+      } finally {
+        if (method !== 'GET') {
+          this.clearCache(); // a change (even one that failed half-way) makes cached lists stale
+        }
+      }
+    }
+    let token: string | null = null;
+    try {
+      token = await this.deps.getToken();
+    } catch {
+      token = null;
+    }
+    // the token is part of the key: answers are never shared between two signed-in people
+    const key = `${token ?? ''}|${opts.rawText ? 't' : 'j'}|${path}${buildQuery(opts.query)}`;
+    const ttl = opts.cacheMs ?? 0;
+    if (ttl > 0) {
+      const hit = this.cache.get(key);
+      if (hit && Date.now() - hit.at < ttl) {
+        return hit.value as T;
+      }
+    }
+    const pending = this.inflight.get(key);
+    if (pending) {
+      return pending as Promise<T>;
+    }
+    const gen = this.generation;
+    const p = this.send<T>(path, method, opts)
+      .then(value => {
+        if (ttl > 0 && gen === this.generation) {
+          this.cache.delete(key);
+          this.cache.set(key, { at: Date.now(), value });
+          while (this.cache.size > MAX_CACHED_GETS) {
+            const oldest = this.cache.keys().next().value;
+            if (oldest === undefined) {
+              break;
+            }
+            this.cache.delete(oldest);
+          }
+        }
+        return value;
+      })
+      .finally(() => {
+        if (this.inflight.get(key) === p) {
+          this.inflight.delete(key);
+        }
+      });
+    this.inflight.set(key, p);
+    return p;
+  }
+
+  private async send<T>(
+    path: string,
+    method: NonNullable<RequestOptions['method']>,
+    opts: RequestOptions,
+  ): Promise<T> {
     const retries = opts.retries ?? (method === 'GET' ? 2 : 0);
     let attempt = 0;
     let refreshed = false;

@@ -11,7 +11,10 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import type { Attachment } from '../../api/attachmentTypes';
+import type {
+  Attachment,
+  AttachmentVariant,
+} from '../../api/attachmentTypes';
 import { DEMO_RECEIPT_PNG_A } from '../../api/mock/mockMediaAssets';
 import { Badge, Button, Icon, ListRow, Sheet } from '../../components';
 import {
@@ -117,6 +120,7 @@ export function AddReceiptSheet({
 export function useAttachmentImage(
   attachmentId: string | null,
   localUri?: string | null,
+  variant: AttachmentVariant = 'full',
 ): { uri: string | null; error: boolean } {
   const api = useApi();
   const [uri, setUri] = useState<string | null>(localUri ?? null);
@@ -131,13 +135,13 @@ export function useAttachmentImage(
     }
     let alive = true;
     setError(false);
-    attachmentImageUri(api, attachmentId)
+    attachmentImageUri(api, attachmentId, variant)
       .then(u => alive && setUri(u))
       .catch(() => alive && setError(true));
     return () => {
       alive = false;
     };
-  }, [api, attachmentId, localUri]);
+  }, [api, attachmentId, localUri, variant]);
   return { uri, error };
 }
 
@@ -156,7 +160,12 @@ export function ReceiptThumb({
 }) {
   const { colors } = useTheme();
   const { t } = usePrefs();
-  const { uri, error } = useAttachmentImage(attachmentId ?? null, localUri);
+  // the list chip only needs the small thumbnail (~20 KB instead of the ~250 KB photo)
+  const { uri, error } = useAttachmentImage(
+    attachmentId ?? null,
+    localUri,
+    'thumb',
+  );
   return (
     <Pressable
       onPress={onPress}

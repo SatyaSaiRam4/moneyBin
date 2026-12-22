@@ -4,7 +4,10 @@
  * kept in a small in-memory LRU only).
  */
 import type { Api } from '../api/Api';
-import type { ParsedReceipt } from '../api/attachmentTypes';
+import type {
+  AttachmentVariant,
+  ParsedReceipt,
+} from '../api/attachmentTypes';
 import { DEMO_RECEIPT_TEXT_NEW } from '../api/mock/mockMediaAssets';
 import type { Lang } from '../i18n';
 import { receiptOcr } from '../native/receiptOcr';
@@ -39,18 +42,25 @@ export async function readReceipt(
 }
 
 // ---------------- in-memory image cache ----------------
-const MAX_ENTRIES = 16;
+// Files never change once uploaded, so a cached copy is always right. Thumbnails (~20 KB) are what lists
+// show; the full photo (~250 KB) is fetched only when it is opened.
+const MAX_FULL = 12;
+const MAX_THUMBS = 64;
 const cache = new Map<string, string>();
+const inflight = new Map<string, Promise<string>>();
 
-function remember(id: string, uri: string) {
-  cache.delete(id);
-  cache.set(id, uri);
-  while (cache.size > MAX_ENTRIES) {
-    const oldest = cache.keys().next().value;
-    if (oldest === undefined) {
-      break;
-    }
-    cache.delete(oldest);
+function cacheKey(id: string, variant: AttachmentVariant): string {
+  return variant === 'thumb' ? `${id}:thumb` : id;
+}
+
+function remember(key: string, uri: string) {
+  cache.delete(key);
+  cache.set(key, uri);
+  const thumb = key.endsWith(':thumb');
+  const max = thumb ? MAX_THUMBS : MAX_FULL;
+  const same = [...cache.keys()].filter(k => k.endsWith(':thumb') === thumb);
+  for (let i = 0; i < same.length - max; i += 1) {
+    cache.delete(same[i]);
   }
 }
 
@@ -63,17 +73,12 @@ function blobToDataUri(blob: Blob): Promise<string> {
   });
 }
 
-/** A displayable URI for an attachment (data: for server files, so nothing is cached on disk). */
-export async function attachmentImageUri(
+async function load(
   api: Api,
   id: string,
+  variant: AttachmentVariant,
 ): Promise<string> {
-  const hit = cache.get(id);
-  if (hit) {
-    remember(id, hit);
-    return hit;
-  }
-  const link = await api.getAttachmentLink(id);
+  const link = await api.getAttachmentLink(id, variant);
   let uri = link.url;
   if (/^https?:/.test(uri)) {
     const res = await fetch(uri, { headers: { 'Cache-Control': 'no-store' } });
@@ -82,8 +87,37 @@ export async function attachmentImageUri(
     }
     uri = await blobToDataUri(await res.blob());
   }
-  remember(id, uri);
   return uri;
+}
+
+/**
+ * A displayable URI for an attachment (data: for server files, so nothing is cached on disk).
+ * `thumb` loads the small list thumbnail (the full photo, if the full one is already in memory).
+ * Two screens asking for the same file at once share one download.
+ */
+export async function attachmentImageUri(
+  api: Api,
+  id: string,
+  variant: AttachmentVariant = 'full',
+): Promise<string> {
+  const key = cacheKey(id, variant);
+  const hit = cache.get(key) ?? (variant === 'thumb' ? cache.get(id) : undefined);
+  if (hit) {
+    remember(key, hit);
+    return hit;
+  }
+  const pending = inflight.get(key);
+  if (pending) {
+    return pending;
+  }
+  const p = load(api, id, variant)
+    .then(uri => {
+      remember(key, uri);
+      return uri;
+    })
+    .finally(() => inflight.delete(key));
+  inflight.set(key, p);
+  return p;
 }
 
 /** A playable URI for a voice note (a fresh 5-minute signed link). */
@@ -93,6 +127,7 @@ export async function attachmentAudioUri(api: Api, id: string): Promise<string> 
 
 export function forgetAttachment(id: string): void {
   cache.delete(id);
+  cache.delete(cacheKey(id, 'thumb'));
 }
 
 export function clearAttachmentCache(): void {

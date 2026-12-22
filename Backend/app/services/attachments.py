@@ -37,11 +37,20 @@ log = logging.getLogger("moneytrack.attachments")
 KEY_VERSION_DERIVED = 1
 KEY_VERSION_ENV = 2
 
-MAX_RECEIPT_BYTES = 2 * 1024 * 1024
-MAX_VOICE_BYTES = 1 * 1024 * 1024
+MAX_RECEIPT_BYTES = 2 * 1024 * 1024  # upload limit; what is STORED is shrunk to ~250 KB (image_shrink)
+# The app records 32 kbps mono AAC (~240 KB a minute); older versions recorded 64 kbps (~480 KB a minute).
+MAX_VOICE_BYTES = 640 * 1024
 MAX_VOICE_MS = 60_000
 VOICE_TOLERANCE_MS = 1_500  # recorder auto-stop at 60 s can overshoot by a frame or two
-QUOTA_BYTES = 200 * 1024 * 1024
+def _quota_mb() -> int:
+    try:
+        return max(10, min(1024, int(os.getenv("ATTACHMENTS_QUOTA_MB", "").strip() or 200)))
+    except ValueError:
+        return 200
+
+
+# Per person. On Supabase FREE (500 MB for everything) set ATTACHMENTS_QUOTA_MB=50 (docs/OPTIMISATION.md).
+QUOTA_BYTES = _quota_mb() * 1024 * 1024
 RETENTION_CHOICES = (3, 6, 12, 24)
 
 IMAGE_MIMES = {"image/jpeg", "image/png", "image/webp"}
@@ -96,19 +105,55 @@ def _key_for(version: int) -> bytes:
     raise RuntimeError(f"unknown attachment key version {version}")
 
 
-def _aad(owner_id: uuid.UUID, attachment_id: uuid.UUID) -> bytes:
-    return f"{owner_id}:{attachment_id}".encode()
+def _aad(owner_id: uuid.UUID, attachment_id: uuid.UUID, part: str = "") -> bytes:
+    # the thumbnail has its own AAD so it can never be swapped with the full file (or another row's)
+    return f"{owner_id}:{attachment_id}{':' + part if part else ''}".encode()
 
 
-def encrypt(owner_id: uuid.UUID, attachment_id: uuid.UUID, data: bytes) -> tuple[int, bytes, bytes]:
+def encrypt(owner_id: uuid.UUID, attachment_id: uuid.UUID, data: bytes, part: str = "",
+            version_key: Optional[tuple[int, bytes]] = None) -> tuple[int, bytes, bytes]:
     """Returns (key_version, nonce, ciphertext+tag)."""
-    version, key = current_key()
+    version, key = version_key or current_key()
     nonce = os.urandom(12)
-    return version, nonce, AESGCM(key).encrypt(nonce, data, _aad(owner_id, attachment_id))
+    return version, nonce, AESGCM(key).encrypt(nonce, data, _aad(owner_id, attachment_id, part))
 
 
 def decrypt(att: Attachment) -> bytes:
     return AESGCM(_key_for(att.key_version)).decrypt(att.nonce, att.ciphertext, _aad(att.owner_id, att.id))
+
+
+def encrypt_thumb(att: Attachment, thumb: bytes) -> None:
+    """Store an encrypted thumbnail on the row (same key version as the full file)."""
+    _, att.thumb_nonce, att.thumb_ciphertext = encrypt(
+        att.owner_id, att.id, thumb, "thumb", (att.key_version, _key_for(att.key_version)))
+
+
+def decrypt_thumb(att: Attachment) -> Optional[bytes]:
+    if not att.thumb_ciphertext or not att.thumb_nonce:
+        return None
+    return AESGCM(_key_for(att.key_version)).decrypt(att.thumb_nonce, att.thumb_ciphertext,
+                                                     _aad(att.owner_id, att.id, "thumb"))
+
+
+@dataclass
+class Stored:
+    data: bytes
+    mime_type: str
+    thumb: Optional[bytes]
+
+
+def prepare_receipt(data: bytes, mime: str) -> Stored:
+    """Shrink a validated receipt photo for storage and make its list thumbnail (Pillow, lazily imported)."""
+    from . import image_shrink
+
+    try:
+        shrunk = image_shrink.shrink_receipt(data, mime)
+        thumb = image_shrink.make_thumbnail(shrunk.data)
+    except image_shrink.ImageTooLarge as exc:
+        raise AppError(413, "file_too_large", str(exc), {"max_pixels": image_shrink.MAX_PIXELS})
+    except Exception:  # a corrupt image Pillow cannot read
+        raise AppError(415, "unsupported_media_type", "this image could not be read")
+    return Stored(shrunk.data, shrunk.mime_type, thumb)
 
 
 # ---------------- validation ----------------

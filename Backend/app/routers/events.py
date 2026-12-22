@@ -115,7 +115,8 @@ def ingest_batch(body: schemas.EventsBatchIn, request: Request, user: CurrentUse
             continue
         se = SourceEvent(owner_id=owner, event_key=ev.event_key, source=ev.source, app_source=ev.app_source,
                          package_name=ev.package_name, parser_version=ev.parser_version,
-                         payload=ev.model_dump(mode="json"))
+                         # parsed fields only (never the alert's raw text); empty fields are not stored
+                         payload=ev.model_dump(mode="json", exclude_none=True))
         db.add(se)
         db.flush()
         res = capture.ingest(db, owner, ev, se)

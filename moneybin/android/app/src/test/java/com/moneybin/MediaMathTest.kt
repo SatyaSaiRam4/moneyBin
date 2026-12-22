@@ -28,10 +28,31 @@ class MediaMathTest {
 
   @Test
   fun qualitySteppingStopsAtTargetOrFloor() {
-    assertNull(MediaMath.nextQuality(80, 300 * 1024))
-    assertEquals(72, MediaMath.nextQuality(80, 500 * 1024))
-    assertEquals(55, MediaMath.nextQuality(60, 500 * 1024))
-    assertNull(MediaMath.nextQuality(55, 900 * 1024))
+    assertEquals(250 * 1024, MediaMath.TARGET_BYTES)
+    assertEquals(70, MediaMath.START_QUALITY)
+    assertNull(MediaMath.nextQuality(70, 200 * 1024))
+    assertNull(MediaMath.nextQuality(70, 250 * 1024))
+    assertEquals(60, MediaMath.nextQuality(70, 300 * 1024))
+    assertEquals(50, MediaMath.nextQuality(55, 500 * 1024))
+    assertNull(MediaMath.nextQuality(50, 900 * 1024))
+  }
+
+  @Test
+  fun busyPhotoShrinksSideButNotBelowMinimum() {
+    assertNull(MediaMath.nextSide(1600, 200 * 1024))
+    assertEquals(1280, MediaMath.nextSide(1600, 300 * 1024))
+    assertEquals(1024, MediaMath.nextSide(1200, 300 * 1024))
+    assertNull(MediaMath.nextSide(1024, 300 * 1024))
+  }
+
+  @Test
+  fun voiceNoteSettingsFitTheServerLimit() {
+    assertEquals(16_000, MediaMath.AUDIO_SAMPLE_RATE)
+    assertEquals(32_000, MediaMath.AUDIO_BITRATE)
+    assertEquals(1, MediaMath.AUDIO_CHANNELS)
+    val perMinute = MediaMath.audioBytes(60_000)
+    assertEquals(240_000L, perMinute) // ≈ 234 KB a minute, target ≤ 250 KB
+    assertTrue(perMinute + 4 * 1024 < 640 * 1024) // server limit for a 60 s note, with MP4 header room
   }
 
   @Test

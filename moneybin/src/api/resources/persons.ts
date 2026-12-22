@@ -29,6 +29,7 @@ export const personsResource = (
     unwrapList(
       await http.request<Page<Person> | Person[]>('/v1/persons', {
         query: { q, limit: 200 },
+        cacheMs: 5000,
       }),
     ),
   getPerson: id => http.request<Person>(`/v1/persons/${id}`),

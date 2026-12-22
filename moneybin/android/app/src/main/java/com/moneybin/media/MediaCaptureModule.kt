@@ -40,10 +40,11 @@ import java.util.UUID
  * Photos: the system camera app (ACTION_IMAGE_CAPTURE into a FileProvider URI in cache/media) or the
  * Android Photo Picker (ACTION_PICK_IMAGES on 13+, ACTION_GET_CONTENT before). CAMERA is NOT declared (the camera app takes the
  * photo for us), so no camera permission is asked. Every image
- * is re-encoded (EXIF rotation applied, longest side ≤ 1600 px, JPEG q80 stepping down to < 400 KB);
+ * is re-encoded (EXIF rotation applied, longest side ≤ 1600 px, JPEG q70 stepping down to ≤ 250 KB, then
+ * smaller sides down to 1024 px for a very busy photo);
  * re-encoding through Bitmap.compress drops all EXIF including GPS location.
  *
- * Voice: MediaRecorder (AAC in MPEG-4, 64 kbps, 44.1 kHz mono, auto-stop at maxMs). Events:
+ * Voice: MediaRecorder (AAC in MPEG-4, 32 kbps, 16 kHz mono ≈ 240 KB/min, auto-stop at maxMs). Events:
  * MediaCapture.amplitude {level, elapsedMs} ~10/s, MediaCapture.autoStopped {uri,durationMs,size,mimeType},
  * MediaCapture.playbackProgress {positionMs,durationMs}, MediaCapture.playbackEnded {}.
  *
@@ -231,7 +232,7 @@ class MediaCaptureModule(private val ctx: ReactApplicationContext) :
 
   override fun onNewIntent(intent: Intent) = Unit
 
-  /** Decode (subsampled), rotate per EXIF, scale to ≤ 1600 px, JPEG < 400 KB, no metadata. */
+  /** Decode (subsampled), rotate per EXIF, scale to ≤ 1600 px, JPEG ≤ 250 KB, no metadata. */
   private fun process(open: () -> InputStream): WritableMap {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     open().use { BitmapFactory.decodeStream(it, null, bounds) }
@@ -258,13 +259,21 @@ class MediaCaptureModule(private val ctx: ReactApplicationContext) :
       if (out !== bmp) bmp.recycle()
       bmp = out
     }
-    var quality = MediaMath.START_QUALITY
     var bytes: ByteArray
     while (true) {
-      val buf = ByteArrayOutputStream()
-      bmp.compress(Bitmap.CompressFormat.JPEG, quality, buf)
-      bytes = buf.toByteArray()
-      quality = MediaMath.nextQuality(quality, bytes.size) ?: break
+      var quality = MediaMath.START_QUALITY
+      while (true) {
+        val buf = ByteArrayOutputStream()
+        bmp.compress(Bitmap.CompressFormat.JPEG, quality, buf)
+        bytes = buf.toByteArray()
+        quality = MediaMath.nextQuality(quality, bytes.size) ?: break
+      }
+      // still over target at the lowest quality (a very busy photo): scale down and try again
+      val side = MediaMath.nextSide(maxOf(bmp.width, bmp.height), bytes.size) ?: break
+      val (sw, sh) = MediaMath.targetSize(bmp.width, bmp.height, side)
+      val smaller = Bitmap.createScaledBitmap(bmp, sw, sh, true)
+      if (smaller !== bmp) bmp.recycle()
+      bmp = smaller
     }
     val w = bmp.width
     val h = bmp.height
@@ -326,9 +335,9 @@ class MediaCaptureModule(private val ctx: ReactApplicationContext) :
       r.setAudioSource(MediaRecorder.AudioSource.MIC)
       r.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
       r.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
-      r.setAudioEncodingBitRate(64_000)
-      r.setAudioSamplingRate(44_100)
-      r.setAudioChannels(1)
+      r.setAudioEncodingBitRate(MediaMath.AUDIO_BITRATE)
+      r.setAudioSamplingRate(MediaMath.AUDIO_SAMPLE_RATE)
+      r.setAudioChannels(MediaMath.AUDIO_CHANNELS)
       r.setMaxDuration(maxMs)
       r.setOutputFile(file.absolutePath)
       r.setOnInfoListener { _, what, _ ->

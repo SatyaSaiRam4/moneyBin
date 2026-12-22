@@ -39,7 +39,7 @@ interface MediaState {
 const QUOTA = 200 * 1024 * 1024;
 const LIMITS = {
   receipt_max_bytes: 2 * 1024 * 1024,
-  voice_max_bytes: 1024 * 1024,
+  voice_max_bytes: 640 * 1024,
   voice_max_ms: VOICE_MAX_MS,
 };
 const IST_OFFSET_MS = 330 * 60000;

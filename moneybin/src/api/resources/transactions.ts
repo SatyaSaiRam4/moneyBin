@@ -2,6 +2,9 @@ import type { Api } from '../Api';
 import type { HttpClient, QueryValue } from '../client';
 import type { EventBatchResult, Page, Transaction } from '../types';
 
+/** Largest page the server returns (Backend: `limit` le=200). */
+export const MAX_PAGE = 200;
+
 export const transactionsResource = (
   http: HttpClient,
 ): Pick<
@@ -22,6 +25,8 @@ export const transactionsResource = (
         limit: 50,
         offset: 0,
         ...(filters as Record<string, QueryValue>),
+        // the server pages at most 200 rows (a bigger limit is refused with 422)
+        ...(filters?.limit ? { limit: Math.min(filters.limit, MAX_PAGE) } : {}),
       },
     }),
   getTransaction: id => http.request<Transaction>(`/v1/transactions/${id}`),

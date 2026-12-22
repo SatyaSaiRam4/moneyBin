@@ -7,11 +7,29 @@ import kotlin.math.roundToInt
 
 /** Pure helpers for receipt-photo processing and voice-note metering (JVM unit-tested). */
 object MediaMath {
+  // Receipt photos: ≤ 1600 px, JPEG 70 stepping down to 50 until ≤ 250 KB; a very busy photo is then made
+  // smaller (down to 1024 px). Bitmap.compress writes no EXIF, so GPS/camera data never leaves the phone.
   const val MAX_SIDE = 1600
-  const val TARGET_BYTES = 400 * 1024
-  const val START_QUALITY = 80
-  const val MIN_QUALITY = 55
-  const val QUALITY_STEP = 8
+  const val MIN_SIDE = 1024
+  const val TARGET_BYTES = 250 * 1024
+  const val START_QUALITY = 70
+  const val MIN_QUALITY = 50
+  const val QUALITY_STEP = 10
+
+  // Voice notes: mono AAC-LC in .m4a at 16 kHz / 32 kbps ≈ 240 KB a minute (speech stays clear; it was
+  // 44.1 kHz / 64 kbps ≈ 480 KB a minute). The server refuses files over 640 KB / 60 s.
+  const val AUDIO_SAMPLE_RATE = 16_000
+  const val AUDIO_BITRATE = 32_000
+  const val AUDIO_CHANNELS = 1
+
+  /** Expected voice-note size in bytes for [durationMs] (AAC payload; the MP4 header adds ~1-2 KB). */
+  fun audioBytes(durationMs: Long, bitrate: Int = AUDIO_BITRATE): Long = durationMs * bitrate / 8 / 1000
+
+  /** Next (smaller) longest side when a photo is still over target at the lowest quality, or null. */
+  fun nextSide(currentLongest: Int, sizeBytes: Int, target: Int = TARGET_BYTES, minSide: Int = MIN_SIDE): Int? {
+    if (sizeBytes <= target || currentLongest <= minSide) return null
+    return max(minSide, (currentLongest * 0.8).toInt())
+  }
 
   /** Largest power-of-two sample size that keeps the decoded image's longest side >= maxSide. */
   fun sampleSize(width: Int, height: Int, maxSide: Int = MAX_SIDE): Int {
@@ -32,7 +50,7 @@ object MediaMath {
 
   /** Next JPEG quality to try, or null when the current output is acceptable / can't go lower. */
   fun nextQuality(currentQuality: Int, sizeBytes: Int, target: Int = TARGET_BYTES): Int? {
-    if (sizeBytes < target) return null
+    if (sizeBytes <= target) return null
     if (currentQuality <= MIN_QUALITY) return null
     return max(MIN_QUALITY, currentQuality - QUALITY_STEP)
   }

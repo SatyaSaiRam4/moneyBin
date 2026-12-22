@@ -69,7 +69,12 @@ export interface AttachmentLink {
   url: string;
   expires_in: number;
   mime_type: string;
+  /** "thumb" = the 320 px list thumbnail of a receipt (older servers omit this: full file) */
+  variant?: AttachmentVariant;
 }
+
+/** full = the stored file; thumb = a small (320 px, ~20 KB) JPEG for lists and chips */
+export type AttachmentVariant = 'full' | 'thumb';
 
 export interface AttachmentPatch {
   transaction_id?: UUID | null;
@@ -99,7 +104,10 @@ export interface AttachmentsApi {
     kind?: AttachmentKind;
   }): Promise<Attachment[]>;
   getAttachment(id: UUID): Promise<Attachment>;
-  getAttachmentLink(id: UUID): Promise<AttachmentLink>;
+  getAttachmentLink(
+    id: UUID,
+    variant?: AttachmentVariant,
+  ): Promise<AttachmentLink>;
   updateAttachment(id: UUID, patch: AttachmentPatch): Promise<Attachment>;
   deleteAttachment(id: UUID): Promise<void>;
   deleteAllAttachments(kind?: AttachmentKind): Promise<{ deleted: number }>;

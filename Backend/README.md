@@ -106,8 +106,8 @@ one alone is enough. To keep them interchangeable:
 2. **Same start command** on both: `alembic upgrade head && uvicorn main:app --host 0.0.0.0 --port $PORT`.
    Migrations take a Postgres advisory lock (`alembic/env.py`), so if both start together one migrates and
    the other waits, then finds nothing to do.
-3. **Database connections:** each server keeps up to 10 connections (`pool_size=5` + `max_overflow=5`), so two
-   use up to 20 of the Supabase pooler's limit.
+3. **Database connections:** each server keeps up to 5 connections (`DB_POOL_SIZE=3` + `DB_MAX_OVERFLOW=2`,
+   recycled every 300 s), so two use up to 10 of the Supabase pooler's limit (see `docs/OPTIMISATION.md`).
 4. Some things are per server, not shared: the in-memory rate limiter (each server counts separately, so the
    effective limit is doubled) and the startup clean-up job (it only deletes expired rows, so running it on
    both is harmless).
