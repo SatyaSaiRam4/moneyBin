@@ -84,22 +84,91 @@ def interpret(db: Session, owner: uuid.UUID, text: str) -> Interpreted:
     return Interpreted(t, False, match_category(cats, t))
 
 
-_FOR = re.compile(r"\s+(?:for|about|కోసం|के लिए|के लिये)\s+", re.I)
-_LEAD = re.compile(r"^(?:it\s+was|it's|its|this\s+is|from|to|by|ఇది|ये|यह)\s+", re.I)
+# --- name + purpose from one sentence. KEEP IN SYNC with moneybin/src/quickpay/cardLogic.ts (splitNamePurpose) and
+# android .../quickpay/NameParse.kt: the three share tests/data/name_split_corpus.json (byte-identical copies).
+_LEAD_PATTERNS = (
+    r"^(?:i\s+)?(?:paid|sent|gave)(?:\s+money)?(?:\s+to)?\s+",
+    r"^(?:i\s+)?(?:received|got)(?:\s+money)?(?:\s+from)?\s+",
+    r"^(?:it\s+was|it's|its|this\s+is|this\s+was|that\s+was)(?:\s+(?:from|to|by))?\s+",
+    r"^(?:from|to|by)\s+",
+    r"^(?:నేను|ఇది|మైనే|मैंने|ये|यह|वो)\s+",
+)
+_LEAD_RES = [re.compile(p, re.I) for p in _LEAD_PATTERNS]
+_TRAIL_VERB = re.compile(r"\s+(?:ఇచ్చాను|పంపాను|చెల్లించాను|दिया|दिए|दिये|भेजा|भेजे)$")
+_ARTICLES = re.compile(r"^(?:the|a|an|my|some|his|her|our|your)\s+", re.I)
+_EN_MARKERS = {"for", "about", "regarding"}
+_POSTPOS = {"కి", "కు", "ను", "को", "से", "ki", "ko"}
+MAX_NAME_WORDS = 6
+MAX_NAME_CHARS = 40
+
+
+def _indic_marker(tokens: list[str]) -> Optional[tuple[int, int]]:
+    """(start, length) of the first Telugu / Hindi "for / about" marker: కోసం, గురించి, के लिए, के लिये, के बारे में, लिए."""
+    for i, tk in enumerate(tokens):
+        if tk in ("కోసం", "గురించి", "लिए", "लिये"):
+            return i, 1
+        if tk == "के" and i + 1 < len(tokens):
+            if tokens[i + 1] in ("लिए", "लिये"):
+                return i, 2
+            if tokens[i + 1:i + 3] == ["बारे", "में"]:
+                return i, 3
+    return None
+
+
+def parse_name_purpose(text: str) -> tuple[str, Optional[str], Optional[str]]:
+    """One sentence -> (name, purpose, error). error is None, "empty" (no name) or "long" (too long to be a name:
+    never store a sentence as a person's name)."""
+    t = re.sub(r"\s+", " ", (text or "").strip())
+    t = re.sub(r"[.,!?।]+$", "", t).strip()
+    for _ in range(4):
+        before = t
+        for rx in _LEAD_RES:
+            t = rx.sub("", t, count=1)
+        if t == before:
+            break
+    t = _TRAIL_VERB.sub("", t)
+    tokens = t.split(" ") if t else []
+    head, rest = tokens, []
+    for i, tk in enumerate(tokens):
+        if tk.lower().strip(",") in _EN_MARKERS:
+            head, rest = tokens[:i], tokens[i + 1:]
+            break
+    else:
+        m = _indic_marker(tokens)
+        if m is not None:
+            head, rest = tokens[:m[0]], []
+            for j, tk in enumerate(head):                     # "X కి <purpose> కోసం": the purpose sits before the marker
+                if tk in _POSTPOS and j > 0:
+                    head, rest = head[:j], head[j + 1:]
+                    break
+    if len(head) > 1 and head[-1] in _POSTPOS:
+        head = head[:-1]
+    name = re.sub(r"[\s.,!?]+$", "", " ".join(head)).strip()
+    purpose = " ".join(rest).strip()
+    while True:
+        p2 = _ARTICLES.sub("", purpose, count=1)
+        if p2 == purpose:
+            break
+        purpose = p2
+    purpose = purpose.strip(" .,!?")
+    if not name:
+        return "", None, "empty"
+    if len(name.split(" ")) > MAX_NAME_WORDS or len(name) > MAX_NAME_CHARS:
+        return "", None, "long"
+    if name == name.lower() and name != name.upper():
+        name = " ".join(w[:1].upper() + w[1:] for w in name.split(" "))
+    return name, (purpose[:MAX_PURPOSE] if purpose else None), None
 
 
 def split_name_purpose(text: str) -> tuple[str, Optional[str]]:
-    """"Munawar for food" -> ("Munawar", "food"); "Munawar" -> ("Munawar", None). The name is what comes first."""
-    t = re.sub(r"\s+", " ", (text or "").strip())
-    t = _LEAD.sub("", t)
-    parts = _FOR.split(t, maxsplit=1)
-    name = re.sub(r"[.,!?]+$", "", parts[0].strip())
-    purpose = parts[1].strip(" .,!?") if len(parts) > 1 and parts[1].strip(" .,!?") else None
-    if not name:
+    """"I paid to Munawar for the books purchase" -> ("Munawar", "books purchase"); "Munawar" -> ("Munawar", None).
+    A sentence that is not a name 422s with a plain message (never saved as a name)."""
+    name, purpose, err = parse_name_purpose(text)
+    if err == "long":
+        raise validation_error("that is too long for a name; say just the name, like “Munawar for books”")
+    if err:
         raise validation_error("say or type a name")
-    if name.islower():
-        name = name.title()
-    return name[:100], (purpose[:MAX_PURPOSE] if purpose else None)
+    return name, purpose
 
 
 def purpose_known(tx: Transaction) -> bool:

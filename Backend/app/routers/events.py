@@ -47,7 +47,10 @@ def payment_name(body: schemas.PaymentNameIn, user: CurrentUser = Depends(curren
         tx = get_owned(db, Transaction, body.transaction_id, owner, "payment")
     else:
         tx = payment_notes.find_by_event(db, owner, body.event_key or "")
-    out = questions.give_name(db, owner, tx, body.name, body.phone)
+    # "I paid to Munawar for books" -> the person is "Munawar" (a sentence is never stored as a name; the phone sends
+    # the purpose through /events/note). A contact-picked name (phone given) is kept as it is.
+    name = body.name if body.phone else payment_notes.split_name_purpose(body.name)[0]
+    out = questions.give_name(db, owner, tx, name, body.phone)
     db.commit()
     return out
 

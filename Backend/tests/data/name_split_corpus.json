@@ -1,0 +1,194 @@
+[
+ {
+  "input": "I paid to Munawar for the books purchase",
+  "name": "Munawar",
+  "purpose": "books purchase",
+  "error": null
+ },
+ {
+  "input": "paid Munawar for books",
+  "name": "Munawar",
+  "purpose": "books",
+  "error": null
+ },
+ {
+  "input": "Munawar for food",
+  "name": "Munawar",
+  "purpose": "food",
+  "error": null
+ },
+ {
+  "input": "Munawar",
+  "name": "Munawar",
+  "purpose": null,
+  "error": null
+ },
+ {
+  "input": "it was from Ravi Kumar for rent",
+  "name": "Ravi Kumar",
+  "purpose": "rent",
+  "error": null
+ },
+ {
+  "input": "munawar",
+  "name": "Munawar",
+  "purpose": null,
+  "error": null
+ },
+ {
+  "input": "ravi kumar for rent",
+  "name": "Ravi Kumar",
+  "purpose": "rent",
+  "error": null
+ },
+ {
+  "input": "I sent to Ravi about the loan",
+  "name": "Ravi",
+  "purpose": "loan",
+  "error": null
+ },
+ {
+  "input": "received from Suresh for my rent",
+  "name": "Suresh",
+  "purpose": "rent",
+  "error": null
+ },
+ {
+  "input": "got from Anil",
+  "name": "Anil",
+  "purpose": null,
+  "error": null
+ },
+ {
+  "input": "I gave to Lakshmi for some groceries",
+  "name": "Lakshmi",
+  "purpose": "groceries",
+  "error": null
+ },
+ {
+  "input": "gave Lakshmi for the vegetables",
+  "name": "Lakshmi",
+  "purpose": "vegetables",
+  "error": null
+ },
+ {
+  "input": "paid money to Raju",
+  "name": "Raju",
+  "purpose": null,
+  "error": null
+ },
+ {
+  "input": "This is Kiran regarding an advance",
+  "name": "Kiran",
+  "purpose": "advance",
+  "error": null
+ },
+ {
+  "input": "By Ravi",
+  "name": "Ravi",
+  "purpose": null,
+  "error": null
+ },
+ {
+  "input": "from Ravi.",
+  "name": "Ravi",
+  "purpose": null,
+  "error": null
+ },
+ {
+  "input": "Paid to Dr. Sharma for medicines",
+  "name": "Dr. Sharma",
+  "purpose": "medicines",
+  "error": null
+ },
+ {
+  "input": "Munawar for",
+  "name": "Munawar",
+  "purpose": null,
+  "error": null
+ },
+ {
+  "input": "Ravi ko for tea",
+  "name": "Ravi",
+  "purpose": "tea",
+  "error": null
+ },
+ {
+  "input": "Munawar bhai for lunch",
+  "name": "Munawar bhai",
+  "purpose": "lunch",
+  "error": null
+ },
+ {
+  "input": "మునావర్ కి పుస్తకాల కోసం",
+  "name": "మునావర్",
+  "purpose": "పుస్తకాల",
+  "error": null
+ },
+ {
+  "input": "మునావర్",
+  "name": "మునావర్",
+  "purpose": null,
+  "error": null
+ },
+ {
+  "input": "ఇది రవి",
+  "name": "రవి",
+  "purpose": null,
+  "error": null
+ },
+ {
+  "input": "నేను మునావర్ కి ఇచ్చాను",
+  "name": "మునావర్",
+  "purpose": null,
+  "error": null
+ },
+ {
+  "input": "मुनव्वर को किताबों के लिए",
+  "name": "मुनव्वर",
+  "purpose": "किताबों",
+  "error": null
+ },
+ {
+  "input": "मैंने मुनव्वर को दिया",
+  "name": "मुनव्वर",
+  "purpose": null,
+  "error": null
+ },
+ {
+  "input": "ये रवि",
+  "name": "रवि",
+  "purpose": null,
+  "error": null
+ },
+ {
+  "input": "मैंने रवि को किराये के लिए दिया",
+  "name": "रवि",
+  "purpose": "किराये",
+  "error": null
+ },
+ {
+  "input": "I paid for books",
+  "name": null,
+  "purpose": null,
+  "error": "empty"
+ },
+ {
+  "input": "   ",
+  "name": null,
+  "purpose": null,
+  "error": "empty"
+ },
+ {
+  "input": "I think it was something that I bought yesterday at the shop",
+  "name": null,
+  "purpose": null,
+  "error": "long"
+ },
+ {
+  "input": "Ravi Kumar Singh Rao Verma Gupta Sharma for rent",
+  "name": null,
+  "purpose": null,
+  "error": "long"
+ }
+]
