@@ -359,20 +359,25 @@ function DetailSheet({
   );
 }
 
-function AddMoneySheet({
+export function AddMoneySheet({
   side,
   visible,
   onClose,
+  initialPersonId,
 }: {
   side: 'receive' | 'pay';
   visible: boolean;
   onClose: () => void;
+  /** Start with this person picked (the person page's "Add due"). */
+  initialPersonId?: string;
 }) {
   const t = useT();
   const mutate = useMutate();
   const { show } = useToast();
   const people = useQuery(api => api.listPersons(), []);
-  const [personId, setPersonId] = useState<string | null>(null);
+  const [personId, setPersonId] = useState<string | null>(
+    initialPersonId ?? null,
+  );
   const [name, setName] = useState('');
   const [amount, setAmount] = useState('');
   const [cat, setCat] = useState<ObligationCategory | null>(null);
@@ -413,7 +418,7 @@ function AddMoneySheet({
     );
     if (r) {
       show({ message: t('mn.add.saved') });
-      setPersonId(null);
+      setPersonId(initialPersonId ?? null);
       setName('');
       setAmount('');
       setCat(null);

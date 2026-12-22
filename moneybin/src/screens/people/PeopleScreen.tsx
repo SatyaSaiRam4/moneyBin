@@ -6,11 +6,12 @@ import {
   Badge,
   Chip,
   ErrorState,
-  Icon,
+  IconTile,
   LoadingSkeleton,
   EmptyState,
   Screen,
   SearchBar,
+  Tag,
 } from '../../components';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNav } from '../../navigation/NavContext';
@@ -27,6 +28,7 @@ import {
 import { GroupsSection, PeopleGroupsToggle } from '../groups/GroupsSection';
 import { useMoneyText } from '../insights/widgets';
 import { AddPersonSheet } from './AddPersonSheet';
+import { DueSourceHint } from './DuesExplainer';
 
 export { AddPersonSheet };
 
@@ -208,21 +210,22 @@ export function PeopleScreen() {
           </Text>
         </Pressable>
       ) : null}
-      <Pressable
-        onPress={() => nav.push('Money')}
-        accessibilityRole="button"
-        accessibilityLabel={t('v4.mn.a11y', {
-          a: money(totals.receive),
-          b: money(totals.pay),
-        })}
-        testID="people-money-row"
-        style={[
-          styles.stats,
-          { backgroundColor: colors.surface, borderColor: colors.border },
-        ]}
-      >
-        <View style={styles.flex}>
-          <Text style={[type.caption, { color: colors.textMuted }]}>
+      <View style={styles.statsRow}>
+        <Pressable
+          onPress={() => nav.push('Money')}
+          accessibilityRole="button"
+          accessibilityLabel={t('v4.mn.a11y', {
+            a: money(totals.receive),
+            b: money(totals.pay),
+          })}
+          testID="people-money-row"
+          style={[
+            styles.stat,
+            { backgroundColor: colors.moneyInBg, borderColor: colors.border },
+          ]}
+        >
+          <IconTile icon="arrowIn" tone="in" />
+          <Text style={[type.caption, styles.statLabel, { color: colors.moneyIn }]}>
             {t('v4.mn.get')}
           </Text>
           <Text
@@ -231,9 +234,19 @@ export function PeopleScreen() {
           >
             {money(totals.receive)}
           </Text>
-        </View>
-        <View style={styles.flex}>
-          <Text style={[type.caption, { color: colors.textMuted }]}>
+        </Pressable>
+        <Pressable
+          onPress={() => nav.push('Money', { tab: 'pay' })}
+          accessibilityRole="button"
+          accessibilityLabel={`${t('v4.mn.owe')} ${money(totals.pay)}`}
+          testID="people-to-give"
+          style={[
+            styles.stat,
+            { backgroundColor: colors.moneyOutBg, borderColor: colors.border },
+          ]}
+        >
+          <IconTile icon="arrowOut" tone="out" />
+          <Text style={[type.caption, styles.statLabel, { color: colors.moneyOut }]}>
             {t('v4.mn.owe')}
           </Text>
           <Text
@@ -242,9 +255,9 @@ export function PeopleScreen() {
           >
             {money(totals.pay)}
           </Text>
-        </View>
-        <Icon name="chevronRight" size={18} color={colors.textMuted} />
-      </Pressable>
+        </Pressable>
+      </View>
+      <DueSourceHint testID="people-due-hint" />
       <SearchBar
         value={q}
         onChangeText={setQ}
@@ -344,17 +357,13 @@ export function PeopleScreen() {
                   </Text>
                 </View>
                 {amt ? (
-                  <View style={styles.amtBox}>
-                    <Text
-                      style={[styles.amtNum, { color: amt.c }]}
-                      numberOfLines={1}
-                    >
-                      {amt.value}
-                    </Text>
-                    <Text style={[type.caption, { color: amt.c }]}>
-                      {amt.word}
-                    </Text>
-                  </View>
+                  <Tag
+                    tone={r.net > 0 ? 'in' : 'out'}
+                    icon={r.net > 0 ? 'arrowIn' : 'arrowOut'}
+                    label={t(r.net > 0 ? 'v6s.tag.get' : 'v6s.tag.give', {
+                      a: amt.value,
+                    })}
+                  />
                 ) : null}
               </Pressable>
             );
@@ -396,15 +405,15 @@ const styles = StyleSheet.create({
   mid: { marginHorizontal: spacing.md },
   amtBox: { alignItems: 'flex-end', maxWidth: 130 },
   amtNum: { ...type.bodyStrong },
-  stats: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  statsRow: { flexDirection: 'row', gap: spacing.md, marginBottom: spacing.xs },
+  stat: {
+    flex: 1,
     borderWidth: StyleSheet.hairlineWidth,
     borderRadius: 20,
-    padding: spacing.lg,
-    marginBottom: spacing.md,
-    gap: spacing.md,
+    padding: spacing.md,
+    minHeight: 112,
   },
+  statLabel: { marginTop: spacing.sm, fontWeight: '700' },
   statNum: { ...type.amount, fontSize: 22, lineHeight: 28 },
   fab: {
     position: 'absolute',
