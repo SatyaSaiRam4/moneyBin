@@ -601,6 +601,7 @@ export function BankAccountsScreen() {
                     <Row
                       key={a.id}
                       glyph="bank"
+          tone="slate"
                       title={`${bankTitle(a)} ${maskedTail(a)}`.trim()}
                       value={
                         a.reported_balance_paise != null
@@ -656,6 +657,7 @@ export function BankAccountsScreen() {
                     />
                     <Row
                       glyph="edit"
+          tone="info"
                       title={t('bank.rename')}
                       onPress={() => {
                         setOpen(null);

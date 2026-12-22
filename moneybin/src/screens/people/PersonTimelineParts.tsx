@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { PersonMonthTotal, PersonTimelineRow } from '../../api/types';
-import { AmountText, Icon, Sheet, type IconName } from '../../components';
+import { Icon, Sheet, TxnRow, type IconName } from '../../components';
 import { useT } from '../../state/PrefsContext';
 import { radii, spacing, type, useStyles, useTheme } from '../../theme';
 import type { Palette } from '../../theme';
-import { dayHeading, formatTime, istDayKey, monthLabel } from '../../utils/date';
+import { dayHeading, monthLabel } from '../../utils/date';
 import { useMoneyText } from '../insights/widgets';
 import type { PeriodSel } from './personTimeline';
 
@@ -97,52 +97,11 @@ export function TimelineRow({
   tx: PersonTimelineRow;
   onPress: () => void;
 }) {
-  const styles = useStyles(makeStyles);
-  const { colors } = useTheme();
-  const t = useT();
-  const money = useMoneyText();
-  const got = tx.direction === 'in';
-  const tint = got ? colors.moneyIn : colors.moneyOut;
-  const what = tx.purpose || tx.note || null;
-  const src = [...tx.source_labels, tx.account_label].filter(Boolean).join(' · ');
-  const dir = t(got ? 'v5.f.got' : 'v5.f.paid');
+  // One row look for every payment list: the shared TxnRow (name, purpose in grey, time tag, amount).
   return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={t('v5.row.a11y', {
-        dir,
-        a: money(tx.amount_paise),
-        date: dayHeading(istDayKey(tx.occurred_at)),
-        src,
-      })}
-      testID={`person-tx-${tx.id}`}
-      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-    >
-      <View
-        style={[
-          styles.dirDot,
-          { backgroundColor: got ? colors.moneyInBg : colors.moneyOutBg },
-        ]}
-      >
-        <Icon name={got ? 'arrowIn' : 'arrowOut'} size={18} color={tint} />
-      </View>
-      <View style={styles.mid}>
-        <Text style={styles.rowTitle} numberOfLines={1}>
-          {what ?? dir}
-        </Text>
-        <Text style={styles.rowSub} numberOfLines={1}>
-          {formatTime(tx.occurred_at)}
-          {src ? ` · ${src}` : ''}
-        </Text>
-      </View>
-      <AmountText
-        paise={tx.amount_paise}
-        direction={tx.direction}
-        arrow={false}
-        size="md"
-      />
-    </Pressable>
+    <View testID={`person-tx-${tx.id}`}>
+      <TxnRow t={tx} onPress={onPress} />
+    </View>
   );
 }
 

@@ -70,3 +70,7 @@ Home shows none.
 **Icons** (`Icon`, `fill?` prop for the duotone inner colour): v2 glyphs are duotone outlines with a soft fill: `home people profile reports maya search bell eye eyeOff sms`
 (eye = almond + iris + pupil; eyeOff = dimmed eye with a slash). Views only: no fonts, no SVG, no emoji. Colours come from the theme.
 Preview: `ICON_PREVIEW=/tmp/icons.html npx jest __tests__/iconPreview` then open it in a browser.
+## v6 screens (D2)
+- Colour tiles carry meaning, not decoration: use `tone` on `Row` / `IconTile` (teal tracking, slate banks, amber alerts, emerald Maya, violet looks, rose privacy, blue account, gold help; green = money in / To get, red = money out / To give).
+- Search-first lists: never dump a long catalogue (banks); show what was chosen, and results only after typing.
+- One short grey line + one coloured tag per list row (People: last payment + To get / To give tag).

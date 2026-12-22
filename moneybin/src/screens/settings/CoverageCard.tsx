@@ -23,10 +23,15 @@ import { formatPaise } from '../../utils/money';
 import { LimitLines, useBankChoices } from './BankPicker';
 import { useTrackingDiagnostics } from './TrackingScreens';
 
-const KINDS: { kind: CaptureSourceKind; icon: IconName; label: string }[] = [
-  { kind: 'sms', icon: 'chat', label: 'cov.src.sms' },
-  { kind: 'payments', icon: 'wallet', label: 'cov.src.payments' },
-  { kind: 'email', icon: 'mail', label: 'cov.src.email' },
+const KINDS: {
+  kind: CaptureSourceKind;
+  icon: IconName;
+  label: string;
+  tone: 'teal' | 'violet' | 'info';
+}[] = [
+  { kind: 'sms', icon: 'chat', label: 'cov.src.sms', tone: 'teal' },
+  { kind: 'payments', icon: 'wallet', label: 'cov.src.payments', tone: 'violet' },
+  { kind: 'email', icon: 'mail', label: 'cov.src.email', tone: 'info' },
 ];
 
 /** The phone's per-source state; re-read on focus and when the user comes back from system settings. */
@@ -82,7 +87,7 @@ export function CoverageDashboard() {
   return (
     <View testID="coverage">
       <Section title={t('cov.dash')}>
-        {KINDS.map(({ kind, icon, label }) => {
+        {KINDS.map(({ kind, icon, label, tone }) => {
           const s = status?.[kind];
           const on = !!s && s.permitted && s.enabled;
           return (
@@ -90,6 +95,7 @@ export function CoverageDashboard() {
               key={kind}
               compact
               glyph={icon}
+              tone={tone}
               title={t(label as 'cov.src.sms')}
               value={
                 !supported ? undefined : s && !s.permitted ? t('cov.needsAllow') : undefined
@@ -119,6 +125,7 @@ export function CoverageDashboard() {
         <Row
           compact
           icon="mail"
+          tone="info"
           title={t('cap6.email.title')}
           onPress={() => nav.push('EmailTracking')}
           testID="cov-email-setup"
@@ -141,6 +148,7 @@ export function CoverageDashboard() {
         <Row
           compact
           glyph="bank"
+          tone="slate"
           title={t('cov.banks')}
           value={chosen.length ? t('cov.banksN', { n: chosen.length }) : t('cov.banksNone')}
           onPress={() => nav.push('Banks')}

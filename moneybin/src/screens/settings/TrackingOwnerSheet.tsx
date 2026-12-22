@@ -222,12 +222,14 @@ export function TrackingForSection() {
           <Row
             compact
             icon="check"
+          tone="in"
             title={t('acc.trackingFor', { who: who ?? t('acc.thisAccount') })}
             value={t('acc.thisPhone')}
             testID="tracking-for"
           />
         ) : (
-          <Row compact icon="alert" title={t('acc.notTrackingHere')} />
+          <Row compact icon="alert"
+          tone="warn" title={t('acc.notTrackingHere')} />
         )}
         {session.serverOwner === 'other_profile' && session.deviceId ? (
           <Row

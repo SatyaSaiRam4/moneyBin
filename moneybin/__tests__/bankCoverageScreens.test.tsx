@@ -18,15 +18,41 @@ describe('Banks you use', () => {
     await h.go('settings', 'Banks');
     let txt = h.text();
     expect(txt).toContain('Banks you use');
+    // empty search: NO bank list, only the hint and the empty "Your banks" state
+    expect(txt).not.toContain('Canara Bank');
+    expect(txt).not.toContain('State Bank of India');
+    expect(exists(h, 'bank-results')).toBe(false);
+    expect(exists(h, 'bank-hint')).toBe(true);
+    expect(exists(h, 'bank-empty')).toBe(true);
+    expect(txt).toContain('Smaller payments may still be captured from PhonePe');
+    // typing by name shows only matches
+    await h.type('bank-search', 'canara');
+    txt = h.text();
     expect(txt).toContain('Canara Bank');
+    expect(txt).not.toContain('HDFC Bank');
     expect(txt).toContain('Out above ₹200');
     expect(txt).toContain('In above ₹500');
     expect(txt).toContain('From 1 January 2027');
     expect(txt).toContain('Verified');
-    expect(txt).toContain('RBI rule');
+    // typing by short name works too
+    await h.type('bank-search', 'CNRB');
+    expect(h.text()).toContain('Canara Bank');
+    await h.type('bank-search', 'indus');
+    txt = h.text();
     expect(txt).toContain('Not confirmed');
     expect(txt).toContain('Start date not confirmed');
-    expect(txt).toContain('Smaller payments may still be captured from PhonePe');
+    await h.type('bank-search', 'baroda');
+    expect(h.text()).toContain('RBI rule');
+    // a short search never lists more than eight banks
+    await h.type('bank-search', 'bank');
+    const ids = new Set(
+      h.tree.root
+        .findAll((n: any) => typeof n.props.testID === 'string' && /^bank-[A-Z]+$/.test(n.props.testID) && n.props.accessibilityRole === 'checkbox')
+        .map((n: any) => n.props.testID),
+    );
+    expect(ids.size).toBeLessThanOrEqual(8);
+    expect(ids.size).toBeGreaterThan(0);
+    expect(exists(h, 'bank-more')).toBe(true);
     await h.type('bank-search', 'sbi');
     txt = h.text();
     expect(txt).toContain('State Bank of India');
@@ -35,7 +61,11 @@ describe('Banks you use', () => {
     await h.type('bank-search', 'hdfc');
     await h.press('bank-HDFC');
     await h.type('bank-search', '');
+    // chosen banks stay in "Your banks" with their Out / In pills, even with an empty search
     expect(exists(h, 'bank-chips')).toBe(true);
+    expect(exists(h, 'picked-SBI')).toBe(true);
+    expect(exists(h, 'bank-results')).toBe(false);
+    expect(h.text()).toContain('Your banks');
     await h.press('banks-save');
     const mine = await h.settle(h.api.getMyBanks());
     expect(mine.banks.map(b => b.id).sort()).toEqual(['HDFC', 'SBI']);
@@ -172,7 +202,14 @@ describe('Onboarding: Banks you use comes after tracking and can be skipped', ()
   test('choosing a bank turns Skip into Continue and saves the pick', async () => {
     const onFinish = jest.fn();
     const tree = await mount(onFinish);
+    // nothing is listed until something is typed
+    expect(tree.root.findAllByProps({ testID: 'bank-CANARA' }).length).toBe(0);
+    const search = tree.root.findAllByProps({ testID: 'bank-search' }).filter((x: any) => typeof x.props.onChangeText === 'function').pop();
+    await ReactTestRenderer.act(async () => {
+      search.props.onChangeText('canara');
+    });
     await press(tree, 'bank-CANARA');
+    expect(tree.root.findAllByProps({ testID: 'picked-CANARA' }).length).toBeGreaterThan(0);
     const label = tree.root.findAll((n: any) => (n.type as unknown) === 'Text').map((n: any) => n.props.children).flat(Infinity).join(' ');
     expect(label).toContain('Continue');
     await press(tree, 'banks-continue');

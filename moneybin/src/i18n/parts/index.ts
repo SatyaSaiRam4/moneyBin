@@ -26,6 +26,7 @@ import { uiV6Capture, type UiV6CaptureKey } from './ui-v6-capture';
 import { uiV6Coverage, type UiV6CoverageKey } from './ui-v6-coverage';
 import { uiV6Flow, type UiV6FlowKey } from './ui-v6-flow';
 import { uiV6Design, type UiV6DesignKey } from './ui-v6-design';
+import { uiV6Screens, type UiV6ScreensKey } from './ui-v6-screens';
 
 export type PartKey =
   | MayaKey
@@ -44,7 +45,8 @@ export type PartKey =
   | UiV6CaptureKey
   | UiV6CoverageKey
   | UiV6FlowKey
-  | UiV6DesignKey;
+  | UiV6DesignKey
+  | UiV6ScreensKey;
 
 const people = { en: peopleEn, te: peopleTe, hi: peopleHi };
 const uiPeople = { en: uiPeopleEn, te: uiPeopleTe, hi: uiPeopleHi };
@@ -59,7 +61,7 @@ export const PARTS: {
   en: Record<string, string>;
   te: Record<string, string>;
   hi: Record<string, string>;
-}[] = [maya, people, uiShell, uiReports, uiPeople, capture2, mayaVoice, uiV4Screens, uiV4, quickpay, uiV5Accounts, uiV5People, uiV5Ui, uiV6Capture, uiV6Coverage, uiV6Flow, uiV6Design];
+}[] = [maya, people, uiShell, uiReports, uiPeople, capture2, mayaVoice, uiV4Screens, uiV4, quickpay, uiV5Accounts, uiV5People, uiV5Ui, uiV6Capture, uiV6Coverage, uiV6Flow, uiV6Design, uiV6Screens];
 
 /** Merged tables per language (used by the parity tests). */
 export const PART_TABLES = {

@@ -152,6 +152,7 @@ export function AccountScreen() {
       <Section>
         <Row
           glyph="edit"
+          tone="info"
           title={t('v4.name')}
           value={user.name || undefined}
           onPress={() => setSheet('name')}
@@ -160,6 +161,7 @@ export function AccountScreen() {
         {hasPassword ? (
           <Row
             glyph="key"
+          tone="rose"
             title={t('v4.password')}
             onPress={() => setSheet('password')}
             testID="account-edit-password"
@@ -184,18 +186,21 @@ export function AccountScreen() {
       <Section>
         <Row
           glyph="lock"
+          tone="rose"
           title={t('ways.title')}
           onPress={() => nav.push('SignInWays')}
           testID="signin-ways"
         />
         <Row
           glyph="phone"
+          tone="teal"
           title={t('phones.title')}
           onPress={() => nav.push('YourPhones')}
           testID="signin-phones"
         />
         <Row
           glyph="health"
+          tone="in"
           title={t('recovery.title')}
           onPress={() => nav.push('AccountRecovery')}
           testID="signin-recovery"

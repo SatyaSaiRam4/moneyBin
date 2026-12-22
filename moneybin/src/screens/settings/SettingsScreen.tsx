@@ -9,6 +9,7 @@ import {
   Screen,
   Section,
   Sheet,
+  Tag,
   TextField,
 } from '../../components';
 import { LANGUAGES } from '../../i18n';
@@ -20,6 +21,19 @@ import { useSession } from '../../state/SessionContext';
 import { useMutate, useQuery } from '../../state/useQuery';
 import { spacing, TOUCH, type, useTheme } from '../../theme';
 import { ConfirmSheet } from '../shared/Pickers';
+
+/** "ravi.kumar@gmail.com" → "r•••••@gmail.com"; a phone shows only its last 2 digits. */
+export function maskContact(c: string | null): string {
+  if (!c) {
+    return '—';
+  }
+  const at = c.indexOf('@');
+  if (at > 0) {
+    return `${c[0]}•••••${c.slice(at)}`;
+  }
+  const digits = c.replace(/\D/g, '');
+  return digits.length > 4 ? `•••••• ${digits.slice(-2)}` : c;
+}
 
 /** Settings: profile card, ONE grouped list (icon + title [+ short value]), then Sign out. */
 export function SettingsScreen() {
@@ -70,15 +84,19 @@ export function SettingsScreen() {
             style={[type.body, { color: colors.textMuted }]}
             numberOfLines={1}
           >
-            {demo ? t('set3.demoName') : contact ?? '—'}
+            {demo ? t('set3.demoName') : maskContact(contact)}
           </Text>
+          <View style={styles.primaryTag}>
+            <Tag tone="in" icon="check" label={t('v6s.set.primary')} />
+          </View>
         </View>
         <Icon name="chevronRight" size={14} color={colors.textMuted} />
       </Card>
 
-      <Section style={styles.list}>
+      <Section title={t('v6s.set.sec.track')} style={styles.list}>
         <Row
           glyph="bolt"
+          tone="teal"
           title={t('v4.tracking')}
           subtitle={t('set5.tracking.sub')}
           dot={trackingDot}
@@ -87,6 +105,7 @@ export function SettingsScreen() {
         />
         <Row
           glyph="bank"
+          tone="slate"
           title={t('set3.row.bank')}
           subtitle={t('set5.bank.sub')}
           onPress={() => nav.push('BankAccounts')}
@@ -94,13 +113,17 @@ export function SettingsScreen() {
         />
         <Row
           glyph="bell"
+          tone="warn"
           title={t('set3.row.alerts')}
           subtitle={t('set5.alerts.sub')}
           onPress={() => nav.push('Alerts')}
           testID="settings-alerts"
         />
+      </Section>
+      <Section title={t('v6s.set.sec.look')} style={styles.list}>
         <Row
           glyph="mic"
+          tone="in"
           title={t('v4.maya')}
           subtitle={t('set5.maya.sub')}
           onPress={() => nav.push('MayaSettings')}
@@ -108,14 +131,18 @@ export function SettingsScreen() {
         />
         <Row
           glyph="palette"
+          tone="violet"
           title={t('set3.row.appearance')}
           subtitle={t('set5.appearance.sub')}
           value={lang}
           onPress={() => nav.push('Appearance')}
           testID="settings-appearance"
         />
+      </Section>
+      <Section title={t('v6s.set.sec.safe')} style={styles.list}>
         <Row
           glyph="lock"
+          tone="rose"
           title={t('v4.privacy')}
           subtitle={t('set5.privacy.sub')}
           onPress={() => nav.push('PrivacyLock')}
@@ -123,13 +150,17 @@ export function SettingsScreen() {
         />
         <Row
           glyph="user"
+          tone="info"
           title={t('v4.account')}
           subtitle={t('set5.account.sub')}
           onPress={() => nav.push('Account')}
           testID="settings-account"
         />
+      </Section>
+      <Section title={t('v6s.set.sec.help')} style={styles.list}>
         <Row
           glyph="chat"
+          tone="gold"
           title={t('v4.help')}
           subtitle={t('set5.help.sub')}
           onPress={() => nav.push('Help')}
@@ -206,7 +237,8 @@ export function SettingsScreen() {
 const styles = StyleSheet.create({
   profile: { flexDirection: 'row', alignItems: 'center' },
   profileText: { flex: 1, marginLeft: spacing.lg },
-  list: { marginTop: spacing.xxl - spacing.sm },
+  list: { marginTop: spacing.xl },
+  primaryTag: { marginTop: spacing.xs },
   signout: {
     minHeight: TOUCH,
     alignItems: 'center',
