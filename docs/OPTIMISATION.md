@@ -21,7 +21,7 @@ Measured on 22 Dec 2026 (branch of builder O). "Before" = commit `e5b434f`.
 | Indexes | foreign keys from `source_events`, `transaction_sources`, `pending_questions`, `transactions` (person, duplicate-of, transfer peer) had none: deleting one payment or person scanned those tables | 12 new indexes (mostly partial `IS NOT NULL`, so tiny) + find-person-by-name expression index + open/unread notification indexes (verified with `EXPLAIN`) |
 | App network | every screen that loaded the same list sent its own request | identical GETs in flight share **one** request; dashboard (5 s), people (5 s), accounts (15 s) and categories (30 s) answers are reused briefly; **any change clears the cache**; image downloads shared too |
 | Home "one bank account" filter | asked the server for 500 payments → **422 error** (limit is 200) | the client never asks for more than 200 |
-| APK (release, all 4 ABIs) | **76.8 MB** (R8 off) | see §6 |
+| APK (release, all 4 ABIs, Vosk 0.3.75) | **78.8 MB** (R8 off; Java code 6.3 MB) | **74.8 MB** (R8 + shrinkResources; Java code 2.5 MB). Sideload per phone (`-PabiSplits=true`): **arm64-v8a 29.9 MB**, armeabi-v7a 25.0 MB |
 
 ## 2. Photos and voice notes
 
@@ -105,7 +105,26 @@ primary always warm if the hours run out.
 
 ## 6. APK size
 
-See the table in §1 and the numbers below (filled by the build in this round).
+Measured on the same tree (after merging the Play kit: Vosk 0.3.75 + JNA 5.18.1):
+
+| Build | Size |
+|---|---|
+| `assembleRelease -Pminify=false` (as before) | 78.8 MB |
+| `assembleRelease` (R8 + shrinkResources, now the default) | **74.8 MB** (`classes*.dex` 6.3 → 2.5 MB) |
+| `assembleRelease -PabiSplits=true` → `app-arm64-v8a-release.apk` | **29.9 MB** (almost every phone) |
+| … `app-armeabi-v7a-release.apk` / `app-x86_64` / `app-x86` | 25.0 / 20.6 / 20.6 MB (+ `app-universal-release.apk` 75.3 MB) |
+
+- Native libraries are ~62 MB of the universal APK (4 ABIs); that is what ABI splits remove. Google Play
+  builds per-phone APKs from the AAB by itself (`bundleRelease`), so the split switch is only for sideloading
+  and is off by default (the default output stays `app-release.apk`).
+- R8 keep rules (`android/app/proguard-rules.pro`): all `com.moneybin.**`, React Native / Hermes / SoLoader /
+  Yoga, JNA + Vosk (reflection), Credential Manager + Google ID, Tink, WorkManager's Room database and
+  `androidx.startup` initializers. The first R8 build crashed at launch (`WorkDatabase_Impl.<init>` removed);
+  with the WorkManager rules the release APK starts and shows the welcome / sign-in screens on the Pixel 8
+  emulator with no app errors in logcat. Turn R8 off with `-Pminify=false` if a device shows a
+  `ClassNotFoundException` / `NoSuchMethodException`, and add a keep rule for the class it names.
+- 🟡 Still to check on a real phone with the R8 build: Google sign-in, "Hey Maya" (Vosk/JNA), receipt
+  camera + OCR, fingerprint unlock, payment capture.
 
 ## 7. Polling and uploads (checked, unchanged)
 
