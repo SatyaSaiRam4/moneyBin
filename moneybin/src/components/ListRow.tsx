@@ -1,6 +1,6 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { ROW_HEIGHT, spacing, type, useStyles, useTheme } from '../theme';
+import { ROW_HEIGHT, spacing, TILE_ROW, type, useStyles, useTheme } from '../theme';
 import type { Palette } from '../theme';
 import { Icon, type IconName } from './Icon';
 import { IconTile } from './Premium';
@@ -53,7 +53,7 @@ export function ListRow({
         <View style={styles.left}>{left}</View>
       ) : icon ? (
         <View style={styles.left}>
-          <IconTile icon={icon} />
+          <IconTile icon={icon} size={TILE_ROW} />
         </View>
       ) : null}
       <View style={styles.mid}>
@@ -118,13 +118,13 @@ const makeStyles = (c: Palette) =>
     },
     divider: {
       borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: c.border,
+      borderBottomColor: c.divider,
     },
     pressed: { opacity: 0.7 },
     left: { marginRight: spacing.md },
     mid: { flex: 1, minWidth: 0 },
     meta: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 },
     right: { marginLeft: spacing.md, alignItems: 'flex-end' },
-    title: { ...type.body, color: c.text },
+    title: { ...type.rowTitle, fontWeight: '500', color: c.text },
     subtitle: { ...type.caption, color: c.textMuted, marginTop: 2 },
   });

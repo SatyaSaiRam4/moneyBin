@@ -17,6 +17,8 @@ export interface Palette {
   surface3: string;
   border: string;
   borderStrong: string;
+  /** Hairline between rows inside a bordered card (softer than `border`). */
+  divider: string;
   /** THE accent: primary button, active tab, links, FAB. */
   accent: string;
   /** Pale tint of the accent (selected chip, soft banners). */
@@ -58,8 +60,9 @@ export const pearl: Palette = {
   surface: '#FFFFFF',
   surface2: '#F5F6F8',
   surface3: '#ECEEF2',
-  border: '#E8EBEF',
-  borderStrong: '#D3D7DE',
+  border: '#DDE2E9',
+  borderStrong: '#C9CFD8',
+  divider: '#EAEDF1',
   accent: '#0A7458',
   accentSoft: '#E4F4EE',
   onAccent: '#FFFFFF',
@@ -92,8 +95,9 @@ export const night: Palette = {
   surface: '#171B22',
   surface2: '#1F242C',
   surface3: '#2A303A',
-  border: '#262C35',
-  borderStrong: '#3A424E',
+  border: '#2E3540',
+  borderStrong: '#434C59',
+  divider: '#252B34',
   accent: '#3CCB9C',
   accentSoft: '#12332A',
   onAccent: '#04261C',

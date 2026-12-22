@@ -5,8 +5,8 @@ import type { Account, Dashboard, Transaction } from '../../api/types';
 import {
   ActionBar,
   AmountText,
-  Card,
   DateGroupHeader,
+  HeroCard,
   Icon,
   IconTile,
   InfoNote,
@@ -17,6 +17,7 @@ import {
   Screen,
   SectionHeader,
   Sheet,
+  TxnList,
   TxnRow,
   type IconName,
 } from '../../components';
@@ -35,7 +36,6 @@ import {
   shiftMonth,
 } from '../../utils/date';
 import { useMoneyText } from '../insights/widgets';
-import { useNameTap } from '../people/openPerson';
 import { DetectedAccountsCard, bankTitle } from '../settings/TrackingScreens';
 
 const RECENT_MAX = 6;
@@ -98,7 +98,6 @@ function HomeBody({
   setAccountId: (id: string | null) => void;
 }) {
   const nav = useNav();
-  const nameTap = useNameTap();
   const { t, prefs, update } = usePrefs();
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);
@@ -192,23 +191,19 @@ function HomeBody({
       testID: 'home-tile-owes',
     },
     {
-      key: 'maya',
-      icon: 'maya',
-      tone: 'teal',
-      label: t('v4.home.maya'),
-      onPress: () => nav.switchTab('maya'),
-      testID: 'home-ask',
+      // Maya has her own tab, so this tile adds a due instead (no duplicate entry point).
+      key: 'addDue',
+      icon: 'people',
+      tone: 'violet',
+      label: t('pl.home.addDue'),
+      onPress: () => nav.push('Money', { add: true }),
+      testID: 'home-add-due',
     },
   ];
 
   return (
     <>
-      <Card style={styles.summary}>
-        <View
-          pointerEvents="none"
-          style={[styles.heroTint, { backgroundColor: heroTone.bg }]}
-          testID="home-hero-tint"
-        />
+      <HeroCard tone="accent" style={styles.summary} testID="home-hero">
         <View style={styles.monthRow}>
           <Pressable
             onPress={() => setMonth(shiftMonth(month, -1))}
@@ -294,7 +289,12 @@ function HomeBody({
             />
           </View>
           <View style={styles.gotPaid}>
-            <View style={[styles.gpCol, { backgroundColor: colors.moneyInBg }]}>
+            <View
+              style={[
+                styles.gpCol,
+                { backgroundColor: colors.moneyInBg, borderColor: toneColors(colors, 'in').line },
+              ]}
+            >
               <Text style={[styles.gpLabel, { color: colors.moneyIn }]}>
                 ↓ {t('h3.got')}
               </Text>
@@ -307,7 +307,10 @@ function HomeBody({
               />
             </View>
             <View
-              style={[styles.gpCol, { backgroundColor: colors.moneyOutBg }]}
+              style={[
+                styles.gpCol,
+                { backgroundColor: colors.moneyOutBg, borderColor: toneColors(colors, 'out').line },
+              ]}
             >
               <Text style={[styles.gpLabel, { color: colors.moneyOut }]}>
                 ↑ {t('h3.paid')}
@@ -322,7 +325,7 @@ function HomeBody({
             </View>
           </View>
         </View>
-      </Card>
+      </HeroCard>
 
       <ActionBar items={actions} />
 
@@ -358,14 +361,15 @@ function HomeBody({
         groups.map(g => (
           <View key={g.day}>
             <DateGroupHeader dayKey={g.day} />
-            {g.items.map(x => (
-              <TxnRow
-                key={x.id}
-                t={x}
-                onPress={() => nav.push('TransactionDetail', { id: x.id })}
-                onPressName={nameTap(x)}
-              />
-            ))}
+            <TxnList testID={`home-day-${g.day}`}>
+              {g.items.map(x => (
+                <TxnRow
+                  key={x.id}
+                  t={x}
+                  onPress={() => nav.push('TransactionDetail', { id: x.id })}
+                />
+              ))}
+            </TxnList>
           </View>
         ))
       ) : filtered.loading && accountId ? null : (
@@ -426,15 +430,7 @@ const makeStyles = (c: Palette) =>
   StyleSheet.create({
     flex: { flex: 1 },
     dim: { opacity: 0.4 },
-    summary: { paddingVertical: spacing.md, overflow: 'hidden' },
-    heroTint: {
-      position: 'absolute',
-      left: 0,
-      right: 0,
-      top: 0,
-      bottom: 0,
-      opacity: 0.45,
-    },
+    summary: { paddingVertical: spacing.md },
     hero: { marginTop: 0 },
     heroNum: { fontSize: 48, lineHeight: 54, fontWeight: '700' },
     totalLine: {
@@ -449,7 +445,8 @@ const makeStyles = (c: Palette) =>
     gotPaid: { flexDirection: 'row', gap: spacing.sm, marginTop: 0 },
     gpCol: {
       flex: 1,
-      borderRadius: radii.lg,
+      borderRadius: radii.md,
+      borderWidth: 1,
       paddingVertical: spacing.sm,
       paddingHorizontal: spacing.md,
     },
@@ -466,9 +463,12 @@ const makeStyles = (c: Palette) =>
     pillLabel: { ...type.caption, color: c.textMuted },
     monthRow: { flexDirection: 'row', alignItems: 'center' },
     monthBtn: {
-      width: 40,
-      height: 40,
-      borderRadius: 20,
+      width: 36,
+      height: 36,
+      borderRadius: 18,
+      borderWidth: 1,
+      borderColor: c.border,
+      backgroundColor: c.surface,
       alignItems: 'center',
       justifyContent: 'center',
     },
@@ -498,7 +498,9 @@ const makeStyles = (c: Palette) =>
       minHeight: 36,
       paddingHorizontal: spacing.md,
       borderRadius: radii.pill,
-      backgroundColor: c.surface2,
+      borderWidth: 1,
+      borderColor: c.border,
+      backgroundColor: c.surface,
       gap: spacing.sm,
     },
     chipText: {
@@ -513,7 +515,9 @@ const makeStyles = (c: Palette) =>
       minHeight: 44,
       marginTop: spacing.md,
       paddingHorizontal: spacing.lg,
-      borderRadius: radii.lg,
+      borderRadius: radii.card,
+      borderWidth: 1,
+      borderColor: toneColors(c, 'warn').line,
       backgroundColor: c.warningBg,
     },
     bannerIcon: { marginRight: spacing.md },

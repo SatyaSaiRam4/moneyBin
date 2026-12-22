@@ -5,6 +5,8 @@ import type { Category, Transaction, TxnStatus } from '../../api/types';
 import {
   AmountText,
   Avatar,
+  HeroCard,
+  Icon,
   BigActionButton,
   Button,
   Card,
@@ -32,7 +34,7 @@ import { useT } from '../../state/PrefsContext';
 import { useApi } from '../../state/SessionContext';
 import { useToast } from '../../state/ToastContext';
 import { useMutate, useQuery } from '../../state/useQuery';
-import { spacing, type, useTheme } from '../../theme';
+import { spacing, toneColors, type, useTheme } from '../../theme';
 import {
   addDaysToKey,
   formatDate,
@@ -166,55 +168,45 @@ function Detail({ t }: { t: Transaction }) {
     setPickedCat(null);
   };
   const fromKey = FROM_PHRASE[t.source] ?? 'dt.from.manual';
-  const history = useQuery(
-    a =>
-      t.person_id
-        ? a.getPersonTimeline(t.person_id, { limit: 4 })
-        : Promise.resolve(null),
-    [t.person_id, t.id],
-  );
-  const past = (history.data?.items ?? []).filter(x => x.id !== t.id).slice(0, 3);
 
   return (
     <>
-      <Card style={styles.hero} testID="detail-hero">
-        <View style={styles.nameRow}>
-          <Pressable
-            onPress={() => (hasName ? openPerson(ref) : setSheet('person'))}
-            accessibilityRole="button"
-            accessibilityLabel={tr('detail.personA11y', {
-              name: t.person_name ?? tr('detail.notSet'),
-            })}
-            style={styles.nameTap}
-            testID="detail-name"
-          >
-            <Avatar name={name} size={40} muted={!t.person_name} />
-            <View style={styles.flex}>
-              <Text style={[type.caption, { color: colors.textMuted }]}>
-                {t.direction === 'in'
-                  ? tr('detail.receivedFrom')
-                  : tr('detail.sentTo')}
-              </Text>
-              <Text
-                style={[type.bodyStrong, { color: colors.text }]}
-                numberOfLines={1}
-              >
-                {name}
-              </Text>
-            </View>
-          </Pressable>
-          <Pressable
-            onPress={() => setSheet('person')}
-            accessibilityRole="button"
-            accessibilityLabel={tr('dt.change')}
-            hitSlop={10}
+      <HeroCard
+        tone={t.direction === 'in' ? 'in' : 'out'}
+        style={styles.hero}
+        testID="detail-hero"
+      >
+        {/* The name is tappable to CHANGE it (rename / pick the right person), never to leave. */}
+        <Pressable
+          onPress={() => setSheet('person')}
+          accessibilityRole="button"
+          accessibilityLabel={tr('pl.renameA11y', {
+            name: t.person_name ?? tr('detail.notSet'),
+          })}
+          style={styles.nameTap}
+          testID="detail-name"
+        >
+          <Avatar name={name} size={44} muted={!t.person_name} />
+          <View style={styles.flex}>
+            <Text style={[type.caption, { color: colors.textMuted }]}>
+              {t.direction === 'in'
+                ? tr('detail.receivedFrom')
+                : tr('detail.sentTo')}
+            </Text>
+            <Text
+              style={[type.bodyStrong, { color: colors.text }]}
+              numberOfLines={1}
+            >
+              {name}
+            </Text>
+          </View>
+          <View
+            style={[styles.editDot, { borderColor: colors.border, backgroundColor: colors.surface }]}
             testID="detail-change-person"
           >
-            <Text style={[type.label, { color: colors.accent }]}>
-              {tr('dt.change')}
-            </Text>
-          </Pressable>
-        </View>
+            <Icon name="edit" size={16} color={colors.accent} />
+          </View>
+        </Pressable>
         <AmountText
           paise={t.amount_paise}
           direction={t.direction}
@@ -229,19 +221,6 @@ function Detail({ t }: { t: Transaction }) {
             icon={t.direction === 'in' ? 'arrowIn' : 'arrowOut'}
             testID="detail-dir-tag"
           />
-          <Tag
-            label={formatTime(t.occurred_at)}
-            tone="info"
-            icon="clock"
-            testID="detail-time-tag"
-          />
-          {sourceTag ? (
-            <Tag
-              label={sourceTag.label}
-              tone={sourceTag.tone}
-              testID="detail-source-tag"
-            />
-          ) : null}
           {estimated || t.status !== 'success' ? (
             <StatusBadge status={t.status} estimated={estimated} />
           ) : null}
@@ -252,7 +231,7 @@ function Detail({ t }: { t: Transaction }) {
             text={tr('detail.notCounted', { status: statusLabel })}
           />
         ) : null}
-      </Card>
+      </HeroCard>
 
       {t.merged_into_id ? (
         <InfoNote tone="warning" text={tr('detail.mergedNote')} />
@@ -319,7 +298,12 @@ function Detail({ t }: { t: Transaction }) {
           <Text style={[type.bodyStrong, { color: colors.text }]}>
             {formatDate(t.occurred_at, true)}
           </Text>
-          <Tag label={formatTime(t.occurred_at)} tone="info" icon="clock" />
+          <Tag
+            label={formatTime(t.occurred_at)}
+            tone="info"
+            icon="clock"
+            testID="detail-time-tag"
+          />
         </Card>
         <Card style={styles.half} testID="detail-from">
           <Text style={[type.label, { color: colors.textMuted }]}>
@@ -332,51 +316,16 @@ function Detail({ t }: { t: Transaction }) {
             {tr(fromKey)}
           </Text>
           {sourceTag ? (
-            <Tag label={sourceTag.label} tone={sourceTag.tone} />
+            <Tag
+              label={sourceTag.label}
+              tone={sourceTag.tone}
+              testID="detail-source-tag"
+            />
           ) : null}
         </Card>
       </View>
 
       <AttachmentsSection t={t} />
-
-      {t.person_id && past.length ? (
-        <Card style={styles.block} testID="detail-history">
-          <Text style={[type.heading, { color: colors.text }]}>
-            {tr('dt.history', { name: t.person_name ?? name })}
-          </Text>
-          {past.map(x => (
-            <Pressable
-              key={x.id}
-              onPress={() => nav.push('TransactionDetail', { id: x.id })}
-              accessibilityRole="button"
-              style={[styles.histRow, { borderBottomColor: colors.border }]}
-              testID="detail-history-row"
-            >
-              <Text style={[type.caption, { color: colors.textMuted, width: 56 }]}>
-                {formatDate(x.occurred_at)}
-              </Text>
-              <Text
-                style={[type.body, styles.flex, { color: colors.text }]}
-                numberOfLines={1}
-              >
-                {x.purpose || x.note || x.category_name || tr(`ui.kind.${x.kind}`)}
-              </Text>
-              <AmountText
-                paise={x.amount_paise}
-                direction={x.direction}
-                size="sm"
-              />
-            </Pressable>
-          ))}
-          <Button
-            label={tr('dt.seeAll', { name: t.person_name ?? name })}
-            variant="outline"
-            size="sm"
-            onPress={() => openPerson(ref)}
-            testID="detail-history-all"
-          />
-        </Card>
-      ) : null}
 
       <Button
         label={tr('set5.more')}
@@ -388,6 +337,26 @@ function Detail({ t }: { t: Transaction }) {
       />
 
       <SourcesSection t={t} />
+
+      {hasName ? (
+        // ONE slim link at the very bottom (replaces the old "With <name>" history card).
+        <Pressable
+          onPress={() => openPerson(ref)}
+          accessibilityRole="link"
+          accessibilityLabel={tr('pl.allWith', { name: t.person_name ?? name })}
+          style={[styles.allWith, { borderColor: colors.border, backgroundColor: colors.surface }]}
+          testID="detail-all-with"
+        >
+          <Icon name="people" size={18} color={toneColors(colors, 'violet').fg} />
+          <Text
+            style={[type.label, styles.flex, { color: colors.text }]}
+            numberOfLines={1}
+          >
+            {tr('pl.allWith', { name: t.person_name ?? name })}
+          </Text>
+          <Icon name="chevronRight" size={14} color={colors.textMuted} />
+        </Pressable>
+      ) : null}
 
       <Sheet visible={more} onClose={() => setMore(false)} title={tr('detail.more')}>
         <Card padded={false} style={styles.listCard}>
@@ -447,14 +416,8 @@ function Detail({ t }: { t: Transaction }) {
         </Card>
         <CategorySuggestionChip t={t} />
 
-        <SectionHeader
-          title={tr('detail.splits')}
-          actionLabel={t.splits.length ? tr('common.edit') : tr('detail.split')}
-          onAction={() => {
-            setMore(false);
-            setSheet('split');
-          }}
-        />
+        {/* "Split" is the row above; this heading only labels the list (no second button). */}
+        <SectionHeader title={tr('detail.splits')} />
         <SplitsView t={t} />
 
         <SectionHeader title={tr('detail.source')} />
@@ -955,7 +918,6 @@ function RefundSheet({
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   hero: { gap: spacing.sm },
-  nameRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   nameTap: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   amount: { alignSelf: 'flex-start' },
   block: { marginTop: spacing.md, gap: spacing.sm },
@@ -969,12 +931,24 @@ const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   pair: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
   half: { flex: 1, gap: 4, alignItems: 'flex-start' },
-  histRow: {
+  editDot: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  allWith: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
-    minHeight: 40,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    gap: spacing.md,
+    minHeight: 52,
+    marginTop: spacing.lg,
+    marginBottom: spacing.md,
+    paddingHorizontal: 14,
+    borderRadius: 16,
+    borderWidth: 1,
   },
   moreBtn: { marginTop: spacing.md },
   tagRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },

@@ -104,7 +104,7 @@ export interface RouteParams {
   Notifications: undefined;
   NotificationTypes: undefined;
   NeedsAnswer: { questionId?: string } | undefined;
-  Money: { tab?: 'receive' | 'pay' | 'regular' } | undefined;
+  Money: { tab?: 'receive' | 'pay' | 'regular'; add?: boolean } | undefined;
 }
 
 export type ReviewTab =

@@ -1,5 +1,4 @@
 import { showAccountChip } from '../../utils/accountChip';
-import { useNameTap } from '../people/openPerson';
 import React, { useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import type {
@@ -13,7 +12,6 @@ import type {
 import {
   BigActionButton,
   Button,
-  Card,
   Chip,
   Fab,
   Icon,
@@ -24,6 +22,7 @@ import {
   Sheet,
   SwitchRow,
   SearchBar,
+  TxnList,
   TxnRow,
 } from '../../components';
 import type { StringKey } from '../../i18n';
@@ -98,7 +97,6 @@ type SheetKind =
 export function TransactionsScreen({ params }: ScreenProps<'Transactions'>) {
   const tr = useT();
   const nav = useNav();
-  const nameTap = useNameTap();
   const { colors } = useTheme();
   const { hiddenIds } = useData();
   const { prefs } = usePrefs();
@@ -219,12 +217,14 @@ export function TransactionsScreen({ params }: ScreenProps<'Transactions'>) {
         <Chip
           label={`↓ ${tr('up.pay.got')}`}
           selected={direction === 'in'}
+          tone="in"
           onPress={() => setDirection(direction === 'in' ? undefined : 'in')}
           accessibilityLabel={tr('tx.filter.inA11y')}
         />
         <Chip
           label={`↑ ${tr('up.pay.paid')}`}
           selected={direction === 'out'}
+          tone="out"
           onPress={() => setDirection(direction === 'out' ? undefined : 'out')}
           accessibilityLabel={tr('tx.filter.outA11y')}
         />
@@ -321,12 +321,11 @@ export function TransactionsScreen({ params }: ScreenProps<'Transactions'>) {
                   glyph="receipt"
                   title={tr('tx.none')}
                   body={tr('tx.noneBody')}
-                  actionLabel={tr('home.addPayment')}
-                  actionGlyph="plus"
-                  onAction={() => nav.openAddPayment()}
-                  secondaryLabel={tr('tx.importCsv')}
-                  secondaryGlyph="receipt"
-                  onSecondary={() => nav.push('Import')}
+                  // The floating "Add payment" button is the one add action; the empty
+                  // state offers the other way in (import) instead of a second "Add".
+                  actionLabel={tr('tx.importCsv')}
+                  actionGlyph="receipt"
+                  onAction={() => nav.push('Import')}
                 />
               );
             }
@@ -356,14 +355,14 @@ export function TransactionsScreen({ params }: ScreenProps<'Transactions'>) {
                     <View key={day} style={styles.group}>
                       <View style={styles.dayHead}>
                         <Text
-                          style={[type.bodyStrong, { color: colors.text }]}
+                          style={[type.section, { color: colors.textMuted }]}
                           accessibilityRole="header"
                         >
                           {dayHeading(day)}
                         </Text>
                         {out > 0 && !prefs.privacyMode ? (
                           <Text
-                            style={[type.small, { color: colors.textMuted }]}
+                            style={[type.caption, { color: colors.textMuted }]}
                           >
                             {tr('tx.daySpent', {
                               amount: formatPaise(out, { decimals: 'never' }),
@@ -371,7 +370,7 @@ export function TransactionsScreen({ params }: ScreenProps<'Transactions'>) {
                           </Text>
                         ) : null}
                       </View>
-                      <Card padded={false} style={styles.card}>
+                      <TxnList testID={`tx-day-${day}`}>
                         {list.map(t => (
                           <TxnRow
                             key={t.id}
@@ -379,10 +378,9 @@ export function TransactionsScreen({ params }: ScreenProps<'Transactions'>) {
                             onPress={() =>
                               nav.push('TransactionDetail', { id: t.id })
                             }
-                            onPressName={nameTap(t)}
                           />
                         ))}
-                      </Card>
+                      </TxnList>
                     </View>
                   );
                 })}
@@ -626,7 +624,6 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     marginVertical: spacing.sm,
   },
-  card: { paddingHorizontal: spacing.lg },
   count: { textAlign: 'center', marginVertical: spacing.lg },
   sheetNote: { marginTop: spacing.lg },
 });

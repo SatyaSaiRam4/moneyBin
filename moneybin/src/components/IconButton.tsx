@@ -1,9 +1,9 @@
 import React from 'react';
 import { Pressable, StyleSheet } from 'react-native';
-import { TOUCH, useTheme } from '../theme';
+import { ICON_BTN, useTheme } from '../theme';
 import { Icon, type IconName } from './Icon';
 
-/** A 48 dp round icon-only button. Always give an `accessibilityLabel`. */
+/** A 40 dp round bordered icon-only button (48 dp touch area). Always give an `accessibilityLabel`. */
 export function IconButton({
   icon,
   onPress,
@@ -27,18 +27,24 @@ export function IconButton({
       accessibilityLabel={accessibilityLabel}
       accessibilityHint={accessibilityHint}
       testID={testID}
-      hitSlop={4}
-      style={({ pressed }) => [styles.btn, pressed && styles.pressed]}
+      hitSlop={6}
+      style={({ pressed }) => [
+        styles.btn,
+        { borderColor: colors.border, backgroundColor: colors.surface },
+        pressed && styles.pressed,
+      ]}
     >
-      <Icon name={icon} size={24} color={danger ? colors.moneyOut : colors.textMuted} />
+      <Icon name={icon} size={20} color={danger ? colors.moneyOut : colors.text} />
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   btn: {
-    width: TOUCH,
-    height: TOUCH,
+    width: ICON_BTN,
+    height: ICON_BTN,
+    borderRadius: ICON_BTN / 2,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },

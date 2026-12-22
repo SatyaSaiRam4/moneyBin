@@ -93,17 +93,42 @@ export function DayHeader({ day }: { day: string }) {
 export function TimelineRow({
   tx,
   onPress,
+  first = true,
+  last = true,
 }: {
   tx: PersonTimelineRow;
   onPress: () => void;
+  /** First / last row of its day: the rows of one day form ONE bordered card. */
+  first?: boolean;
+  last?: boolean;
 }) {
-  // One row look for every payment list: the shared TxnRow (name, purpose in grey, time tag, amount).
+  const { colors } = useTheme();
+  // One row look for every payment list: the shared TxnRow. Tapping it opens THAT payment.
   return (
-    <View testID={`person-tx-${tx.id}`}>
-      <TxnRow t={tx} onPress={onPress} />
+    <View
+      testID={`person-tx-${tx.id}`}
+      style={[
+        segStyles.seg,
+        { borderColor: colors.border, backgroundColor: colors.surface },
+        first && segStyles.first,
+        last && segStyles.last,
+      ]}
+    >
+      <TxnRow t={tx} onPress={onPress} inCard divider={!first} />
     </View>
   );
 }
+
+const segStyles = StyleSheet.create({
+  seg: { borderLeftWidth: 1, borderRightWidth: 1, overflow: 'hidden' },
+  first: { borderTopWidth: 1, borderTopLeftRadius: 16, borderTopRightRadius: 16 },
+  last: {
+    borderBottomWidth: 1,
+    borderBottomLeftRadius: 16,
+    borderBottomRightRadius: 16,
+    marginBottom: spacing.xs,
+  },
+});
 
 const YEARS_BACK = 6;
 
@@ -229,10 +254,11 @@ const makeStyles = (c: Palette) =>
       marginTop: spacing.lg,
     },
     dayHead: {
-      ...type.caption,
+      ...type.section,
       color: c.textMuted,
+      paddingHorizontal: spacing.xs,
       marginTop: spacing.md,
-      marginBottom: spacing.xs,
+      marginBottom: spacing.sm,
     },
     row: {
       flexDirection: 'row',

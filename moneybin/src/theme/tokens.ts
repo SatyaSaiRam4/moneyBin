@@ -16,8 +16,10 @@ export const radii = {
   sm: 10,
   md: 12,
   lg: 16,
-  /** Cards: 20 dp (design system v4). */
-  xl: 20,
+  /** Cards: 16 dp (final polish v6). */
+  xl: 16,
+  /** Same as `xl`: every bordered card / list card. */
+  card: 16,
   /** Icon tile (40×40): 12 dp. */
   tile: 12,
   pill: 999,
@@ -32,8 +34,8 @@ export const softShadow = {
 } as const;
 
 /** Height of one list row (design system v4): 64, compact 52. */
-export const ROW_HEIGHT = 58;
-export const ROW_HEIGHT_COMPACT = 48;
+export const ROW_HEIGHT = 60;
+export const ROW_HEIGHT_COMPACT = 52;
 /** Icon tile inside a row: 40×40, radius `radii.tile`, filled with `accentSoft`. */
 export const TILE = 40;
 /** Screen side padding and the gap between sections (design system v4). */
@@ -41,6 +43,17 @@ export const SCREEN_PAD = 16;
 export const SECTION_GAP = 16;
 /** Smallest touch target (TalkBack minimum 48 dp). */
 export const TOUCH = 48;
+/** Card inner padding, label→card gap, card border width (final polish v6). */
+export const CARD_PAD = 14;
+export const LABEL_GAP = 8;
+export const CARD_BORDER = 1;
+/** Icon tile in a row (36, glyph 20) and in a hero (44, glyph 24). */
+export const TILE_ROW = 36;
+export const TILE_HERO = 44;
+/** Round bordered icon button. */
+export const ICON_BTN = 40;
+/** Chip / filter height. */
+export const CHIP_HEIGHT = 36;
 /** Primary button height (pill). */
 export const BUTTON_HEIGHT = 56;
 
@@ -72,11 +85,29 @@ export const type = {
     fontWeight: '600',
     fontVariant: ['tabular-nums'],
   } as TextStyle,
-  /** Title 28/34 semibold: the screen title. */
+  /** Title 22/28 semibold: the screen title (same on every screen). */
   title: {
-    fontSize: 28,
-    lineHeight: 34,
+    fontSize: 22,
+    lineHeight: 28,
     fontWeight: '600',
+  } as TextStyle,
+  /** Section label 13: small, muted, letter-spaced, above each card. */
+  section: {
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: '700',
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
+  } as TextStyle,
+  /** Row title 16 / row sub 13. */
+  rowTitle: { fontSize: 16, lineHeight: 22, fontWeight: '600' } as TextStyle,
+  rowSub: { fontSize: 13, lineHeight: 18 } as TextStyle,
+  /** Amount in a row: 16 semibold, tabular. */
+  rowAmount: {
+    fontSize: 16,
+    lineHeight: 22,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
   } as TextStyle,
   /** Heading 20/26 semibold: a section. */
   heading: {

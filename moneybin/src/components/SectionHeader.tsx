@@ -20,7 +20,7 @@ export function SectionHeader({
     <View style={[styles.row, style]}>
       <View style={styles.titleWrap}>
         <Text
-          style={[type.heading, styles.title, { color: colors.text }]}
+          style={[type.section, styles.title, { color: colors.textMuted }]}
           accessibilityRole="header"
         >
           {title}
@@ -51,6 +51,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.lg,
     marginBottom: spacing.sm,
     minHeight: 28,
+    paddingHorizontal: spacing.xs,
   },
   titleWrap: { flexDirection: 'row', alignItems: 'center', flexShrink: 1 },
   title: { flexShrink: 1 },

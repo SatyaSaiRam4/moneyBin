@@ -5,7 +5,7 @@ import type { Palette } from '../theme';
 import { useT } from '../state/PrefsContext';
 import { addDaysToKey, dayHeading, istDayKey } from '../utils/date';
 
-/** Small grey day heading above a group of rows: "Today", "Yesterday", "12 Dec". */
+/** Small letter-spaced day label above a card of rows: "Today", "Yesterday", "12 Dec". */
 export function DateGroupHeader({
   dayKey,
   label,
@@ -31,7 +31,6 @@ export function DateGroupHeader({
       <Text style={styles.text} accessibilityRole="header">
         {text}
       </Text>
-      <View style={styles.line} />
     </View>
   );
 }
@@ -41,10 +40,9 @@ const makeStyles = (c: Palette) =>
     row: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: spacing.sm,
-      marginTop: spacing.md,
-      marginBottom: 0,
+      marginTop: spacing.lg,
+      marginBottom: spacing.sm,
+      paddingHorizontal: spacing.xs,
     },
-    text: { ...type.caption, fontWeight: '700', color: c.textMuted },
-    line: { flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: c.border },
+    text: { ...type.section, color: c.textMuted },
   });

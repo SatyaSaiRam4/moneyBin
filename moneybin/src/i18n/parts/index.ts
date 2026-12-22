@@ -30,6 +30,7 @@ import { uiV6Screens, type UiV6ScreensKey } from './ui-v6-screens';
 import { uiV6Notify, type UiV6NotifyKey } from './ui-v6-notify';
 import { uiV6Detail, type UiV6DetailKey } from './ui-v6-detail';
 import { uiV6Dues, type UiV6DuesKey } from './ui-v6-dues';
+import { uiV6Polish, type UiV6PolishKey } from './ui-v6-polish';
 
 export type PartKey =
   | MayaKey
@@ -52,7 +53,8 @@ export type PartKey =
   | UiV6ScreensKey
   | UiV6NotifyKey
   | UiV6DetailKey
-  | UiV6DuesKey;
+  | UiV6DuesKey
+  | UiV6PolishKey;
 
 const people = { en: peopleEn, te: peopleTe, hi: peopleHi };
 const uiPeople = { en: uiPeopleEn, te: uiPeopleTe, hi: uiPeopleHi };
@@ -67,7 +69,7 @@ export const PARTS: {
   en: Record<string, string>;
   te: Record<string, string>;
   hi: Record<string, string>;
-}[] = [maya, people, uiShell, uiReports, uiPeople, capture2, mayaVoice, uiV4Screens, uiV4, quickpay, uiV5Accounts, uiV5People, uiV5Ui, uiV6Capture, uiV6Coverage, uiV6Flow, uiV6Design, uiV6Screens, uiV6Notify, uiV6Detail, uiV6Dues];
+}[] = [maya, people, uiShell, uiReports, uiPeople, capture2, mayaVoice, uiV4Screens, uiV4, quickpay, uiV5Accounts, uiV5People, uiV5Ui, uiV6Capture, uiV6Coverage, uiV6Flow, uiV6Design, uiV6Screens, uiV6Notify, uiV6Detail, uiV6Dues, uiV6Polish];
 
 /** Merged tables per language (used by the parity tests). */
 export const PART_TABLES = {

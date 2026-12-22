@@ -8,6 +8,7 @@ import {
   ListRow,
   PlainEmptyState,
   QueryView,
+  TxnList,
   TxnRow,
 } from '../../components';
 import type { StringKey } from '../../i18n';
@@ -74,7 +75,7 @@ function SuggestionCard({ s }: { s: TransferSuggestion }) {
       <Text style={[type.body, styles.mtSm, { color: colors.textMuted }]}>
         {s.reason}
       </Text>
-      <View style={styles.mtSm}>
+      <TxnList style={styles.mtSm}>
         {s.transactions.map(x => (
           <TxnRow
             key={x.id}
@@ -83,7 +84,7 @@ function SuggestionCard({ s }: { s: TransferSuggestion }) {
             onPress={() => nav.push('TransactionDetail', { id: x.id })}
           />
         ))}
-      </View>
+      </TxnList>
       <BigActionButton
         label={card ? t('review.yesCard') : t('review.yesTransfer')}
         style={styles.mt}

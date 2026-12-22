@@ -441,7 +441,7 @@ function PersonPage({ id }: { id: string }) {
     </View>
   );
 
-  const renderItem = ({ item }: { item: Entry }) => {
+  const renderItem = ({ item, index }: { item: Entry; index: number }) => {
     switch (item.type) {
       case 'year':
         return <YearHeader year={item.year} />;
@@ -453,6 +453,8 @@ function PersonPage({ id }: { id: string }) {
         return (
           <TimelineRow
             tx={item.tx}
+            first={entries[index - 1]?.type !== 'row'}
+            last={entries[index + 1]?.type !== 'row'}
             onPress={() => nav.push('TransactionDetail', { id: item.tx.id })}
           />
         );
@@ -959,9 +961,11 @@ function DraftPerson({ name, txId }: { name: string; txId?: string }) {
       {found.loading ? (
         <LoadingSkeleton hero={false} rows={3} />
       ) : (
-        mine.map(x => (
+        mine.map((x, i) => (
           <TimelineRow
             key={x.id}
+            first={i === 0}
+            last={i === mine.length - 1}
             tx={{ ...x, source_labels: [], account_label: null }}
             onPress={() => nav.push('TransactionDetail', { id: x.id })}
           />

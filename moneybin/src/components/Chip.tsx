@@ -1,9 +1,8 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { radii, spacing, type, useStyles } from '../theme';
-import type { Palette } from '../theme';
+import { CHIP_HEIGHT, radii, spacing, toneColors, type, useStyles, useTheme } from '../theme';
+import type { Palette, ToneName } from '../theme';
 import { Icon, type IconName } from './Icon';
-import { useTheme } from '../theme';
 
 interface Props {
   label: string;
@@ -15,8 +14,15 @@ interface Props {
   icon?: IconName;
   /** A small chevron after the label (opens a list). */
   dropdown?: boolean;
+  /** Colour when selected (default the app accent). */
+  tone?: ToneName;
+  testID?: string;
 }
 
+/**
+ * Filter / quick-pick chip (final polish v6): 36 high, 1 px border when not selected,
+ * filled with its tone (white text) when selected.
+ */
 export function Chip({
   label,
   selected,
@@ -25,29 +31,48 @@ export function Chip({
   compact,
   icon,
   dropdown,
+  tone = 'accent',
+  testID,
 }: Props) {
   const styles = useStyles(makeStyles);
   const { colors } = useTheme();
-  const fg = selected ? colors.accent : colors.text;
+  const pal = toneColors(colors, tone);
+  const fill = tone === 'accent' ? colors.accent : pal.fg;
+  const fg = selected ? colors.surface : colors.text;
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ selected: !!selected }}
-      hitSlop={compact ? 6 : 4}
+      hitSlop={6}
+      testID={testID}
       style={({ pressed }) => [
         styles.chip,
         compact && styles.compact,
-        selected && styles.selected,
+        selected && { backgroundColor: fill, borderColor: fill },
         pressed && styles.pressed,
       ]}
     >
       <View style={styles.inner}>
-        {icon ? <Icon name={icon} size={18} color={fg} style={styles.lead} /> : null}
-        <Text style={[styles.text, selected && styles.textSel]}>{label}</Text>
+        {icon ? (
+          <Icon
+            name={icon}
+            size={16}
+            color={selected ? fg : pal.fg}
+            style={styles.lead}
+          />
+        ) : null}
+        <Text style={[styles.text, { color: fg }]} numberOfLines={1}>
+          {label}
+        </Text>
         {dropdown ? (
-          <Icon name="chevronDown" size={14} color={colors.textMuted} style={styles.trail} />
+          <Icon
+            name="chevronDown"
+            size={12}
+            color={selected ? fg : colors.textMuted}
+            style={styles.trail}
+          />
         ) : null}
       </View>
     </Pressable>
@@ -57,22 +82,20 @@ export function Chip({
 const makeStyles = (c: Palette) =>
   StyleSheet.create({
     chip: {
-      minHeight: 40,
-      paddingHorizontal: spacing.lg,
+      minHeight: CHIP_HEIGHT,
+      paddingHorizontal: spacing.md + 2,
       borderRadius: radii.pill,
       borderWidth: 1,
-      borderColor: c.border,
+      borderColor: c.borderStrong,
       backgroundColor: c.surface,
       justifyContent: 'center',
       marginRight: spacing.sm,
       marginBottom: spacing.sm,
     },
-    compact: { minHeight: 36, paddingHorizontal: spacing.md },
-    selected: { borderColor: c.accent, backgroundColor: c.accentSoft },
+    compact: { minHeight: CHIP_HEIGHT, paddingHorizontal: spacing.md },
     pressed: { opacity: 0.75 },
     inner: { flexDirection: 'row', alignItems: 'center' },
     lead: { marginRight: spacing.xs + 2 },
     trail: { marginLeft: spacing.xs + 2 },
-    text: { ...type.label, color: c.text },
-    textSel: { color: c.accent },
+    text: { ...type.label, fontSize: 14, fontWeight: '600' },
   });

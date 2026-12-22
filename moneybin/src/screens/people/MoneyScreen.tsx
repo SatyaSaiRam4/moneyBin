@@ -29,7 +29,7 @@ import {
   TextField,
 } from '../../components';
 import { RegularPaymentsScreen } from './RegularPaymentsScreen';
-import { DueChips, DueInfoLine, dueFromKey } from './DuesExplainer';
+import { DueInfoLine, dueFromKey } from './DuesExplainer';
 import { formatDate } from '../../utils/date';
 import type { StringKey } from '../../i18n';
 import { useNav } from '../../navigation/NavContext';
@@ -49,7 +49,7 @@ export function MoneyScreen({ params }: ScreenProps<'Money'>) {
   const [tab, setTab] = useState<Tab>(
     params?.tab === 'pay' ? 'pay' : 'receive',
   );
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState(!!params?.add);
   const recv = useQuery(api => api.getMoneyToReceive({ status: 'active' }), []);
   const give = useQuery(api => api.getMoneyToPay({ status: 'active' }), []);
   if (params?.tab === 'regular') {
@@ -72,25 +72,29 @@ export function MoneyScreen({ params }: ScreenProps<'Money'>) {
         </Pressable>
       }
     >
-      <DueChips
-        get={recv.data?.total_outstanding_paise ?? 0}
-        give={give.data?.total_outstanding_paise ?? 0}
-        money={money}
-        onGet={() => setTab('receive')}
-        onGive={() => setTab('pay')}
+      {/* ONE control: the two totals ARE the tabs (no separate summary chips above). */}
+      <SegmentedControl<Tab>
+        accessibilityLabel={t('pl.dues.tabsA11y')}
+        value={tab}
+        onChange={setTab}
+        testID="dues-tabs"
+        testIDPrefix="dues-tab"
+        options={[
+          {
+            value: 'receive',
+            label: t('pl.filter.get'),
+            sub: money(recv.data?.total_outstanding_paise ?? 0),
+            tone: 'in',
+          },
+          {
+            value: 'pay',
+            label: t('pl.filter.give'),
+            sub: money(give.data?.total_outstanding_paise ?? 0),
+            tone: 'out',
+          },
+        ]}
       />
       <DueInfoLine />
-      <View style={styles.tabs}>
-        <SegmentedControl<Tab>
-          accessibilityLabel={t('mn.a11y')}
-          value={tab}
-          onChange={setTab}
-          options={[
-            { value: 'receive', label: t('mn.tab.receive') },
-            { value: 'pay', label: t('mn.tab.pay') },
-          ]}
-        />
-      </View>
       <MoneyTab key={tab} side={tab} onAdd={() => setAdding(true)} />
       <AddMoneySheet side={tab} visible={adding} onClose={() => setAdding(false)} />
     </Screen>
@@ -183,35 +187,31 @@ function MoneyTab({ side, onAdd }: { side: 'receive' | 'pay'; onAdd: () => void 
 
             <View testID="dues-list">
             <Card padded={false} style={[styles.mt, styles.listCard]}>
-              {d.items.map(i => (
+              {d.items.map((i, idx) => (
                 <MoneyRow
                   key={i.id}
                   item={i}
                   side={side}
-                  divider
+                  divider={idx < d.items.length - 1}
                   onPress={() => setOpen(i)}
                 />
               ))}
               {d.items.length === 0 ? (
-                <Text
-                  style={[type.caption, styles.emptyRow, { color: colors.textMuted }]}
+                // Empty: one compact row (icon + one line); tapping it adds a due. With rows,
+                // the header "+ Add due" is the only add button (no duplicate at the list end).
+                <Pressable
+                  onPress={onAdd}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${t('dd.empty')}. ${t('v6s.due.add')}`}
+                  style={styles.addRow}
                   testID="dues-empty"
                 >
-                  {t('dd.empty')}
-                </Text>
+                  <Icon name="plus" size={16} color={colors.accent} />
+                  <Text style={[type.caption, styles.emptyText, { color: colors.textMuted }]}>
+                    {t('dd.empty')}
+                  </Text>
+                </Pressable>
               ) : null}
-              <Pressable
-                onPress={onAdd}
-                accessibilityRole="button"
-                accessibilityLabel={t('v6s.due.add')}
-                style={styles.addRow}
-                testID="money-add-row"
-              >
-                <Icon name="plus" size={16} color={colors.accent} />
-                <Text style={[type.bodyStrong, { color: colors.accent }]}>
-                  {t('v6s.due.add')}
-                </Text>
-              </Pressable>
             </Card>
             </View>
 
@@ -499,7 +499,6 @@ export function AddMoneySheet({
 const styles = StyleSheet.create({
   gap: { width: spacing.sm },
   listCard: { paddingHorizontal: spacing.md },
-  tabs: { marginTop: spacing.sm },
   headAdd: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -509,7 +508,7 @@ const styles = StyleSheet.create({
     borderRadius: 18,
   },
   headAddText: { ...type.button, fontSize: 14 },
-  emptyRow: { paddingVertical: spacing.md, textAlign: 'center' },
+  emptyText: { flexShrink: 1 },
   addRow: {
     flexDirection: 'row',
     alignItems: 'center',

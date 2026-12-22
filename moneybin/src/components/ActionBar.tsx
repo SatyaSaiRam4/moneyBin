@@ -43,7 +43,7 @@ export function ActionBar({ items }: { items: ActionBarItem[] }) {
           ]}
         >
           {b.tone ? (
-            <IconTile icon={b.icon} tone={b.tone} size={40} />
+            <IconTile icon={b.icon} tone={b.tone} size={36} />
           ) : (
             <Icon name={b.icon} size={24} color={colors.accent} />
           )}
@@ -62,8 +62,8 @@ const makeStyles = (c: Palette) =>
     btn: {
       flex: 1,
       minHeight: 64,
-      borderRadius: radii.xl,
-      borderWidth: StyleSheet.hairlineWidth,
+      borderRadius: radii.card,
+      borderWidth: 1,
       borderColor: c.border,
       backgroundColor: c.surface,
       alignItems: 'center',
@@ -74,5 +74,5 @@ const makeStyles = (c: Palette) =>
     },
     pressed: { opacity: 0.8 },
     disabled: { opacity: 0.5 },
-    label: { ...type.caption, color: c.text, textAlign: 'center' },
+    label: { ...type.caption, fontWeight: '600', color: c.text, textAlign: 'center' },
   });

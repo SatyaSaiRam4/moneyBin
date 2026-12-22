@@ -15,7 +15,11 @@ import {
   ROW_HEIGHT_COMPACT,
   SECTION_GAP,
   spacing,
+  CARD_BORDER,
+  CARD_PAD,
+  LABEL_GAP,
   TILE,
+  TILE_ROW,
   TOUCH,
   toneColors,
   toneForIcon,
@@ -100,7 +104,7 @@ export function IconTile({
       {name ? (
         <Icon
           name={name}
-          size={Math.round(size * 0.6)}
+          size={Math.round(size * (size >= 44 ? 0.55 : 0.56))}
           color={pal.fg}
           fill={withAlpha(pal.fg, 0.16)}
         />
@@ -164,7 +168,12 @@ export function Row({
         <View style={styles.left}>{left}</View>
       ) : showTile ? (
         <View style={styles.left}>
-          <IconTile icon={icon} glyph={glyph} tone={tone ?? (danger ? 'danger' : undefined)} />
+          <IconTile
+            icon={icon}
+            glyph={glyph}
+            tone={tone ?? (danger ? 'danger' : undefined)}
+            size={TILE_ROW}
+          />
         </View>
       ) : null}
       <View style={styles.mid}>
@@ -192,11 +201,16 @@ export function Row({
       ) : null}
     </>
   );
-  const rowStyle = [
-    styles.row,
-    compact && styles.rowCompact,
-    divider && styles.divider,
-  ];
+  const rowStyle = [styles.row, compact && styles.rowCompact];
+  // The hairline between rows starts after the icon / avatar (inset), like a native settings list.
+  const inset = CARD_PAD + (left ? 40 + spacing.md : showTile ? TILE_ROW + spacing.md : 0);
+  const line = divider ? (
+    <View
+      pointerEvents="none"
+      style={[styles.divider, { left: inset }]}
+      testID="row-divider"
+    />
+  ) : null;
   if (!onPress) {
     return (
       <View
@@ -208,6 +222,7 @@ export function Row({
         [title, subtitle, value].filter(Boolean).join(', ')
       }
       >
+        {line}
         {body}
       </View>
     );
@@ -220,6 +235,7 @@ export function Row({
       accessibilityLabel={accessibilityLabel ?? (value ? `${title}, ${value}` : title)}
       style={({ pressed }) => [...rowStyle, pressed && styles.pressed]}
     >
+      {line}
       {body}
     </Pressable>
   );
@@ -256,7 +272,7 @@ export function Section({
           ) : null}
         </View>
       ) : null}
-      <View style={styles.card}>
+      <View style={styles.card} testID={testID ? `${testID}-card` : 'section-card'}>
         {items.map((child, i) => {
           if (
             i > 0 &&
@@ -319,7 +335,11 @@ export function PrimaryButton({
       style={({ pressed }) => [
         styles.primary,
         variant === 'primary' && { backgroundColor: colors.accent },
-        variant === 'soft' && { backgroundColor: colors.accentSoft },
+        variant === 'soft' && {
+          backgroundColor: colors.surface,
+          borderWidth: 1,
+          borderColor: colors.accent,
+        },
         variant === 'danger' && {
           borderWidth: 1,
           borderColor: colors.moneyOut,
@@ -472,21 +492,25 @@ const makeStyles = (c: Palette) =>
       alignItems: 'center',
       minHeight: ROW_HEIGHT,
       paddingVertical: spacing.sm,
-      paddingHorizontal: spacing.lg,
+      paddingHorizontal: CARD_PAD,
     },
     rowCompact: { minHeight: ROW_HEIGHT_COMPACT },
     divider: {
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderTopColor: c.border,
+      position: 'absolute',
+      top: 0,
+      right: 0,
+      height: StyleSheet.hairlineWidth,
+      backgroundColor: c.divider,
     },
     pressed: { opacity: 0.7 },
     disabled: { opacity: 0.4 },
     left: { marginRight: spacing.md },
     mid: { flex: 1, minWidth: 0 },
-    rowTitle: { ...type.body, color: c.text },
+    rowTitle: { ...type.rowTitle, fontWeight: '500', color: c.text },
     rowSub: { ...type.caption, color: c.textMuted, marginTop: 2 },
     value: {
-      ...type.body,
+      ...type.rowSub,
+      fontSize: 15,
       color: c.textMuted,
       marginLeft: spacing.md,
       marginRight: spacing.sm,
@@ -507,14 +531,15 @@ const makeStyles = (c: Palette) =>
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      minHeight: 28,
-      marginBottom: spacing.sm,
+      minHeight: 24,
+      marginBottom: LABEL_GAP,
+      paddingHorizontal: spacing.xs,
     },
-    sectionTitle: { ...type.heading, color: c.text },
+    sectionTitle: { ...type.section, color: c.textMuted },
     card: {
       backgroundColor: c.surface,
-      borderRadius: radii.xl,
-      borderWidth: StyleSheet.hairlineWidth,
+      borderRadius: radii.card,
+      borderWidth: CARD_BORDER,
       borderColor: c.border,
       overflow: 'hidden',
     },
@@ -538,10 +563,10 @@ const makeStyles = (c: Palette) =>
     stat: {
       flex: 1,
       backgroundColor: c.surface,
-      borderRadius: radii.xl,
-      borderWidth: StyleSheet.hairlineWidth,
+      borderRadius: radii.card,
+      borderWidth: CARD_BORDER,
       borderColor: c.border,
-      padding: spacing.lg,
+      padding: 14,
     },
     statLabel: { ...type.caption, color: c.textMuted },
     statValue: { ...type.heading, marginTop: spacing.xs, fontVariant: ['tabular-nums'] },

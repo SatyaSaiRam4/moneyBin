@@ -1,17 +1,18 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Obligation } from '../../api/types';
 import {
   Avatar,
   Badge,
-  Chip,
   ErrorState,
   Icon,
   LoadingSkeleton,
   EmptyState,
   Screen,
   SearchBar,
+  SegmentedControl,
   Tag,
+  TextButton,
 } from '../../components';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ConfirmSheet } from '../shared/Pickers';
@@ -29,7 +30,7 @@ import {
 import { GroupsSection, PeopleGroupsToggle } from '../groups/GroupsSection';
 import { useMoneyText } from '../insights/widgets';
 import { AddPersonSheet } from './AddPersonSheet';
-import { DueChips, DueInfoLine } from './DuesExplainer';
+import { DueInfoLine } from './DuesExplainer';
 import { useMutate } from '../../state/useQuery';
 import type { Person } from '../../api/types';
 
@@ -216,6 +217,7 @@ export function PeopleScreen() {
     >
       {toggle}
       {pendingQ > 0 ? (
+        // Home owns the big "to answer" banner; here it is only a tiny tag.
         <Pressable
           onPress={() => nav.push('NeedsAnswer')}
           accessibilityRole="button"
@@ -224,19 +226,10 @@ export function PeopleScreen() {
             { n: pendingQ },
           )}
           testID="people-needs-answer"
-          style={[
-            styles.banner,
-            { backgroundColor: colors.warningBg, borderColor: colors.warning },
-          ]}
+          hitSlop={8}
+          style={styles.answerTag}
         >
-          <Text style={[type.body, styles.flex, { color: colors.warning }]}>
-            {t(pendingQ === 1 ? 'up.needAnswerOne' : 'up.needAnswer', {
-              n: pendingQ,
-            })}
-          </Text>
-          <Text style={[type.button, { color: colors.warning }]}>
-            {t('up.answer')} ›
-          </Text>
+          <Tag tone="warn" icon="alert" label={t('pl.toAnswer', { n: pendingQ })} />
         </Pressable>
       ) : null}
       {dup ? (
@@ -259,38 +252,47 @@ export function PeopleScreen() {
           </Pressable>
         </View>
       ) : null}
-      <DueChips
-          get={totals.receive}
-          give={totals.pay}
-          money={money}
-          onGet={() => nav.push('Money')}
-          onGive={() => nav.push('Money', { tab: 'pay' })}
-          ids={['people-money-row', 'people-to-give']}
-        />
-      <DueInfoLine testID="people-due-hint" />
       <SearchBar
         value={q}
         onChangeText={setQ}
         placeholder={t('up.search')}
         testID="people-search"
       />
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll} contentContainerStyle={styles.chips}>
-        {(
-          [
-            ['all', 'up.filter.all'],
-            ['owe', 'up.filter.owe'],
-            ['iowe', 'up.filter.iowe'],
-          ] as const
-        ).map(([k, label]) => (
-          <View key={k} style={styles.chipGap}>
-            <Chip
-              label={t(label)}
-              selected={filter === k}
-              onPress={() => setFilter(k)}
-            />
-          </View>
-        ))}
-      </ScrollView>
+      {/* ONE filter: All · To get ₹X · To give ₹Y (the totals live inside the segments). */}
+      <View style={styles.filter}>
+        <SegmentedControl<PeopleFilter>
+          accessibilityLabel={t('pl.filterA11y')}
+          value={filter}
+          onChange={setFilter}
+          testID="people-filter"
+          testIDPrefix="people-filter"
+          options={[
+            { value: 'all', label: t('pl.filter.all') },
+            {
+              value: 'owe',
+              label: t('pl.filter.get'),
+              sub: money(totals.receive),
+              tone: 'in',
+            },
+            {
+              value: 'iowe',
+              label: t('pl.filter.give'),
+              sub: money(totals.pay),
+              tone: 'out',
+            },
+          ]}
+        />
+      </View>
+      <View style={styles.infoRow}>
+        <View style={styles.flex}>
+          <DueInfoLine testID="people-due-hint" />
+        </View>
+        <TextButton
+          label={`${t('pl.seeDues')} ›`}
+          onPress={() => nav.push('Money', { tab: filter === 'iowe' ? 'pay' : 'receive' })}
+          testID="people-money-row"
+        />
+      </View>
       {persons.loading ? (
         <LoadingSkeleton hero={false} rows={6} />
       ) : persons.error && !persons.data ? (
@@ -318,8 +320,8 @@ export function PeopleScreen() {
           />
         )
       ) : (
-        <View>
-          {rows.map(r => {
+        <View style={[styles.listCard, { borderColor: colors.border, backgroundColor: colors.surface }]} testID="people-list">
+          {rows.map((r, idx) => {
             const name = r.person.display_name;
             const sub = r.last
               ? t(r.last.direction === 'in' ? 'up.last.got' : 'up.last.paid', {
@@ -349,12 +351,15 @@ export function PeopleScreen() {
                 onPress={() => nav.push('PersonDetail', { id: r.person.id })}
                 accessibilityRole="button"
                 accessibilityLabel={`${name}. ${sub}${amt ? `. ${amt.text}` : ''}`}
-                style={[styles.row, { borderBottomColor: colors.border }]}
+                style={[
+                  styles.row,
+                  idx < rows.length - 1 && { borderBottomColor: colors.divider, borderBottomWidth: StyleSheet.hairlineWidth },
+                ]}
               >
                 <Avatar name={name} size={40} />
                 <View style={[styles.flex, styles.mid]}>
                   <Text
-                    style={[type.body, { color: colors.text }]}
+                    style={[type.rowTitle, { color: colors.text }]}
                     numberOfLines={1}
                   >
                     {name}
@@ -397,7 +402,10 @@ export function PeopleScreen() {
           }}
         />
       ) : null}
-      <AddFab onPress={() => setAdding(true)} label={t('up.addFab')} />
+      {rows.length > 0 || persons.loading ? (
+        // One add button: the FAB, except when the empty state already shows its own "Add".
+        <AddFab onPress={() => setAdding(true)} label={t('up.addFab')} />
+      ) : null}
       <AddPersonSheet
         visible={adding}
         initialName={debounced}
@@ -426,10 +434,19 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    minHeight: 56,
-    paddingVertical: spacing.xs,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    minHeight: 60,
+    paddingVertical: spacing.sm,
   },
+  listCard: {
+    borderWidth: 1,
+    borderRadius: radii.card,
+    paddingHorizontal: 14,
+    marginTop: spacing.sm,
+    overflow: 'hidden',
+  },
+  answerTag: { alignSelf: 'flex-start', marginTop: spacing.sm },
+  filter: { marginTop: spacing.md },
+  infoRow: { flexDirection: 'row', alignItems: 'center' },
   mid: { marginHorizontal: spacing.md },
   amtBox: { alignItems: 'flex-end', maxWidth: 130 },
   amtNum: { ...type.bodyStrong },

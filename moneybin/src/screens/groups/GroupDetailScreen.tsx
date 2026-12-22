@@ -25,6 +25,7 @@ import {
   SwitchRow,
   PrimaryButton,
   SegmentedTabs,
+  TxnList,
   TxnRow,
 } from '../../components';
 import { useNav } from '../../navigation/NavContext';
@@ -941,7 +942,7 @@ function ShareList({
     return <PlainEmptyState glyph="inbox" title={t('grp.shareTx.none')} />;
   }
   return (
-    <>
+    <TxnList>
       {items.map(tx => (
         <TxnRow
           key={tx.id}
@@ -950,7 +951,7 @@ function ShareList({
           onPress={() => onPick(tx.id)}
         />
       ))}
-    </>
+    </TxnList>
   );
 }
 

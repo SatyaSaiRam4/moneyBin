@@ -26,6 +26,7 @@ import {
   StepHeader,
   SuccessPanel,
   TextField,
+  TxnList,
   TxnRow,
 } from '../../components';
 import { useMutate, useQuery } from '../../state/useQuery';
@@ -898,7 +899,7 @@ function PaymentList({ onPick }: { onPick: (t: Transaction) => void }) {
     return <PlainEmptyState glyph="inbox" title={t('grp.exp.pickNone')} />;
   }
   return (
-    <>
+    <TxnList>
       {items.map(tx => (
         <TxnRow
           key={tx.id}
@@ -907,7 +908,7 @@ function PaymentList({ onPick }: { onPick: (t: Transaction) => void }) {
           onPress={() => onPick(tx)}
         />
       ))}
-    </>
+    </TxnList>
   );
 }
 

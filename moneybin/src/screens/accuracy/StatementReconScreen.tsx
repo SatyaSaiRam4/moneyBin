@@ -15,6 +15,7 @@ import {
   QueryView,
   Screen,
   SectionHeader,
+  TxnList,
   TxnRow,
 } from '../../components';
 import { useNav } from '../../navigation/NavContext';
@@ -237,7 +238,7 @@ function Body({ r }: { r: StatementReconciliation }) {
             tone="warning"
             text={t('recon.notInWarn')}
           />
-          <Card padded={false} style={[styles.list, styles.mtSm]}>
+          <TxnList style={styles.mtSm}>
             {r.missing_in_statement.map(t => (
               <TxnRow
                 key={t.id}
@@ -246,7 +247,7 @@ function Body({ r }: { r: StatementReconciliation }) {
                 onPress={() => nav.push('TransactionDetail', { id: t.id })}
               />
             ))}
-          </Card>
+          </TxnList>
         </>
       ) : (
         <InfoNote text={t('recon.allOnStatement')} />
