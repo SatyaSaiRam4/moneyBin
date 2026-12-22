@@ -50,16 +50,51 @@ class PaymentNameReceiver : BroadcastReceiver() {
 object NameActions {
   private const val TAG = "MoneyTrackQuickPay"
 
-  fun save(app: Context, key: String, name: String, phone: String?) {
+  /**
+   * [text] is what the user typed / said: a sentence is split into the person's name and what it was for
+   * ([NameParse]); a contact pick ([fromContact]) is the name as it is. Something that is not a name (too long,
+   * empty) is never stored: the question stays and is asked again. With a purpose the notification becomes
+   * `Got ₹500 · Munawar · books ✓` and both are saved; without one it turns into the "what for?" question
+   * (same notification) when [askPurpose].
+   */
+  fun save(app: Context, key: String, text: String, phone: String?, askPurpose: Boolean = true,
+      fromContact: Boolean = phone != null) {
+    val name: String
+    val purpose: String?
+    if (fromContact) {
+      name = text.replace(Regex("\\s+"), " ").trim().take(100)
+      purpose = null
+    } else {
+      val p = NameParse.split(text)
+      name = p.name
+      purpose = p.purpose
+    }
+    if (name.isEmpty()) {
+      PaymentAsk.post(app, key) // not a name: keep the question, nothing stored
+      return
+    }
     try {
-      val clean = name.replace(Regex("\\s+"), " ").trim().take(100)
-      if (clean.isEmpty()) return
-      QuickPayStore.putName(app, key, clean, phone)
+      QuickPayStore.putName(app, key, name, phone)
+      QuickPayStore.setEventName(app, key, name)
       synchronized(QuickPayStore.lock) {
         QuickPayStore.saveSeen(app, PromptLogic.markNamed(QuickPayStore.seen(app), key))
       }
-      com.moneybin.capture.CaptureQueue.setPerson(app, key, clean, phone)
-      PaymentAsk.confirm(app, key, clean)
+      com.moneybin.capture.CaptureQueue.setPerson(app, key, name, phone)
+      val shown = QuickPayStore.event(app, key) != null
+      when (PromptLogic.afterName(purpose, askPurpose)) {
+        PromptLogic.AfterName.CONFIRM_BOTH -> {
+          val note = purpose!!
+          QuickPayStore.putNote(app, key, note)
+          com.moneybin.capture.CaptureQueue.setPurpose(app, key, note)
+          PaymentAsk.confirmNote(app, key, note)
+        }
+        PromptLogic.AfterName.ASK_PURPOSE ->
+            if (shown) {
+              QuickPayStore.putAwait(app, key)
+              PaymentAsk.post(app, key)
+            } else PaymentAsk.confirm(app, key, name)
+        PromptLogic.AfterName.CONFIRM_NAME -> PaymentAsk.confirm(app, key, name)
+      }
     } catch (e: Exception) {
       Log.w(TAG, "name store failed: ${e.javaClass.simpleName}")
     }
