@@ -1150,7 +1150,7 @@ const makeStyles = (c: Palette) =>
       justifyContent: 'center',
       borderRadius: radii.md,
       backgroundColor: c.surface,
-      borderWidth: StyleSheet.hairlineWidth,
+      borderWidth: 1,
       borderColor: c.borderStrong,
     },
     keyPressed: { opacity: 0.6 },

@@ -997,7 +997,7 @@ const makeStyles = (c: Palette) =>
       minHeight: MIN_TOUCH,
       paddingHorizontal: spacing.md,
       borderRadius: radii.pill,
-      borderWidth: StyleSheet.hairlineWidth,
+      borderWidth: 1,
       borderColor: c.hairlineGold,
       alignItems: 'center',
       justifyContent: 'center',

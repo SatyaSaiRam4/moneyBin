@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useT } from '../state/PrefsContext';
 import { MIN_TOUCH, radii, spacing, type, useStyles, useTheme } from '../theme';
 import type { Palette } from '../theme';
-import { BigActionButton } from './BigActionButton';
+import { EmptyCard } from './States';
 import { Icon, type IconName } from './Icon';
 
 /**
@@ -18,7 +18,6 @@ export function PlainEmptyState({
   actionGlyph,
   onAction,
   secondaryLabel,
-  secondaryGlyph,
   onSecondary,
   testID,
 }: {
@@ -33,39 +32,18 @@ export function PlainEmptyState({
   onSecondary?: () => void;
   testID?: string;
 }) {
-  const styles = useStyles(makeStyles);
-  const { colors } = useTheme();
   return (
-    <View style={styles.empty} testID={testID}>
-      <View
-        accessible
-        accessibilityLabel={body ? `${title}. ${body}` : title}
-        style={styles.center}
-      >
-        <View style={styles.bigIcon}>
-          <Icon name={glyph} size={32} color={colors.accent} />
-        </View>
-        <Text style={styles.title}>{title}</Text>
-        {body ? <Text style={styles.body}>{body}</Text> : null}
-      </View>
-      {actionLabel && onAction ? (
-        <BigActionButton
-          label={actionLabel}
-          glyph={actionGlyph}
-          onPress={onAction}
-          style={styles.mtL}
-        />
-      ) : null}
-      {secondaryLabel && onSecondary ? (
-        <BigActionButton
-          label={secondaryLabel}
-          glyph={secondaryGlyph}
-          variant="secondary"
-          onPress={onSecondary}
-          style={styles.mtS}
-        />
-      ) : null}
-    </View>
+    <EmptyCard
+      icon={glyph}
+      title={title}
+      body={body}
+      actionLabel={actionLabel}
+      actionIcon={actionGlyph}
+      onAction={onAction}
+      secondaryLabel={secondaryLabel}
+      onSecondary={onSecondary}
+      testID={testID}
+    />
   );
 }
 

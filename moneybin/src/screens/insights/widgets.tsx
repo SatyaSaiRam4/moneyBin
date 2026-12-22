@@ -490,7 +490,7 @@ const makeStyles = (c: Palette) =>
     banner: {
       flexDirection: 'row',
       alignItems: 'center',
-      borderWidth: StyleSheet.hairlineWidth,
+      borderWidth: 1,
       borderRadius: radii.md,
       padding: spacing.md,
       marginBottom: spacing.sm,
@@ -511,7 +511,7 @@ const makeStyles = (c: Palette) =>
     suggest: {
       flexDirection: 'row',
       alignItems: 'center',
-      borderWidth: StyleSheet.hairlineWidth,
+      borderWidth: 1,
       borderRadius: radii.md,
       backgroundColor: c.goldMuted,
       padding: spacing.md,

@@ -7,12 +7,73 @@ import {
   type DimensionValue,
 } from 'react-native';
 import { ApiError } from '../api/client';
-import { radii, spacing, type, useStyles, useTheme } from '../theme';
+import { CARD_PAD, radii, spacing, TILE_HERO, type, useStyles, useTheme } from '../theme';
 import type { Palette } from '../theme';
 import { useT } from '../state/PrefsContext';
 import { Button } from './Button';
-import { PrimaryButton } from './Premium';
+import { IconTile, TextButton } from './Premium';
 import { Icon, type IconName } from './Icon';
+
+/**
+ * The one empty-state look (final polish v6): a bordered card with a tone icon tile, ONE bold line,
+ * an optional short muted line, and at most one action (outline) plus an optional quiet text link.
+ * `EmptyState` and `PlainEmptyState` both draw this, so every empty screen matches.
+ */
+export function EmptyCard({
+  icon = 'inbox',
+  title,
+  body,
+  actionLabel,
+  actionIcon,
+  onAction,
+  secondaryLabel,
+  onSecondary,
+  testID,
+}: {
+  icon?: IconName;
+  title: string;
+  body?: string;
+  actionLabel?: string;
+  actionIcon?: IconName;
+  onAction?: () => void;
+  secondaryLabel?: string;
+  onSecondary?: () => void;
+  testID?: string;
+}) {
+  const styles = useStyles(makeStyles);
+  return (
+    <View style={styles.emptyCard} testID={testID ?? 'empty-card'}>
+      <View
+        style={styles.emptyLine}
+        accessible
+        accessibilityLabel={body ? `${title}. ${body}` : title}
+      >
+        <IconTile icon={icon} size={TILE_HERO} />
+        <View style={styles.emptyText}>
+          <Text style={styles.emptyTitle}>{title}</Text>
+          {body ? <Text style={styles.emptyBody}>{body}</Text> : null}
+        </View>
+      </View>
+      {actionLabel && onAction ? (
+        <Button
+          label={actionLabel}
+          icon={actionIcon}
+          variant="outline"
+          size="sm"
+          onPress={onAction}
+          style={styles.emptyBtn}
+        />
+      ) : null}
+      {secondaryLabel && onSecondary ? (
+        <TextButton
+          label={secondaryLabel}
+          onPress={onSecondary}
+          style={styles.emptySecondary}
+        />
+      ) : null}
+    </View>
+  );
+}
 
 export function EmptyState({
   icon = 'inbox',
@@ -20,7 +81,6 @@ export function EmptyState({
   body,
   actionLabel,
   onAction,
-  compact,
 }: {
   icon?: IconName;
   title: string;
@@ -29,22 +89,14 @@ export function EmptyState({
   onAction?: () => void;
   compact?: boolean;
 }) {
-  const styles = useStyles(makeStyles);
-  const { colors } = useTheme();
   return (
-    <View
-      style={[styles.wrap, compact && styles.compact]}
-      accessible
-      accessibilityLabel={`${title}. ${body ?? ''}`}
-    >
-      <View style={styles.medal}>
-        <Icon name={icon} size={22} color={colors.accent} />
-      </View>
-      <Text style={styles.title}>{title}</Text>
-      {actionLabel && onAction ? (
-        <PrimaryButton label={actionLabel} onPress={onAction} style={styles.btn} />
-      ) : null}
-    </View>
+    <EmptyCard
+      icon={icon}
+      title={title}
+      body={body}
+      actionLabel={actionLabel}
+      onAction={onAction}
+    />
   );
 }
 
@@ -205,12 +257,26 @@ const makeStyles = (c: Palette) =>
       maxWidth: 300,
     },
     btn: { marginTop: spacing.xl, alignSelf: 'center', minWidth: 200 },
+    emptyCard: {
+      backgroundColor: c.surface,
+      borderRadius: radii.card,
+      borderWidth: 1,
+      borderColor: c.border,
+      padding: CARD_PAD,
+      marginTop: spacing.md,
+    },
+    emptyLine: { flexDirection: 'row', alignItems: 'center' },
+    emptyText: { flex: 1, marginLeft: spacing.md },
+    emptyTitle: { ...type.bodyStrong, color: c.text },
+    emptyBody: { ...type.caption, color: c.textMuted, marginTop: 2 },
+    emptyBtn: { marginTop: spacing.md, alignSelf: 'stretch', minHeight: 48 },
+    emptySecondary: { alignSelf: 'center' },
     skHero: {
       backgroundColor: c.surface,
       borderRadius: radii.xl,
       padding: spacing.xl,
       marginBottom: spacing.xl,
-      borderWidth: StyleSheet.hairlineWidth,
+      borderWidth: 1,
       borderColor: c.border,
     },
     gap: { marginTop: spacing.md },

@@ -165,7 +165,7 @@ const makeStyles = (c: Palette) =>
       alignItems: 'center',
       backgroundColor: c.surface3,
       borderRadius: radii.md,
-      borderWidth: StyleSheet.hairlineWidth,
+      borderWidth: 1,
       borderColor: c.hairlineGold,
       paddingLeft: spacing.lg,
       paddingRight: spacing.xs,

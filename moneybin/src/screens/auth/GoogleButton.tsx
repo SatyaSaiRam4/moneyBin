@@ -116,7 +116,7 @@ const styles = StyleSheet.create({
     minHeight: 52,
     borderRadius: radii.pill,
     backgroundColor: IVORY,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
     borderColor: BRAND.google.border,
     paddingHorizontal: spacing.xxl,
     alignItems: 'center',
