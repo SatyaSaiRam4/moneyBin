@@ -1,4 +1,5 @@
 import { NativeModules, PermissionsAndroid, Platform } from 'react-native';
+import { askDisclosure } from '../services/disclosure';
 
 /** What one catch-up read of the phone's SMS inbox found (counts only, never message text). */
 export type SmsCatchUp = {
@@ -33,9 +34,12 @@ const native: Native | undefined =
     ? (NativeModules?.NotificationCaptureModule as Native | undefined)
     : undefined;
 
-const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+const num = (v: unknown): number =>
+  typeof v === 'number' && Number.isFinite(v) ? v : 0;
 
-export function parseCatchUp(json: string | null | undefined): SmsCatchUp | null {
+export function parseCatchUp(
+  json: string | null | undefined,
+): SmsCatchUp | null {
   try {
     const v: unknown = json ? JSON.parse(json) : null;
     if (!v || typeof v !== 'object' || Array.isArray(v)) {
@@ -74,7 +78,9 @@ export const smsInbox = {
       return true;
     }
     try {
-      const r = await Promise.all(SMS_PERMISSIONS.map(p => PermissionsAndroid.check(p)));
+      const r = await Promise.all(
+        SMS_PERMISSIONS.map(p => PermissionsAndroid.check(p)),
+      );
       return r.every(Boolean);
     } catch {
       return false;
@@ -86,6 +92,16 @@ export const smsInbox = {
       return 'ok';
     }
     try {
+      const granted = await Promise.all(
+        SMS_PERMISSIONS.map(x => PermissionsAndroid.check(x)),
+      );
+      if (granted.every(Boolean)) {
+        return 'ok';
+      }
+      // Play prominent disclosure: say what is read and saved, BEFORE the system dialog
+      if (!(await askDisclosure('sms'))) {
+        return 'denied';
+      }
       const r = await PermissionsAndroid.requestMultiple([...SMS_PERMISSIONS]);
       const vals = Object.values(r);
       if (vals.every(v => v === PermissionsAndroid.RESULTS.GRANTED)) {

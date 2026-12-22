@@ -4,6 +4,7 @@
  * @format
  */
 
+import { DisclosureHost } from './src/components/DisclosureHost';
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
@@ -54,7 +55,12 @@ function App({ initialSession, initialPrefs }: AppProps) {
 function Themed() {
   const { prefs } = usePrefs();
   const scheme = useColorScheme();
-  const name = prefs.theme === 'system' ? (scheme === 'dark' ? 'dark' : 'light') : prefs.theme;
+  const name =
+    prefs.theme === 'system'
+      ? scheme === 'dark'
+        ? 'dark'
+        : 'light'
+      : prefs.theme;
   return (
     <ThemeProvider name={name}>
       <Root />
@@ -103,6 +109,7 @@ function Root() {
     <View style={[styles.root, { backgroundColor: colors.bg }]}>
       <StatusBar barStyle={colors.statusBar} />
       <AppLockGate ready={prefsReady && sessionReady}>{content}</AppLockGate>
+      <DisclosureHost />
     </View>
   );
 }

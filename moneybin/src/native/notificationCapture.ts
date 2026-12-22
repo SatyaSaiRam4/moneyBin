@@ -1,5 +1,6 @@
 import { NativeModules, Platform } from 'react-native';
 import { externalActivity } from './externalActivity';
+import { askDisclosure } from '../services/disclosure';
 
 /** Parsed payment event from the native capture queue (never raw message text). */
 export type CapturedEvent = {
@@ -124,8 +125,15 @@ export type QueueSummary = {
   overflowDropped: number;
 };
 
-export function parseQueueSummary(json: string | null | undefined): QueueSummary {
-  const empty: QueueSummary = { total: 0, byOwner: {}, bound: null, overflowDropped: 0 };
+export function parseQueueSummary(
+  json: string | null | undefined,
+): QueueSummary {
+  const empty: QueueSummary = {
+    total: 0,
+    byOwner: {},
+    bound: null,
+    overflowDropped: 0,
+  };
   try {
     const v: unknown = json ? JSON.parse(json) : null;
     if (!v || typeof v !== 'object' || Array.isArray(v)) {
@@ -134,7 +142,9 @@ export function parseQueueSummary(json: string | null | undefined): QueueSummary
     const r = v as Record<string, unknown>;
     const by: Record<string, number> = {};
     if (r.byOwner && typeof r.byOwner === 'object') {
-      for (const [k, n] of Object.entries(r.byOwner as Record<string, unknown>)) {
+      for (const [k, n] of Object.entries(
+        r.byOwner as Record<string, unknown>,
+      )) {
         if (typeof n === 'number' && Number.isFinite(n)) {
           by[k] = n;
         }
@@ -197,7 +207,12 @@ export const EMPTY_DIAGNOSTICS: TrackingDiagnostics = {
   listenerDisconnectedAt: null,
   lastSeen: { sms: null, upi_app: null, bank_app: null, other: null },
   lastCaptureAt: null,
-  counts: { captured: 0, ignored_personal: 0, ignored_otp: 0, not_understood: 0 },
+  counts: {
+    captured: 0,
+    ignored_personal: 0,
+    ignored_otp: 0,
+    not_understood: 0,
+  },
   queued: null,
   batteryOptimizationExempt: null,
   defaultSmsPackage: null,
@@ -226,12 +241,12 @@ export function parseDiagnostics(
   } catch {
     raw = {};
   }
-  const seen = (raw.lastSeen && typeof raw.lastSeen === 'object'
-    ? raw.lastSeen
-    : {}) as Record<string, unknown>;
-  const counts = (raw.counts && typeof raw.counts === 'object'
-    ? raw.counts
-    : {}) as Record<string, unknown>;
+  const seen = (
+    raw.lastSeen && typeof raw.lastSeen === 'object' ? raw.lastSeen : {}
+  ) as Record<string, unknown>;
+  const counts = (
+    raw.counts && typeof raw.counts === 'object' ? raw.counts : {}
+  ) as Record<string, unknown>;
   return {
     notificationAccess: bool(raw.notificationAccess),
     listenerConnected: bool(raw.listenerConnected),
@@ -280,6 +295,12 @@ export const notificationCapture = {
   },
   async openPermissionSettings(): Promise<void> {
     if (!native) return;
+    // Play prominent disclosure before the Notification-access page (only when it is being turned ON)
+    if (
+      !(await notificationCapture.hasPermission()) &&
+      !(await askDisclosure('access'))
+    )
+      return;
     externalActivity.mark();
     await native.openSettings();
   },
