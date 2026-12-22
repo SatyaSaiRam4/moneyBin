@@ -7,39 +7,13 @@ import ReactTestRenderer from 'react-test-renderer';
 import { SCREENS } from '../src/navigation/AppNavigator';
 import type { RouteName } from '../src/navigation/routes';
 import { renderApp, type Harness } from '../testUtils/appHarness';
+import { RAW_KEY, rawKeys } from '../testUtils/rawKeys';
 
 jest.mock(
   'react-native-safe-area-context',
   () => require('react-native-safe-area-context/jest/mock').default,
 );
 jest.useFakeTimers();
-
-/** A raw i18n key: lowercase segment, a dot, a word (not "1.5", not an e-mail, not a file name). */
-export const RAW_KEY = /^[a-z][a-zA-Z0-9]*(\.[a-zA-Z][a-zA-Z0-9]*)+$/;
-const NOT_KEYS = /\.(png|jpe?g|pdf|csv|xlsx|com|in|app|org|net|json)$/i;
-
-/** Every string a person sees (Text) or hears (accessibility labels, placeholders). */
-export function visibleStrings(tree: ReactTestRenderer.ReactTestRenderer): string[] {
-  const out: string[] = [];
-  tree.root.findAll(() => true).forEach(n => {
-    if ((n.type as unknown) === 'Text') {
-      [n.props.children]
-        .flat(Infinity)
-        .forEach((c: unknown) => typeof c === 'string' && out.push(c));
-    }
-    if (typeof n.type === 'string') {
-      for (const p of ['accessibilityLabel', 'placeholder', 'accessibilityHint']) {
-        if (typeof n.props[p] === 'string') {
-          out.push(n.props[p]);
-        }
-      }
-    }
-  });
-  return out.map(s => s.trim()).filter(Boolean);
-}
-
-export const rawKeys = (tree: ReactTestRenderer.ReactTestRenderer) =>
-  visibleStrings(tree).filter(s => RAW_KEY.test(s) && !NOT_KEYS.test(s));
 
 const TAB_OF: Partial<Record<RouteName, 'home' | 'people' | 'reports' | 'maya'>> = {
   People: 'people',
@@ -118,3 +92,12 @@ test.each([
 ] as const)('every screen opens in %s (%s) with no crash and no raw key', async (lang, theme) => {
   expect(await sweep(lang, theme)).toEqual([]);
 }, 240000);
+
+test('the raw-key check catches keys and leaves normal text alone', () => {
+  for (const k of ['people.title', 'grp.list.new', 'ui.month.12', 'tb.mayaSettings']) {
+    expect(RAW_KEY.test(k)).toBe(true);
+  }
+  for (const s of ['1.5', 'Mr. Rao', 'lakshmi@okaxis', 'Netflix', '₹1,000.50', 'v1.2']) {
+    expect(RAW_KEY.test(s)).toBe(false);
+  }
+});
