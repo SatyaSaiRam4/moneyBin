@@ -20,7 +20,10 @@ import {
   StatusBadge,
   TextField,
   TxnRow,
+  Tag,
+  txnSourceTag,
 } from '../../components';
+import type { StringKey } from '../../i18n';
 import { useNav } from '../../navigation/NavContext';
 import { CategorySuggestionChip } from '../insights/widgets';
 import type { ScreenProps } from '../../navigation/routes';
@@ -32,7 +35,9 @@ import { useMutate, useQuery } from '../../state/useQuery';
 import { spacing, type, useTheme } from '../../theme';
 import {
   addDaysToKey,
+  formatDate,
   formatDateTime,
+  formatTime,
   istDayKey,
 } from '../../utils/date';
 import { STATUS_LABELS, txnTitle } from '../../utils/labels';
@@ -80,6 +85,16 @@ export function TransactionDetailScreen({
   );
 }
 
+const FROM_LINE: Record<string, StringKey> = {
+  sms: 'd6.detail.fromSms',
+  email: 'd6.detail.fromEmail',
+  notification: 'd6.detail.fromApp',
+  receipt: 'd6.detail.fromReceipt',
+  csv_import: 'd6.detail.fromImport',
+  pdf_import: 'd6.detail.fromImport',
+  manual: 'd6.detail.fromManual',
+};
+
 function Detail({ t }: { t: Transaction }) {
   const nav = useNav();
   const openPerson = useOpenPerson();
@@ -124,6 +139,7 @@ function Detail({ t }: { t: Transaction }) {
   const ref = personRefOf(t);
   const estimated = t.status === 'pending' || t.needs_review;
   const name = t.person_name ?? t.counterparty_raw ?? tr('detail.unknown');
+  const sourceTag = txnSourceTag(t, tr);
   const kindLabel = tr(`ui.kind.${t.kind}`);
   const statusLabel = tr(`ui.status.${t.status}`);
 
@@ -149,18 +165,27 @@ function Detail({ t }: { t: Transaction }) {
           size="hero"
           strike={t.status === 'failed'}
         />
-        <Text
-          style={[
-            type.body,
-            { color: colors.textMuted, marginTop: spacing.xs },
-          ]}
-        >
-          {t.direction === 'in'
-            ? `↓ ${tr('ui.received')}`
-            : `↑ ${tr('ui.sent')}`}{' '}
-          · {formatDateTime(t.occurred_at)}
-          {t.app_source ? ` · ${appLabel(t.app_source)}` : ''}
-        </Text>
+        <View style={styles.tagRow}>
+          <Tag
+            label={t.direction === 'in' ? tr('h3.got') : tr('h3.paid')}
+            tone={t.direction === 'in' ? 'in' : 'out'}
+            icon={t.direction === 'in' ? 'arrowIn' : 'arrowOut'}
+            testID="detail-dir-tag"
+          />
+          <Tag
+            label={formatTime(t.occurred_at)}
+            tone="info"
+            icon="clock"
+            testID="detail-time-tag"
+          />
+          {sourceTag ? (
+            <Tag
+              label={sourceTag.label}
+              tone={sourceTag.tone}
+              testID="detail-source-tag"
+            />
+          ) : null}
+        </View>
         {estimated || t.status !== 'success' ? (
           <View style={styles.badges}>
             <StatusBadge status={t.status} estimated={estimated} />
@@ -178,9 +203,10 @@ function Detail({ t }: { t: Transaction }) {
         <InfoNote tone="warning" text={tr('detail.mergedNote')} />
       ) : null}
 
+      <SectionHeader title={tr('d6.detail.name')} />
       <Card padded={false} style={styles.listCard}>
         <ListRow
-          title={t.person_name ?? tr('detail.addPerson')}
+          title={t.person_name ?? tr('d6.detail.nameEmpty')}
           subtitle={
             t.person_name
               ? tr('detail.who')
@@ -228,7 +254,7 @@ function Detail({ t }: { t: Transaction }) {
         <CategorySuggestionChip t={t} />
       </Card>
 
-      <View style={styles.mt} />
+      <SectionHeader title={tr('d6.detail.whatFor')} />
       <TextField
         value={note}
         onChangeText={setNote}
@@ -248,13 +274,38 @@ function Detail({ t }: { t: Transaction }) {
         />
       ) : null}
 
+      <SectionHeader title={tr('d6.detail.when')} />
+      <Card style={styles.whenCard}>
+        <Tag label={formatTime(t.occurred_at)} tone="info" icon="clock" />
+        <Text style={[type.body, { color: colors.textMuted }]}>
+          {formatDate(t.occurred_at, true)}
+        </Text>
+      </Card>
+
+      <SectionHeader title={tr('d6.detail.from')} />
+      <Card>
+        <View style={styles.tagRow}>
+          {sourceTag ? (
+            <Tag label={sourceTag.label} tone={sourceTag.tone} />
+          ) : null}
+          <Tag label={tr(`ui.source.${t.source}`)} tone="neutral" />
+        </View>
+        <Text
+          style={[type.small, { color: colors.textMuted, marginTop: spacing.sm }]}
+          testID="detail-from-line"
+        >
+          {tr(FROM_LINE[t.source] ?? 'd6.detail.fromManual')}
+        </Text>
+      </Card>
+
       <AttachmentsSection t={t} />
 
       <ActionBar
         items={[
           {
             key: 'maya',
-            icon: 'mic',
+            icon: 'maya',
+            tone: 'teal',
             label: tr('set5.ask'),
             accessibilityLabel: tr('maya.payment.ask'),
             onPress: () =>
@@ -264,6 +315,7 @@ function Detail({ t }: { t: Transaction }) {
           {
             key: 'split',
             icon: 'calculator',
+            tone: 'gold',
             label: tr('set5.split'),
             accessibilityLabel: t.splits.length ? tr('detail.splits') : tr('detail.split'),
             onPress: () => setSheet('split'),
@@ -272,6 +324,7 @@ function Detail({ t }: { t: Transaction }) {
           {
             key: 'more',
             icon: 'dots',
+            tone: 'slate',
             label: tr('set5.more'),
             accessibilityLabel: tr('detail.more'),
             onPress: () => setMore(true),
@@ -814,6 +867,8 @@ function RefundSheet({
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   hero: { alignItems: 'flex-start' },
+  tagRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.md },
+  whenCard: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   badges: { flexDirection: 'row', flexWrap: 'wrap', marginTop: spacing.md },
   sp: { width: spacing.sm },
   listCard: { paddingHorizontal: spacing.lg },

@@ -59,10 +59,11 @@ test('Settings has one Maya (voice) row that opens the voice settings', async ()
   await h.unmount();
 }, 30000);
 
-test('the small mic in the top bar opens Maya listening (Home)', async () => {
+test('the top bar has no mic any more: Maya lives in the bottom bar', async () => {
   const h = await renderApp({ seenGuides: ['home'] });
-  expect(h.has('header-mic')).toBe(true);
-  await h.press('header-mic');
+  expect(h.has('header-mic')).toBe(false);
+  expect(h.has('tab-maya')).toBe(true);
+  await h.press('tab-maya');
   expect(h.has('maya-mic')).toBe(true);
   await h.unmount();
 }, 30000);

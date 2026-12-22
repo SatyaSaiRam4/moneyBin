@@ -99,3 +99,27 @@ export const SOURCE_TONES: Record<string, ToneName> = {
   manual: 'neutral',
   other: 'neutral',
 };
+
+const ICON_TONES: Record<string, ToneName> = {
+  bank: 'slate', store: 'slate', settings: 'slate', lock: 'slate', unlock: 'slate',
+  shield: 'slate', key: 'slate', folder: 'slate', file: 'slate', note: 'slate', link: 'slate',
+  people: 'violet', group: 'violet', contact: 'violet', user: 'violet', profile: 'violet',
+  merge: 'violet', language: 'violet', palette: 'violet',
+  wallet: 'gold', plan: 'gold', reports: 'gold', chart: 'gold', goal: 'gold', calculator: 'gold',
+  scissors: 'gold', sparkle: 'gold', tag: 'gold', flag: 'gold',
+  receipt: 'rose', camera: 'rose', image: 'rose', health: 'rose',
+  arrowIn: 'in', arrowDown: 'in', cash: 'in', plus: 'in', check: 'in', checkCircle: 'in',
+  arrowOut: 'out', arrowUp: 'out', trash: 'out', logout: 'out',
+  alert: 'warn', bell: 'warn', bolt: 'warn', repeat: 'warn', refresh: 'warn', undo: 'warn',
+  maya: 'teal', mic: 'teal', voice: 'teal', chat: 'teal', mail: 'teal', sms: 'teal',
+  speaker: 'teal', send: 'teal', share: 'teal',
+  calendar: 'info', clock: 'info', phone: 'info', help: 'info', info: 'info', search: 'info',
+  download: 'info', upload: 'info', filter: 'info', list: 'info', swap: 'info', inbox: 'info',
+  home: 'accent', eye: 'accent', eyeOff: 'accent', edit: 'accent',
+  moon: 'violet', sun: 'gold', pause: 'slate', play: 'in', stop: 'out',
+};
+
+/** The tone an icon gets when the caller does not choose one: colours follow meaning. */
+export function toneForIcon(name: string | undefined): ToneName {
+  return (name && ICON_TONES[name]) || 'accent';
+}

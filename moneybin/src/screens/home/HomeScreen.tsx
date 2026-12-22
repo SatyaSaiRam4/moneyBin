@@ -8,6 +8,7 @@ import {
   Card,
   DateGroupHeader,
   Icon,
+  IconTile,
   InfoNote,
   ListRow,
   Medal,
@@ -25,8 +26,8 @@ import { useData } from '../../state/DataContext';
 import { usePrefs } from '../../state/PrefsContext';
 import { useSession } from '../../state/SessionContext';
 import { useQuery } from '../../state/useQuery';
-import { radii, spacing, type, useStyles, useTheme } from '../../theme';
-import type { Palette } from '../../theme';
+import { radii, spacing, toneColors, type, useStyles, useTheme } from '../../theme';
+import type { Palette, ToneName } from '../../theme';
 import {
   istDayKey,
   istMonthKey,
@@ -155,6 +156,7 @@ function HomeBody({
     return out;
   }, [shown]);
 
+  const heroTone = toneColors(colors, 'accent');
   const left = got - paid;
   const hidden = prefs.privacyMode;
   const summaryA11y = hidden
@@ -168,6 +170,7 @@ function HomeBody({
   const actions: {
     key: string;
     icon: IconName;
+    tone: ToneName;
     label: string;
     onPress: () => void;
     testID: string;
@@ -175,6 +178,7 @@ function HomeBody({
     {
       key: 'add',
       icon: 'plus',
+      tone: 'in',
       label: t('v4.home.add'),
       onPress: () => nav.openAddPayment(),
       testID: 'home-add',
@@ -182,13 +186,15 @@ function HomeBody({
     {
       key: 'owes',
       icon: 'swap',
+      tone: 'violet',
       label: t('v4.home.owes'),
       onPress: () => nav.push('Money'),
       testID: 'home-tile-owes',
     },
     {
       key: 'maya',
-      icon: 'mic',
+      icon: 'maya',
+      tone: 'teal',
       label: t('v4.home.maya'),
       onPress: () => nav.switchTab('maya'),
       testID: 'home-ask',
@@ -198,6 +204,11 @@ function HomeBody({
   return (
     <>
       <Card style={styles.summary}>
+        <View
+          pointerEvents="none"
+          style={[styles.heroTint, { backgroundColor: heroTone.bg }]}
+          testID="home-hero-tint"
+        />
         <View style={styles.monthRow}>
           <Pressable
             onPress={() => setMonth(shiftMonth(month, -1))}
@@ -245,13 +256,16 @@ function HomeBody({
             accessibilityRole="switch"
             accessibilityLabel={t('home.privacyA11y')}
             accessibilityState={{ checked: hidden }}
-            style={styles.eye}
+            style={[
+              styles.eye,
+              { backgroundColor: heroTone.deep, borderColor: heroTone.line },
+            ]}
             testID="home-privacy"
           >
             <Icon
               name={hidden ? 'eyeOff' : 'eye'}
-              size={28}
-              color={colors.accent}
+              size={26}
+              color={heroTone.fg}
             />
           </Pressable>
         </View>
@@ -323,6 +337,9 @@ function HomeBody({
           style={styles.banner}
           testID="home-answers"
         >
+          <View style={styles.bannerIcon}>
+            <IconTile icon="alert" tone="warn" size={32} />
+          </View>
           <Text style={[styles.bannerTitle, styles.flex]} numberOfLines={1}>
             {t('v4.home.answer', { n: pending })}
           </Text>
@@ -409,9 +426,19 @@ const makeStyles = (c: Palette) =>
   StyleSheet.create({
     flex: { flex: 1 },
     dim: { opacity: 0.4 },
-    summary: { paddingVertical: spacing.lg },
+    summary: { paddingVertical: spacing.lg, overflow: 'hidden' },
+    heroTint: {
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      top: 0,
+      height: 150,
+      borderBottomLeftRadius: 60,
+      borderBottomRightRadius: 60,
+      opacity: 0.7,
+    },
     hero: { marginTop: spacing.sm },
-    heroNum: { fontSize: 52, lineHeight: 60, fontWeight: '700' },
+    heroNum: { fontSize: 56, lineHeight: 64, fontWeight: '700' },
     totalLine: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -454,9 +481,13 @@ const makeStyles = (c: Palette) =>
     },
     labelLine: { flexDirection: 'row', alignItems: 'center' },
     eye: {
-      minHeight: 44,
+      width: 44,
+      height: 44,
+      borderRadius: 22,
+      borderWidth: 1,
+      alignItems: 'center',
       justifyContent: 'center',
-      paddingHorizontal: spacing.sm,
+      marginLeft: spacing.xs,
     },
     eyeText: { ...type.caption, color: c.accent, fontWeight: '600' },
     cols: { flexDirection: 'row', marginTop: spacing.md },
@@ -487,7 +518,7 @@ const makeStyles = (c: Palette) =>
       borderRadius: radii.lg,
       backgroundColor: c.warningBg,
     },
-    bannerGlyph: { fontSize: 24, marginRight: spacing.md },
+    bannerIcon: { marginRight: spacing.md },
     bannerTitle: { ...type.bodyStrong, color: c.warning },
     bannerSub: { ...type.small, color: c.warning, marginTop: 2 },
   });

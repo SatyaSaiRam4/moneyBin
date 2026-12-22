@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, Text } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { spacing, type, useStyles } from '../theme';
 import type { Palette } from '../theme';
 import { useT } from '../state/PrefsContext';
@@ -27,18 +27,24 @@ export function DateGroupHeader({
       ? t('add.yesterday')
       : dayHeading(dayKey));
   return (
-    <Text style={styles.text} accessibilityRole="header">
-      {text}
-    </Text>
+    <View style={styles.row}>
+      <Text style={styles.text} accessibilityRole="header">
+        {text}
+      </Text>
+      <View style={styles.line} />
+    </View>
   );
 }
 
 const makeStyles = (c: Palette) =>
   StyleSheet.create({
-    text: {
-      ...type.label,
-      color: c.textMuted,
+    row: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
       marginTop: spacing.lg,
       marginBottom: spacing.xs,
     },
+    text: { ...type.caption, fontWeight: '700', color: c.textMuted },
+    line: { flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: c.border },
   });

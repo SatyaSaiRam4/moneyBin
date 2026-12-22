@@ -44,3 +44,29 @@ Text colours: `text`, `textMuted`, `accent` only. Numbers tabular. Never fix hei
 Essentials fit one screen height at 1× font; related things in one card or split with `SegmentedTabs`;
 secondary options go in a "More" sheet or sub-screen; labels ≤ 6 words, no sentences; errors and empty
 states are one short line. 1.3× font must wrap, not clip.
+
+## Design v6 (header, tab bar, tones, tags, icons)
+
+**Tones** (`src/theme/tones.ts`, `toneColors(palette, tone)`): `accent in out danger warn info violet teal rose slate gold neutral`.
+Pick by meaning: in = money got (green) · out/danger = money paid (red) · warn = needs attention (amber) · info = facts, time (blue) ·
+violet = people, PhonePe · teal = Maya, email · rose = receipts, photos · slate = banks, settings · gold = reports, highlights.
+`IconTile` / `Row` / `ActionBar` take `tone`; with no `tone` the colour follows the icon (`toneForIcon`), so no screen is one colour.
+
+**3D without shadows**: `IconTile` is layered colour only: tinted base, deeper lower 46 %, a soft glossy highlight on top, 1 px inner border.
+Shadows stay forbidden except sheets and the FAB.
+
+**Tag** `<Tag label tone icon? />`: small rounded chip. The TIME of a payment is an `info` (blue) tag, the SOURCE has its own tone
+(Bank slate, PhonePe violet, Paytm blue, GPay amber, Email teal, Receipt rose, SMS slate). Never write the time into the purpose line.
+
+**Payment row** (`TxnRow`, `showSource?` default true): avatar (red "?" when unnamed) · NAME (1 line) · purpose in small grey (1 line, purpose only) ·
+[time tag][source tag] · amount with Got / Paid underneath in the money colour. Date headers (`DateGroupHeader`) are a small bold label with a hairline.
+
+**Header** (`AppBar`, drawn by `<Screen>` on every tab root): LEFT logo · MIDDLE tappable search pill (`header-search`) · RIGHT bell with unread badge
+(`header-bell`) and profile avatar (`header-settings`). No mic: Maya is the bottom tab. A tab's own title (People, Reports) is a small heading under the bar;
+Home shows none.
+
+**Tab bar**: Home (emerald) · People (violet) · Reports (amber) · Maya (teal). The active tab sits in a soft filled pill of its tone with a bold label; others are grey.
+
+**Icons** (`Icon`, `fill?` prop for the duotone inner colour): v2 glyphs are duotone outlines with a soft fill: `home people profile reports maya search bell eye eyeOff sms`
+(eye = almond + iris + pupil; eyeOff = dimmed eye with a slash). Views only: no fonts, no SVG, no emoji. Colours come from the theme.
+Preview: `ICON_PREVIEW=/tmp/icons.html npx jest __tests__/iconPreview` then open it in a browser.

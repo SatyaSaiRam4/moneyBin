@@ -1,8 +1,9 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { radii, spacing, type, useStyles, useTheme } from '../theme';
-import type { Palette } from '../theme';
+import type { Palette, ToneName } from '../theme';
 import { Icon, type IconName } from './Icon';
+import { IconTile } from './Premium';
 
 export interface ActionBarItem {
   key: string;
@@ -13,6 +14,8 @@ export interface ActionBarItem {
   accessibilityLabel?: string;
   onPress: () => void;
   disabled?: boolean;
+  /** Colour of the icon tile (by meaning). Without it the icon is drawn bare in the accent colour. */
+  tone?: ToneName;
   testID?: string;
 }
 
@@ -39,7 +42,11 @@ export function ActionBar({ items }: { items: ActionBarItem[] }) {
             b.disabled && styles.disabled,
           ]}
         >
-          <Icon name={b.icon} size={24} color={colors.accent} />
+          {b.tone ? (
+            <IconTile icon={b.icon} tone={b.tone} size={40} />
+          ) : (
+            <Icon name={b.icon} size={24} color={colors.accent} />
+          )}
           <Text style={styles.label} numberOfLines={2} maxFontSizeMultiplier={1.3}>
             {b.label}
           </Text>

@@ -18,6 +18,7 @@ import {
   TILE,
   TOUCH,
   toneColors,
+  toneForIcon,
   withAlpha,
   type,
   useStyles,
@@ -44,7 +45,7 @@ export type Tone = ToneName;
 export function IconTile({
   icon,
   glyph,
-  tone = 'accent',
+  tone: toneIn,
   size = TILE,
 }: {
   icon?: IconName;
@@ -53,9 +54,10 @@ export function IconTile({
   size?: number;
 }) {
   const { colors } = useTheme();
+  const name = icon ?? glyph;
+  const tone = toneIn ?? toneForIcon(name);
   const pal = toneColors(colors, tone);
   const radius = Math.round(size * 0.3);
-  const name = icon ?? glyph;
   return (
     <View
       style={{
@@ -162,7 +164,7 @@ export function Row({
         <View style={styles.left}>{left}</View>
       ) : showTile ? (
         <View style={styles.left}>
-          <IconTile icon={icon} glyph={glyph} tone={tone ?? (danger ? 'danger' : 'accent')} />
+          <IconTile icon={icon} glyph={glyph} tone={tone ?? (danger ? 'danger' : undefined)} />
         </View>
       ) : null}
       <View style={styles.mid}>
