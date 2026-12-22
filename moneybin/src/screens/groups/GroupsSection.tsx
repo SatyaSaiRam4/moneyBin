@@ -28,13 +28,16 @@ export { CreateGroupSheet };
 export function PeopleGroupsToggle({
   value,
   onChange,
+  inline,
 }: {
   value: 'people' | 'groups';
   onChange: (v: 'people' | 'groups') => void;
+  /** Inside the tab toolbar row (no space under it). */
+  inline?: boolean;
 }) {
   const t = useT();
   return (
-    <View style={styles.segment}>
+    <View style={inline ? undefined : styles.segment}>
       <SegmentedControl
         options={[
           { value: 'people', label: t('grp.toggle.people') },
@@ -43,6 +46,7 @@ export function PeopleGroupsToggle({
         value={value}
         onChange={onChange}
         accessibilityLabel={t('grp.toggle.a11y')}
+        testIDPrefix="people-section"
       />
     </View>
   );
@@ -50,15 +54,25 @@ export function PeopleGroupsToggle({
 
 /**
  * The "Groups" half of the People tab: what you get back / need to pay over all groups,
- * one big "Start a new group" button, "Join with a link", and the list of groups.
+ * "Join with a link", and the list of groups. "Start a new group" is the round "+" of the tab
+ * toolbar (pass `creating`/`onCreating`); with no groups yet the empty card has the big button too.
  */
-export function GroupsSection() {
+export function GroupsSection({
+  creating: creatingProp,
+  onCreating,
+}: {
+  creating?: boolean;
+  onCreating?: (v: boolean) => void;
+} = {}) {
   const nav = useNav();
   const t = useT();
   const { colors } = useTheme();
   const money = useMoney();
   const [showArchived, setShowArchived] = useState(false);
-  const [creating, setCreating] = useState(false);
+  const [creatingOwn, setCreatingOwn] = useState(false);
+  const controlled = onCreating !== undefined;
+  const creating = controlled ? !!creatingProp : creatingOwn;
+  const setCreating = controlled ? onCreating : setCreatingOwn;
   const [joining, setJoining] = useState(false);
   const groups = useQuery(
     api => api.groups.list({ include_archived: showArchived }),
@@ -115,13 +129,15 @@ export function GroupsSection() {
           </Text>
         </HeroCard>
       </View>
-      <PrimaryButton
-        icon="plus"
-        label={t('grp.list.new')}
-        onPress={() => setCreating(true)}
-        testID="groups-new"
-        style={styles.mtL}
-      />
+      {controlled ? null : (
+        <PrimaryButton
+          icon="plus"
+          label={t('grp.list.new')}
+          onPress={() => setCreating(true)}
+          testID="groups-new"
+          style={styles.mtL}
+        />
+      )}
       <TextButton
         label={t('grp.list.join')}
         onPress={() => setJoining(true)}
@@ -138,6 +154,8 @@ export function GroupsSection() {
           icon="people"
           title={t('grp.list.none')}
           body={t('grp.list.noneBody')}
+          actionLabel={t('grp.list.new')}
+          onAction={() => setCreating(true)}
         />
       ) : (
         <>

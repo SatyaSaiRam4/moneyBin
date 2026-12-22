@@ -2,8 +2,8 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { spacing, type, useStyles } from '../theme';
 import type { Palette } from '../theme';
-import { useT } from '../state/PrefsContext';
-import { addDaysToKey, dayHeading, istDayKey } from '../utils/date';
+import { localDayHeading } from '../i18n/format';
+import { usePrefs } from '../state/PrefsContext';
 
 /** Small letter-spaced day label above a card of rows: "Today", "Yesterday", "12 Dec". */
 export function DateGroupHeader({
@@ -15,17 +15,9 @@ export function DateGroupHeader({
   label?: string;
 }) {
   const styles = useStyles(makeStyles);
-  const t = useT();
-  const today = istDayKey(new Date());
+  const { t, prefs } = usePrefs();
   const text =
-    label ??
-    (!dayKey
-      ? ''
-      : dayKey === today
-      ? t('add.today')
-      : dayKey === addDaysToKey(today, -1)
-      ? t('add.yesterday')
-      : dayHeading(dayKey));
+    label ?? (!dayKey ? '' : localDayHeading(t, prefs.language, dayKey));
   return (
     <View style={styles.row}>
       <Text style={styles.text} accessibilityRole="header">

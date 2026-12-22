@@ -19,10 +19,10 @@ import {
   SectionHeader,
 } from '../../components';
 import { useNav } from '../../navigation/NavContext';
+import { monthName as localMonth } from '../../i18n/format';
 import { useT } from '../../state/PrefsContext';
 import { useQuery } from '../../state/useQuery';
 import { MIN_TOUCH, spacing, type, useTheme } from '../../theme';
-import { monthLabel } from '../../utils/date';
 import { BudgetAlertBanner, useMoneyText } from '../insights/widgets';
 import { BudgetSheet } from '../plan/BudgetsGoals';
 import {
@@ -72,7 +72,7 @@ export function SpendingTab({
   const rep = q.data;
   const maxRow = Math.max(1, ...(rep?.rows ?? []).map(x => x.total_paise));
   const later = canStepLater(range);
-  const monthName = monthLabel(baseMonth(range));
+  const monthName = localMonth(t, baseMonth(range));
 
   const openRows = (row?: SpendRow) =>
     nav.push('Transactions', {

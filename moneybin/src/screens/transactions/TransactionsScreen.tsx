@@ -29,12 +29,12 @@ import type { StringKey } from '../../i18n';
 import { useNav } from '../../navigation/NavContext';
 import type { ScreenProps } from '../../navigation/routes';
 import { useData } from '../../state/DataContext';
+import { localDayHeading } from '../../i18n/format';
 import { usePrefs, useT } from '../../state/PrefsContext';
 import { useQuery } from '../../state/useQuery';
 import { spacing, type, useTheme } from '../../theme';
 import {
   addDaysToKey,
-  dayHeading,
   istDayKey,
   istMonthKey,
   monthRange,
@@ -358,11 +358,12 @@ export function TransactionsScreen({ params }: ScreenProps<'Transactions'>) {
                           style={[type.section, { color: colors.textMuted }]}
                           accessibilityRole="header"
                         >
-                          {dayHeading(day)}
+                          {localDayHeading(tr, prefs.language, day)}
                         </Text>
                         {out > 0 && !prefs.privacyMode ? (
                           <Text
                             style={[type.caption, { color: colors.textMuted }]}
+                            numberOfLines={1}
                           >
                             {tr('tx.daySpent', {
                               amount: formatPaise(out, { decimals: 'never' }),

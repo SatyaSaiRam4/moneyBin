@@ -16,7 +16,8 @@ import {
   Sheet,
   TextField,
 } from '../../components';
-import { useT } from '../../state/PrefsContext';
+import { monthName as localMonth } from '../../i18n/format';
+import { usePrefs, useT } from '../../state/PrefsContext';
 import { useMutate, useQuery } from '../../state/useQuery';
 import { spacing, type, useTheme } from '../../theme';
 import { formatDayKey, istDayKey, monthLabel } from '../../utils/date';
@@ -267,6 +268,7 @@ function Hero({ rep }: { rep: SavingsReport }) {
 /** Last 6 months: two bars per month, with words and amounts. */
 function Months({ rep }: { rep: SavingsReport }) {
   const t = useT();
+  const lang = usePrefs().prefs.language;
   const { colors } = useTheme();
   const money = useMoneyText();
   const max = Math.max(
@@ -283,13 +285,23 @@ function Months({ rep }: { rep: SavingsReport }) {
             style={styles.mo}
             accessible
             accessibilityLabel={t('rep.s.monthRow', {
-              month: monthLabel(m.month),
+              month: localMonth(t, m.month),
               got: money(m.income_paise),
               spent: money(m.expense_paise),
             })}
           >
-            <Text style={[type.caption, styles.moName, { color: colors.textMuted }]}>
-              {monthLabel(m.month).split(' ')[0].slice(0, 3)}
+            <Text
+              style={[
+                type.caption,
+                lang === 'en' ? styles.moName : styles.moNameLong,
+                { color: colors.textMuted },
+              ]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+            >
+              {lang === 'en'
+                ? monthLabel(m.month).split(' ')[0].slice(0, 3)
+                : localMonth(t, m.month).split(' ')[0]}
             </Text>
             <View style={styles.flex}>
               <ProgressBar progress={m.income_paise / max} height={6} color={colors.moneyIn} />
@@ -375,4 +387,5 @@ const styles = StyleSheet.create({
   },
   mo: { flexDirection: 'row', alignItems: 'center', marginTop: spacing.sm },
   moName: { width: 40 },
+  moNameLong: { width: 64 },
 });

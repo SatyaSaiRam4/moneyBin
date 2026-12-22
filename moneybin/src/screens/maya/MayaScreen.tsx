@@ -23,6 +23,7 @@ import type { AiCitation } from '../../api/types';
 import {
   BigActionButton,
   Icon,
+  IconButton,
   MayaAvatar,
   Screen,
   Sheet,
@@ -245,18 +246,23 @@ export function MayaScreen({ params }: { params?: MayaParams }) {
       scroll={false}
       tabBarSpace={false}
       right={
-        items.length ? (
-          <Pressable
-            onPress={maya.reset}
-            accessibilityRole="button"
-            accessibilityLabel={t('maya.newA11y')}
-            style={styles.newChat}
-            hitSlop={8}
-            testID="ask-new"
-          >
-            <Icon name="plus" size={18} color={colors.accent} />
-          </Pressable>
-        ) : null
+        // Tab toolbar RIGHT: round bordered icons — new chat (once there is one) · Maya settings.
+        <>
+          {items.length ? (
+            <IconButton
+              icon="plus"
+              onPress={maya.reset}
+              accessibilityLabel={t('maya.newA11y')}
+              testID="ask-new"
+            />
+          ) : null}
+          <IconButton
+            icon="settings"
+            onPress={() => nav.push('MayaSettings')}
+            accessibilityLabel={t('tb.mayaSettings')}
+            testID="maya-settings"
+          />
+        </>
       }
     >
       <KeyboardAvoidingView
@@ -455,14 +461,6 @@ const makeStyles = (c: Palette) =>
     },
     fine: { color: c.textMuted, marginTop: spacing.md },
     pressed: { opacity: 0.7 },
-    newChat: {
-      width: 40,
-      height: 40,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderRadius: 20,
-      backgroundColor: c.accentSoft,
-    },
     composer: {
       paddingHorizontal: spacing.lg,
       paddingTop: spacing.xs,

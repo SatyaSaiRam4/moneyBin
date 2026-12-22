@@ -2,10 +2,11 @@ import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { PersonMonthTotal, PersonTimelineRow } from '../../api/types';
 import { Icon, Sheet, TxnRow, type IconName } from '../../components';
-import { useT } from '../../state/PrefsContext';
+import { monthName, localDayHeading } from '../../i18n/format';
+import { monthLabel } from '../../utils/date';
+import { usePrefs, useT } from '../../state/PrefsContext';
 import { radii, spacing, type, useStyles, useTheme } from '../../theme';
 import type { Palette } from '../../theme';
-import { dayHeading, monthLabel } from '../../utils/date';
 import { useMoneyText } from '../insights/widgets';
 import type { PeriodSel } from './personTimeline';
 
@@ -56,7 +57,7 @@ export function MonthHeader({
   const net = total ? total.got_paise - total.paid_paise : 0;
   return (
     <View style={styles.monthHead} accessibilityRole="header">
-      <Text style={styles.monthName}>{monthLabel(month)}</Text>
+      <Text style={styles.monthName}>{monthName(t, month)}</Text>
       {total ? (
         <Text style={styles.monthSum} numberOfLines={2}>
           <Text style={{ color: colors.moneyIn }}>
@@ -86,7 +87,10 @@ export function YearHeader({ year }: { year: string }) {
 
 export function DayHeader({ day }: { day: string }) {
   const styles = useStyles(makeStyles);
-  return <Text style={styles.dayHead}>{dayHeading(day)}</Text>;
+  const { t, prefs } = usePrefs();
+  return (
+    <Text style={styles.dayHead}>{localDayHeading(t, prefs.language, day)}</Text>
+  );
 }
 
 /** One payment with this person: ↓ Got / ↑ Paid, amount, small source label, purpose. */

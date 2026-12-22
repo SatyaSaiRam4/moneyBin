@@ -11,6 +11,8 @@ export function IconButton({
   accessibilityHint,
   danger,
   testID,
+  accessibilityRole = 'button',
+  accessibilityState,
 }: {
   icon: IconName;
   onPress?: () => void;
@@ -18,12 +20,16 @@ export function IconButton({
   accessibilityHint?: string;
   danger?: boolean;
   testID?: string;
+  /** 'switch' for an on/off button (pass `accessibilityState.checked`). */
+  accessibilityRole?: 'button' | 'switch';
+  accessibilityState?: { checked?: boolean; disabled?: boolean };
 }) {
   const { colors } = useTheme();
   return (
     <Pressable
       onPress={onPress}
-      accessibilityRole="button"
+      accessibilityRole={accessibilityRole}
+      accessibilityState={accessibilityState}
       accessibilityLabel={accessibilityLabel}
       accessibilityHint={accessibilityHint}
       testID={testID}

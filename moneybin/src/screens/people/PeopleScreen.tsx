@@ -6,6 +6,7 @@ import {
   Badge,
   ErrorState,
   Icon,
+  IconButton,
   LoadingSkeleton,
   EmptyState,
   Screen,
@@ -14,13 +15,13 @@ import {
   Tag,
   TextButton,
 } from '../../components';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ConfirmSheet } from '../shared/Pickers';
 import { useNav } from '../../navigation/NavContext';
-import { useT } from '../../state/PrefsContext';
+import { usePrefs, useT } from '../../state/PrefsContext';
 import { useQuery } from '../../state/useQuery';
 import { MIN_TOUCH, radii, spacing, type, useTheme } from '../../theme';
-import { dayHeading, formatDate, istDayKey } from '../../utils/date';
+import { addDaysToKey, istDayKey } from '../../utils/date';
+import { localDate } from '../../i18n/format';
 import {
   buildPeopleRows,
   lastActivityMap,
@@ -109,48 +110,20 @@ export function findDuplicatePeople(persons: Person[]): Person[] | null {
   return null;
 }
 
-/** "Today" / "Yesterday" / "12 Dec" for the grey line under a name. */
-function shortDay(iso: string) {
+/** "Today" / "Yesterday" (in the user's language) / "12 Dec" for the grey line under a name. */
+function shortDay(t: ReturnType<typeof useT>, lang: string, iso: string) {
   const key = istDayKey(iso);
-  const h = dayHeading(key);
-  return h === 'Today' || h === 'Yesterday' ? h : formatDate(iso);
-}
-
-/** Round-cornered "＋ Add person" button floating above the tab bar. */
-export function AddFab({
-  onPress,
-  label,
-  testID = 'people-add',
-}: {
-  onPress: () => void;
-  label: string;
-  testID?: string;
-}) {
-  const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      testID={testID}
-      style={({ pressed }) => [
-        styles.fab,
-        {
-          backgroundColor: colors.gold,
-          bottom: 96 + Math.max(insets.bottom, spacing.md),
-          opacity: pressed ? 0.85 : 1,
-          shadowColor: colors.shadow,
-        },
-      ]}
-    >
-      <Text style={[type.button, { color: colors.onGold }]}>{label}</Text>
-    </Pressable>
-  );
+  const today = istDayKey(new Date());
+  return key === today
+    ? t('add.today')
+    : key === addDaysToKey(today, -1)
+      ? t('add.yesterday')
+      : localDate(t, lang, iso);
 }
 
 export function PeopleScreen() {
   const t = useT();
+  const lang = usePrefs().prefs.language;
   const nav = useNav();
   const { colors } = useTheme();
   const money = useMoneyText();
@@ -192,13 +165,33 @@ export function PeopleScreen() {
   const pendingQ = questions.data?.length ?? 0;
 
 
-  const toggle = <PeopleGroupsToggle value={section} onChange={setSection} />;
+  // Tab toolbar: People | Groups on the LEFT, ONE round "+" on the RIGHT (add a person, or start a
+  // group on the Groups side). No big "People" title and no second floating add button.
+  const toggle = (
+    <PeopleGroupsToggle value={section} onChange={setSection} inline />
+  );
+  const [creatingGroup, setCreatingGroup] = useState(false);
+  const addBtn =
+    section === 'groups' ? (
+      <IconButton
+        icon="plus"
+        onPress={() => setCreatingGroup(true)}
+        accessibilityLabel={t('grp.list.new')}
+        testID="groups-new"
+      />
+    ) : (
+      <IconButton
+        icon="plus"
+        onPress={() => setAdding(true)}
+        accessibilityLabel={t('people.add')}
+        testID="people-add"
+      />
+    );
 
   if (section === 'groups') {
     return (
-      <Screen title={t('people.title')}>
-        {toggle}
-        <GroupsSection />
+      <Screen title={t('people.title')} toolbarLeft={toggle} right={addBtn}>
+        <GroupsSection creating={creatingGroup} onCreating={setCreatingGroup} />
       </Screen>
     );
   }
@@ -206,7 +199,8 @@ export function PeopleScreen() {
   return (
     <Screen
       title={t('people.title')}
-      fabSpace
+      toolbarLeft={toggle}
+      right={addBtn}
       refreshing={persons.refreshing}
       onRefresh={() => {
         persons.refetch();
@@ -215,7 +209,6 @@ export function PeopleScreen() {
         questions.refetch();
       }}
     >
-      {toggle}
       {pendingQ > 0 ? (
         // Home owns the big "to answer" banner; here it is only a tiny tag.
         <Pressable
@@ -326,7 +319,7 @@ export function PeopleScreen() {
             const sub = r.last
               ? t(r.last.direction === 'in' ? 'up.last.got' : 'up.last.paid', {
                   a: money(r.last.amount),
-                  d: shortDay(r.last.at),
+                  d: shortDay(t, lang, r.last.at),
                 })
               : (r.person.note ?? t('up.last.none'));
             const amt =
@@ -402,10 +395,6 @@ export function PeopleScreen() {
           }}
         />
       ) : null}
-      {rows.length > 0 || persons.loading ? (
-        // One add button: the FAB, except when the empty state already shows its own "Add".
-        <AddFab onPress={() => setAdding(true)} label={t('up.addFab')} />
-      ) : null}
       <AddPersonSheet
         visible={adding}
         initialName={debounced}
@@ -459,19 +448,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     height: 40,
     marginBottom: spacing.sm,
-  },
-  fab: {
-    position: 'absolute',
-    right: spacing.lg,
-    minHeight: MIN_TOUCH,
-    paddingHorizontal: spacing.xl,
-    borderRadius: radii.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-    elevation: 4,
-    shadowOpacity: 0.2,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 2 },
   },
   empty: { paddingVertical: spacing.md, textAlign: 'center' },
 });

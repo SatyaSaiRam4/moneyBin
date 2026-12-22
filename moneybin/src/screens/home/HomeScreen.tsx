@@ -8,6 +8,7 @@ import {
   DateGroupHeader,
   HeroCard,
   Icon,
+  IconButton,
   IconTile,
   InfoNote,
   ListRow,
@@ -56,6 +57,8 @@ export function HomeScreen() {
       <Screen
         title="Money Bin"
         onSearch={() => nav.push('Transactions')}
+        toolbarLeft={<MonthSwitcher month={month} setMonth={setMonth} />}
+        right={<PrivacyEye />}
         refreshing={dash.refreshing}
         onRefresh={dash.refetch}
       >
@@ -64,7 +67,6 @@ export function HomeScreen() {
             <HomeBody
               d={d}
               month={month}
-              setMonth={setMonth}
               accountId={accountId}
               setAccountId={setAccountId}
             />
@@ -73,6 +75,72 @@ export function HomeScreen() {
         <DemoNote />
       </Screen>
     </>
+  );
+}
+
+/** Home toolbar LEFT: ‹ December 2026 › (no months in the future). */
+function MonthSwitcher({
+  month,
+  setMonth,
+}: {
+  month: string;
+  setMonth: (m: string) => void;
+}) {
+  const { t } = usePrefs();
+  const { colors } = useTheme();
+  const styles = useStyles(makeStyles);
+  const thisMonth = istMonthKey();
+  const atEnd = month >= thisMonth;
+  return (
+    <View style={styles.monthRow}>
+      <Pressable
+        onPress={() => setMonth(shiftMonth(month, -1))}
+        accessibilityRole="button"
+        accessibilityLabel={t('h3.prevMonth')}
+        style={styles.monthBtn}
+        hitSlop={4}
+        testID="home-month-prev"
+      >
+        <Icon name="chevronLeft" size={16} color={colors.text} />
+      </Pressable>
+      <Text
+        style={[styles.monthText, styles.flexShrink]}
+        accessibilityRole="header"
+        numberOfLines={1}
+        testID="home-month"
+      >
+        {monthName(t, month)}
+      </Text>
+      <Pressable
+        // (never into a month that has not come yet, even if a tap slips through)
+        onPress={() => (atEnd ? undefined : setMonth(shiftMonth(month, 1)))}
+        disabled={atEnd}
+        accessibilityRole="button"
+        accessibilityLabel={t('h3.nextMonth')}
+        accessibilityState={{ disabled: atEnd }}
+        style={[styles.monthBtn, atEnd && styles.dim]}
+        hitSlop={4}
+        testID="home-month-next"
+      >
+        <Icon name="chevronRight" size={16} color={colors.text} />
+      </Pressable>
+    </View>
+  );
+}
+
+/** Home toolbar RIGHT: the eye that hides / shows every amount. */
+function PrivacyEye() {
+  const { t, prefs, update } = usePrefs();
+  const hidden = prefs.privacyMode;
+  return (
+    <IconButton
+      icon={hidden ? 'eyeOff' : 'eye'}
+      onPress={() => update({ privacyMode: !hidden })}
+      accessibilityRole="switch"
+      accessibilityState={{ checked: hidden }}
+      accessibilityLabel={t('home.privacyA11y')}
+      testID="home-privacy"
+    />
   );
 }
 
@@ -87,18 +155,16 @@ function DemoNote() {
 function HomeBody({
   d,
   month,
-  setMonth,
   accountId,
   setAccountId,
 }: {
   d: Dashboard;
   month: string;
-  setMonth: (m: string) => void;
   accountId: string | null;
   setAccountId: (id: string | null) => void;
 }) {
   const nav = useNav();
-  const { t, prefs, update } = usePrefs();
+  const { t, prefs } = usePrefs();
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);
   const { hiddenIds } = useData();
@@ -107,7 +173,6 @@ function HomeBody({
   const accounts = useQuery(api => api.listAccounts(), []);
   const questions = useQuery(api => api.listQuestions().catch(() => []), []);
   const pending = questions.data?.length ?? 0;
-  const thisMonth = istMonthKey();
   const range = monthRange(month);
   // With one bank account picked, the totals and list come from that account's payments only.
   const filtered = useQuery(
@@ -155,7 +220,6 @@ function HomeBody({
     return out;
   }, [shown]);
 
-  const heroTone = toneColors(colors, 'accent');
   const left = got - paid;
   const hidden = prefs.privacyMode;
   const summaryA11y = hidden
@@ -204,32 +268,9 @@ function HomeBody({
   return (
     <>
       <HeroCard tone="accent" style={styles.summary} testID="home-hero">
+        {showAccountChip(accounts.data) ? (
         <View style={styles.monthRow}>
-          <Pressable
-            onPress={() => setMonth(shiftMonth(month, -1))}
-            accessibilityRole="button"
-            accessibilityLabel={t('h3.prevMonth')}
-            style={styles.monthBtn}
-            testID="home-month-prev"
-          >
-            <Icon name="chevronLeft" size={16} color={colors.text} />
-          </Pressable>
-          <Text style={styles.monthText} accessibilityRole="header">
-            {monthName(t, month)}
-          </Text>
-          <Pressable
-            onPress={() => setMonth(shiftMonth(month, 1))}
-            disabled={month >= thisMonth}
-            accessibilityRole="button"
-            accessibilityLabel={t('h3.nextMonth')}
-            accessibilityState={{ disabled: month >= thisMonth }}
-            style={[styles.monthBtn, month >= thisMonth && styles.dim]}
-            testID="home-month-next"
-          >
-            <Icon name="chevronRight" size={16} color={colors.text} />
-          </Pressable>
           <View style={styles.flex} />
-
           {showAccountChip(accounts.data) ? (
             <Pressable
               onPress={() => setPicking(true)}
@@ -246,24 +287,8 @@ function HomeBody({
               <Icon name="chevronDown" size={12} color={colors.textMuted} />
             </Pressable>
           ) : null}
-          <Pressable
-            onPress={() => update({ privacyMode: !hidden })}
-            accessibilityRole="switch"
-            accessibilityLabel={t('home.privacyA11y')}
-            accessibilityState={{ checked: hidden }}
-            style={[
-              styles.eye,
-              { backgroundColor: heroTone.deep, borderColor: heroTone.line },
-            ]}
-            testID="home-privacy"
-          >
-            <Icon
-              name={hidden ? 'eyeOff' : 'eye'}
-              size={22}
-              color={heroTone.fg}
-            />
-          </Pressable>
         </View>
+        ) : null}
 
         <View accessible accessibilityLabel={summaryA11y} style={styles.hero}>
           <View style={styles.totalLine}>
@@ -462,6 +487,7 @@ const makeStyles = (c: Palette) =>
     },
     pillLabel: { ...type.caption, color: c.textMuted },
     monthRow: { flexDirection: 'row', alignItems: 'center' },
+    flexShrink: { flexShrink: 1 },
     monthBtn: {
       width: 36,
       height: 36,

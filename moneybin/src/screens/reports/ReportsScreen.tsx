@@ -57,6 +57,18 @@ export function ReportsScreen() {
       title={t('rep.title')}
       refreshing={accounts.refreshing}
       onRefresh={accounts.refetch}
+      toolbarLeft={
+        <SegmentedControl
+          options={[
+            { value: 'save', label: t('rep.tab.save') },
+            { value: 'spent', label: t('rep.tab.spent') },
+          ]}
+          value={tab}
+          onChange={setTab}
+          accessibilityLabel={t('rep.tabA11y')}
+          testIDPrefix="rep-tab"
+        />
+      }
       right={
         <View style={styles.headBtns}>
           <IconButton
@@ -74,15 +86,6 @@ export function ReportsScreen() {
         </View>
       }
     >
-      <SegmentedControl
-        options={[
-          { value: 'save', label: t('rep.tab.save') },
-          { value: 'spent', label: t('rep.tab.spent') },
-        ]}
-        value={tab}
-        onChange={setTab}
-        accessibilityLabel={t('rep.tabA11y')}
-      />
       <View style={styles.filters}>
         <FilterBar
           range={range}
