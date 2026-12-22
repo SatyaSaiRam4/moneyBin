@@ -162,9 +162,16 @@ object PaymentAsk {
             .setColor(accent)
             .setContentTitle(PromptLogic.publicTitle(w))
             .build()
+    val maya =
+        try {
+          android.graphics.BitmapFactory.decodeResource(ctx.resources, R.drawable.maya_badge)
+        } catch (_: Exception) {
+          null
+        }
     return NotificationCompat.Builder(ctx, CHANNEL)
         .setSmallIcon(R.drawable.ic_stat_moneytrack)
         .setColor(accent)
+        .also { b -> if (maya != null) b.setLargeIcon(maya) }
         .setCategory(NotificationCompat.CATEGORY_STATUS)
         .setPriority(NotificationCompat.PRIORITY_DEFAULT)
         .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)

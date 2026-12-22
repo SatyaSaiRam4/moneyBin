@@ -124,6 +124,23 @@ object CaptureEngine {
   }
 
   /** UPI / bank / wallet app notification (the v1 path, now with the richer field set). */
+  private val GENERIC_TITLE =
+      Regex(
+          "(?i)\\b(?:phonepe|google\\s*pay|gpay|paytm|bhim|upi|amazon|cred|mobikwik|freecharge|bank|wallet|payment|payments|paid|" +
+              "received|receive|money|transaction|transfer|successful|success|failed|pending|credited|debited|alert|alerts|" +
+              "cashback|reward|rewards|offer|offers|you|your|reminder|request|requested|bill|recharge|balance|account|" +
+              "a/c|statement|update|security|otp|verify|kyc|new|message|messages|notification|app)\\b")
+
+  /** The notification title as the other person's name, when it plainly is one ("Gangadhar", "Ravi Kumar"). */
+  fun titleName(title: String?): String? {
+    val t = title?.replace(Regex("\\s+"), " ")?.trim().orEmpty()
+    if (t.length < 2 || t.length > 40) return null
+    if (!Regex("^[\\p{L}][\\p{L} .'&-]*$").matches(t)) return null // letters only: no digits, ₹ or symbols
+    if (t.split(" ").size > 5) return null
+    if (GENERIC_TITLE.containsMatchIn(t)) return null
+    return t
+  }
+
   fun processAppNotification(
       packageName: String,
       title: String,
@@ -137,8 +154,12 @@ object CaptureEngine {
       is TxnParser.Result.NotTransaction -> Outcome.NotUnderstood
       is TxnParser.Result.Parsed -> {
         val key = sha256("$packageName|$notificationKey|$postTimeMillis|${r.fields.amountPaise}")
+        // PhonePe / GPay / Paytm often put the other person's name ONLY in the title ("Gangadhar" + "₹1 received").
+        val fields =
+            if (r.fields.counterparty == null) titleName(title)?.let { r.fields.copy(counterparty = it) } ?: r.fields
+            else r.fields
         Outcome.Captured(
-            build(key, "notification", CaptureSources.appSource(packageName), packageName, null, r.fields, postTimeMillis, device))
+            build(key, "notification", CaptureSources.appSource(packageName), packageName, null, fields, postTimeMillis, device))
       }
     }
   }

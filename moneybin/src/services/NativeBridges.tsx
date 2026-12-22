@@ -35,11 +35,13 @@ export function NativeBridges() {
   // Mirror prefs (and localized templates) to native whenever they change.
   useEffect(() => {
     const cfg = nativeConfig(prefs, t);
+    // Only sample-data (demo) mode turns the payment question off. While the session is still loading
+    // (api not ready yet) it stays ON, so a payment that arrives during a cold start is still asked about.
     localNotify.configure({
       ...cfg,
-      paymentPrompts: cfg.paymentPrompts && real,
+      paymentPrompts: cfg.paymentPrompts && api?.mode !== 'demo',
     });
-  }, [prefs, t, real]);
+  }, [prefs, t, api]);
 
   // Ask for POST_NOTIFICATIONS once (Android 13+), only if some alert is enabled.
   useEffect(() => {
