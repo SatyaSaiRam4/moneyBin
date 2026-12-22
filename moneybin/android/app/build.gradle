@@ -70,6 +70,13 @@ if (keystorePropertiesFile.exists()) {
 }
 def hasReleaseKeystore = keystoreProperties['storeFile'] != null &&
         file(keystoreProperties['storeFile']).exists()
+// Play refuses debug-signed uploads: say so loudly when a store bundle is built without the release key.
+gradle.taskGraph.whenReady { graph ->
+    if (!hasReleaseKeystore && graph.allTasks.any { it.name == "bundleRelease" }) {
+        logger.warn("WARNING: android/keystore.properties missing: app-release.aab is signed with the DEBUG key and " +
+                "cannot be uploaded to Google Play (see playstore/BUILD.md).")
+    }
+}
 
 /**
  * The preferred build flavor of JavaScriptCore (JSC)
