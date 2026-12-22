@@ -121,9 +121,9 @@ const makeStyles = (c: Palette) =>
     pressed: { opacity: 0.7 },
     searchText: { ...type.small, color: c.textMuted, flexShrink: 1 },
     round: {
-      width: 44,
-      height: 44,
-      borderRadius: 22,
+      width: 40,
+      height: 40,
+      borderRadius: 20,
       alignItems: 'center',
       justifyContent: 'center',
       backgroundColor: c.surface2,

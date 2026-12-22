@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import type { AccountFilter } from '../../api/reportsApi';
 import {
   Row,
@@ -13,8 +13,8 @@ import { useNav } from '../../navigation/NavContext';
 import type { RouteName } from '../../navigation/routes';
 import { useT } from '../../state/PrefsContext';
 import { useQuery } from '../../state/useQuery';
-import { spacing, useTheme } from '../../theme';
-import { Icon, type IconName } from '../../components';
+import { spacing } from '../../theme';
+import { IconButton, type IconName } from '../../components';
 import { DownloadSheet } from './DownloadSheet';
 import { FilterBar } from './ReportFilters';
 import { SavingsTab } from './SavingsTab';
@@ -44,7 +44,6 @@ export const MORE_TOOLS: {
 
 export function ReportsScreen() {
   const t = useT();
-  const { colors } = useTheme();
   const nav = useNav();
   const [tab, setTab] = useState<Tab>('save');
   const [range, setRange] = useState<RangeSel>(THIS_MONTH);
@@ -60,24 +59,18 @@ export function ReportsScreen() {
       onRefresh={accounts.refetch}
       right={
         <View style={styles.headBtns}>
-          <Pressable
+          <IconButton
+            icon="download"
             onPress={() => setDownload(true)}
-            accessibilityRole="button"
             accessibilityLabel={t('rep.dl.button')}
-            style={styles.headBtn}
             testID="rep-download"
-          >
-            <Icon name="download" size={24} color={colors.text} />
-          </Pressable>
-          <Pressable
+          />
+          <IconButton
+            icon="dots"
             onPress={() => setMore(true)}
-            accessibilityRole="button"
             accessibilityLabel={t('rep.more')}
-            style={styles.headBtn}
             testID="rep-more"
-          >
-            <Icon name="dots" size={24} color={colors.text} />
-          </Pressable>
+          />
         </View>
       }
     >
@@ -139,13 +132,5 @@ export function ReportsScreen() {
 
 const styles = StyleSheet.create({
   filters: { marginVertical: spacing.md },
-  headBtns: { flexDirection: 'row' },
-  headBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headGlyph: { fontSize: 22, lineHeight: 26 },
+  headBtns: { flexDirection: 'row', gap: spacing.sm },
 });

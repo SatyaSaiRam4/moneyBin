@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import {
   Avatar,
-  Card,
+  Button,
+  HeroCard,
   Icon,
   PrimaryButton,
   Row,
@@ -19,7 +20,7 @@ import { useTrackingSetup } from '../../services/trackingSetup';
 import { usePrefs } from '../../state/PrefsContext';
 import { useSession } from '../../state/SessionContext';
 import { useMutate, useQuery } from '../../state/useQuery';
-import { spacing, TOUCH, type, useTheme } from '../../theme';
+import { spacing, type, useTheme } from '../../theme';
 import { ConfirmSheet } from '../shared/Pickers';
 
 /** "ravi.kumar@gmail.com" → "r•••••@gmail.com"; a phone shows only its last 2 digits. */
@@ -60,16 +61,20 @@ export function SettingsScreen() {
 
   return (
     <Screen back title={t('settings.title')}>
-      <Card
+      {/* The profile card only opens the name editor in demo; signed in, "Account" below is
+          the one way to the account page (no duplicate entry). */}
+      <HeroCard
+        tone="accent"
         style={styles.profile}
-        onPress={() => {
-          if (!demo) {
-            nav.push('Account');
-            return;
-          }
-          setName(me.data?.profile.display_name ?? '');
-          setSheet('profile');
-        }}
+        testID="settings-profile"
+        onPress={
+          demo
+            ? () => {
+                setName(me.data?.profile.display_name ?? '');
+                setSheet('profile');
+              }
+            : undefined
+        }
         accessibilityLabel={t('settings.accountA11y', { name: displayName })}
       >
         <Avatar name={displayName} size={56} />
@@ -90,13 +95,13 @@ export function SettingsScreen() {
             <Tag tone="in" icon="check" label={t('v6s.set.primary')} />
           </View>
         </View>
-        <Icon name="chevronRight" size={14} color={colors.textMuted} />
-      </Card>
+        {demo ? <Icon name="edit" size={16} color={colors.accent} /> : null}
+      </HeroCard>
 
       <Section title={t('v6s.set.sec.track')} style={styles.list}>
         <Row
           glyph="bolt"
-          tone="teal"
+          tone="accent"
           title={t('v4.tracking')}
           subtitle={t('set5.tracking.sub')}
           dot={trackingDot}
@@ -122,8 +127,8 @@ export function SettingsScreen() {
       </Section>
       <Section title={t('v6s.set.sec.look')} style={styles.list}>
         <Row
-          glyph="mic"
-          tone="in"
+          glyph="maya"
+          tone="teal"
           title={t('v4.maya')}
           subtitle={t('set5.maya.sub')}
           onPress={() => nav.push('MayaSettings')}
@@ -168,19 +173,14 @@ export function SettingsScreen() {
         />
       </Section>
 
-      <Pressable
+      <Button
+        label={demo ? t('account.leaveDemo') : t('account.signOut')}
+        icon="logout"
+        variant="danger"
         onPress={() => setSheet('signout')}
-        accessibilityRole="button"
-        accessibilityLabel={
-          demo ? t('account.leaveDemo') : t('account.signOut')
-        }
         style={styles.signout}
         testID="settings-signout"
-      >
-        <Text style={[type.bodyStrong, { color: colors.moneyOut }]}>
-          {demo ? t('account.leaveDemo') : t('account.signOut')}
-        </Text>
-      </Pressable>
+      />
 
       <Sheet
         visible={sheet === 'profile'}
@@ -235,14 +235,9 @@ export function SettingsScreen() {
 }
 
 const styles = StyleSheet.create({
-  profile: { flexDirection: 'row', alignItems: 'center' },
+  profile: { flexDirection: 'row', alignItems: 'center', paddingVertical: spacing.lg },
   profileText: { flex: 1, marginLeft: spacing.lg },
   list: { marginTop: spacing.md },
   primaryTag: { marginTop: spacing.xs },
-  signout: {
-    minHeight: TOUCH,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: spacing.lg,
-  },
+  signout: { marginTop: spacing.xl },
 });

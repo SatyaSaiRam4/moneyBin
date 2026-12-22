@@ -95,10 +95,10 @@ describe('Settings', () => {
     await h.go('settings', 'Settings');
     const tone = (id: string) =>
       h.tree.root.findAllByProps({ testID: id }).map((n: any) => n.props.tone).find(Boolean);
-    expect(tone('settings-tracking')).toBe('teal');
+    expect(tone('settings-tracking')).toBe('accent');
     expect(tone('settings-bank')).toBe('slate');
     expect(tone('settings-alerts')).toBe('warn');
-    expect(tone('settings-maya')).toBe('in');
+    expect(tone('settings-maya')).toBe('teal'); // Maya is teal everywhere
     expect(tone('settings-appearance')).toBe('violet');
     expect(tone('settings-privacy')).toBe('rose');
     expect(tone('settings-account')).toBe('info');
