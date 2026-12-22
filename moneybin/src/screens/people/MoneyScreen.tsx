@@ -67,8 +67,8 @@ export function MoneyScreen({ params }: ScreenProps<'Money'>) {
           style={[styles.headAdd, { backgroundColor: colors.accent }]}
           testID={`money-add-${tab}`}
         >
-          <Icon name="plus" size={16} color="#FFFFFF" />
-          <Text style={styles.headAddText}>{t('v6s.due.add')}</Text>
+          <Icon name="plus" size={16} color={colors.onAccent} />
+          <Text style={[styles.headAddText, { color: colors.onAccent }]}>{t('v6s.due.add')}</Text>
         </Pressable>
       }
     >
@@ -508,7 +508,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     borderRadius: 18,
   },
-  headAddText: { ...type.button, color: '#FFFFFF', fontSize: 14 },
+  headAddText: { ...type.button, fontSize: 14 },
   emptyRow: { paddingVertical: spacing.md, textAlign: 'center' },
   addRow: {
     flexDirection: 'row',

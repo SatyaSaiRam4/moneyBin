@@ -178,15 +178,37 @@ describe('wizard', () => {
     expect(w.has('setup-open-app-info')).toBe(true);
   });
 
-  test('onboarding mode: Continue and "Do this later"', async () => {
+  test('onboarding mode: required permissions gate Continue; battery is optional; no "later"', async () => {
     const onDone = jest.fn();
-    const onLater = jest.fn();
     const f = fakeDeps({});
-    const w = await renderWizard(f.deps, { onDone, onLater });
-    await w.press('setup-later');
-    expect(onLater).toHaveBeenCalled();
+    const w = await renderWizard(f.deps, { onDone });
+    expect(w.has('setup-later')).toBe(false);
+    expect(w.text()).toContain('Needed to read your bank SMS');
+    expect(w.text()).toContain('Required');
+    expect(w.text()).toContain('Optional');
+    const disabled = () =>
+      w.tree.root
+        .findAllByProps({ testID: 'setup-continue' })
+        .some(x => x.props.disabled === true);
+    expect(disabled()).toBe(true);
+    for (const k of ['alerts', 'sms']) {
+      await w.press(`setup-do-${k}`);
+    }
+    expect(disabled()).toBe(true); // access still missing
+    await w.press('setup-do-access');
+    expect(w.has('setup-need-all')).toBe(false);
+    expect(disabled()).toBe(false); // battery was never allowed: it is optional
     await w.press('setup-continue');
-    expect(onDone).toHaveBeenCalled();
+    expect(onDone).toHaveBeenCalledTimes(1);
+  });
+
+  test('a refused required permission shows "Open settings"', async () => {
+    const deps: SetupDeps = { check: async () => false, perform: async () => undefined };
+    const w = await renderWizard(deps, { onDone: jest.fn() });
+    expect(w.has('setup-settings-sms')).toBe(false);
+    await w.press('setup-do-sms');
+    expect(w.has('setup-settings-sms')).toBe(true);
+    expect(w.text()).toContain('Open settings');
   });
 
   test('on a phone that cannot track, it says so and still lets you continue', async () => {
