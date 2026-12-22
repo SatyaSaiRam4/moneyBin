@@ -56,6 +56,7 @@ export function NotificationsScreen() {
                   <Row
                     compact
                     icon="inbox"
+          tone="info"
                     dot
                     title={t('nc.needsAnswer', { n: pendingQ })}
                     onPress={() => nav.push('NeedsAnswer')}
@@ -88,6 +89,7 @@ export function NotificationsScreen() {
         <Row
           compact
           icon="settings"
+          tone="slate"
           title={t('nc.choose')}
           onPress={() => nav.push('NotificationTypes')}
           testID="nc-choose"

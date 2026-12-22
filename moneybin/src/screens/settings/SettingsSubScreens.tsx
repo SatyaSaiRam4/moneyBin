@@ -884,6 +884,7 @@ export function HelpScreen({ params }: ScreenProps<'Help'>) {
       <Section>
         <Row
           glyph="info"
+          tone="gold"
           title={t('set3.help.about')}
           value={APP_VERSION}
           onPress={() => nav.push('About')}

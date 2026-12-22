@@ -80,6 +80,7 @@ export function EmailTrackingScreen() {
         <Row
           compact
           glyph="help"
+          tone="gold"
           title={t('cap6.email.guide')}
           onPress={() => nav.push('EmailGuide')}
           testID="email-guide-row"

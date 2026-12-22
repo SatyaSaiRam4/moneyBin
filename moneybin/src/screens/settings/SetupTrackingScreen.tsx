@@ -24,8 +24,11 @@ export function TrackingStatusCard({
           <Text style={[type.bodyStrong, { color: colors.text }]}>
             {t('v4.tracking')}
           </Text>
-          <Text style={[type.caption, { color: colors.textMuted }]}>
-            {t(working ? 'v6s.track.workingSub' : 'v6s.track.needsSub')}
+          <Text
+            style={[type.caption, { color: colors.textMuted }]}
+            testID="tracking-intro"
+          >
+            {t('set5.tracking.intro')}
           </Text>
         </View>
         <Tag

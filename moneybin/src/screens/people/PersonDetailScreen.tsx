@@ -571,6 +571,7 @@ function PersonPage({ id }: { id: string }) {
         <Section>
           <Row
             icon="list"
+          tone="slate"
             title={t('v5.m.details')}
             onPress={() => {
               setSheet(null);
@@ -580,6 +581,7 @@ function PersonPage({ id }: { id: string }) {
           />
           <Row
             icon="share"
+          tone="info"
             title={exporting ? '…' : t('v5.m.export')}
             onPress={() => {
               setSheet(null);
@@ -706,6 +708,7 @@ function EditNameSheet({
         <Section>
           <Row
             icon="contact"
+          tone="info"
             title={t('v5.e.pick')}
             onPress={contact.busy ? undefined : contact.pick}
             testID="person-pick-contact"

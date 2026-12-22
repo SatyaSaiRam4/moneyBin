@@ -131,6 +131,7 @@ export function TrackingWizard({
           <Row
             compact
             glyph="alert"
+          tone="warn"
             title={t('setup.openAppInfo')}
             onPress={s.openAppSettings}
             testID="setup-open-app-info"

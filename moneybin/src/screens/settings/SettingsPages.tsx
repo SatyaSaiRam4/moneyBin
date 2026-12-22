@@ -85,6 +85,7 @@ export function PrivacyLockScreen() {
       <Section title={t('set5.sec.protect')}>
         <Row
           glyph="lock"
+          tone="rose"
           title={t('v4.appLock')}
           value={prefs.appLock ? t('setup.isOn') : t('v4.off')}
           onPress={() => nav.push('Security')}
@@ -101,6 +102,7 @@ export function PrivacyLockScreen() {
       <Section title={t('set5.sec.data')}>
         <Row
           glyph="upload"
+          tone="info"
           title={t('v4.export')}
           value={exporting ? '…' : undefined}
           onPress={exporting ? undefined : exportAll}
@@ -112,6 +114,7 @@ export function PrivacyLockScreen() {
         <Row
           compact
           glyph="sparkle"
+          tone="violet"
           title={t('set.ai')}
           onPress={() => nav.push('AiSettings')}
           testID="privacy-ai"
@@ -119,6 +122,7 @@ export function PrivacyLockScreen() {
         <Row
           compact
           glyph="receipt"
+          tone="info"
           title={t('consents.title')}
           onPress={() => nav.push('Consents')}
           testID="privacy-consents"
@@ -126,12 +130,14 @@ export function PrivacyLockScreen() {
         <Row
           compact
           glyph="receipt"
+          tone="info"
           title={t('vault.title')}
           onPress={() => nav.push('Vault')}
         />
         <Row
           compact
           glyph="folder"
+          tone="info"
           title={t('set.yourData')}
           onPress={() => nav.push('DataPrivacy')}
           testID="privacy-data"
@@ -241,6 +247,7 @@ export function AlertsScreen() {
         <Row
           compact
           glyph="bell"
+          tone="warn"
           title={t('set3.alerts.types')}
           onPress={() => nav.push('NotificationTypes')}
           testID="alerts-types"
@@ -248,6 +255,7 @@ export function AlertsScreen() {
         <Row
           compact
           glyph="settings"
+          tone="slate"
           title={t('set3.alerts.all')}
           onPress={() => nav.push('NotificationSettings')}
           testID="alerts-all"

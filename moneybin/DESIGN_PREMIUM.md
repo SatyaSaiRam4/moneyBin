@@ -44,3 +44,8 @@ Text colours: `text`, `textMuted`, `accent` only. Numbers tabular. Never fix hei
 Essentials fit one screen height at 1× font; related things in one card or split with `SegmentedTabs`;
 secondary options go in a "More" sheet or sub-screen; labels ≤ 6 words, no sentences; errors and empty
 states are one short line. 1.3× font must wrap, not clip.
+
+## v6 screens (D2)
+- Colour tiles carry meaning, not decoration: use `tone` on `Row` / `IconTile` (teal tracking, slate banks, amber alerts, emerald Maya, violet looks, rose privacy, blue account, gold help; green = money in / To get, red = money out / To give).
+- Search-first lists: never dump a long catalogue (banks); show what was chosen, and results only after typing.
+- One short grey line + one coloured tag per list row (People: last payment + To get / To give tag).

@@ -26,19 +26,20 @@ type Tab = 'save' | 'spent';
 /** Less-used things, hidden from the main screens but still one tap away (see FEATURE_INVENTORY_V3_REPORTS.md). */
 export const MORE_TOOLS: {
   route: RouteName;
+  tone: 'warn' | 'teal' | 'slate' | 'in' | 'rose' | 'info' | 'violet' | 'gold' | 'out';
   icon: IconName;
   title: StringKey;
 }[] = [
-  { route: 'Regular', icon: 'calendar', title: 'v5.r.title' },
-  { route: 'Refunds', icon: 'swap', title: 'rep.more.refunds' },
-  { route: 'PlanningSettings', icon: 'filter', title: 'rep.more.rules' },
-  { route: 'SafeToSpend', icon: 'goal', title: 'rep.more.safe' },
-  { route: 'EmergencyFund', icon: 'shield', title: 'rep.more.fund' },
-  { route: 'NetWorth', icon: 'wallet', title: 'rep.more.worth' },
-  { route: 'Forecast', icon: 'clock', title: 'rep.more.last' },
-  { route: 'ComparePeriods', icon: 'chart', title: 'rep.more.compare' },
-  { route: 'AnnualSummary', icon: 'calendar', title: 'rep.more.year' },
-  { route: 'MoneyLeaks', icon: 'search', title: 'rep.more.leaks' },
+  { route: 'Regular', tone: 'warn', icon: 'calendar', title: 'v5.r.title' },
+  { route: 'Refunds', tone: 'teal', icon: 'swap', title: 'rep.more.refunds' },
+  { route: 'PlanningSettings', tone: 'slate', icon: 'filter', title: 'rep.more.rules' },
+  { route: 'SafeToSpend', tone: 'in', icon: 'goal', title: 'rep.more.safe' },
+  { route: 'EmergencyFund', tone: 'rose', icon: 'shield', title: 'rep.more.fund' },
+  { route: 'NetWorth', tone: 'info', icon: 'wallet', title: 'rep.more.worth' },
+  { route: 'Forecast', tone: 'violet', icon: 'clock', title: 'rep.more.last' },
+  { route: 'ComparePeriods', tone: 'teal', icon: 'chart', title: 'rep.more.compare' },
+  { route: 'AnnualSummary', tone: 'gold', icon: 'calendar', title: 'rep.more.year' },
+  { route: 'MoneyLeaks', tone: 'out', icon: 'search', title: 'rep.more.leaks' },
 ];
 
 export function ReportsScreen() {
@@ -121,6 +122,7 @@ export function ReportsScreen() {
             <Row
               key={m.route}
               icon={m.icon}
+              tone={m.tone}
               title={t(m.title)}
               onPress={() => {
                 setMore(false);

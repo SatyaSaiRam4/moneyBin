@@ -102,6 +102,7 @@ function MoneyTab({ side }: { side: 'receive' | 'pay' }) {
         <Section style={styles.mt}>
           <Row
             icon="calendar"
+          tone="warn"
             title={t('mn.reg.open')}
             onPress={() => nav.push('Regular')}
             testID="money-regular"
