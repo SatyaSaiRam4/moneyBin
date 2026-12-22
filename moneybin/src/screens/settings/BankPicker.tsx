@@ -9,10 +9,11 @@ import type { BankPolicy, BankPolicySet } from '../../api/bankTypes';
 import {
   Avatar,
   Badge,
-  Chip,
   EmptyState,
   Icon,
+  IconTile,
   SearchBar,
+  Tag,
 } from '../../components';
 import type { TFunction } from '../../i18n';
 import { usePrefs } from '../../state/PrefsContext';
@@ -209,6 +210,59 @@ export function useBankChoices() {
   };
 }
 
+/** How many search results are listed at once; more than this asks the user to type a little more. */
+export const MAX_BANK_RESULTS = 8;
+
+/** A bank already chosen: name, its Out / In limit pills, and a remove button. */
+function PickedRow({
+  bank,
+  divider,
+  onRemove,
+}: {
+  bank: BankPolicy;
+  divider: boolean;
+  onRemove: () => void;
+}) {
+  const { t } = usePrefs();
+  const { colors } = useTheme();
+  const styles = useStyles(makeStyles);
+  return (
+    <View
+      style={[styles.pickedRow, divider && styles.divider]}
+      testID={`picked-${bank.id}`}
+    >
+      <IconTile icon="bank" tone="slate" />
+      <View style={styles.mid}>
+        <Text style={styles.name} numberOfLines={2}>
+          {bank.name}
+        </Text>
+        <View style={styles.pills}>
+          <Tag
+            tone="out"
+            icon="arrowUp"
+            label={`${t('cov2.out')} ${money(bank.out_threshold_paise)}`}
+          />
+          <Tag
+            tone="in"
+            icon="arrowDown"
+            label={`${t('cov2.in')} ${money(bank.in_threshold_paise)}`}
+          />
+        </View>
+      </View>
+      <Pressable
+        onPress={onRemove}
+        accessibilityRole="button"
+        accessibilityLabel={t('v6s.bank.remove', { bank: bank.name })}
+        hitSlop={8}
+        style={styles.remove}
+        testID={`remove-${bank.id}`}
+      >
+        <Icon name="close" size={18} color={colors.textMuted} />
+      </Pressable>
+    </View>
+  );
+}
+
 export function BankPicker({
   banks,
   selected,
@@ -222,7 +276,13 @@ export function BankPicker({
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);
   const [q, setQ] = useState('');
-  const shown = useMemo(() => searchBanks(banks, q), [banks, q]);
+  const typed = q.trim().length > 0;
+  // Nothing is listed until the user types: showing every bank at once was noisy.
+  const matches = useMemo(
+    () => (typed ? searchBanks(banks, q) : []),
+    [banks, q, typed],
+  );
+  const shown = matches.slice(0, MAX_BANK_RESULTS);
   const picked = useMemo(
     () => banks.filter(b => selected.includes(b.id)),
     [banks, selected],
@@ -244,59 +304,77 @@ export function BankPicker({
         placeholder={t('cov.search')}
         testID="bank-search"
       />
+      {!typed ? (
+        <Text style={styles.hint} testID="bank-hint">
+          {t('v6s.bank.hint')}
+        </Text>
+      ) : null}
+      {typed ? (
+        matches.length === 0 ? (
+          <EmptyState icon="bank" title={t('cov.noMatch')} />
+        ) : (
+          <View style={styles.card} testID="bank-results">
+            {shown.map((b, i) => {
+              const on = selected.includes(b.id);
+              return (
+                <Pressable
+                  key={b.id}
+                  onPress={() => toggle(b.id)}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: on }}
+                  accessibilityLabel={b.name}
+                  style={({ pressed }) => [
+                    styles.row,
+                    i > 0 && styles.divider,
+                    pressed && styles.pressed,
+                  ]}
+                  testID={`bank-${b.id}`}
+                >
+                  <Avatar name={b.short_names[0] ?? b.name} size={40} />
+                  <View style={styles.mid}>
+                    <Text style={styles.name} numberOfLines={2}>
+                      {b.name}
+                    </Text>
+                    <LimitLines bank={b} />
+                  </View>
+                  <View style={styles.right}>
+                    {statusBadge(t, b)}
+                    <Icon
+                      name={on ? 'checkboxOn' : 'checkbox'}
+                      size={24}
+                      color={on ? colors.accent : colors.textMuted}
+                      style={styles.check}
+                    />
+                  </View>
+                </Pressable>
+              );
+            })}
+          </View>
+        )
+      ) : null}
+      {typed && matches.length > shown.length ? (
+        <Text style={styles.hint} testID="bank-more">
+          {t('v6s.bank.more')}
+        </Text>
+      ) : null}
+
+      <Text style={styles.sectionTitle}>{t('v6s.bank.yours')}</Text>
       {picked.length ? (
-        <View style={styles.chips} testID="bank-chips">
-          {picked.map(b => (
-            <Chip
+        <View style={styles.card} testID="bank-chips">
+          {picked.map((b, i) => (
+            <PickedRow
               key={b.id}
-              label={b.short_names[0] ?? b.name}
-              selected
-              icon="check"
-              onPress={() => toggle(b.id)}
-              accessibilityLabel={b.name}
+              bank={b}
+              divider={i > 0}
+              onRemove={() => toggle(b.id)}
             />
           ))}
         </View>
-      ) : null}
-      {shown.length === 0 ? (
-        <EmptyState icon="bank" title={t('cov.noMatch')} />
       ) : (
-        <View style={styles.card}>
-          {shown.map((b, i) => {
-            const on = selected.includes(b.id);
-            return (
-              <Pressable
-                key={b.id}
-                onPress={() => toggle(b.id)}
-                accessibilityRole="checkbox"
-                accessibilityState={{ checked: on }}
-                accessibilityLabel={b.name}
-                style={({ pressed }) => [
-                  styles.row,
-                  i > 0 && styles.divider,
-                  pressed && styles.pressed,
-                ]}
-                testID={`bank-${b.id}`}
-              >
-                <Avatar name={b.short_names[0] ?? b.name} size={40} />
-                <View style={styles.mid}>
-                  <Text style={styles.name} numberOfLines={2}>
-                    {b.name}
-                  </Text>
-                  <LimitLines bank={b} />
-                </View>
-                <View style={styles.right}>
-                  {statusBadge(t, b)}
-                  <Icon
-                    name={on ? 'checkboxOn' : 'checkbox'}
-                    size={24}
-                    color={on ? colors.accent : colors.textMuted}
-                    style={styles.check}
-                  />
-                </View>
-              </Pressable>
-            );
-          })}
+        <View style={styles.empty} testID="bank-empty">
+          <IconTile icon="bank" tone="slate" />
+          <Text style={styles.emptyTitle}>{t('v6s.bank.emptyTitle')}</Text>
+          <Text style={styles.emptyBody}>{t('v6s.bank.emptyBody')}</Text>
         </View>
       )}
       <Text style={styles.note}>{t('cov.small')}</Text>
@@ -307,7 +385,38 @@ export function BankPicker({
 
 const makeStyles = (c: Palette) =>
   StyleSheet.create({
-    chips: { flexDirection: 'row', flexWrap: 'wrap', marginTop: spacing.md },
+    hint: { ...type.caption, color: c.textMuted, marginTop: spacing.md },
+    sectionTitle: {
+      ...type.bodyStrong,
+      color: c.text,
+      marginTop: spacing.xl,
+    },
+    pickedRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: spacing.lg,
+      paddingVertical: spacing.md,
+    },
+    pills: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: spacing.xs,
+      marginTop: spacing.xs,
+    },
+    remove: { padding: spacing.sm },
+    empty: {
+      alignItems: 'center',
+      marginTop: spacing.md,
+      paddingVertical: spacing.xxl,
+      paddingHorizontal: spacing.lg,
+      borderRadius: radii.xl,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: c.border,
+      backgroundColor: c.surface2,
+      gap: spacing.sm,
+    },
+    emptyTitle: { ...type.bodyStrong, color: c.text },
+    emptyBody: { ...type.caption, color: c.textMuted, textAlign: 'center' },
     card: {
       marginTop: spacing.md,
       backgroundColor: c.surface,
