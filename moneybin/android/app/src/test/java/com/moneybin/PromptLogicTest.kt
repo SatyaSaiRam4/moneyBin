@@ -269,12 +269,47 @@ class PromptLogicTest {
     assertEquals(listOf("a"), p2) // same bank, other channel, inside the window -> one payment
   }
 
-  @Test fun emailHoursLaterMergesOnlyWithTheSameReference() {
+  /** Like [run], but "now" is each event's own time (+10 s): events hours apart are all fresh when they arrive. */
+  private fun runAt(vararg events: Evt): Pair<List<String>, List<String>> {
+    var ledger = emptyList<PromptLogic.Seen>()
+    val posted = mutableListOf<String>()
+    val cancelled = mutableListOf<String>()
+    for (e in events) {
+      val d = PromptLogic.decide(PromptLogic.decode(PromptLogic.encode(ledger)), e, e.occurredAtMs + 10_000, true)
+      ledger = d.seen
+      when (d.action) {
+        PromptLogic.Do.NOTIFY -> posted += e.eventKey
+        PromptLogic.Do.REPLACE -> { cancelled += d.cancelKey!!; posted += e.eventKey }
+        PromptLogic.Do.NOTHING -> {}
+      }
+    }
+    return posted to cancelled
+  }
+
+  @Test fun emailHoursLaterMergesWithTheSameReferenceOrInTheSixHourEmailWindow() {
     val h = 40 * 60 * 1000L
-    val (withRef, _) = run(sms("a", at = now), email("b", at = now + h), spacingMs = h)
+    val (withRef, _) = runAt(sms("a", at = now), email("b", at = now + h))
     assertEquals(listOf("a"), withRef)
-    val (noRef, _) = run(sms("a", at = now).copy(reference = null), email("b", ref = null, at = now + h), spacingMs = h)
-    assertEquals(listOf("a", "b"), noRef)
+    // no references: an e-mail up to 6 h AFTER the bank SMS of the same bank is the same payment
+    val (noRef, _) = runAt(sms("a", at = now).copy(reference = null), email("b", ref = null, at = now + h))
+    assertEquals(listOf("a"), noRef)
+    val five = 5 * 60 * 60 * 1000L
+    assertEquals(listOf("a"), runAt(sms("a", at = now).copy(reference = null), email("b", ref = null, at = now + five)).first)
+  }
+
+  @Test fun theSixHourEmailWindowIsNarrow() {
+    val seven = 7 * 60 * 60 * 1000L
+    val noRef = sms("a", at = now).copy(reference = null)
+    // too late
+    assertEquals(listOf("a", "b"), runAt(noRef, email("b", ref = null, at = now + seven)).first)
+    // e-mail BEFORE the sms by hours: not merged (the long window is for a LATE e-mail only)
+    val h = 40 * 60 * 1000L
+    assertEquals(listOf("b", "a"), runAt(email("b", ref = null, at = now + h), sms("a", at = now + 2 * h).copy(reference = null)).first)
+    // another bank, or no bank evidence at all: never guessed
+    assertEquals(listOf("a", "b"), runAt(noRef, email("b", ref = null, bank = "ICICI", suffix = null, at = now + h)).first)
+    assertEquals(listOf("a", "b"), runAt(noRef, email("b", ref = null, bank = null, suffix = null, at = now + h)).first)
+    // a different reference is never merged, however close
+    assertEquals(listOf("a", "b"), runAt(sms("a", at = now), email("b", ref = "603499999999", at = now + h)).first)
   }
 
   @Test fun offlineResendOfTheSameEventsIsHarmless() {

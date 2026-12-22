@@ -148,8 +148,15 @@ def test_email_hours_after_sms_merges_only_with_the_same_reference(user):
     assert len(txs(user)) == 1
 
 
-def test_email_hours_after_sms_without_reference_is_not_merged(user):
+def test_email_hours_after_sms_without_reference_merges_within_six_hours(user):
+    # the one long window: a bank e-mail notified hours after the bank SMS, same bank + account, no reference conflict
     post(user, sms("a", reference=None, at=300))
+    post(user, email("b", reference=None, at=0))
+    assert len(txs(user)) == 1
+
+
+def test_email_more_than_six_hours_after_sms_is_not_merged(user):
+    post(user, sms("a", reference=None, at=7 * 60))
     post(user, email("b", reference=None, at=0))
     assert len(txs(user)) == 2
 

@@ -20,6 +20,7 @@ import { ApiError } from '../api/client';
 import type { MayaAction } from '../api/mayaTypes';
 import { translate, type Lang, type StringKey } from '../i18n';
 import { yesNo } from '../maya/voiceCommands';
+import { contactPicker } from '../native/contactPicker';
 import { quickPay, type QuickRequest } from '../native/quickPay';
 import { speechToText } from '../native/speechToText';
 import { textToSpeech } from '../native/textToSpeech';
@@ -356,6 +357,50 @@ function CardBody() {
     await listen();
   };
 
+  /**
+   * "Contacts" chip (name stage): the system picker returns ONE contact (name + number, no READ_CONTACTS). The name is
+   * saved with its number, then Maya asks what it was for. Offline / not uploaded yet: kept on the phone and sent later.
+   */
+  const pickContact = async () => {
+    const key = reqRef.current?.eventKey;
+    if (!key) {
+      return;
+    }
+    await speechToText.cancel().catch(() => undefined);
+    let picked: { name: string; phone: string } | null = null;
+    try {
+      picked = await contactPicker.pick();
+    } catch {
+      picked = null;
+    }
+    if (!alive.current) {
+      return;
+    }
+    if (!picked || !picked.name) {
+      setPhase('type');
+      return;
+    }
+    setPhase('working');
+    try {
+      if (!apiRef.current) {
+        throw new Error('offline');
+      }
+      await apiRef.current.postPaymentName({
+        event_key: key,
+        name: picked.name,
+        phone: picked.phone || undefined,
+      });
+      await quickPay.nameResult(key, 'sent', picked.name, 'purpose');
+    } catch (e) {
+      if (isSignedOutError(e)) {
+        setPhase('signedOut');
+        return;
+      }
+      await quickPay.queueName(key, picked.name, picked.phone || null);
+    }
+    await askPurposeNext();
+  };
+
   const decline = useCallback(async (c: Card) => {
     if (c.action && apiRef.current) {
       await apiRef.current.mayaCancel(c.action.id).catch(() => undefined);
@@ -492,6 +537,19 @@ function CardBody() {
           </View>
         ) : null}
 
+        {stage === 'name' && contactPicker.isSupported() &&
+        (phase === 'start' || phase === 'listening' || phase === 'type' || phase === 'error') ? (
+          <Pressable
+            style={s.chip}
+            onPress={pickContact}
+            accessibilityRole="button"
+            accessibilityLabel={t('nfy.contactsHint')}
+            testID="qm-contacts">
+            <Icon name="contact" size={16} color={colors.accent} />
+            <Text style={s.chipText}>{t('nfy.contacts')}</Text>
+          </Pressable>
+        ) : null}
+
         {phase === 'done' ? (
           <Text style={s.question}>{message}</Text>
         ) : null}
@@ -564,5 +622,7 @@ const styles = (c: ReturnType<typeof useTheme>['colors']) =>
     btnGhost: { borderWidth: 1, borderColor: c.borderStrong },
     btnGhostText: { color: c.text, fontSize: 17 },
     disabled: { opacity: 0.4 },
+    chip: { alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderColor: c.borderStrong, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 8, marginTop: 10 },
+    chipText: { color: c.accent, fontSize: 15, fontWeight: '600' },
     input: { borderWidth: 1, borderColor: c.borderStrong, borderRadius: 14, paddingHorizontal: 14, minHeight: 48, fontSize: 17, color: c.text, marginBottom: 12 },
   });

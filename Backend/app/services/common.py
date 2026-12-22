@@ -135,11 +135,17 @@ def parse_bound(value: Optional[str], end: bool = False) -> Optional[datetime]:
 
 
 def find_or_create_person(db: Session, owner_id: uuid.UUID, name: str) -> Person:
-    name = name.strip()
+    """The owner's person with this name, matched ignoring letter case and repeated spaces ("munawar", "Munawar ",
+    "MUNAWAR  K" never make a second row); a new person only when nobody matches."""
+    import re as _re
+    name = _re.sub(r"\s+", " ", (name or "").strip())
     if not name:
         raise bad_request("person_name must not be empty")
     person = db.execute(
-        select(Person).where(Person.owner_id == owner_id, Person.display_name == name).order_by(Person.created_at)
+        select(Person).where(
+            Person.owner_id == owner_id,
+            func.lower(func.regexp_replace(func.trim(Person.display_name), r"\s+", " ", "g")) == name.lower(),
+        ).order_by(Person.created_at)
     ).scalars().first()
     if person is None:
         person = Person(owner_id=owner_id, display_name=name)

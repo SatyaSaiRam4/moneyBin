@@ -62,12 +62,13 @@ test('a review item goes up without an amount and flagged', () => {
   expect(out.review_only).toBe(true);
 });
 
-test('Email alerts screen: off by default, honest limits, switch calls native, guide opens', async () => {
+test('Email alerts screen: on by default (user can switch off), honest limits, switch calls native, guide opens', async () => {
   mockSources.email = { permitted: false, enabled: false, lastCaptureAt: null };
   const h = await renderApp({ seenGuides: ['home'] });
   await h.go('settings', 'EmailTracking');
   expect(h.text()).toContain('Email alerts');
   expect(h.text()).toContain('cannot catch every payment');
+  expect(h.text()).toContain('on by default');
   expect(h.text()).not.toContain('Turn on notification access first'); // switch is off: no permission nag
   await ReactTestRenderer.act(async () => {
     h.tree.root.findAll(n => n.props.testID === 'email-switch' && n.props.onValueChange)[0].props.onValueChange(true);
@@ -84,14 +85,14 @@ test('Email alerts screen: off by default, honest limits, switch calls native, g
   await h.unmount();
 });
 
-test('captureSources wrapper without a native module keeps today\'s defaults (email off)', async () => {
+test('captureSources wrapper without a native module defaults every source to ON (email included)', async () => {
   jest.resetModules();
   jest.unmock('../src/native/captureSources');
   const { captureSources } = require('../src/native/captureSources');
   const s = await captureSources.status();
   expect(s.sms.enabled).toBe(true);
   expect(s.payments.enabled).toBe(true);
-  expect(s.email.enabled).toBe(false);
+  expect(s.email.enabled).toBe(true);
   expect(s.email.permitted).toBe(false);
   await expect(captureSources.setEnabled('email', true)).resolves.toBeUndefined();
 });

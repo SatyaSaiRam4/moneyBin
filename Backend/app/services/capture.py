@@ -41,6 +41,10 @@ from .transactions import add_source, create_transaction, match_person_by_alias
 # arrive minutes after the app alert (or before it), so the window is wide; the REFERENCE rule keeps it safe:
 # equal references merge with no time limit, different references never merge (see docs/CAPTURE.md).
 MERGE_WINDOW = timedelta(minutes=15)
+# The ONE longer window: a bank e-mail alert is often delivered/notified hours after the bank SMS. It may join an
+# existing payment that already has a bank SMS up to 6 hours earlier, only with positive bank/account evidence, no
+# reference conflict, exactly one candidate, and no e-mail already on that payment (docs/CAPTURE.md).
+EMAIL_LATE_WINDOW = timedelta(hours=6)
 NEAREST_MARGIN_S = 60
 DUPLICATE_WINDOW = timedelta(minutes=10)  # near-duplicates outside the merge rule -> review
 SELF_TRANSFER_WINDOW = timedelta(minutes=30)
@@ -200,6 +204,61 @@ def _banks_compatible(db: Session, tx: Transaction, ev: schemas.EventIn) -> bool
     return True
 
 
+_NAME_STOP = {"mr", "mrs", "ms", "shri", "smt", "sri", "m", "s", "the", "and", "to", "from", "by"}
+
+
+def _name_tokens(name: Optional[str]) -> set[str]:
+    return {w for w in re.findall(r"[a-z0-9]+", (name or "").lower()) if len(w) > 1 and w not in _NAME_STOP}
+
+
+def names_conflict(a: Optional[str], b: Optional[str]) -> bool:
+    """Two printed names that share no word ("Ravi Kumar" vs "Sita Devi") are two different counterparties, so
+    two same-amount alerts a minute apart are two payments. A missing name never conflicts (SMS print none)."""
+    ta, tb = _name_tokens(a), _name_tokens(b)
+    return bool(ta) and bool(tb) and ta.isdisjoint(tb)
+
+
+def _source_kinds(db: Session, tx: Transaction) -> set[str]:
+    return {s.source for s in db.execute(select(TransactionSource).where(
+        TransactionSource.transaction_id == tx.id)).scalars()}
+
+
+def _bank_evidence(db: Session, tx: Transaction, ev: schemas.EventIn) -> bool:
+    """POSITIVE evidence that the event and the payment are about the same bank / account (not just "no conflict")."""
+    banks, suffixes = _seen_accounts(db, tx)
+    code = normalize_code(ev.bank_code)
+    return bool((code and code in banks) or (ev.account_suffix and ev.account_suffix in suffixes))
+
+
+def _email_late_candidates(db: Session, owner: uuid.UUID, ev: schemas.EventIn, ref: Optional[str],
+                           assign: Optional[Account]) -> list[Transaction]:
+    """E-mail alert hours after the bank SMS of the same payment (see EMAIL_LATE_WINDOW). Never the other way round."""
+    if ev.source != "email":
+        return []
+    rows = db.execute(select(Transaction).where(
+        Transaction.owner_id == owner, Transaction.merged_into_id.is_(None),
+        Transaction.amount_paise == ev.amount_paise, Transaction.direction == ev.direction,
+        Transaction.source.in_(CAPTURE_SOURCES),
+        Transaction.occurred_at >= ev.occurred_at - EMAIL_LATE_WINDOW,
+        Transaction.occurred_at <= ev.occurred_at,
+    )).unique().scalars()
+    out = []
+    for t in rows:
+        if (t.status == "failed") != (ev.status == "failed"):
+            continue
+        if ref and t.reference and normalize_ref(t.reference) != ref:
+            continue
+        if not _accounts_compatible(t, assign) or not _banks_compatible(db, t, ev) or not _bank_evidence(db, t, ev):
+            continue
+        if names_conflict(t.counterparty_raw, ev.counterparty_raw):
+            continue
+        kinds = _source_kinds(db, t)
+        if "sms" not in kinds or "email" in kinds:
+            continue
+        out.append(t)
+    return out
+
+
 def _find_same_ref(db: Session, owner: uuid.UUID, ref: str) -> list[Transaction]:
     rows = list(db.execute(select(Transaction).where(
         Transaction.owner_id == owner, Transaction.reference.is_not(None),
@@ -235,6 +294,8 @@ def _window_candidates(db: Session, owner: uuid.UUID, ev: schemas.EventIn, ref: 
             continue
         if key in _source_keys(db, t):
             continue  # same channel twice is two messages -> two payments
+        if names_conflict(t.counterparty_raw, ev.counterparty_raw):
+            continue  # two different names a minute apart are two payments
         out.append(t)
     return out
 
@@ -253,6 +314,8 @@ def _enrich(db: Session, tx: Transaction, ev: schemas.EventIn, ref: Optional[str
         filled["account_id"] = str(assign.id)
     if ev.purpose and not payment_notes.purpose_known(tx):
         payment_notes.apply_note(db, tx.owner_id, tx, ev.purpose)
+    if ev.source == "sms" and ev.occurred_at < tx.occurred_at and "sms" not in _source_kinds(db, tx):
+        tx.occurred_at = ev.occurred_at  # a bank SMS is the truest payment time (a mail may be notified hours later)
     if tx.status == "pending" and ev.status != "pending":
         filled["status_from"] = tx.status
         tx.status = ev.status
@@ -338,6 +401,8 @@ def ingest(db: Session, owner: uuid.UUID, ev: schemas.EventIn, se: SourceEvent, 
     A name the user gave on the phone (notification "Name" / "Contact" / Maya) before the event was uploaded
     rides along as ``person_name`` and is applied to the payment (never over a person already linked)."""
     out = _ingest(db, owner, ev, se, replay=replay)
+    if out.tx is not None and (out.created or out.merged) and not out.skipped:
+        _late_merge(db, owner, out)
     if out.tx is not None and ev.person_name and out.tx.person_id is None:
         from . import questions  # local: questions imports this module
         try:
@@ -346,6 +411,20 @@ def ingest(db: Session, owner: uuid.UUID, ev: schemas.EventIn, se: SourceEvent, 
         except Exception:  # noqa: BLE001 - a bad name never loses the payment itself
             pass
     return out
+
+
+def _late_merge(db: Session, owner: uuid.UUID, out: Outcome) -> None:
+    """Safety net after saving: fold any already-saved copy of the same payment into one (non-destructive, idempotent)."""
+    from . import late_merge  # local: late_merge imports this module
+    try:
+        with db.begin_nested():
+            survivor = late_merge.merge_around(db, owner, out.tx)
+    except Exception:  # noqa: BLE001 - the safety net never loses the payment itself
+        return
+    if survivor is not None and survivor.id != out.tx.id:
+        if out.created:
+            out.created, out.merged = False, True
+        out.tx = survivor
 
 
 def _ingest(db: Session, owner: uuid.UUID, ev: schemas.EventIn, se: SourceEvent, *, replay: bool = False) -> Outcome:
@@ -396,6 +475,9 @@ def _ingest(db: Session, owner: uuid.UUID, ev: schemas.EventIn, se: SourceEvent,
         gap = lambda t: abs((t.occurred_at - ev.occurred_at).total_seconds())  # noqa: E731
         if gap(ranked[1]) - gap(ranked[0]) >= NEAREST_MARGIN_S:
             cands = ranked[:1]
+    if not cands:
+        cands = _email_late_candidates(db, owner, ev, ref, m.assign)  # exactly one, or nothing
+        cands = [t for t in cands if _channel_key(ev.source, ev.package_name, ev.app_source) not in _source_keys(db, t)]
     if len(cands) == 1:
         _enrich(db, cands[0], ev, ref, m.assign, se)
         out.tx, out.merged = cands[0], True

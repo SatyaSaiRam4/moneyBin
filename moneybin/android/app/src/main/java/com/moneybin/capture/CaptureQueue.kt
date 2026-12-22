@@ -18,6 +18,7 @@ object CaptureQueue {
   private const val KEY_LAST = "last_capture_at"
   private const val KEY_OWNER = "capture_owner_id"
   private const val KEY_OVERFLOW = "overflow_dropped"
+  private const val KEY_RECENT = "recent_sigs"
 
   @Volatile private var prefs: SharedPreferences? = null
   private val lock = Any()
@@ -32,6 +33,13 @@ object CaptureQueue {
       val key = event.getString("event_key")
       val seen = readArray(p, KEY_SEEN)
       for (i in 0 until seen.length()) if (seen.optString(i) == key) return false
+      // The same message under a NEW key (re-posted alert, inbox re-read across midnight): dropped here, see DupGuard.
+      val sig = DupGuard.signature(event, DupGuard.parseIso(event.optString("occurred_at"), System.currentTimeMillis()))
+      val recent = DupGuard.decode(p.getString(KEY_RECENT, null))
+      if (DupGuard.isRepeat(recent, sig)) {
+        p.edit().putString(KEY_SEEN, seen.put(key).toString()).apply()
+        return false
+      }
       val queue = readArray(p, KEY_QUEUE)
       // Phase 1B: tag with the profile that owns capture on this phone (kept even after logout)
       CaptureOwnership.tagFor(p.getString(KEY_OWNER, null))?.let { event.put(CaptureOwnership.FIELD, it) }
@@ -49,6 +57,7 @@ object CaptureQueue {
       e.putString(KEY_QUEUE, kept.queue.toString())
           .putString(KEY_SEEN, seenOut.toString())
           .putString(KEY_LAST, capturedAtIso)
+          .putString(KEY_RECENT, DupGuard.encode(DupGuard.remember(recent, sig, System.currentTimeMillis())))
           .apply()
       return true
     }

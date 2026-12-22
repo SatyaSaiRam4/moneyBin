@@ -206,7 +206,8 @@ class EmailCaptureTest {
   fun switchesDefaultsAndGroups() {
     assertTrue(CaptureSwitches.resolve(CaptureSwitches.SMS, null))
     assertTrue(CaptureSwitches.resolve(CaptureSwitches.PAYMENTS, null))
-    assertFalse(CaptureSwitches.resolve(CaptureSwitches.EMAIL, null)) // email is OFF until the user turns it on
+    assertTrue(CaptureSwitches.resolve(CaptureSwitches.EMAIL, null)) // email is ON by default
+    assertFalse(CaptureSwitches.resolve(CaptureSwitches.EMAIL, false)) // ...and stays off once the user turned it off
     assertFalse(CaptureSwitches.resolve(CaptureSwitches.SMS, false))
     assertEquals(CaptureSwitches.EMAIL, CaptureSwitches.groupOfKind(CaptureSources.KIND_EMAIL))
     assertEquals(CaptureSwitches.SMS, CaptureSwitches.groupOfKind(CaptureSources.KIND_SMS))

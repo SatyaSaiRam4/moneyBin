@@ -9,9 +9,9 @@ const ROWS = {
   'cap6.email.title': ['Email alerts', 'ఈమెయిల్ అలర్ట్‌లు', 'ईमेल अलर्ट'],
   'cap6.email.switch': ['Read bank email alerts', 'బ్యాంక్ ఈమెయిల్ అలర్ట్‌లు చదువు', 'बैंक ईमेल अलर्ट पढ़ें'],
   'cap6.email.intro': [
-    'Banks also email you about payments. When your mail app shows such an email as a notification, Money Bin can note the payment.',
-    'బ్యాంకులు చెల్లింపుల గురించి ఈమెయిల్ కూడా పంపుతాయి. మీ మెయిల్ యాప్ అలాంటి ఈమెయిల్‌ను నోటిఫికేషన్‌గా చూపినప్పుడు Money Bin ఆ చెల్లింపును నమోదు చేయగలదు.',
-    'बैंक भुगतान के बारे में ईमेल भी भेजते हैं। जब आपका मेल ऐप ऐसा ईमेल नोटिफ़िकेशन में दिखाए, Money Bin भुगतान दर्ज कर सकता है।',
+    'Banks also email you about payments. When your mail app shows such an email as a notification, Money Bin notes the payment. This is on by default, and your mail app\'s bank alerts are read too. You can switch it off any time here.',
+    'బ్యాంకులు చెల్లింపుల గురించి ఈమెయిల్ కూడా పంపుతాయి. మీ మెయిల్ యాప్ అలాంటి ఈమెయిల్‌ను నోటిఫికేషన్‌గా చూపినప్పుడు Money Bin ఆ చెల్లింపును నమోదు చేస్తుంది. ఇది మొదటి నుంచే ఆన్‌లో ఉంటుంది, మీ మెయిల్ యాప్‌లోని బ్యాంక్ అలర్ట్‌లు కూడా చదువుతాం. ఎప్పుడైనా ఇక్కడ ఆఫ్ చేయవచ్చు.',
+    'बैंक भुगतान के बारे में ईमेल भी भेजते हैं। जब आपका मेल ऐप ऐसा ईमेल नोटिफ़िकेशन में दिखाए, Money Bin भुगतान दर्ज करता है। यह पहले से चालू है, और आपके मेल ऐप के बैंक अलर्ट भी पढ़े जाते हैं। आप इसे यहाँ कभी भी बंद कर सकते हैं।',
   ],
   'cap6.email.privacy': [
     'Only emails from banks that look like a payment alert are used. Other emails are ignored at once. Email text is never saved or sent: only the amount, bank and reference.',
@@ -19,9 +19,9 @@ const ROWS = {
     'सिर्फ़ बैंक के वे ईमेल लिए जाते हैं जो भुगतान अलर्ट जैसे दिखें। बाकी ईमेल तुरंत छोड़ दिए जाते हैं। ईमेल का टेक्स्ट न सेव होता है न भेजा जाता: सिर्फ़ रकम, बैंक और रेफ़रेंस।',
   ],
   'cap6.email.limit': [
-    'This reads notifications only, not your mailbox. It cannot catch every payment: your mail app must show the email as a notification, and some phones shorten them.',
-    'ఇది నోటిఫికేషన్‌లను మాత్రమే చదువుతుంది, మీ మెయిల్‌బాక్స్‌ను కాదు. ప్రతి చెల్లింపును పట్టుకోలేదు: మీ మెయిల్ యాప్ ఆ ఈమెయిల్‌ను నోటిఫికేషన్‌గా చూపాలి, కొన్ని ఫోన్లు వాటిని కుదిస్తాయి.',
-    'यह सिर्फ़ नोटिफ़िकेशन पढ़ता है, आपका मेलबॉक्स नहीं। हर भुगतान पकड़ना संभव नहीं: मेल ऐप को ईमेल नोटिफ़िकेशन में दिखाना होगा, और कुछ फ़ोन उन्हें छोटा कर देते हैं।',
+    'On by default; turn it off any time. This reads notifications only, not your mailbox. It cannot catch every payment: your mail app must show the email as a notification, and some phones shorten them.',
+    'మొదటి నుంచే ఆన్‌లో ఉంటుంది, ఎప్పుడైనా ఆఫ్ చేయవచ్చు. ఇది నోటిఫికేషన్‌లను మాత్రమే చదువుతుంది, మీ మెయిల్‌బాక్స్‌ను కాదు. ప్రతి చెల్లింపును పట్టుకోలేదు: మీ మెయిల్ యాప్ ఆ ఈమెయిల్‌ను నోటిఫికేషన్‌గా చూపాలి, కొన్ని ఫోన్లు వాటిని కుదిస్తాయి.',
+    'पहले से चालू है, कभी भी बंद कर सकते हैं। यह सिर्फ़ नोटिफ़िकेशन पढ़ता है, आपका मेलबॉक्स नहीं। हर भुगतान पकड़ना संभव नहीं: मेल ऐप को ईमेल नोटिफ़िकेशन में दिखाना होगा, और कुछ फ़ोन उन्हें छोटा कर देते हैं।',
   ],
   'cap6.email.needAccess': [
     'Turn on notification access first',

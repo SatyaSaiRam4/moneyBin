@@ -206,12 +206,8 @@ def _apply_direction(db: Session, owner: uuid.UUID, q: PendingQuestion, a: Answe
 
 
 def _person_by_name(db: Session, owner: uuid.UUID, name: str) -> Person:
-    """The user's person with exactly this name (any letter case), else a new one."""
-    from sqlalchemy import func
-    found = db.execute(select(Person).where(
-        Person.owner_id == owner, func.lower(Person.display_name) == name.lower()).order_by(Person.created_at)
-    ).scalars().first()
-    return found or find_or_create_person(db, owner, name)
+    """The user's person with this name (any letter case, any spacing), else a new one."""
+    return find_or_create_person(db, owner, name)
 
 
 def give_name(db: Session, owner: uuid.UUID, tx: Transaction, name: str, phone: Optional[str] = None, *,

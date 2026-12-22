@@ -11,7 +11,6 @@ import android.os.Build
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import androidx.core.app.RemoteInput
 import androidx.core.content.ContextCompat
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
@@ -29,13 +28,14 @@ import org.json.JSONObject
 /**
  * The ONE-LINE "who was it?" notification, only for a captured payment that has NO name:
  *
- *   Got ₹500 · who sent it?                         [Name]  [Contact]  [Maya]
+ *   Got ₹500 · who sent it?                                        [Maya]
  *
- * A payment that already has a name (printed on the alert, or from an earlier source) gets nothing. The same
- * payment seen through SMS + PhonePe + Paytm + inbox catch-up is ONE notification ([PromptLogic.decide]); a
- * later source that brings the name withdraws it. "Name" is an inline reply ([PaymentNameReceiver]),
- * "Contact" opens the system contact picker in a tiny translucent activity ([ContactPickActivity]),
- * "Maya" opens the small voice card ([QuickMayaActivity]). All three work with the app not open.
+ * Text and ONE Maya button, nothing else: the button and a tap on the body both open the small voice / typing card
+ * ([QuickMayaActivity]), which asks the name, then what it was for, takes one sentence, or picks a contact. Works
+ * with the app closed. The same payment seen through SMS + e-mail + PhonePe + Paytm + inbox catch-up is ONE
+ * notification ([PromptLogic.decide]); a later source that brings the name REPLACES it with the "what for?" line.
+ * [PaymentNameReceiver] / [PaymentNoteReceiver] stay compiled for older notifications still on screen but the
+ * notification no longer uses them; the card's offline queue still goes through the headless sender.
  */
 object PaymentAsk {
   private const val TAG = "MoneyTrackQuickPay"
@@ -183,68 +183,12 @@ object PaymentAsk {
     val id = PromptLogic.notificationId(key)
     val flagsImm = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
 
-    // tap = open the payment in the app (same link as before)
-    val open =
-        Intent(ctx, MainActivity::class.java).apply {
-          action = Intent.ACTION_VIEW
-          data = Uri.parse("moneytrack://payment/" + Uri.encode(key) + "?a=" + e.amountPaise + "&t=" + e.occurredAtMs)
-          addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
-        }
-
-    val maya =
-        NotificationCompat.Action.Builder(
-                0, q(ctx, cfg, "maya", R.string.qp_maya),
-                PendingIntent.getActivity(ctx, id + 1, QuickMayaActivity.intent(ctx, key), flagsImm))
-            .build()
-
-    val mutable = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
-    val openIntent = PendingIntent.getActivity(ctx, id + 2, open, flagsImm)
-    val b: NotificationCompat.Builder
-    if (e.named) {
-      // the payment says who it was with: one line, ask what it was FOR (type or Maya)
-      val type =
-          NotificationCompat.Action.Builder(
-                  0, q(ctx, cfg, "add_note", R.string.qp_add_note),
-                  PendingIntent.getBroadcast(
-                      ctx, id + 4,
-                      Intent(ctx, PaymentNoteReceiver::class.java).setAction(PaymentNoteReceiver.ACTION_NOTE)
-                          .putExtra(PaymentNoteReceiver.EXTRA_KEY, key),
-                      mutable))
-              .addRemoteInput(
-                  RemoteInput.Builder(PaymentNoteReceiver.RESULT_TEXT)
-                      .setLabel(q(ctx, cfg, "note_hint", R.string.qp_note_hint))
-                      .build())
-              .setAllowGeneratedReplies(false)
-              .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_REPLY)
-              .setShowsUserInterface(false)
-              .build()
-      b = base(ctx, cfg, w).setContentTitle(PromptLogic.purposeTitle(e, w, cfg.hideAmounts))
-          .setContentIntent(openIntent).addAction(type).addAction(maya)
-    } else {
-      val name =
-          NotificationCompat.Action.Builder(
-                  0, q(ctx, cfg, "add_name", R.string.qp_add_name),
-                  PendingIntent.getBroadcast(
-                      ctx, id,
-                      Intent(ctx, PaymentNameReceiver::class.java).setAction(PaymentNameReceiver.ACTION_NAME)
-                          .putExtra(PaymentNameReceiver.EXTRA_KEY, key),
-                      mutable))
-              .addRemoteInput(
-                  RemoteInput.Builder(PaymentNameReceiver.RESULT_TEXT)
-                      .setLabel(q(ctx, cfg, "hint", R.string.qp_hint))
-                      .build())
-              .setAllowGeneratedReplies(false)
-              .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_REPLY)
-              .setShowsUserInterface(false)
-              .build()
-      val contact =
-          NotificationCompat.Action.Builder(
-                  0, q(ctx, cfg, "contact", R.string.qp_contact),
-                  PendingIntent.getActivity(ctx, id + 3, ContactPickActivity.intent(ctx, key), flagsImm))
-              .build()
-      b = base(ctx, cfg, w).setContentTitle(PromptLogic.title(e, w, cfg.hideAmounts))
-          .setContentIntent(openIntent).addAction(name).addAction(contact).addAction(maya)
-    }
+    // ONE action, ONE tap target: the Maya card (the body opens the same card, never the app). Maya does everything:
+    // name -> what for, one sentence, Contacts, typing. No Name / Contact / Type buttons, no inline reply.
+    val card = PendingIntent.getActivity(ctx, id + 1, QuickMayaActivity.intent(ctx, key), flagsImm)
+    val maya = NotificationCompat.Action.Builder(0, q(ctx, cfg, "maya", R.string.qp_maya), card).build()
+    val title = if (e.named) PromptLogic.purposeTitle(e, w, cfg.hideAmounts) else PromptLogic.title(e, w, cfg.hideAmounts)
+    val b = base(ctx, cfg, w).setContentTitle(title).setContentIntent(card).addAction(maya)
     try {
       NotificationManagerCompat.from(ctx).notify(id, b.build())
       refreshSummary(ctx)

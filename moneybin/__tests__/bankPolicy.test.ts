@@ -143,10 +143,10 @@ describe('selected banks', () => {
 });
 
 describe('captureSources wrapper', () => {
-  test('without the native module sources read as today (SMS and payments on, email off) and writes do nothing', async () => {
+  test('without the native module sources read as today (every source on, email included) and writes do nothing', async () => {
     const s = await captureSources.status();
     expect(s.sms).toEqual({ permitted: false, enabled: true, lastCaptureAt: null });
-    expect(s.email.enabled).toBe(false);
+    expect(s.email.enabled).toBe(true);
     await expect(captureSources.setEnabled('email', true)).resolves.toBeUndefined();
     await expect(captureSources.openPermissionSettings('sms')).resolves.toBeUndefined();
     expect(captureSources.isSupported()).toBe(false);
