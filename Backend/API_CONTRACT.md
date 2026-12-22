@@ -717,12 +717,22 @@ guarantee), `unconfirmed` (limit known, start date not confirmed).
 Bank = `{id, name, short_names, kind, products: [{product, out_threshold_paise, in_threshold_paise}],
 out_threshold_paise, in_threshold_paise, effective_date|null, status, source_note, active}`.
 
+## Legal pages for the Play Store (public, no login, no database) — `app/routers/legal.py`
+- `GET /privacy` → HTML privacy policy; `GET /terms` → HTML terms of use; `GET /delete-account` → HTML: how to delete
+  the account in the app (Settings → Privacy → Delete my account) or by email, what is deleted and what is kept.
+- Env: `SUPPORT_EMAIL` (contact shown on the pages; without it they point to the Play listing's email),
+  `LEGAL_DEVELOPER_NAME` (optional). `Cache-Control: public, max-age=3600`. Play Console URLs:
+  `https://moneybin-d56a.onrender.com/privacy` and `/delete-account` (same pages on `moneybin.onrender.com`).
+
 <!-- ENDPOINT-INDEX:BEGIN -->
 | Method | Path | Login |
 |---|---|---|
 | GET | `/` | public |
 | GET | `/db-check` | public |
+| GET | `/delete-account` | public |
 | GET | `/health` | public |
+| GET | `/privacy` | public |
+| GET | `/terms` | public |
 | DELETE | `/v1/account` | bearer |
 | POST | `/v1/account/cancel-deletion` | bearer |
 | POST | `/v1/account/delete-now` | bearer |
