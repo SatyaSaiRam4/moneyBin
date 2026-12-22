@@ -1,11 +1,12 @@
 package com.moneybin.lock
 
+import android.content.Intent
 import android.content.SharedPreferences
 import android.os.Build
+import android.provider.Settings
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG
 import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_WEAK
-import androidx.biometric.BiometricManager.Authenticators.DEVICE_CREDENTIAL
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
@@ -33,32 +34,61 @@ class AppLockModule(private val ctx: ReactApplicationContext) : ReactContextBase
 
   override fun getName(): String = NAME
 
-  private fun authenticators(): Int =
-      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) BIOMETRIC_STRONG or DEVICE_CREDENTIAL
-      else BIOMETRIC_WEAK or DEVICE_CREDENTIAL
+  private fun bm(): BiometricManager = BiometricManager.from(ctx)
 
-  /** "available" | "none_enrolled" | "unavailable" (for biometric OR device credential). */
+  private fun strongOk(m: BiometricManager): Boolean =
+      Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+          m.canAuthenticate(BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS
+
+  private fun authenticators(m: BiometricManager = bm()): Int =
+      BiometricLogic.authenticators(Build.VERSION.SDK_INT, strongOk(m))
+
+  /**
+   * {biometric: "available" | "none_enrolled" | "unavailable", biometricClass: "strong" | "weak" | "none",
+   * deviceAuth: biometric OR screen lock usable}.
+   */
   @ReactMethod
   fun getBiometricStatus(promise: Promise) {
     try {
-      val bm = BiometricManager.from(ctx)
-      val strongOnly =
-          bm.canAuthenticate(
-              if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) BIOMETRIC_STRONG
-              else BIOMETRIC_WEAK)
+      val m = bm()
+      val strong =
+          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) m.canAuthenticate(BIOMETRIC_STRONG)
+          else BiometricManager.BIOMETRIC_ERROR_HW_UNAVAILABLE
+      val weak = m.canAuthenticate(BIOMETRIC_WEAK)
       val result = Arguments.createMap()
-      result.putString(
-          "biometric",
-          when (strongOnly) {
-            BiometricManager.BIOMETRIC_SUCCESS -> "available"
-            BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED -> "none_enrolled"
-            else -> "unavailable"
-          })
+      result.putString("biometric", BiometricLogic.status(strong, weak))
+      result.putString("biometricClass", BiometricLogic.biometricClass(strong, weak))
       result.putBoolean(
-          "deviceAuth", bm.canAuthenticate(authenticators()) == BiometricManager.BIOMETRIC_SUCCESS)
+          "deviceAuth", m.canAuthenticate(authenticators(m)) == BiometricManager.BIOMETRIC_SUCCESS)
       promise.resolve(result)
     } catch (e: Exception) {
       promise.reject("FAILED", e)
+    }
+  }
+
+  /** Opens the phone's "add a fingerprint" screen (falls back to security settings). */
+  @ReactMethod
+  fun openBiometricEnroll(promise: Promise) {
+    val sdk = Build.VERSION.SDK_INT
+    val intent =
+        Intent(BiometricLogic.enrollAction(sdk)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).apply {
+          if (sdk >= Build.VERSION_CODES.R) {
+            putExtra(
+                Settings.EXTRA_BIOMETRIC_AUTHENTICATORS_ALLOWED,
+                BIOMETRIC_STRONG or BIOMETRIC_WEAK)
+          }
+        }
+    try {
+      ctx.startActivity(intent)
+      promise.resolve(true)
+    } catch (e: Exception) {
+      try {
+        ctx.startActivity(
+            Intent(Settings.ACTION_SECURITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        promise.resolve(true)
+      } catch (e2: Exception) {
+        promise.resolve(false)
+      }
     }
   }
 
@@ -71,7 +101,9 @@ class AppLockModule(private val ctx: ReactApplicationContext) : ReactContextBase
     }
     UiThreadUtil.runOnUiThread {
       try {
-        if (BiometricManager.from(activity).canAuthenticate(authenticators()) !=
+        val m = BiometricManager.from(activity)
+        val allowed = authenticators(m)
+        if (m.canAuthenticate(allowed) !=
             BiometricManager.BIOMETRIC_SUCCESS) {
           promise.reject("UNAVAILABLE", "No fingerprint, face or screen lock is set up")
           return@runOnUiThread
@@ -93,19 +125,7 @@ class AppLockModule(private val ctx: ReactApplicationContext) : ReactContextBase
                   override fun onAuthenticationError(code: Int, msg: CharSequence) {
                     if (settled) return
                     settled = true
-                    val c =
-                        when (code) {
-                          BiometricPrompt.ERROR_USER_CANCELED,
-                          BiometricPrompt.ERROR_NEGATIVE_BUTTON,
-                          BiometricPrompt.ERROR_CANCELED -> "CANCELLED"
-                          BiometricPrompt.ERROR_LOCKOUT,
-                          BiometricPrompt.ERROR_LOCKOUT_PERMANENT -> "LOCKOUT"
-                          BiometricPrompt.ERROR_NO_BIOMETRICS,
-                          BiometricPrompt.ERROR_HW_NOT_PRESENT,
-                          BiometricPrompt.ERROR_HW_UNAVAILABLE,
-                          BiometricPrompt.ERROR_NO_DEVICE_CREDENTIAL -> "UNAVAILABLE"
-                          else -> "FAILED"
-                        }
+                    val c = BiometricLogic.errorCode(code)
                     promise.reject(c, msg.toString())
                   }
                   // onAuthenticationFailed: a single bad read; the prompt stays open.
@@ -114,7 +134,7 @@ class AppLockModule(private val ctx: ReactApplicationContext) : ReactContextBase
             BiometricPrompt.PromptInfo.Builder()
                 .setTitle(title)
                 .apply { if (!subtitle.isNullOrBlank()) setSubtitle(subtitle) }
-                .setAllowedAuthenticators(authenticators())
+                .setAllowedAuthenticators(allowed)
                 .build()
         prompt.authenticate(info)
       } catch (e: Exception) {

@@ -5,9 +5,19 @@ import { secureStore } from './secureStore';
 export type BiometricStatus = {
   /** Fingerprint/face availability. */
   biometric: 'available' | 'none_enrolled' | 'unavailable';
+  /** Class 3 (strong, most fingerprints) or class 2 (weak, some face unlocks). Older builds omit it. */
+  biometricClass?: 'strong' | 'weak' | 'none';
   /** True if biometric OR the device screen lock can be used. */
   deviceAuth: boolean;
 };
+
+/** Outcome of one fingerprint prompt, without throwing. */
+export type AuthResult =
+  | 'success'
+  | 'cancelled'
+  | 'lockout'
+  | 'unavailable'
+  | 'error';
 
 export type PinCheck = { ok: boolean; lockedForMs: number; failures: number };
 
@@ -26,6 +36,7 @@ type NativeAppLock = {
   clearPin(): Promise<void>;
   verifyPin(pin: string): Promise<PinCheck>;
   setSecureWindow(enabled: boolean): Promise<void>;
+  openBiometricEnroll?(): Promise<boolean>;
 };
 
 const native: NativeAppLock | undefined =
@@ -91,6 +102,38 @@ export const appLock = {
       }
       throw e;
     }
+  },
+
+  /**
+   * Same prompt as authenticate(), but every outcome is a value: the lock screen switches to the PIN on
+   * cancel / lockout and shows a plain message, instead of handling exceptions.
+   */
+  async authenticateResult(
+    title: string,
+    subtitle?: string,
+  ): Promise<AuthResult> {
+    try {
+      return (await appLock.authenticate(title, subtitle))
+        ? 'success'
+        : 'cancelled';
+    } catch (e) {
+      const code = (e as { code?: string }).code;
+      if (code === 'LOCKOUT') {
+        return 'lockout';
+      }
+      if (code === 'UNAVAILABLE') {
+        return 'unavailable';
+      }
+      return 'error';
+    }
+  },
+
+  /** Phone settings → add a fingerprint (Android 11+: the enrol screen; older: security settings). */
+  async openBiometricEnroll(): Promise<boolean> {
+    if (!native?.openBiometricEnroll) {
+      return false;
+    }
+    return native.openBiometricEnroll().catch(() => false);
   },
 
   async hasPin(): Promise<boolean> {

@@ -19,8 +19,10 @@ import { appLock, type BiometricStatus } from '../../native/appLock';
 import { usePrefs, type Prefs } from '../../state/PrefsContext';
 import { useToast } from '../../state/ToastContext';
 import { spacing, type, useTheme } from '../../theme';
+import { FingerprintSetting } from './FingerprintSetting';
 
-type Flow = null | 'enable' | 'disable' | 'change';
+/** 'create' = add a PIN to a fingerprint-only lock (same steps as 'enable'). */
+type Flow = null | 'enable' | 'disable' | 'change' | 'create';
 
 /** F05 settings: app lock, PIN, biometric unlock, lock timeout, FLAG_SECURE. */
 export function SecurityScreen() {
@@ -29,9 +31,17 @@ export function SecurityScreen() {
   const { show } = useToast();
   const [bio, setBio] = useState<BiometricStatus | null>(null);
   const [flow, setFlow] = useState<Flow>(null);
+  const [hasPin, setHasPin] = useState<boolean | null>(null);
+  const loadPin = () => {
+    appLock
+      .hasPin()
+      .then(setHasPin)
+      .catch(() => setHasPin(false));
+  };
 
   useEffect(() => {
     appLock.getBiometricStatus().then(setBio);
+    loadPin();
   }, []);
 
   /** Confirm identity with biometrics/screen lock if possible (used before disabling). */
@@ -77,30 +87,24 @@ export function SecurityScreen() {
               setFlow('enable');
             } else if (await confirmWithBiometric()) {
               disable();
-            } else {
+            } else if (hasPin !== false) {
               setFlow('disable');
+            } else {
+              // fingerprint-only lock: only the fingerprint / screen lock can turn it off
+              show({ message: t('lk.notDone') });
             }
           }}
         />
         {prefs.appLock ? (
           <>
             <ListRow
-              title={t('security.changePin')}
+              title={
+                hasPin === false ? t('lk.makePin') : t('security.changePin')
+              }
               chevron
-              onPress={() => setFlow('change')}
+              onPress={() => setFlow(hasPin === false ? 'create' : 'change')}
+              testID="security-pin"
             />
-            {bio?.deviceAuth ? (
-              <SwitchRow
-                title={t('security.useBiometric')}
-                subtitle={
-                  bio.biometric === 'none_enrolled'
-                    ? t('security.noBiometric')
-                    : t('security.useBiometricSub')
-                }
-                value={prefs.lockBiometric}
-                onValueChange={v => update({ lockBiometric: v })}
-              />
-            ) : null}
             <View style={styles.timeout}>
               <Text style={[type.body, styles.mbSm, { color: colors.text }]}>
                 {t('security.lockAfter')}
@@ -122,6 +126,7 @@ export function SecurityScreen() {
             </View>
           </>
         ) : null}
+        <FingerprintSetting onChanged={loadPin} />
       </Card>
 
       <SectionHeader title={t('security.privacy')} />
@@ -147,6 +152,7 @@ export function SecurityScreen() {
           } else if (pin) {
             await appLock.setPin(pin);
             update({ appLock: true, pinLength: pin.length });
+            setHasPin(true);
             show({
               message: t(
                 kind === 'enable' ? 'security.lockOn' : 'security.pinChanged',
@@ -154,6 +160,20 @@ export function SecurityScreen() {
             });
           }
           setFlow(null);
+          if (
+            kind === 'enable' &&
+            prefs.lockBiometric &&
+            bio?.biometric === 'available'
+          ) {
+            // fingerprint is on by default: check it once, so it is never "on" without a good scan
+            const r = await appLock.authenticateResult(
+              t('lk.fpCheckTitle'),
+              t('lk.fpCheckSub'),
+            );
+            if (r !== 'success') {
+              update({ lockBiometric: false });
+            }
+          }
         }}
       />
     </Screen>
@@ -183,7 +203,7 @@ function PinFlowSheet({
 
   useEffect(() => {
     if (flow) {
-      setStep(flow === 'enable' ? 'new' : 'current');
+      setStep(flow === 'enable' || flow === 'create' ? 'new' : 'current');
       setPin('');
       setFirst('');
       setError(null);
@@ -267,7 +287,7 @@ function PinFlowSheet({
       : t('sec.againWhy');
   // Steps shown to the user: [current] → new → again (turning off has only "current").
   const order: Step[] =
-    flow === 'enable'
+    flow === 'enable' || flow === 'create'
       ? ['new', 'confirm']
       : flow === 'change'
       ? ['current', 'new', 'confirm']
