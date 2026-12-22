@@ -15,6 +15,8 @@ import {
   BigActionButton,
   Card,
   Chip,
+  IconTile,
+  Tag,
   EmptyState,
   ListRow,
   PrimaryButton,
@@ -29,6 +31,11 @@ import {
   TextField,
 } from '../../components';
 import { RegularPaymentsScreen } from './RegularPaymentsScreen';
+import {
+  DuesExplainerCard,
+  dueSourceKey,
+  HowThisWorks,
+} from './DuesExplainer';
 import type { StringKey } from '../../i18n';
 import { useNav } from '../../navigation/NavContext';
 import type { ScreenProps } from '../../navigation/routes';
@@ -59,6 +66,7 @@ export function MoneyScreen({ params }: ScreenProps<'Money'>) {
           { value: 'pay', label: t('mn.tab.pay') },
         ]}
       />
+      <DuesExplainerCard />
       <MoneyTab key={tab} side={tab} />
     </Screen>
   );
@@ -104,17 +112,33 @@ function MoneyTab({ side }: { side: 'receive' | 'pay' }) {
         {d => (
           <>
             <Card style={styles.mt}>
-              <Text style={[type.title, { color: side === 'receive' ? colors.moneyIn : colors.moneyOut }]}>
-                {t(side === 'receive' ? 'mn.recv.total' : 'mn.pay.total', {
-                  amount: money(d.total_outstanding_paise),
-                })}
-              </Text>
-              {d.overdue_paise > 0 ? (
-                <Text style={[type.caption, { color: colors.moneyOut }]}>
-                  {t('mn.late', { amount: money(d.overdue_paise) })}
-                </Text>
-              ) : null}
+              <View style={styles.row}>
+                <IconTile
+                  icon={side === 'receive' ? 'arrowIn' : 'arrowOut'}
+                  tone={side === 'receive' ? 'in' : 'out'}
+                />
+                <View style={[styles.flex, styles.sumText]}>
+                  <Text style={[type.title, { color: side === 'receive' ? colors.moneyIn : colors.moneyOut }]}>
+                    {t(side === 'receive' ? 'mn.recv.total' : 'mn.pay.total', {
+                      amount: money(d.total_outstanding_paise),
+                    })}
+                  </Text>
+                  {d.overdue_paise > 0 ? (
+                    <Text style={[type.caption, { color: colors.moneyOut }]}>
+                      {t('mn.late', { amount: money(d.overdue_paise) })}
+                    </Text>
+                  ) : null}
+                </View>
+              </View>
+              <HowThisWorks />
             </Card>
+            <PrimaryButton
+              icon="plus"
+              label={t('v6s.due.add')}
+              onPress={() => setAdding(true)}
+              style={styles.mt}
+              testID={`money-add-${side}`}
+            />
 
             {mine.map(s => (
               <Card key={s.id} style={styles.mt}>
@@ -195,13 +219,6 @@ function MoneyTab({ side }: { side: 'receive' | 'pay' }) {
           </>
         )}
       </QueryView>
-      <PrimaryButton
-        icon="plus"
-        label={t(side === 'receive' ? 'mn.recv.add' : 'mn.pay.add')}
-        onPress={() => setAdding(true)}
-        style={styles.mt}
-        testID={`money-add-${side}`}
-      />
       <TextButton
         label={t(completed ? 'mn.hideCompleted' : 'mn.showCompleted')}
         onPress={() => setCompleted(!completed)}
@@ -236,6 +253,7 @@ function MoneyRow({
           amount: money(item.received_paise),
         })
       : null,
+    t(dueSourceKey(item)),
   ].filter(Boolean);
   return (
     <ListRow
@@ -252,6 +270,11 @@ function MoneyRow({
           >
             {money(item.remaining_paise)}
           </Text>
+          <Tag
+            tone={side === 'receive' ? 'in' : 'out'}
+            icon={side === 'receive' ? 'arrowIn' : 'arrowOut'}
+            label={t(side === 'receive' ? 'v6s.tag.get.a' : 'v6s.tag.give.a')}
+          />
           {item.status === 'overdue' ? (
             <Badge label={t('mn.status.overdue')} tone="out" />
           ) : item.status !== 'open' ? (
@@ -465,7 +488,8 @@ function AddMoneySheet({
 const styles = StyleSheet.create({
   gap: { width: spacing.sm },
   listCard: { paddingHorizontal: spacing.lg },
-  rowRight: { alignItems: 'flex-end' },
+  rowRight: { alignItems: 'flex-end', gap: spacing.xxs },
+  sumText: { marginLeft: spacing.md },
   mt: { marginTop: spacing.lg },
   tipRow: { flexDirection: 'row', alignItems: 'center', marginTop: spacing.md },
   mtSm: { marginTop: spacing.sm },
