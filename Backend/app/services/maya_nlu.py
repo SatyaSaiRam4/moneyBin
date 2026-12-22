@@ -475,6 +475,10 @@ def _kw(a: Analysis, *words: str) -> bool:
 # ------------------------------------------------------------------ main
 def parse(text: str, people: Optional[list[str]] = None, today: Optional[date] = None) -> Parsed:
     people = people or []
+    from . import maya_coverage  # bank limits / tracking state questions (deterministic, same module family)
+    cov = maya_coverage.detect(text, people, today)
+    if cov is not None:
+        return cov
     a = analyze(text, people, today or date.today())
     p = _parse(a)
     penalty = 0.0

@@ -1359,3 +1359,48 @@ class NotificationSettings(Base):
     owner_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False, unique=True)
     purpose_reminder_limit: Mapped[int] = mapped_column(Integer, nullable=False, default=3, server_default="3")
     updated_at: Mapped[datetime] = _updated()
+
+
+# ---- Bank SMS-alert policies (versioned, global) and the banks a profile uses ----
+BANK_POLICY_STATUSES = ("verified", "rbi_fallback", "unconfirmed")
+
+
+class BankPolicySet(Base):
+    """One published version of the whole policy set. The newest version is the current one."""
+    __tablename__ = "bank_policy_sets"
+    version: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    published_at: Mapped[datetime] = _created()
+    note: Mapped[Optional[str]] = mapped_column(String(300))
+
+
+class BankPolicy(Base):
+    """A bank's SMS-alert limits in one policy-set version. Money is integer paise; "above" = strictly greater."""
+    __tablename__ = "bank_policies"
+    __table_args__ = (
+        UniqueConstraint("policy_set_version", "bank_id", name="uq_bank_policies_version_bank"),
+        _in("status", BANK_POLICY_STATUSES, "ck_bank_policies_status"),
+        CheckConstraint("out_threshold_paise >= 0 AND in_threshold_paise >= 0", name="ck_bank_policies_thresholds"),
+    )
+    id: Mapped[uuid.UUID] = _pk()
+    policy_set_version: Mapped[int] = mapped_column(
+        Integer, ForeignKey("bank_policy_sets.version", ondelete="CASCADE"), nullable=False, index=True)
+    bank_id: Mapped[str] = mapped_column(String(30), nullable=False)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    short_names: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=False, default=list,
+                                                   server_default=text("'{}'::text[]"))
+    kind: Mapped[str] = mapped_column(String(30), nullable=False, default="other", server_default="other")
+    products: Mapped[list[Any]] = mapped_column(JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb"))
+    out_threshold_paise: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    in_threshold_paise: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    effective_date: Mapped[Optional[date]] = mapped_column(Date)
+    status: Mapped[str] = mapped_column(String(15), nullable=False)
+    source_note: Mapped[Optional[str]] = mapped_column(Text)
+
+
+class UserBank(Base):
+    __tablename__ = "user_banks"
+    __table_args__ = (UniqueConstraint("owner_id", "bank_id", name="uq_user_banks_owner_bank"),)
+    id: Mapped[uuid.UUID] = _pk()
+    owner_id: Mapped[uuid.UUID] = _owner()
+    bank_id: Mapped[str] = mapped_column(String(30), nullable=False)
+    selected_at: Mapped[datetime] = _created()

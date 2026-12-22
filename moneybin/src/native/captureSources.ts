@@ -13,6 +13,8 @@ export type SourceState = {
 };
 
 export type SourcesStatus = Record<SourceKind, SourceState>;
+export type CaptureSourceKind = SourceKind;
+export type CaptureSourcesStatus = SourcesStatus;
 
 type Native = {
   status(): Promise<Partial<Record<SourceKind, Partial<SourceState>>>>;
@@ -20,10 +22,15 @@ type Native = {
   openPermissionSettings(kind: SourceKind): Promise<void>;
 };
 
-const native: Native | undefined =
-  Platform.OS === 'android'
-    ? (NativeModules?.CaptureSourcesModule as Native | undefined)
-    : undefined;
+/** Looked up on every call (the module can appear later, e.g. in tests). */
+function getNative(): Native | undefined {
+  if (Platform.OS !== 'android') {
+    return undefined;
+  }
+  return (NativeModules?.CaptureSourcesModule ?? NativeModules?.CaptureSources) as
+    | Native
+    | undefined;
+}
 
 /** Defaults used when the native module is missing (iOS, tests, older builds): today's behaviour. */
 const unknown = (kind: SourceKind): SourceState => ({
@@ -40,9 +47,14 @@ const clean = (kind: SourceKind, v: Partial<SourceState> | undefined): SourceSta
 
 /** Per-source tracking switches and permission state (native). Never throws. */
 export const captureSources = {
+  /** True when the native module is there (the switches are real). */
+  isSupported(): boolean {
+    return !!getNative();
+  },
   async status(): Promise<SourcesStatus> {
     try {
-      const r = native ? await native.status() : undefined;
+      const n = getNative();
+      const r = n ? await n.status() : undefined;
       return {
         sms: r ? clean('sms', r.sms) : unknown('sms'),
         payments: r ? clean('payments', r.payments) : unknown('payments'),
@@ -54,14 +66,14 @@ export const captureSources = {
   },
   async setEnabled(kind: SourceKind, on: boolean): Promise<void> {
     try {
-      await native?.setEnabled(kind, on);
+      await getNative()?.setEnabled(kind, on);
     } catch {
       /* the switch is best effort; status() shows the real state */
     }
   },
   async openPermissionSettings(kind: SourceKind): Promise<void> {
     try {
-      await native?.openPermissionSettings(kind);
+      await getNative()?.openPermissionSettings(kind);
     } catch {
       /* nothing to open on this phone */
     }

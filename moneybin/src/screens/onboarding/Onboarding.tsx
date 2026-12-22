@@ -15,15 +15,16 @@ import { LANGUAGES } from '../../i18n';
 import { usePrefs } from '../../state/PrefsContext';
 import { useSession } from '../../state/SessionContext';
 import { AuthFlow } from '../auth/AuthFlow';
+import { BanksStep } from '../settings/BanksScreen';
 import { TrackingWizard } from '../settings/TrackingWizard';
 import { spacing, TOUCH, type, useStyles, useTheme } from '../../theme';
 import type { Palette } from '../../theme';
 
 /** Kept for the app shell: onboarding no longer asks "how do you want to start". */
 export type StartAction = 'manual' | 'import' | 'sample';
-type Step = 'welcome' | 'login' | 'tracking';
+type Step = 'welcome' | 'login' | 'tracking' | 'banks';
 
-/** Welcome (logo, one line, language chips, Get started) → sign in → "Set up tracking" (one button) → Home. */
+/** Welcome (logo, one line, language chips, Get started) → sign in → "Set up tracking" (one button) → "Banks you use" (skippable) → Home. */
 export function Onboarding({
   initialStep,
   onFinish,
@@ -97,11 +98,12 @@ export function Onboarding({
                 {t('v4.tracking')}
               </Text>
               <TrackingWizard
-                onDone={() => onFinish(null)}
-                onLater={() => onFinish(null)}
+                onDone={() => setStep('banks')}
+                onLater={() => setStep('banks')}
               />
             </>
           ) : null}
+          {step === 'banks' ? <BanksStep onDone={() => onFinish(null)} /> : null}
         </ScrollView>
       </Animated.View>
     </KeyboardAvoidingView>

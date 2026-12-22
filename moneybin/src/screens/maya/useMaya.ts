@@ -6,6 +6,7 @@
  * States: idle | listening | thinking | speaking. Tapping the mic while Maya speaks stops her
  * (barge-in) and listens. Stop cancels everything; a late backend reply after Stop is ignored.
  */
+import { currentCaptureState } from '../../services/captureState';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Linking, Vibration } from 'react-native';
 import type { Api } from '../../api/Api';
@@ -581,6 +582,7 @@ export function useMaya(deps: MayaDeps) {
           client_turn_id: uuid(),
           stt: toMayaStt(stt),
           choice,
+          capture_state: await currentCaptureState(),
         });
         timer.end('backend_ms');
         timer.set('tool_ms', r.timings?.tool_ms);

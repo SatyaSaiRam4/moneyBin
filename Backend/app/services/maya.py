@@ -94,7 +94,8 @@ def describe_context_tx(ctx: maya_tools.MayaContext, tx: Transaction) -> str:
 def run_turn(db: Session, owner_id: uuid.UUID, text: str, client: GeminiClient, *,
              history: Optional[list[tuple[str, str]]] = None, lang: str = "en",
              conversation_id: Optional[uuid.UUID] = None, context_tx: Optional[Transaction] = None,
-             deadline: Optional[float] = None, last_meta: Optional[dict] = None) -> TurnResult:
+             deadline: Optional[float] = None, last_meta: Optional[dict] = None,
+             capture_state: Optional[dict] = None) -> TurnResult:
     """Run the tool-calling loop for one turn. Raises GeminiError when the model is unusable."""
     start = time.perf_counter()
     budget = deadline if deadline is not None else deadline_s()
@@ -102,7 +103,7 @@ def run_turn(db: Session, owner_id: uuid.UUID, text: str, client: GeminiClient, 
     purpose_q = bool(ai_assistant.PURPOSE_Q_RE.search(text))
     evidence = Evidence()
     ctx = maya_tools.MayaContext(db=db, owner_id=owner_id, evidence=evidence, include_notes=True, today=today,
-                                 wrap_untrusted=True, conversation_id=conversation_id)
+                                 wrap_untrusted=True, conversation_id=conversation_id, capture_state=capture_state)
     for role, msg in history or []:
         if role == "assistant":
             for m in ai_assistant.AMOUNT_RE.finditer(msg):
@@ -187,7 +188,8 @@ def choose_model(parsed: maya_nlu.Parsed, text: str, has_context: bool) -> str:
 
 
 def run_llm(db: Session, owner_id: uuid.UUID, text: str, *, parsed: maya_nlu.Parsed, history, lang: str,
-            conversation_id, context_tx, last_meta: Optional[dict]) -> tuple[TurnResult, list[GeminiClient]]:
+            conversation_id, context_tx, last_meta: Optional[dict],
+            capture_state: Optional[dict] = None) -> tuple[TurnResult, list[GeminiClient]]:
     """Run the model path with the routed model; on a model failure try the other tier once. Returns the result and
     every client used (for token accounting). Raises GeminiError when both fail."""
     primary = choose_model(parsed, text, bool(history))
@@ -205,7 +207,8 @@ def run_llm(db: Session, owner_id: uuid.UUID, text: str, *, parsed: maya_nlu.Par
             raise GeminiError("deadline")
         try:
             res = run_turn(db, owner_id, text, client, history=history, lang=lang, conversation_id=conversation_id,
-                           context_tx=context_tx, deadline=remaining, last_meta=last_meta)
+                           context_tx=context_tx, deadline=remaining, last_meta=last_meta,
+                           capture_state=capture_state)
             if i:
                 res.fallback_reason = "model_fallback"
             return res, clients

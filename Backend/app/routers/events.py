@@ -13,6 +13,7 @@ from ..auth import CurrentUser, current_user
 from ..errors import AppError, conflict, not_found
 from ..models import SourceEvent, Transaction
 from ..services import capture, notifications, payment_notes, questions
+from ..services import coverage as coverage_svc
 from ..services.banks import bank_name
 from ..services.common import audit, get_owned, tx_out
 from .devices import DEVICE_HEADER, check_event_device
@@ -66,6 +67,14 @@ def watermark(user: CurrentUser = Depends(current_user), db: Session = Depends(g
     tx_count = db.execute(select(func.count(Transaction.id)).where(Transaction.owner_id == user.user_id)).scalar_one()
     return {"last_event_at": last.isoformat() if last else None, "event_count": int(count or 0),
             "transaction_count": int(tx_count or 0)}
+
+
+@router.get("/coverage")
+def tracking_coverage(user: CurrentUser = Depends(current_user), db: Session = Depends(get_db)):
+    """Per capture source (sms, notification, email, receipt, statement, manual): how many payments, the last
+    capture time, and the smallest incoming / outgoing amount SEEN so far (paise). "Smallest seen" is what this
+    profile's own data shows; it is never a bank's SMS-alert limit."""
+    return coverage_svc.coverage(db, user.user_id)
 
 
 @router.post("/batch", response_model=schemas.EventsBatchOut)

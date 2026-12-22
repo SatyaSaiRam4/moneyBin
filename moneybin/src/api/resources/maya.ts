@@ -17,6 +17,7 @@ export const mayaResource = (http: HttpClient): MayaApi => ({
         client_turn_id: body.client_turn_id ?? null,
         stt: body.stt ?? null,
         choice: body.choice ?? null,
+        ...(body.capture_state ? { capture_state: body.capture_state } : {}),
       },
       // the server stops its own model work at MAYA_DEADLINE_S (25 s); the rest covers a cold start
       timeoutMs: 80000,

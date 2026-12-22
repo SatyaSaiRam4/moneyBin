@@ -1,0 +1,765 @@
+{
+ "policy_set_version": 1,
+ "published_on": "2026-12-22",
+ "schema": "see Backend/app/services/bank_policy.py",
+ "banks": [
+  {
+   "id": "SBI",
+   "name": "State Bank of India",
+   "short_names": [
+    "SBI",
+    "State Bank",
+    "SBIN"
+   ],
+   "kind": "public",
+   "products": [],
+   "out_threshold_paise": 50000,
+   "in_threshold_paise": 50000,
+   "effective_date": "2027-01-01",
+   "status": "rbi_fallback",
+   "source_note": "RBI rule effective 1 Jan 2027: above Rs 500 SMS alerts required for covered electronic banking transactions; Rs 500 or below depends on the bank's own policy. Not a bank-specific confirmation."
+  },
+  {
+   "id": "BOB",
+   "name": "Bank of Baroda",
+   "short_names": [
+    "BOB",
+    "Baroda",
+    "BARB"
+   ],
+   "kind": "public",
+   "products": [],
+   "out_threshold_paise": 50000,
+   "in_threshold_paise": 50000,
+   "effective_date": "2027-01-01",
+   "status": "rbi_fallback",
+   "source_note": "RBI rule effective 1 Jan 2027: above Rs 500 SMS alerts required for covered electronic banking transactions; Rs 500 or below depends on the bank's own policy. Not a bank-specific confirmation."
+  },
+  {
+   "id": "PNB",
+   "name": "Punjab National Bank",
+   "short_names": [
+    "PNB",
+    "Punjab National"
+   ],
+   "kind": "public",
+   "products": [],
+   "out_threshold_paise": 50000,
+   "in_threshold_paise": 50000,
+   "effective_date": "2027-01-01",
+   "status": "rbi_fallback",
+   "source_note": "RBI rule effective 1 Jan 2027: above Rs 500 SMS alerts required for covered electronic banking transactions; Rs 500 or below depends on the bank's own policy. Not a bank-specific confirmation."
+  },
+  {
+   "id": "UNION",
+   "name": "Union Bank of India",
+   "short_names": [
+    "UBI",
+    "Union Bank",
+    "UBIN"
+   ],
+   "kind": "public",
+   "products": [],
+   "out_threshold_paise": 50000,
+   "in_threshold_paise": 50000,
+   "effective_date": "2027-01-01",
+   "status": "rbi_fallback",
+   "source_note": "RBI rule effective 1 Jan 2027: above Rs 500 SMS alerts required for covered electronic banking transactions; Rs 500 or below depends on the bank's own policy. Not a bank-specific confirmation."
+  },
+  {
+   "id": "CANARA",
+   "name": "Canara Bank",
+   "short_names": [
+    "Canara",
+    "CNRB"
+   ],
+   "kind": "public",
+   "products": [
+    {
+     "product": "debit",
+     "out_threshold_paise": 20000,
+     "in_threshold_paise": 20000
+    },
+    {
+     "product": "credit",
+     "out_threshold_paise": 50000,
+     "in_threshold_paise": 50000
+    }
+   ],
+   "out_threshold_paise": 20000,
+   "in_threshold_paise": 50000,
+   "effective_date": "2027-01-01",
+   "status": "verified",
+   "source_note": "Debit above Rs 200, credit above Rs 500. Shown as out = debit, in = credit."
+  },
+  {
+   "id": "INDIANBANK",
+   "name": "Indian Bank",
+   "short_names": [
+    "IB",
+    "IDIB"
+   ],
+   "kind": "public",
+   "products": [],
+   "out_threshold_paise": 50000,
+   "in_threshold_paise": 50000,
+   "effective_date": "2027-01-01",
+   "status": "rbi_fallback",
+   "source_note": "RBI rule effective 1 Jan 2027: above Rs 500 SMS alerts required for covered electronic banking transactions; Rs 500 or below depends on the bank's own policy. Not a bank-specific confirmation."
+  },
+  {
+   "id": "BOI",
+   "name": "Bank of India",
+   "short_names": [
+    "BOI",
+    "BKID"
+   ],
+   "kind": "public",
+   "products": [],
+   "out_threshold_paise": 50000,
+   "in_threshold_paise": 50000,
+   "effective_date": "2027-01-01",
+   "status": "rbi_fallback",
+   "source_note": "RBI rule effective 1 Jan 2027: above Rs 500 SMS alerts required for covered electronic banking transactions; Rs 500 or below depends on the bank's own policy. Not a bank-specific confirmation."
+  },
+  {
+   "id": "IOB",
+   "name": "Indian Overseas Bank",
+   "short_names": [
+    "IOB",
+    "Overseas"
+   ],
+   "kind": "public",
+   "products": [],
+   "out_threshold_paise": 50000,
+   "in_threshold_paise": 50000,
+   "effective_date": "2027-01-17",
+   "status": "verified",
+   "source_note": "Above Rs 500."
+  },
+  {
+   "id": "CENTRAL",
+   "name": "Central Bank of India",
+   "short_names": [
+    "CBI",
+    "Central Bank"
+   ],
+   "kind": "public",
+   "products": [],
+   "out_threshold_paise": 50000,
+   "in_threshold_paise": 50000,
+   "effective_date": "2027-01-01",
+   "status": "rbi_fallback",
+   "source_note": "RBI rule effective 1 Jan 2027: above Rs 500 SMS alerts required for covered electronic banking transactions; Rs 500 or below depends on the bank's own policy. Not a bank-specific confirmation."
+  },
+  {
+   "id": "UCO",
+   "name": "UCO Bank",
+   "short_names": [
+    "UCO"
+   ],
+   "kind": "public",
+   "products": [],
+   "out_threshold_paise": 50000,
+   "in_threshold_paise": 50000,
+   "effective_date": "2027-01-01",
+   "status": "rbi_fallback",
+   "source_note": "RBI rule effective 1 Jan 2027: above Rs 500 SMS alerts required for covered electronic banking transactions; Rs 500 or below depends on the bank's own policy. Not a bank-specific confirmation."
+  },
+  {
+   "id": "BOM",
+   "name": "Bank of Maharashtra",
+   "short_names": [
+    "BOM",
+    "Maharashtra"
+   ],
+   "kind": "public",
+   "products": [],
+   "out_threshold_paise": 50000,
+   "in_threshold_paise": 50000,
+   "effective_date": "2027-01-01",
+   "status": "rbi_fallback",
+   "source_note": "RBI rule effective 1 Jan 2027: above Rs 500 SMS alerts required for covered electronic banking transactions; Rs 500 or below depends on the bank's own policy. Not a bank-specific confirmation."
+  },
+  {
+   "id": "PSB",
+   "name": "Punjab & Sind Bank",
+   "short_names": [
+    "PSB",
+    "Punjab and Sind"
+   ],
+   "kind": "public",
+   "products": [],
+   "out_threshold_paise": 50000,
+   "in_threshold_paise": 50000,
+   "effective_date": "2027-01-01",
+   "status": "rbi_fallback",
+   "source_note": "RBI rule effective 1 Jan 2027: above Rs 500 SMS alerts required for covered electronic banking transactions; Rs 500 or below depends on the bank's own policy. Not a bank-specific confirmation."
+  },
+  {
+   "id": "HDFC",
+   "name": "HDFC Bank",
+   "short_names": [
+    "HDFC"
+   ],
+   "kind": "private",
+   "products": [
+    {
+     "product": "upi",
+     "out_threshold_paise": 50000,
+     "in_threshold_paise": 50000
+    }
+   ],
+   "out_threshold_paise": 50000,
+   "in_threshold_paise": 50000,
+   "effective_date": "2027-01-01",
+   "status": "verified",
+   "source_note": "UPI transactions above Rs 500. Other HDFC products follow the RBI rule."
+  },
+  {
+   "id": "ICICI",
+   "name": "ICICI Bank",
+   "short_names": [
+    "ICICI"
+   ],
+   "kind": "private",
+   "products": [],
+   "out_threshold_paise": 50000,
+   "in_threshold_paise": 50000,
+   "effective_date": "2027-01-07",
+   "status": "verified",
+   "source_note": "Above Rs 500."
+  },
+  {
+   "id": "AXIS",
+   "name": "Axis Bank",
+   "short_names": [
+    "Axis"
+   ],
+   "kind": "private",
+   "products": [],
+   "out_threshold_paise": 50000,
+   "in_threshold_paise": 50000,
+   "effective_date": "2027-01-15",
+   "status": "verified",
+   "source_note": "Above Rs 500."
+  },
+  {
+   "id": "KOTAK",
+   "name": "Kotak Mahindra Bank",
+   "short_names": [
+    "Kotak",
+    "KMB"
+   ],
+   "kind": "private",
+   "products": [],
+   "out_threshold_paise": 50000,
+   "in_threshold_paise": 50000,
+   "effective_date": "2027-01-01",
+   "status": "rbi_fallback",
+   "source_note": "RBI rule effective 1 Jan 2027: above Rs 500 SMS alerts required for covered electronic banking transactions; Rs 500 or below depends on the bank's own policy. Not a bank-specific confirmation."
+  },
+  {
+   "id": "IDFC",
+   "name": "IDFC FIRST Bank",
+   "short_names": [
+    "IDFC",
+    "IDFC First"
+   ],
+   "kind": "private",
+   "products": [],
+   "out_threshold_paise": 50000,
+   "in_threshold_paise": 50000,
+   "effective_date": "2027-01-01",
+   "status": "rbi_fallback",
+   "source_note": "RBI rule effective 1 Jan 2027: above Rs 500 SMS alerts required for covered electronic banking transactions; Rs 500 or below depends on the bank's own policy. Not a bank-specific confirmation."
+  },
+  {
+   "id": "FEDERAL",
+   "name": "Federal Bank",
+   "short_names": [
+    "Federal"
+   ],
+   "kind": "private",
+   "products": [],
+   "out_threshold_paise": 50000,
+   "in_threshold_paise": 50000,
+   "effective_date": "2027-01-01",
+   "status": "rbi_fallback",
+   "source_note": "RBI rule effective 1 Jan 2027: above Rs 500 SMS alerts required for covered electronic banking transactions; Rs 500 or below depends on the bank's own policy. Not a bank-specific confirmation."
+  },
+  {
+   "id": "YES",
+   "name": "Yes Bank",
+   "short_names": [
+    "YES"
+   ],
+   "kind": "private",
+   "products": [],
+   "out_threshold_paise": 50000,
+   "in_threshold_paise": 50000,
+   "effective_date": "2027-01-01",
+   "status": "rbi_fallback",
+   "source_note": "RBI rule effective 1 Jan 2027: above Rs 500 SMS alerts required for covered electronic banking transactions; Rs 500 or below depends on the bank's own policy. Not a bank-specific confirmation."
+  },
+  {
+   "id": "INDUSIND",
+   "name": "IndusInd Bank",
+   "short_names": [
+    "IndusInd",
+    "IIB"
+   ],
+   "kind": "private",
+   "products": [],
+   "out_threshold_paise": 50000,
+   "in_threshold_paise": 50000,
+   "effective_date": null,
+   "status": "unconfirmed",
+   "source_note": "Above Rs 500; effective date not confirmed."
+  },
+  {
+   "id": "RBL",
+   "name": "RBL Bank",
+   "short_names": [
+    "RBL"
+   ],
+   "kind": "private",
+   "products": [],
+   "out_threshold_paise": 50000,
+   "in_threshold_paise": 50000,
+   "effective_date": "2027-01-01",
+   "status": "rbi_fallback",
+   "source_note": "RBI rule effective 1 Jan 2027: above Rs 500 SMS alerts required for covered electronic banking transactions; Rs 500 or below depends on the bank's own policy. Not a bank-specific confirmation."
+  },
+  {
+   "id": "BANDHAN",
+   "name": "Bandhan Bank",
+   "short_names": [
+    "Bandhan"
+   ],
+   "kind": "private",
+   "products": [],
+   "out_threshold_paise": 50000,
+   "in_threshold_paise": 50000,
+   "effective_date": "2027-01-01",
+   "status": "rbi_fallback",
+   "source_note": "RBI rule effective 1 Jan 2027: above Rs 500 SMS alerts required for covered electronic banking transactions; Rs 500 or below depends on the bank's own policy. Not a bank-specific confirmation."
+  },
+  {
+   "id": "SIB",
+   "name": "South Indian Bank",
+   "short_names": [
+    "SIB",
+    "South Indian"
+   ],
+   "kind": "private",
+   "products": [],
+   "out_threshold_paise": 50000,
+   "in_threshold_paise": 50000,
+   "effective_date": "2027-01-01",
+   "status": "rbi_fallback",
+   "source_note": "RBI rule effective 1 Jan 2027: above Rs 500 SMS alerts required for covered electronic banking transactions; Rs 500 or below depends on the bank's own policy. Not a bank-specific confirmation."
+  },
+  {
+   "id": "KVB",
+   "name": "Karur Vysya Bank",
+   "short_names": [
+    "KVB",
+    "Karur Vysya"
+   ],
+   "kind": "private",
+   "products": [],
+   "out_threshold_paise": 50000,
+   "in_threshold_paise": 50000,
+   "effective_date": "2027-01-01",
+   "status": "rbi_fallback",
+   "source_note": "RBI rule effective 1 Jan 2027: above Rs 500 SMS alerts required for covered electronic banking transactions; Rs 500 or below depends on the bank's own policy. Not a bank-specific confirmation."
+  },
+  {
+   "id": "CUB",
+   "name": "City Union Bank",
+   "short_names": [
+    "CUB",
+    "City Union"
+   ],
+   "kind": "private",
+   "products": [],
+   "out_threshold_paise": 50000,
+   "in_threshold_paise": 50000,
+   "effective_date": "2027-01-18",
+   "status": "verified",
+   "source_note": "Above Rs 500."
+  },
+  {
+   "id": "JKB",
+   "name": "Jammu & Kashmir Bank",
+   "short_names": [
+    "J&K Bank",
+    "JK Bank",
+    "JKB",
+    "Jammu and Kashmir Bank"
+   ],
+   "kind": "private",
+   "products": [],
+   "out_threshold_paise": 50000,
+   "in_threshold_paise": 50000,
+   "effective_date": "2027-01-20",
+   "status": "verified",
+   "source_note": "Above Rs 500."
+  },
+  {
+   "id": "TMB",
+   "name": "Tamilnad Mercantile Bank",
+   "short_names": [
+    "TMB",
+    "Tamilnad"
+   ],
+   "kind": "private",
+   "products": [],
+   "out_threshold_paise": 50000,
+   "in_threshold_paise": 50000,
+   "effective_date": "2027-01-01",
+   "status": "rbi_fallback",
+   "source_note": "RBI rule effective 1 Jan 2027: above Rs 500 SMS alerts required for covered electronic banking transactions; Rs 500 or below depends on the bank's own policy. Not a bank-specific confirmation."
+  },
+  {
+   "id": "DCB",
+   "name": "DCB Bank",
+   "short_names": [
+    "DCB"
+   ],
+   "kind": "private",
+   "products": [],
+   "out_threshold_paise": 50000,
+   "in_threshold_paise": 50000,
+   "effective_date": "2027-01-01",
+   "status": "rbi_fallback",
+   "source_note": "RBI rule effective 1 Jan 2027: above Rs 500 SMS alerts required for covered electronic banking transactions; Rs 500 or below depends on the bank's own policy. Not a bank-specific confirmation."
+  },
+  {
+   "id": "CSB",
+   "name": "CSB Bank",
+   "short_names": [
+    "CSB",
+    "Catholic Syrian"
+   ],
+   "kind": "private",
+   "products": [],
+   "out_threshold_paise": 50000,
+   "in_threshold_paise": 50000,
+   "effective_date": "2027-01-01",
+   "status": "rbi_fallback",
+   "source_note": "RBI rule effective 1 Jan 2027: above Rs 500 SMS alerts required for covered electronic banking transactions; Rs 500 or below depends on the bank's own policy. Not a bank-specific confirmation."
+  },
+  {
+   "id": "KARNATAKA",
+   "name": "Karnataka Bank",
+   "short_names": [
+    "KBL",
+    "Karnataka"
+   ],
+   "kind": "private",
+   "products": [],
+   "out_threshold_paise": 50000,
+   "in_threshold_paise": 50000,
+   "effective_date": "2027-01-01",
+   "status": "rbi_fallback",
+   "source_note": "RBI rule effective 1 Jan 2027: above Rs 500 SMS alerts required for covered electronic banking transactions; Rs 500 or below depends on the bank's own policy. Not a bank-specific confirmation."
+  },
+  {
+   "id": "DHANLAXMI",
+   "name": "Dhanlaxmi Bank",
+   "short_names": [
+    "Dhanlaxmi"
+   ],
+   "kind": "private",
+   "products": [],
+   "out_threshold_paise": 50000,
+   "in_threshold_paise": 50000,
+   "effective_date": "2027-01-01",
+   "status": "rbi_fallback",
+   "source_note": "RBI rule effective 1 Jan 2027: above Rs 500 SMS alerts required for covered electronic banking transactions; Rs 500 or below depends on the bank's own policy. Not a bank-specific confirmation."
+  },
+  {
+   "id": "IDBI",
+   "name": "IDBI Bank",
+   "short_names": [
+    "IDBI"
+   ],
+   "kind": "private",
+   "products": [],
+   "out_threshold_paise": 50000,
+   "in_threshold_paise": 50000,
+   "effective_date": "2027-01-01",
+   "status": "rbi_fallback",
+   "source_note": "RBI rule effective 1 Jan 2027: above Rs 500 SMS alerts required for covered electronic banking transactions; Rs 500 or below depends on the bank's own policy. Not a bank-specific confirmation."
+  },
+  {
+   "id": "AUSFB",
+   "name": "AU Small Finance Bank",
+   "short_names": [
+    "AU Bank",
+    "AU SFB",
+    "AU"
+   ],
+   "kind": "small_finance",
+   "products": [],
+   "out_threshold_paise": 50000,
+   "in_threshold_paise": 50000,
+   "effective_date": "2027-01-01",
+   "status": "rbi_fallback",
+   "source_note": "RBI rule effective 1 Jan 2027: above Rs 500 SMS alerts required for covered electronic banking transactions; Rs 500 or below depends on the bank's own policy. Not a bank-specific confirmation."
+  },
+  {
+   "id": "UJJIVAN",
+   "name": "Ujjivan Small Finance Bank",
+   "short_names": [
+    "Ujjivan",
+    "USFB"
+   ],
+   "kind": "small_finance",
+   "products": [],
+   "out_threshold_paise": 50000,
+   "in_threshold_paise": 50000,
+   "effective_date": "2027-01-01",
+   "status": "rbi_fallback",
+   "source_note": "RBI rule effective 1 Jan 2027: above Rs 500 SMS alerts required for covered electronic banking transactions; Rs 500 or below depends on the bank's own policy. Not a bank-specific confirmation."
+  },
+  {
+   "id": "EQUITAS",
+   "name": "Equitas Small Finance Bank",
+   "short_names": [
+    "Equitas"
+   ],
+   "kind": "small_finance",
+   "products": [],
+   "out_threshold_paise": 50000,
+   "in_threshold_paise": 50000,
+   "effective_date": "2027-01-01",
+   "status": "rbi_fallback",
+   "source_note": "RBI rule effective 1 Jan 2027: above Rs 500 SMS alerts required for covered electronic banking transactions; Rs 500 or below depends on the bank's own policy. Not a bank-specific confirmation."
+  },
+  {
+   "id": "SURYODAY",
+   "name": "Suryoday Small Finance Bank",
+   "short_names": [
+    "Suryoday"
+   ],
+   "kind": "small_finance",
+   "products": [],
+   "out_threshold_paise": 50000,
+   "in_threshold_paise": 50000,
+   "effective_date": "2027-01-01",
+   "status": "verified",
+   "source_note": "Above Rs 500."
+  },
+  {
+   "id": "JANA",
+   "name": "Jana Small Finance Bank",
+   "short_names": [
+    "Jana"
+   ],
+   "kind": "small_finance",
+   "products": [],
+   "out_threshold_paise": 50000,
+   "in_threshold_paise": 50000,
+   "effective_date": "2027-01-01",
+   "status": "rbi_fallback",
+   "source_note": "RBI rule effective 1 Jan 2027: above Rs 500 SMS alerts required for covered electronic banking transactions; Rs 500 or below depends on the bank's own policy. Not a bank-specific confirmation."
+  },
+  {
+   "id": "AIRTELPB",
+   "name": "Airtel Payments Bank",
+   "short_names": [
+    "Airtel Bank",
+    "Airtel PB",
+    "Airtel"
+   ],
+   "kind": "payments",
+   "products": [],
+   "out_threshold_paise": 50000,
+   "in_threshold_paise": 50000,
+   "effective_date": "2027-01-01",
+   "status": "verified",
+   "source_note": "Above Rs 500."
+  },
+  {
+   "id": "PAYTM",
+   "name": "Paytm Payments Bank",
+   "short_names": [
+    "Paytm Bank",
+    "PPBL",
+    "Paytm"
+   ],
+   "kind": "payments",
+   "products": [],
+   "out_threshold_paise": 50000,
+   "in_threshold_paise": 50000,
+   "effective_date": "2027-01-01",
+   "status": "rbi_fallback",
+   "source_note": "RBI rule effective 1 Jan 2027: above Rs 500 SMS alerts required for covered electronic banking transactions; Rs 500 or below depends on the bank's own policy. Not a bank-specific confirmation."
+  },
+  {
+   "id": "IPPB",
+   "name": "India Post Payments Bank",
+   "short_names": [
+    "IPPB",
+    "India Post"
+   ],
+   "kind": "payments",
+   "products": [],
+   "out_threshold_paise": 50000,
+   "in_threshold_paise": 50000,
+   "effective_date": "2027-01-01",
+   "status": "rbi_fallback",
+   "source_note": "RBI rule effective 1 Jan 2027: above Rs 500 SMS alerts required for covered electronic banking transactions; Rs 500 or below depends on the bank's own policy. Not a bank-specific confirmation."
+  },
+  {
+   "id": "FINO",
+   "name": "Fino Payments Bank",
+   "short_names": [
+    "Fino"
+   ],
+   "kind": "payments",
+   "products": [],
+   "out_threshold_paise": 50000,
+   "in_threshold_paise": 50000,
+   "effective_date": "2027-01-01",
+   "status": "rbi_fallback",
+   "source_note": "RBI rule effective 1 Jan 2027: above Rs 500 SMS alerts required for covered electronic banking transactions; Rs 500 or below depends on the bank's own policy. Not a bank-specific confirmation."
+  },
+  {
+   "id": "SVC",
+   "name": "SVC Co-operative Bank",
+   "short_names": [
+    "SVC",
+    "SVC Bank"
+   ],
+   "kind": "cooperative",
+   "products": [],
+   "out_threshold_paise": 50000,
+   "in_threshold_paise": 50000,
+   "effective_date": "2027-01-01",
+   "status": "verified",
+   "source_note": "Above Rs 500."
+  },
+  {
+   "id": "APGB",
+   "name": "Andhra Pradesh Grameena Bank",
+   "short_names": [
+    "APGB",
+    "AP Grameena"
+   ],
+   "kind": "regional_rural",
+   "products": [],
+   "out_threshold_paise": 50000,
+   "in_threshold_paise": 50000,
+   "effective_date": "2027-01-01",
+   "status": "rbi_fallback",
+   "source_note": "RBI rule effective 1 Jan 2027: above Rs 500 SMS alerts required for covered electronic banking transactions; Rs 500 or below depends on the bank's own policy. Not a bank-specific confirmation."
+  },
+  {
+   "id": "TGB",
+   "name": "Telangana Grameena Bank",
+   "short_names": [
+    "TGB",
+    "Telangana Grameena"
+   ],
+   "kind": "regional_rural",
+   "products": [],
+   "out_threshold_paise": 50000,
+   "in_threshold_paise": 50000,
+   "effective_date": "2027-01-01",
+   "status": "rbi_fallback",
+   "source_note": "RBI rule effective 1 Jan 2027: above Rs 500 SMS alerts required for covered electronic banking transactions; Rs 500 or below depends on the bank's own policy. Not a bank-specific confirmation."
+  },
+  {
+   "id": "APGVB",
+   "name": "Andhra Pragathi Grameena Bank",
+   "short_names": [
+    "APGVB",
+    "Pragathi"
+   ],
+   "kind": "regional_rural",
+   "products": [],
+   "out_threshold_paise": 50000,
+   "in_threshold_paise": 50000,
+   "effective_date": "2027-01-01",
+   "status": "rbi_fallback",
+   "source_note": "RBI rule effective 1 Jan 2027: above Rs 500 SMS alerts required for covered electronic banking transactions; Rs 500 or below depends on the bank's own policy. Not a bank-specific confirmation."
+  },
+  {
+   "id": "KGB",
+   "name": "Karnataka Gramin Bank",
+   "short_names": [
+    "KGB"
+   ],
+   "kind": "regional_rural",
+   "products": [],
+   "out_threshold_paise": 50000,
+   "in_threshold_paise": 50000,
+   "effective_date": "2027-01-01",
+   "status": "rbi_fallback",
+   "source_note": "RBI rule effective 1 Jan 2027: above Rs 500 SMS alerts required for covered electronic banking transactions; Rs 500 or below depends on the bank's own policy. Not a bank-specific confirmation."
+  },
+  {
+   "id": "HSBC",
+   "name": "HSBC India",
+   "short_names": [
+    "HSBC"
+   ],
+   "kind": "foreign",
+   "products": [],
+   "out_threshold_paise": 50000,
+   "in_threshold_paise": 50000,
+   "effective_date": "2027-01-01",
+   "status": "rbi_fallback",
+   "source_note": "RBI rule effective 1 Jan 2027: above Rs 500 SMS alerts required for covered electronic banking transactions; Rs 500 or below depends on the bank's own policy. Not a bank-specific confirmation."
+  },
+  {
+   "id": "SCB",
+   "name": "Standard Chartered Bank",
+   "short_names": [
+    "SCB",
+    "StanChart",
+    "Standard Chartered"
+   ],
+   "kind": "foreign",
+   "products": [],
+   "out_threshold_paise": 50000,
+   "in_threshold_paise": 50000,
+   "effective_date": "2027-01-01",
+   "status": "rbi_fallback",
+   "source_note": "RBI rule effective 1 Jan 2027: above Rs 500 SMS alerts required for covered electronic banking transactions; Rs 500 or below depends on the bank's own policy. Not a bank-specific confirmation."
+  },
+  {
+   "id": "CITI",
+   "name": "Citibank India",
+   "short_names": [
+    "Citi",
+    "Citibank"
+   ],
+   "kind": "foreign",
+   "products": [],
+   "out_threshold_paise": 50000,
+   "in_threshold_paise": 50000,
+   "effective_date": "2027-01-01",
+   "status": "rbi_fallback",
+   "source_note": "RBI rule effective 1 Jan 2027: above Rs 500 SMS alerts required for covered electronic banking transactions; Rs 500 or below depends on the bank's own policy. Not a bank-specific confirmation."
+  },
+  {
+   "id": "DBS",
+   "name": "DBS Bank India",
+   "short_names": [
+    "DBS"
+   ],
+   "kind": "foreign",
+   "products": [],
+   "out_threshold_paise": 50000,
+   "in_threshold_paise": 50000,
+   "effective_date": "2027-01-01",
+   "status": "rbi_fallback",
+   "source_note": "RBI rule effective 1 Jan 2027: above Rs 500 SMS alerts required for covered electronic banking transactions; Rs 500 or below depends on the bank's own policy. Not a bank-specific confirmation."
+  }
+ ]
+}

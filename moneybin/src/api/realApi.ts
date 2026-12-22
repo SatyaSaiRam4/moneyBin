@@ -16,6 +16,7 @@ import { planningPlusResource } from './resources/planningPlus';
 import { accuracyResource } from './resources/accuracy';
 import { attachmentsResource } from './resources/attachments';
 import { captureResource } from './resources/capture';
+import { banksResource } from './resources/banks';
 import { devicesResource } from './resources/devices';
 import { mayaResource } from './resources/maya';
 import { quickpayResource } from './resources/quickpay';
@@ -45,6 +46,7 @@ export function createRealApi(deps: ClientDeps): Api {
     ...attachmentsResource(http, deps.baseUrl),
     ...captureResource(http),
     ...devicesResource(http),
+    ...banksResource(http),
     ...mayaResource(http),
     ...quickpayResource(http),
     ...peopleResource(http),

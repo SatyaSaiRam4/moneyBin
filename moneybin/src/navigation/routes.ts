@@ -45,6 +45,8 @@ export interface RouteParams {
   Reports: undefined;
   /** Set up tracking: one button that turns everything on. */
   SetupTracking: { auto?: boolean } | undefined;
+  /** Settings → Tracking → Banks you use (SMS-alert limits per bank). */
+  Banks: undefined;
   /** Settings → Appearance (theme + language). */
   Appearance: undefined;
   /** Settings → Maya (voice). */
