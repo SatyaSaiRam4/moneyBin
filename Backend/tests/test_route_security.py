@@ -13,7 +13,7 @@ PUBLIC_PREFIXES = (
     "/v1/auth/logout",
 )
 PUBLIC_EXACT = {
-    "/", "/health", "/db-check", "/docs", "/redoc", "/openapi.json", "/docs/oauth2-redirect",
+    "/", "/health", "/db-check", "/privacy", "/terms", "/delete-account", "/docs", "/redoc", "/openapi.json", "/docs/oauth2-redirect",
 }
 PUBLIC_PATTERNS = (
     re.compile(r"^/j/\{"),  # group invite web fallback

@@ -70,6 +70,13 @@ if (keystorePropertiesFile.exists()) {
 }
 def hasReleaseKeystore = keystoreProperties['storeFile'] != null &&
         file(keystoreProperties['storeFile']).exists()
+// Play refuses debug-signed uploads: say so loudly when a store bundle is built without the release key.
+gradle.taskGraph.whenReady { graph ->
+    if (!hasReleaseKeystore && graph.allTasks.any { it.name == "bundleRelease" }) {
+        logger.warn("WARNING: android/keystore.properties missing: app-release.aab is signed with the DEBUG key and " +
+                "cannot be uploaded to Google Play (see playstore/BUILD.md).")
+    }
+}
 
 /**
  * The preferred build flavor of JavaScriptCore (JSC)
@@ -94,8 +101,9 @@ android {
         applicationId "com.moneybin"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        // Play Store: raise versionCode by 1 for every upload (Play refuses a code it has seen).
+        versionCode 2
+        versionName "1.0.0"
     }
     packaging {
         // Vosk is only for phones; leave its x86 / x86_64 libraries (emulators) out: saves ~19 MB.
@@ -151,8 +159,10 @@ dependencies {
     implementation("com.google.android.gms:play-services-mlkit-text-recognition-devanagari:16.0.1")
     // "Hey Maya" keyword spotting on the phone (Vosk, Apache-2.0, no key, no account). The ~38 MB model
     // is downloaded only when the user turns the feature on (see voice/WakeModel.kt).
-    implementation("com.alphacephei:vosk-android:0.3.47")
-    implementation("net.java.dev.jna:jna:5.13.0@aar")
+    // 0.3.75 + JNA 5.18.1: their arm64-v8a / x86_64 .so files are 16 KB page aligned (Google Play requirement for
+    // apps targeting Android 15+). 0.3.47's libvosk.so and JNA 5.13's x86_64 libjnidispatch.so were 4 KB only.
+    implementation("com.alphacephei:vosk-android:0.3.75")
+    implementation("net.java.dev.jna:jna:5.18.1@aar")
     testImplementation("junit:junit:4.13.2")
     // Real org.json for JVM tests (android.jar only has stubs); reads the shared SMS corpus.
     testImplementation("org.json:json:20180813")

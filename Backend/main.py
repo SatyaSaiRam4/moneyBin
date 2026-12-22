@@ -107,6 +107,10 @@ app.include_router(groups.public_router)  # /j/{token}: HTTPS fallback page for 
 
 app.include_router(privacy.public)  # /s/{token} settlement pages (no login)
 
+from app.routers import legal  # noqa: E402
+
+app.include_router(legal.public)  # /privacy, /terms, /delete-account (Play Store listing URLs, no login)
+
 
 # Maya: voice-first assistant (warmup ping needs no login so a cold Render instance wakes early)
 from app.routers import maya as maya_router  # noqa: E402

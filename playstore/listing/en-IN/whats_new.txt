@@ -1,0 +1,6 @@
+First release of Money Bin:
+• Payments from bank SMS and UPI app alerts, sorted by person
+• Names picked up from PhonePe, Google Pay, Paytm, BHIM and Amazon Pay alerts
+• Maya, your money helper, in English, Telugu and Hindi
+• Dues, reminders, simple reports, receipts and voice notes
+• Fingerprint lock and "hide amounts"
