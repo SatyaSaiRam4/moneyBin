@@ -3,6 +3,7 @@ import { Text } from 'react-native';
 import { Row, Screen, Section } from '../../components';
 import { spacing, type, useTheme } from '../../theme';
 import { usePrefs } from '../../state/PrefsContext';
+import { CoverageDashboard } from './CoverageCard';
 import { TrackingDetails } from './TrackingScreens';
 import { TrackingWizard } from './TrackingWizard';
 
@@ -20,6 +21,7 @@ export function SetupTrackingScreen(_: { params?: unknown }) {
         {t('set5.tracking.intro')}
       </Text>
       <TrackingWizard />
+      <CoverageDashboard />
       <Section>
         <Row
           compact

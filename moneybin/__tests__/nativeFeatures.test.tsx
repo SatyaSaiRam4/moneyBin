@@ -48,8 +48,8 @@ describe('translations', () => {
     expect(partKeys.length).toBeGreaterThan(0);
     for (const k of partKeys) {
       // Parts don't redefine base keys, except Maya (part #0), which renames the old "Ask" labels on purpose,
-      // and the LAST part (People v5 glossary: "To get / To give", paid back…), which overrides on purpose.
-      const isLast = PARTS.slice(-2).includes(part);
+      // and the LAST parts (People v5 glossary: "To get / To give", paid back…), which overrides on purpose.
+      const isLast = PARTS.slice(-3).includes(part);
       if (n !== '0' && !isLast) {
         expect((en as Record<string, string>)[k]).toBeUndefined();
       }

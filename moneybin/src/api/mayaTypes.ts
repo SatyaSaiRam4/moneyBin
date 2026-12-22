@@ -71,6 +71,13 @@ export interface MayaChoice {
   value: unknown;
 }
 
+/** The phone's tracking sources (flags + a time only). */
+export interface MayaCaptureState {
+  sms?: { permitted: boolean; enabled: boolean; last_capture_at: string | null };
+  payments?: { permitted: boolean; enabled: boolean; last_capture_at: string | null };
+  email?: { permitted: boolean; enabled: boolean; last_capture_at: string | null };
+}
+
 export interface MayaChatRequest {
   text: string;
   conversation_id?: UUID;
@@ -80,6 +87,8 @@ export interface MayaChatRequest {
   client_turn_id?: string;
   stt?: MayaStt;
   choice?: MayaChoice;
+  /** what the phone says about SMS / payment-app / email tracking (the server cannot see permissions) */
+  capture_state?: MayaCaptureState;
 }
 
 export interface MayaClarification {

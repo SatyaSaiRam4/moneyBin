@@ -42,6 +42,7 @@ import {
   isConfirmed,
   routeEvent,
 } from './mockCapture';
+import { createMockBanks } from './mockBanks';
 import { createMockDevices } from './mockDevices';
 import { createMockPeople } from './mockPeople';
 
@@ -1005,6 +1006,7 @@ export function createMockApi(opts: MockOptions = {}): Api & { db: MockDb } {
     ...createMockAttachments(db, now, respond),
     ...createMockCapture(db, now, respond),
     ...createMockDevices(now, respond),
+    ...createMockBanks(db, respond),
     ...createMockMaya(db, respond, () => full),
     ...createMockQuickPay(db, respond),
     ...createMockPeople(db, now, respond),

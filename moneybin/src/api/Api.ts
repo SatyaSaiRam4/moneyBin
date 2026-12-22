@@ -1,3 +1,4 @@
+import type { BanksApi } from './bankTypes';
 import type { ReportsApi } from './reportsApi';
 import type { MayaApi } from './mayaTypes';
 import type { QuickPayApi } from './quickpayTypes';
@@ -236,6 +237,10 @@ export interface Api extends CaptureApi {}
 /** Your phones (src/api/deviceTypes.ts) are part of Api. */
  
 export interface Api extends DevicesApi {}
+
+/** Bank SMS-alert policies, selected banks, tracking coverage (src/api/bankTypes.ts). */
+
+export interface Api extends BanksApi {}
 
 /** "What was it for?" notes from the phone's notification / Maya card (src/api/quickpayTypes.ts). */
  

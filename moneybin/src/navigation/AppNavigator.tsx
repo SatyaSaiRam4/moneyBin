@@ -27,6 +27,7 @@ import {
   SafeToSpendScreen,
 } from '../screens/plan/PlanTools';
 import { ReportsScreen } from '../screens/reports/ReportsScreen';
+import { BanksScreen } from '../screens/settings/BanksScreen';
 import { SetupTrackingScreen } from '../screens/settings/SetupTrackingScreen';
 import {
   AlertsScreen,
@@ -107,6 +108,7 @@ export const SCREENS: ScreenMap = {
   Refunds: RefundsScreen,
   Reports: ReportsScreen,
   SetupTracking: SetupTrackingScreen,
+  Banks: BanksScreen,
   Appearance: AppearanceScreen,
   MayaSettings: MayaSettingsScreen,
   PrivacyLock: PrivacyLockScreen,
