@@ -30,16 +30,16 @@ object NameParse {
   private val POSTPOS = setOf("కి", "కు", "ను", "को", "से", "ki", "ko")
   private val WS = Regex("\\s+")
 
-  private fun indicMarker(t: List<String>): Int {
+  private fun indicMarker(t: List<String>): Pair<Int, Int> {
     for (i in t.indices) {
       val tk = t[i]
-      if (tk == "కోసం" || tk == "గురించి" || tk == "लिए" || tk == "लिये") return i
+      if (tk == "కోసం" || tk == "గురించి" || tk == "लिए" || tk == "लिये") return i to 1
       if (tk == "के" && i + 1 < t.size) {
-        if (t[i + 1] == "लिए" || t[i + 1] == "लिये") return i
-        if (t[i + 1] == "बारे" && t.getOrNull(i + 2) == "में") return i
+        if (t[i + 1] == "लिए" || t[i + 1] == "लिये") return i to 2
+        if (t[i + 1] == "बारे" && t.getOrNull(i + 2) == "में") return i to 3
       }
     }
-    return -1
+    return -1 to 0
   }
 
   fun split(text: String?): Parsed {
@@ -59,16 +59,20 @@ object NameParse {
       head = tokens.subList(0, en)
       rest = tokens.subList(en + 1, tokens.size)
     } else {
-      val m = indicMarker(tokens)
+      val (m, len) = indicMarker(tokens)
       if (m >= 0) {
+        val after = tokens.subList(m + len, tokens.size)
         head = tokens.subList(0, m)
+        var split = false
         for (j in 1 until head.size) {
           if (head[j] in POSTPOS) {
             rest = head.subList(j + 1, head.size)
             head = head.subList(0, j)
+            split = true
             break
           }
         }
+        if (!split) rest = after // "X కోసం <purpose>": it follows the marker
       }
     }
     if (head.size > 1 && head.last() in POSTPOS) head = head.dropLast(1)

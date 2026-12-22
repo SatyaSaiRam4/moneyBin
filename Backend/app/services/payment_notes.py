@@ -136,11 +136,14 @@ def parse_name_purpose(text: str) -> tuple[str, Optional[str], Optional[str]]:
     else:
         m = _indic_marker(tokens)
         if m is not None:
+            after = tokens[m[0] + m[1]:]
             head, rest = tokens[:m[0]], []
             for j, tk in enumerate(head):                     # "X కి <purpose> కోసం": the purpose sits before the marker
                 if tk in _POSTPOS and j > 0:
                     head, rest = head[:j], head[j + 1:]
                     break
+            else:
+                rest = after                                  # "X కోసం <purpose>": it follows the marker
     if len(head) > 1 and head[-1] in _POSTPOS:
         head = head[:-1]
     name = re.sub(r"[\s.,!?]+$", "", " ".join(head)).strip()

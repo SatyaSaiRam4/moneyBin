@@ -168,6 +168,18 @@
   "error": null
  },
  {
+  "input": "రవి కోసం భోజనం",
+  "name": "రవి",
+  "purpose": "భోజనం",
+  "error": null
+ },
+ {
+  "input": "रवि के लिए खाना",
+  "name": "रवि",
+  "purpose": "खाना",
+  "error": null
+ },
+ {
   "input": "I paid for books",
   "name": null,
   "purpose": null,

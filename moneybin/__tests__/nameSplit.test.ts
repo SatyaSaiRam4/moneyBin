@@ -1,5 +1,7 @@
-import fs from 'fs';
-import path from 'path';
+declare const require: (m: string) => any;
+declare const __dirname: string;
+const fs = require('fs');
+const path = require('path');
 import { parseNamePurpose, splitNamePurpose } from '../src/quickpay/cardLogic';
 
 const CORPUS: {
@@ -32,7 +34,7 @@ describe('name + purpose from one sentence (shared corpus)', () => {
       path.join(
         root, 'moneybin', 'android', 'app', 'src', 'test', 'resources', 'name_split_corpus.json',
       ),
-    ].map(f => fs.readFileSync(f));
+    ].map((f: string) => fs.readFileSync(f));
     expect(files[1].equals(files[0])).toBe(true);
     expect(files[2].equals(files[0])).toBe(true);
   });

@@ -45,22 +45,22 @@ const POSTPOS = new Set(['కి', 'కు', 'ను', 'को', 'से', 'ki',
 export const MAX_NAME_WORDS = 6;
 export const MAX_NAME_CHARS = 40;
 
-function indicMarker(tokens: string[]): number {
+function indicMarker(tokens: string[]): [number, number] {
   for (let i = 0; i < tokens.length; i++) {
     const tk = tokens[i];
     if (['కోసం', 'గురించి', 'लिए', 'लिये'].includes(tk)) {
-      return i;
+      return [i, 1];
     }
     if (tk === 'के' && i + 1 < tokens.length) {
       if (tokens[i + 1] === 'लिए' || tokens[i + 1] === 'लिये') {
-        return i;
+        return [i, 2];
       }
       if (tokens[i + 1] === 'बारे' && tokens[i + 2] === 'में') {
-        return i;
+        return [i, 3];
       }
     }
   }
-  return -1;
+  return [-1, 0];
 }
 
 export interface NameSplit {
@@ -96,15 +96,21 @@ export function parseNamePurpose(text: string): NameSplit {
     head = tokens.slice(0, en);
     rest = tokens.slice(en + 1);
   } else {
-    const m = indicMarker(tokens);
+    const [m, len] = indicMarker(tokens);
     if (m >= 0) {
+      const after = tokens.slice(m + len);
       head = tokens.slice(0, m);
+      let split = false;
       for (let j = 1; j < head.length; j++) {
         if (POSTPOS.has(head[j])) {
           rest = head.slice(j + 1);
           head = head.slice(0, j);
+          split = true;
           break;
         }
+      }
+      if (!split) {
+        rest = after; // "X కోసం <purpose>": it follows the marker
       }
     }
   }

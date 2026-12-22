@@ -11,6 +11,7 @@ import { ApiError } from '../api/client';
 import type { PaymentNoteResult } from '../api/quickpayTypes';
 import { translate, type Lang, type StringKey } from '../i18n';
 import type { PendingName, PendingNote } from '../native/quickPay';
+import { parseNamePurpose } from './cardLogic';
 
 export interface NoteNative {
   pendingNotes(): Promise<PendingNote[]>;
@@ -100,13 +101,21 @@ export async function sendPendingNames(
 ): Promise<SendSummary> {
   const out: SendSummary = { sent: 0, kept: 0, dropped: 0 };
   for (const n of await native.pendingNames()) {
+    // a contact pick (phone) is sent as it is; typed / spoken words are reduced to the person's name
+    const parsed = n.phone ? null : parseNamePurpose(n.name);
+    if (parsed && parsed.error) {
+      await native.answered(n.key); // not a name: never sent as one
+      out.dropped += 1;
+      continue;
+    }
+    const name = parsed ? parsed.name : n.name;
     try {
       const r = await api.postPaymentName({
         event_key: n.key,
-        name: n.name,
+        name,
         phone: n.phone,
       });
-      await native.nameResult(n.key, 'sent', r.person_name || n.name);
+      await native.nameResult(n.key, 'sent', r.person_name || name);
       out.sent += 1;
     } catch (e) {
       const status = e instanceof ApiError ? e.status : 0;

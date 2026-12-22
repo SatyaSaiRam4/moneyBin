@@ -26,7 +26,7 @@ import { textToSpeech } from '../native/textToSpeech';
 import { Icon } from '../components/Icon';
 import { ThemeProvider, useTheme } from '../theme';
 import { uuid } from '../utils/id';
-import { keepOnPhone, proposalLabel, splitNamePurpose } from './cardLogic';
+import { keepOnPhone, parseNamePurpose, proposalLabel } from './cardLogic';
 import { getBackgroundApi, isSignedOutError } from './liveApi';
 import { readPrefsLite } from './prefsLite';
 
@@ -39,6 +39,9 @@ type Phase =
   | 'done'
   | 'signedOut'
   | 'error';
+
+/** 'name' = who it was (a sentence may carry the purpose too); 'purpose' = what it was for (named payments, or next). */
+type Stage = 'name' | 'purpose';
 
 interface Card {
   /** server card (null = the payment is not on the server yet; Yes keeps the words on the phone) */
@@ -67,6 +70,12 @@ function CardBody() {
   const [card, setCard] = useState<Card | null>(null);
   const [message, setMessage] = useState('');
   const [needTap, setNeedTap] = useState(false);
+  const [stage, setStageState] = useState<Stage>('name');
+  const stageRef = useRef<Stage>('name');
+  const setStage = (st: Stage) => {
+    stageRef.current = st;
+    setStageState(st);
+  };
   const alive = useRef(true);
   const reqRef = useRef<QuickRequest | null>(null);
   const apiRef = useRef<Api | null>(null);
@@ -103,6 +112,16 @@ function CardBody() {
       if (!api || !key) {
         return;
       }
+      const kind = stageRef.current;
+      if (kind === 'name') {
+        // never take a sentence for a name: stay on the question
+        const pre = parseNamePurpose(text);
+        if (pre.error) {
+          setMessage(tt(pre.error === 'long' ? 'qp.nameTooLong' : 'qp.didntCatch'));
+          setPhase('error');
+          return;
+        }
+      }
       setPhase('working');
       let next: Card;
       try {
@@ -110,7 +129,7 @@ function CardBody() {
           event_key: key,
           text,
           lang: langRef.current,
-          kind: 'name',
+          kind,
         });
         next = {
           action,
@@ -129,17 +148,22 @@ function CardBody() {
         }
         if (!keepOnPhone(e)) {
           // never print the server's raw message: a plain line, then the user can retry or type
-          setMessage(tt('qp.didntCatch'));
+          setMessage(
+            e instanceof ApiError && e.status === 422 && kind === 'name'
+              ? tt('qp.nameTooLong')
+              : tt('qp.didntCatch'),
+          );
           setPhase('error');
           return;
         }
         // offline / not uploaded yet: the words are kept on the phone and sent later
-        const { name, purpose } = splitNamePurpose(text);
+        const { name, purpose } = parseNamePurpose(text);
         next = {
           action: null,
           text,
           sttConfidence: confidence,
-          label: purpose ? `${name} · ${purpose}` : name,
+          label:
+            kind === 'purpose' ? text : purpose ? `${name} · ${purpose}` : name,
         };
       }
       if (!alive.current) {
@@ -186,6 +210,11 @@ function CardBody() {
         return;
       }
       if (!r.text) {
+        if (stageRef.current === 'purpose') {
+          // heard nothing: the card stays typeable and the notification keeps asking "what for?"
+          setPhase('type');
+          return;
+        }
         setMessage(tt('qp.didntCatch'));
         setPhase('error');
         return;
@@ -194,6 +223,10 @@ function CardBody() {
     } catch (e) {
       sub.remove();
       const code = (e as { code?: string })?.code;
+      if (stageRef.current === 'purpose' && code !== 'PERMISSION_DENIED' && code !== 'PERMISSION_BLOCKED') {
+        setPhase('type');
+        return;
+      }
       setMessage(
         code === 'PERMISSION_DENIED' || code === 'PERMISSION_BLOCKED'
           ? tt('qp.noMic')
@@ -212,6 +245,7 @@ function CardBody() {
         return;
       }
       setPhase('working');
+      const st = stageRef.current;
       try {
         if (c.action && api) {
           await api.mayaConfirm(c.action.id, uuid(), undefined, {
@@ -223,14 +257,26 @@ function CardBody() {
                 : Math.max(0, Date.now() - speechEnd.current),
             sttConfidence: source === 'voice' ? confidence : undefined,
           });
-          await quickPay.nameResult(
-            key,
-            'sent',
-            splitNamePurpose(c.text).name,
-          );
+          if (st === 'purpose') {
+            await quickPay.noteResult(key, 'sent', c.label);
+          } else {
+            const p = parseNamePurpose(c.text);
+            if (p.purpose) {
+              await quickPay.nameResult(key, 'sent', `${p.name} · ${p.purpose}`, 'none');
+            } else {
+              // no purpose came with the name: the notification asks it, and so does Maya, right away
+              await quickPay.nameResult(key, 'sent', p.name, 'purpose');
+              await askPurposeNext();
+              return;
+            }
+          }
           setMessage(tt('qp.done', { label: c.label }));
         } else {
-          await keepNameOnPhone(key, c.text);
+          const more = await keepOnPhone_(key, c.text, st);
+          if (more) {
+            await askPurposeNext();
+            return;
+          }
           setMessage(tt('qp.savedPhone'));
         }
         setPhase('done');
@@ -252,7 +298,11 @@ function CardBody() {
           return;
         }
         if (keepOnPhone(e)) {
-          await keepNameOnPhone(key, c.text);
+          const more = await keepOnPhone_(key, c.text, st);
+          if (more) {
+            await askPurposeNext();
+            return;
+          }
           setMessage(tt('qp.savedPhone'));
           setPhase('done');
           setTimeout(() => close(), 900);
@@ -266,13 +316,44 @@ function CardBody() {
     [close, say],
   );
 
-  /** Offline / not uploaded yet: name (and purpose, if said) stay on the phone and ride with the event. */
-  const keepNameOnPhone = async (key: string, text: string) => {
-    const { name, purpose } = splitNamePurpose(text);
+  /**
+   * Offline / not uploaded yet: the words stay on the phone and ride with the event. Name stage: the parsed
+   * name (and the purpose, if said); purpose stage: the purpose. Returns true when a purpose question follows.
+   */
+  const keepOnPhone_ = async (key: string, text: string, st: Stage) => {
+    if (st === 'purpose') {
+      await quickPay.queueNote(key, text);
+      return false;
+    }
+    const { name, purpose } = parseNamePurpose(text);
     await quickPay.queueName(key, name);
     if (purpose) {
       await quickPay.queueNote(key, purpose);
+      return false;
     }
+    return true;
+  };
+
+  /** The name is saved without a purpose: Maya asks "And what was it for?" and listens again (or types). */
+  const askPurposeNext = async () => {
+    if (!alive.current) {
+      return;
+    }
+    setStage('purpose');
+    setCard(null);
+    setNeedTap(false);
+    setTyped('');
+    setReq(r => (r ? { ...r, named: true } : r));
+    setPhase('start');
+    await say(tt('qp.askPurpose'));
+    if (!alive.current) {
+      return;
+    }
+    if (!prefsRef.current.speak) {
+      setPhase('type'); // no voice: the card is typeable
+      return;
+    }
+    await listen();
   };
 
   const decline = useCallback(async (c: Card) => {
@@ -302,6 +383,9 @@ function CardBody() {
       langRef.current = p.language;
       prefsRef.current = { online: p.maya.onlineListening, speak: p.maya.speak };
       apiRef.current = api;
+      if (r?.named) {
+        setStage('purpose');
+      }
       if (!r || !r.eventKey) {
         close();
         return;
@@ -332,6 +416,14 @@ function CardBody() {
       <View style={s.card} accessibilityViewIsModal>
         <View style={s.grabber} />
         {req?.line ? <Text style={s.line}>{req.line}</Text> : null}
+        {stage === 'purpose' ? (
+          <>
+            {req?.who ? <Text style={s.who}>{req.who}</Text> : null}
+            <Text style={s.hint}>
+              {req?.named && !req.who ? t('qp.askPurposeNamed') : t('qp.askPurpose')}
+            </Text>
+          </>
+        ) : null}
 
         {phase === 'listening' || phase === 'start' ? (
           <View style={s.center}>
@@ -339,7 +431,11 @@ function CardBody() {
               <Icon name="mic" size={32} color={colors.accent} />
             </View>
             <Text style={s.status}>{partial || t('qp.listening')}</Text>
-            {partial ? null : <Text style={s.hint}>{t('qp.sayIt')}</Text>}
+            {partial ? null : (
+              <Text style={s.hint}>
+                {t(stage === 'purpose' ? 'qp.sayPurpose' : 'qp.sayIt')}
+              </Text>
+            )}
             <Pressable onPress={() => { speechToText.cancel().catch(() => undefined); setPhase('type'); }}>
               <Text style={s.link}>{t('qp.typeInstead')}</Text>
             </Pressable>
@@ -374,10 +470,10 @@ function CardBody() {
               style={s.input}
               value={typed}
               onChangeText={setTyped}
-              placeholder={t('qp.typeHint')}
+              placeholder={t(stage === 'purpose' ? 'qp.typePurposeHint' : 'qp.typeHint')}
               placeholderTextColor={colors.textFaint}
               autoFocus
-              maxLength={100}
+              maxLength={200}
               returnKeyType="done"
               onSubmitEditing={() => typed.trim() && propose(typed.trim())}
             />
@@ -452,6 +548,7 @@ const styles = (c: ReturnType<typeof useTheme>['colors']) =>
       minHeight: 190,
     },
     grabber: { alignSelf: 'center', width: 36, height: 4, borderRadius: 2, backgroundColor: c.border, marginBottom: 12 },
+    who: { color: c.text, fontSize: 20, fontWeight: '600', textAlign: 'center', marginBottom: 4 },
     line: { color: c.textMuted, fontSize: 15, marginBottom: 12, textAlign: 'center' },
     center: { alignItems: 'center', gap: 10, paddingVertical: 6 },
     mic: { width: 64, height: 64, borderRadius: 32, backgroundColor: c.accentSoft, alignItems: 'center', justifyContent: 'center' },
