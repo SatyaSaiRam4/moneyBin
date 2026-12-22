@@ -55,8 +55,10 @@ object WakeModel {
   }
 
   /** Blocking. [progress] gets 0..100. Throws on any failure (and cleans up). */
-  fun download(ctx: Context, progress: (Int) -> Unit) {
-    val root = File(ctx.filesDir, "wake")
+  fun download(ctx: Context, progress: (Int) -> Unit) = downloadTo(File(ctx.filesDir, "wake"), progress)
+
+  /** Same as [download], into [root] (testable without an Android Context). */
+  fun downloadTo(root: File, progress: (Int) -> Unit) {
     val tmp = File(root, "$NAME.tmp")
     root.mkdirs()
     tmp.deleteRecursively()
@@ -98,15 +100,16 @@ object WakeModel {
           }
           e = zin.nextEntry
         }
-      }
-      // The zip reader stops at the central directory: hash the rest of the file too, then check it.
-      val drain = ByteArray(64 * 1024)
-      while (hashed.read(drain) >= 0) {
-        // discard: only the digest matters
+        // The zip reader stops at the central directory: hash the rest of the file too (BEFORE the
+        // stream is closed by `use`), then check the fingerprint below.
+        val drain = ByteArray(64 * 1024)
+        while (hashed.read(drain) >= 0) {
+          // discard: only the digest matters
+        }
       }
       if (!matchesPinned(hex(md.digest()))) throw java.io.IOException("model fingerprint mismatch")
       if (!looksValid(tmp)) throw java.io.IOException("model files missing")
-      val dest = dir(ctx)
+      val dest = File(root, NAME)
       dest.deleteRecursively()
       if (!tmp.renameTo(dest)) throw java.io.IOException("could not move model")
       progress(100)
