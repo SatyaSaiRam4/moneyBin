@@ -11,3 +11,7 @@ node_modules/
 
 # Claude Code worktrees
 .claude/
+
+# real phone captures (personal data) — never commit
+playstore/raw/*.png
+playstore/raw/unused/
