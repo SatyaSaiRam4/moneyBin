@@ -74,7 +74,7 @@ function Body({ h }: { h: TransactionHealth }) {
           <Text style={[type.caption, { color: colors.gold }]}>
             {t('health.scoreOf', { score: h.score })}
           </Text>
-          <Text style={[type.title, { color: colors.text }]}>{grade}</Text>
+          <Text style={[type.amountLarge, { color: colors.text }]}>{grade}</Text>
           <Text style={[type.body, { color: colors.textMuted }]}>
             {t('health.counted', { n: h.total_transactions })}
           </Text>

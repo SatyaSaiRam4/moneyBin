@@ -217,8 +217,9 @@ export function LoadingSkeleton({
           <Skeleton width={'70%'} height={10} style={styles.gap} />
         </View>
       ) : null}
+      <View style={styles.skCard}>
       {Array.from({ length: rows }).map((_, i) => (
-        <View key={i} style={styles.skRow}>
+        <View key={i} style={[styles.skRow, i > 0 && styles.skLine]}>
           <Skeleton width={40} height={40} radius={20} />
           <View style={styles.skMid}>
             <Skeleton width={'60%'} height={12} />
@@ -227,6 +228,7 @@ export function LoadingSkeleton({
           <Skeleton width={64} height={14} />
         </View>
       ))}
+      </View>
     </View>
   );
 }
@@ -273,18 +275,26 @@ const makeStyles = (c: Palette) =>
     emptySecondary: { alignSelf: 'center' },
     skHero: {
       backgroundColor: c.surface,
-      borderRadius: radii.xl,
-      padding: spacing.xl,
-      marginBottom: spacing.xl,
+      borderRadius: radii.card,
+      padding: CARD_PAD,
+      marginBottom: spacing.lg,
       borderWidth: 1,
       borderColor: c.border,
     },
     gap: { marginTop: spacing.md },
     gapSm: { marginTop: spacing.sm },
+    skCard: {
+      backgroundColor: c.surface,
+      borderRadius: radii.card,
+      borderWidth: 1,
+      borderColor: c.border,
+      paddingHorizontal: CARD_PAD,
+    },
     skRow: {
       flexDirection: 'row',
       alignItems: 'center',
       paddingVertical: spacing.md,
     },
+    skLine: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.divider },
     skMid: { flex: 1, marginHorizontal: spacing.md },
   });

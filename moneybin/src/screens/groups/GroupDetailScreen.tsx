@@ -11,6 +11,7 @@ import {
   BigActionButton,
   Button,
   Card,
+  HeroCard,
   ErrorState,
   InfoNote,
   ListRow,
@@ -181,8 +182,10 @@ function GroupBody({
 
       {g.archived && <InfoNote tone="warning" text={t('grp.page.closed')} />}
 
-      <Card
+      <HeroCard
+        tone={bal > 0 ? 'in' : bal < 0 ? 'out' : 'violet'}
         style={styles.mt}
+        testID="grp-balance"
         accessibilityLabel={
           bal > 0
             ? t('grp.page.getBack', { amount: money(bal) })
@@ -212,7 +215,7 @@ function GroupBody({
             />
           </>
         )}
-      </Card>
+      </HeroCard>
 
       {!g.archived && (
         <>

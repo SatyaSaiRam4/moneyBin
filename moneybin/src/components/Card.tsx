@@ -127,7 +127,12 @@ export function HeroCard({
     );
   }
   return (
-    <View style={frame} testID={testID}>
+    <View
+      style={frame}
+      testID={testID}
+      accessible={accessibilityLabel ? true : undefined}
+      accessibilityLabel={accessibilityLabel}
+    >
       {layers}
       {children}
     </View>

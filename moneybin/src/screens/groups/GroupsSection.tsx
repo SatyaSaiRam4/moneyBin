@@ -5,6 +5,7 @@ import {
   Badge,
   Button,
   Card,
+  HeroCard,
   ErrorState,
   ListRow,
   LoadingSkeleton,
@@ -84,7 +85,8 @@ export function GroupsSection() {
   return (
     <View>
       <View style={[styles.summary, styles.mt]}>
-        <Card
+        <HeroCard
+          tone="in"
           style={styles.flex}
           accessibilityLabel={t('grp.list.getBackA11y', {
             amount: money(totals.owed, 'never'),
@@ -96,9 +98,10 @@ export function GroupsSection() {
           <Text style={[type.amount, { color: colors.moneyIn }]}>
             ↓ {money(totals.owed, 'never')}
           </Text>
-        </Card>
+        </HeroCard>
         <View style={styles.gap} />
-        <Card
+        <HeroCard
+          tone="out"
           style={styles.flex}
           accessibilityLabel={t('grp.list.youPayA11y', {
             amount: money(totals.owe, 'never'),
@@ -110,7 +113,7 @@ export function GroupsSection() {
           <Text style={[type.amount, { color: colors.moneyOut }]}>
             ↑ {money(totals.owe, 'never')}
           </Text>
-        </Card>
+        </HeroCard>
       </View>
       <PrimaryButton
         icon="plus"

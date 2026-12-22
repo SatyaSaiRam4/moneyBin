@@ -75,7 +75,7 @@ export function QuestionAnswer({
   return (
     <View testID={`question-${q.id}`}>
       <Card>
-        <Text style={[type.title, { color: colors.text }]}>{money(amount)}</Text>
+        <Text style={[type.amountLarge, { color: colors.text }]}>{money(amount)}</Text>
         {who ? (
           <Text style={[type.body, { color: colors.text }]}>{who}</Text>
         ) : null}

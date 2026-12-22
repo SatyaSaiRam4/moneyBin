@@ -74,7 +74,7 @@ export function Onboarding({
             style={({ pressed }) => [styles.backBtn, pressed && styles.pressed]}
             testID="onb-back"
           >
-            <Icon name="chevronLeft" size={20} color={colors.text} />
+            <Icon name="chevronLeft" size={18} color={colors.text} />
           </Pressable>
         ) : (
           <View style={styles.backSpace} />
@@ -145,13 +145,16 @@ const makeStyles = (c: Palette) =>
     top: {
       flexDirection: 'row',
       alignItems: 'center',
-      paddingHorizontal: spacing.xl,
+      paddingHorizontal: spacing.lg,
       minHeight: TOUCH,
     },
     backBtn: {
-      width: TOUCH,
-      height: TOUCH,
-      marginLeft: -spacing.sm,
+      width: 40,
+      height: 40,
+      borderRadius: 20,
+      borderWidth: 1,
+      borderColor: c.border,
+      backgroundColor: c.surface,
       alignItems: 'center',
       justifyContent: 'center',
     },
@@ -159,7 +162,7 @@ const makeStyles = (c: Palette) =>
     pressed: { opacity: 0.7 },
     content: {
       flexGrow: 1,
-      paddingHorizontal: spacing.xxl,
+      paddingHorizontal: spacing.lg,
       paddingTop: spacing.lg,
     },
     welcome: {
@@ -168,7 +171,7 @@ const makeStyles = (c: Palette) =>
       justifyContent: 'center',
       paddingTop: spacing.xl,
     },
-    brand: { ...type.title, color: c.text, marginTop: spacing.xl },
+    brand: { ...type.title, fontSize: 30, lineHeight: 36, color: c.text, marginTop: spacing.xl },
     tagline: {
       ...type.body,
       color: c.textMuted,
