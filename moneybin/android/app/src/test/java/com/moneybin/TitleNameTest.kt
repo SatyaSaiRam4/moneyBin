@@ -20,6 +20,18 @@ class TitleNameTest {
     assertEquals("shekar Ad", name("shekar Ad", "sent ₹10 to you."))
   }
 
+  @Test fun realPhonePeMoneyReceived() {
+    // exactly what PhonePe posted on 22 Dec 2026 (title + text)
+    val o = CaptureEngine.processAppNotification(
+        "com.phonepe.app", "Money received",
+        "BOSETTI GANGADHAR has sent ₹1 to your bank account Union Bank Of India-8266", "k", 1_700_000_000_000, null)
+    val f = (o as CaptureEngine.Outcome.Captured).event.fields
+    assertEquals("in", f.direction)
+    assertEquals(100L, f.amountPaise)
+    assertEquals("BOSETTI GANGADHAR", f.counterparty)
+    assertEquals("8266", f.accountSuffix)
+  }
+
   @Test fun textNameStillWins() {
     assertEquals("Ravi Kumar", name("PhonePe", "Received ₹500 from Ravi Kumar"))
   }

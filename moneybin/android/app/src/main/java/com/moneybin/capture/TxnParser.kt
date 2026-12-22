@@ -114,7 +114,7 @@ object TxnParser {
   private val OUT_WEAK = r("\\bfrom\\s+(?:your\\s+)?(?:[A-Za-z]+\\s+){0,3}(?:a/c|acct|account|ac\\b)")
   private val IN_STRONG =
       r(
-          "\\breceived\\b|\\bcredited\\b|\\badded\\s+to\\s+your\\b|\\bpaid\\s+you\\b|\\bsent\\s+you\\b|\\b(?:paid|sent)\\s+(?:(?:rs\\.?|inr|₹)\\s*)?[\\d,]+(?:\\.\\d+)?\\s+to\\s+you\\b|\\bdeposited\\b|\\bcr\\b\\.?" +
+          "\\breceived\\b|\\bcredited\\b|\\badded\\s+to\\s+your\\b|\\bpaid\\s+you\\b|\\bsent\\s+you\\b|\\b(?:paid|sent|transferred)\\s+(?:(?:rs\\.?|inr|₹)\\s*)?[\\d,]+(?:\\.\\d+)?\\s+to\\s+your?\\b|\\bdeposited\\b|\\bcr\\b\\.?" +
               "|\\brefund(?:ed)?\\b|\\brevers(?:ed|al)\\b")
   private val IN_WEAK = r("\\bfrom\\b")
   // Words that say money moved, without saying which way ("transaction of Rs 500", "txn", "UPI", "A/c ... card").
@@ -131,7 +131,7 @@ object TxnParser {
       r("\\byou\\s+(?:paid|sent)\\s+([^.!:\\n₹\\d]{2,40}?)\\s+(?:(?:rs\\.?|inr|₹)\\s*)?[\\d,]+")
   private val SENT_TO_NAME_AMOUNT =
       r("\\b(?:sent|paid)\\s+to\\s+([^.!:\\n₹\\d]{2,40}?)\\s+(?:rs\\.?|inr|₹)\\s*[\\d,]+")
-  private val ACTOR_PAID_YOU = r("(?:^|[.!:\\n]\\s+)([^.!:\\n]+?)\\s+(?:has\\s+)?(?:paid|sent)\\s+(?:(?:(?:rs\\.?|inr|₹)\\s*)?[\\d,]+(?:\\.\\d+)?\\s+to\\s+)?you\\b")
+  private val ACTOR_PAID_YOU = r("(?:^|[.!:\\n]\\s+)([^.!:\\n]+?)\\s+(?:has\\s+)?(?:paid|sent|transferred)\\s+(?:(?:(?:rs\\.?|inr|₹)\\s*)?[\\d,]+(?:\\.\\d+)?\\s+to\\s+)?your?\\b")
 
   private const val STOP =
       "(?=\\s+(?:on|via|using|ref|refno|reference|upi|utr|for|at|is|has|was|and|successful|successfully|failed|pending|avl|avbl|avail|bal|balance|txn|by|info|imps|neft|rtgs|if|not|dated|credited|debited|received|sent|from|to)\\b|\\s+-\\s|[,;:!()\\[\\]\\n|]|\\.(?:\\s|$)|\\.(?=[A-Z][a-z])|-(?=[A-Z][a-z]|[A-Z]{2,}\\b)|\\s*$)"
@@ -157,6 +157,8 @@ object TxnParser {
 
   private val ACCOUNT =
       r("(?<![A-Za-z])(?:a/c|acct|account|ac(?=[\\s.:]))\\.?\\s*(?:no\\.?|number|num)?\\s*[:.]?\\s*(?:ending(?:\\s+(?:in|with))?\\s*)?(?:\\d{0,6}[Xx*#]+[-.]?|[*.#-]*)\\s?(\\d{3,18})(?!\\d)")
+  // "to your bank account Union Bank Of India-8266" (PhonePe "Money received")
+  private val NAMED_ACCOUNT = r("\\b(?:bank\\s+)?account\\s+[A-Za-z][A-Za-z .&]{2,40}?\\s*-\\s*[Xx*]*(\\d{4})(?!\\d)")
   private val CARD =
       r("(?<![A-Za-z])card\\s*(?:no\\.?|number)?\\s*(?:ending(?:\\s+(?:in|with))?)?\\s*[Xx*.#-]*\\s?(\\d{4})(?!\\d)")
 
@@ -334,7 +336,7 @@ object TxnParser {
   }
 
   fun findAccountSuffix(text: String): String? {
-    val m = ACCOUNT.find(text) ?: CARD.find(text) ?: return null
+    val m = ACCOUNT.find(text) ?: CARD.find(text) ?: NAMED_ACCOUNT.find(text) ?: return null
     val d = m.groupValues[1]
     // banks pad the number differently ("8266", "08266", "XXXXXXX8266"): the last 4 digits are the key
     return if (d.length > 4) d.takeLast(4) else d
