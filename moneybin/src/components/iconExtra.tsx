@@ -3,7 +3,7 @@ import { Text, View, type ViewStyle } from 'react-native';
 
 /** Extra drawn glyphs for `Icon` (Views only: no icon font, no SVG). Fractions of the box `s`. */
 export const EXTRA_ICON_NAMES = [
-  'minus', 'lock', 'unlock', 'eye', 'eyeOff', 'shield', 'key', 'language', 'palette', 'help',
+  'minus', 'lock', 'unlock', 'shield', 'key', 'language', 'palette', 'help',
   'info', 'send', 'camera', 'image', 'trash', 'download', 'upload', 'refresh', 'wallet', 'goal',
   'repeat', 'voice', 'sparkle', 'group', 'clock', 'tag', 'link', 'mail', 'cash', 'store',
   'scissors', 'undo', 'pause', 'play', 'stop', 'calculator', 'speaker', 'folder', 'health',
@@ -116,29 +116,6 @@ export function drawExtra(name: ExtraIconName, s: number, sw: number, c: string)
             })}
           />
           {dot(0.45, 0.62, 0.1)}
-        </>
-      );
-    case 'eye':
-    case 'eyeOff':
-      return (
-        <>
-          <View
-            style={abs({
-              left: s * 0.2,
-              top: s * 0.2,
-              width: s * 0.6,
-              height: s * 0.6,
-              borderWidth: sw,
-              borderColor: c,
-              borderTopLeftRadius: s * 0.6,
-              borderBottomRightRadius: s * 0.6,
-              transform: [{ rotate: '45deg' }, { scaleX: 1.25 }, { scaleY: 0.8 }],
-            })}
-          />
-          {dot(0.38, 0.38, 0.24)}
-          {name === 'eyeOff'
-            ? h(0.1, 0.5 - sw / s / 2, 0.8, { transform: [{ rotate: '-40deg' }] })
-            : null}
         </>
       );
     case 'shield':

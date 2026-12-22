@@ -230,6 +230,10 @@ describe('icons', () => {
     checkbox: true,
     checkboxOn: true,
     copy: true,
+    reports: true,
+    maya: true,
+    profile: true,
+    sms: true,
   };
   test.each(Object.keys(ALL))('%s draws something', name => {
     let tree!: ReactTestRenderer.ReactTestRenderer;

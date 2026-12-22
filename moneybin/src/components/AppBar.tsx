@@ -4,11 +4,11 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useNav } from '../navigation/NavContext';
 import { useT } from '../state/PrefsContext';
 import { useQuery } from '../state/useQuery';
-import { MIN_TOUCH, spacing, type, useStyles, useTheme } from '../theme';
+import { radii, spacing, type, useStyles, useTheme } from '../theme';
 import type { Palette } from '../theme';
-import { useRouteInfo } from '../navigation/RouteInfo';
 import { Avatar } from './Avatar';
 import { Icon } from './Icon';
+import { Monogram } from './Monogram';
 
 /** Unread alert count for the bell (0 while loading or if the server is old). */
 export function useUnreadCount(): number {
@@ -17,17 +17,16 @@ export function useUnreadCount(): number {
 }
 
 /**
- * Top app bar of every tab: your picture (opens Settings) · title · [search] · bell with the
- * unread number. <Screen> draws it by itself on a tab's first screen — you rarely use it directly.
+ * Top app bar of every tab (design v6): LEFT the Money Bin logo · MIDDLE a search pill ·
+ * RIGHT the bell (unread badge) and your profile picture (opens Settings). No mic here: Maya has
+ * her own tab. <Screen> draws it by itself on a tab's first screen: you rarely use it directly.
  */
 export function AppBar({
-  title,
   onSearch,
-  tip,
 }: {
-  title: string;
+  /** Kept for old callers: the title is now drawn by <Screen> under the bar. */
+  title?: string;
   onSearch?: () => void;
-  /** An <InfoTip> shown right after the title. */
   tip?: React.ReactNode;
 }) {
   const nav = useNav();
@@ -35,55 +34,35 @@ export function AppBar({
   const { colors } = useTheme();
   const styles = useStyles(makeStyles);
   const unread = useUnreadCount();
-  // small mic: opens Maya already listening (Home, People, Reports; Maya has her own tab)
-  const tab = useRouteInfo()?.tab;
-  const showMic = tab === 'home' || tab === 'people' || tab === 'reports';
   const me = useQuery(api => api.getMe(), []);
   const name = me.data?.profile.display_name ?? null;
   return (
     <View style={styles.bar}>
-      <Pressable
-        onPress={() => nav.push('Settings')}
-        accessibilityRole="button"
-        accessibilityLabel={t('shell.openSettings')}
-        style={styles.profile}
-        testID="header-settings"
+      <View
+        style={styles.logo}
+        accessible
+        accessibilityRole="image"
+        accessibilityLabel={t('d6.logoA11y')}
+        testID="header-logo"
       >
-        <Avatar name={name ?? t('shell.you')} size={40} />
-      </Pressable>
-      <View style={styles.titleWrap}>
-        <Text
-          style={styles.title}
-          accessibilityRole="header"
-          numberOfLines={1}
-          maxFontSizeMultiplier={1.3}
-        >
-          {title}
-        </Text>
-        {tip}
+        <Monogram size={40} />
       </View>
-      {showMic ? (
-        <Pressable
-          onPress={() => nav.push('Maya', { listen: true, source: 'appbar' })}
-          accessibilityRole="button"
-          accessibilityLabel={t('mv.appbarMic')}
-          style={styles.icon}
-          testID="header-mic"
+      <Pressable
+        onPress={onSearch ?? (() => nav.push('Transactions'))}
+        accessibilityRole="search"
+        accessibilityLabel={t('shell.search')}
+        style={({ pressed }) => [styles.search, pressed && styles.pressed]}
+        testID="header-search"
+      >
+        <Icon name="search" size={20} color={colors.textMuted} />
+        <Text
+          style={styles.searchText}
+          numberOfLines={1}
+          maxFontSizeMultiplier={1.2}
         >
-          <Icon name="mic" size={24} color={colors.accent} />
-        </Pressable>
-      ) : null}
-      {onSearch ? (
-        <Pressable
-          onPress={onSearch}
-          accessibilityRole="button"
-          accessibilityLabel={t('shell.search')}
-          style={styles.icon}
-          testID="header-search"
-        >
-          <Icon name="search" size={24} color={colors.text} />
-        </Pressable>
-      ) : null}
+          {t('shell.search')}
+        </Text>
+      </Pressable>
       <Pressable
         onPress={() => nav.push('Notifications')}
         accessibilityRole="button"
@@ -92,10 +71,10 @@ export function AppBar({
             ? t('phead.alertsA11y', { n: unread })
             : t('phead.alertsNone')
         }
-        style={styles.icon}
+        style={styles.round}
         testID="header-bell"
       >
-        <Icon name="bell" size={24} color={colors.text} />
+        <Icon name="bell" size={22} color={colors.text} />
         {unread > 0 ? (
           <View style={styles.badge}>
             <Text style={styles.badgeText} testID="header-bell-count">
@@ -103,6 +82,15 @@ export function AppBar({
             </Text>
           </View>
         ) : null}
+      </Pressable>
+      <Pressable
+        onPress={() => nav.push('Settings')}
+        accessibilityRole="button"
+        accessibilityLabel={t('shell.openSettings')}
+        style={styles.profile}
+        testID="header-settings"
+      >
+        <Avatar name={name ?? t('shell.you')} size={40} />
       </Pressable>
     </View>
   );
@@ -113,39 +101,54 @@ const makeStyles = (c: Palette) =>
     bar: {
       flexDirection: 'row',
       alignItems: 'center',
-      minHeight: MIN_TOUCH,
+      minHeight: 56,
       paddingTop: spacing.xs,
+      gap: spacing.sm,
     },
-    profile: {
-      minHeight: MIN_TOUCH,
-      minWidth: 48,
-      justifyContent: 'center',
-      alignItems: 'flex-start',
-    },
-    titleWrap: {
+    logo: { width: 40, height: 40, borderRadius: 12, overflow: 'hidden' },
+    search: {
       flex: 1,
       flexDirection: 'row',
       alignItems: 'center',
-      marginLeft: spacing.xs,
+      gap: spacing.sm,
+      height: 44,
+      paddingHorizontal: spacing.md,
+      borderRadius: radii.pill,
+      backgroundColor: c.surface2,
+      borderWidth: 1,
+      borderColor: c.border,
     },
-    title: { ...type.title, color: c.text, flexShrink: 1 },
-    icon: {
-      minHeight: MIN_TOUCH,
-      minWidth: MIN_TOUCH,
+    pressed: { opacity: 0.7 },
+    searchText: { ...type.small, color: c.textMuted, flexShrink: 1 },
+    round: {
+      width: 44,
+      height: 44,
+      borderRadius: 22,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: c.surface2,
+      borderWidth: 1,
+      borderColor: c.border,
+    },
+    profile: {
+      width: 44,
+      height: 44,
       alignItems: 'center',
       justifyContent: 'center',
     },
     badge: {
       position: 'absolute',
-      top: 8,
-      right: 6,
-      minWidth: 20,
-      height: 20,
-      borderRadius: 10,
-      paddingHorizontal: 5,
+      top: 0,
+      right: -2,
+      minWidth: 18,
+      height: 18,
+      borderRadius: 9,
+      paddingHorizontal: 4,
       backgroundColor: c.moneyOut,
+      borderWidth: 2,
+      borderColor: c.bg,
       alignItems: 'center',
       justifyContent: 'center',
     },
-    badgeText: { color: BRAND.onDanger, fontSize: 12, fontWeight: '700' },
+    badgeText: { color: BRAND.onDanger, fontSize: 10, lineHeight: 12, fontWeight: '700' },
   });

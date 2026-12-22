@@ -17,11 +17,13 @@ import {
   spacing,
   TILE,
   TOUCH,
+  toneColors,
+  withAlpha,
   type,
   useStyles,
   useTheme,
 } from '../theme';
-import type { Palette } from '../theme';
+import type { Palette, ToneName } from '../theme';
 import { Icon, type IconName } from './Icon';
 
 /**
@@ -31,41 +33,75 @@ import { Icon, type IconName } from './Icon';
  * BottomSheet in Sheet.tsx, EmptyState / Skeleton in States.tsx.
  */
 
-export type Tone = 'accent' | 'danger' | 'in' | 'out' | 'warn' | 'info';
+export type Tone = ToneName;
 
-function tonePalette(c: Palette, tone: Tone) {
-  switch (tone) {
-    case 'danger':
-    case 'out':
-      return { bg: c.moneyOutBg, fg: c.moneyOut };
-    case 'in':
-      return { bg: c.moneyInBg, fg: c.moneyIn };
-    case 'warn':
-      return { bg: c.warningBg, fg: c.warning };
-    case 'info':
-      return { bg: c.infoBg, fg: c.info };
-    default:
-      return { bg: c.accentSoft, fg: c.accent };
-  }
-}
-
-/** 40×40 tile, 12 radius, `accentSoft`, holding a drawn icon or one emoji glyph. */
+/**
+ * Icon tile (default 40x40, radius 12) with a lightly 3D look made only of layers: a tinted base,
+ * a deeper lower half, a soft glossy highlight on top and a 1 px inner border. No shadow.
+ * Pick the tone by meaning: in = green, out = red, warn = amber, info = blue, violet = people,
+ * teal = Maya / email, rose = receipts, slate = banks / settings, gold = highlights.
+ */
 export function IconTile({
   icon,
   glyph,
   tone = 'accent',
+  size = TILE,
 }: {
   icon?: IconName;
   glyph?: IconName;
   tone?: Tone;
+  size?: number;
 }) {
-  const styles = useStyles(makeStyles);
   const { colors } = useTheme();
-  const pal = tonePalette(colors, tone);
+  const pal = toneColors(colors, tone);
+  const radius = Math.round(size * 0.3);
+  const name = icon ?? glyph;
   return (
-    <View style={[styles.tile, { backgroundColor: pal.bg }]}>
-      {icon || glyph ? (
-        <Icon name={(icon ?? glyph)!} size={24} color={pal.fg} />
+    <View
+      style={{
+        width: size,
+        height: size,
+        borderRadius: radius,
+        backgroundColor: pal.bg,
+        borderWidth: 1,
+        borderColor: pal.line,
+        overflow: 'hidden',
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+      testID={`tile-${tone}`}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    >
+      <View
+        style={{
+          position: 'absolute',
+          left: 0,
+          right: 0,
+          bottom: 0,
+          height: '46%',
+          backgroundColor: pal.deep,
+        }}
+      />
+      <View
+        style={{
+          position: 'absolute',
+          left: size * 0.08,
+          right: size * 0.08,
+          top: 0,
+          height: size * 0.3,
+          borderBottomLeftRadius: size * 0.3,
+          borderBottomRightRadius: size * 0.3,
+          backgroundColor: pal.hi,
+        }}
+      />
+      {name ? (
+        <Icon
+          name={name}
+          size={Math.round(size * 0.6)}
+          color={pal.fg}
+          fill={withAlpha(pal.fg, 0.16)}
+        />
       ) : null}
     </View>
   );
@@ -87,7 +123,7 @@ interface RowProps {
   /** Chevron shown when `onPress` is set unless this is false. */
   chevron?: boolean;
   danger?: boolean;
-  /** Colour of the icon tile: in = green, out = red, warn = amber, info = blue. */
+  /** Colour of the icon tile: in = green, out = red, warn = amber, info = blue, violet, teal, rose, slate, gold. */
   tone?: Tone;
   compact?: boolean;
   /** A small accent dot after the title: "needs attention". */

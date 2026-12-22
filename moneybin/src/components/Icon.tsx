@@ -2,11 +2,10 @@ import React from 'react';
 import { StyleSheet, View, type ViewStyle } from 'react-native';
 import { useTheme } from '../theme';
 import { drawExtra, type ExtraIconName } from './iconExtra';
+import { drawV2, isV2Icon, V2_ICON_NAMES, type V2IconName } from './icons/glyphsV2';
 
 export type IconName =
-  | 'home'
   | 'list'
-  | 'people'
   | 'plan'
   | 'settings'
   | 'plus'
@@ -14,7 +13,6 @@ export type IconName =
   | 'chevronRight'
   | 'chevronLeft'
   | 'chevronDown'
-  | 'search'
   | 'check'
   | 'arrowUp'
   | 'arrowDown'
@@ -23,7 +21,6 @@ export type IconName =
   | 'dots'
   | 'swap'
   | 'inbox'
-  | 'bell'
   | 'mic'
   | 'contact'
   | 'bank'
@@ -35,12 +32,15 @@ export type IconName =
   | 'merge'
   | 'edit'
   | 'share'
-  | ExtraIconName;
+  | ExtraIconName
+  | V2IconName;
 
 interface Props {
   name: IconName;
   size?: number;
   color?: string;
+  /** Soft inner colour of duotone glyphs (default: `color` at 14 %). */
+  fill?: string;
   style?: ViewStyle;
 }
 
@@ -48,7 +48,7 @@ interface Props {
  * Geometric icons drawn with Views only (no icon fonts, no SVG).
  * Purely decorative: callers provide accessibility labels on the touchable.
  */
-export function Icon({ name, size = 22, color, style }: Props) {
+export function Icon({ name, size = 22, color, fill, style }: Props) {
   const { colors } = useTheme();
   const c = color ?? colors.text;
   const s = size;
@@ -58,40 +58,20 @@ export function Icon({ name, size = 22, color, style }: Props) {
     abs({ backgroundColor: c, borderRadius: sw, ...st });
 
   let content: React.ReactNode = null;
+  // v2 duotone glyphs replace the old line versions of the same names
+  if (isV2Icon(name)) {
+    content = drawV2(name, s, sw, c, fill);
+    return (
+      <View
+        style={[styles.box, { width: s, height: s }, style]}
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+      >
+        {content}
+      </View>
+    );
+  }
   switch (name) {
-    case 'home':
-      content = (
-        <>
-          <View
-            style={abs({
-              width: s * 0.56,
-              height: s * 0.56,
-              left: s * 0.22,
-              top: s * 0.18,
-              borderTopWidth: sw,
-              borderLeftWidth: sw,
-              borderColor: c,
-              transform: [{ rotate: '45deg' }],
-              borderTopLeftRadius: sw,
-            })}
-          />
-          <View
-            style={abs({
-              width: s * 0.58,
-              height: s * 0.4,
-              left: s * 0.21,
-              bottom: s * 0.1,
-              borderLeftWidth: sw,
-              borderRightWidth: sw,
-              borderBottomWidth: sw,
-              borderColor: c,
-              borderBottomLeftRadius: sw * 1.5,
-              borderBottomRightRadius: sw * 1.5,
-            })}
-          />
-        </>
-      );
-      break;
     case 'list':
       content = [0.24, 0.48, 0.72].map((t, i) => (
         <React.Fragment key={t}>
@@ -113,37 +93,6 @@ export function Icon({ name, size = 22, color, style }: Props) {
           />
         </React.Fragment>
       ));
-      break;
-    case 'people':
-      content = (
-        <>
-          <View
-            style={abs({
-              width: s * 0.38,
-              height: s * 0.38,
-              borderRadius: s,
-              borderWidth: sw,
-              borderColor: c,
-              left: s * 0.31,
-              top: s * 0.08,
-            })}
-          />
-          <View
-            style={abs({
-              width: s * 0.72,
-              height: s * 0.34,
-              left: s * 0.14,
-              bottom: s * 0.08,
-              borderTopLeftRadius: s * 0.36,
-              borderTopRightRadius: s * 0.36,
-              borderTopWidth: sw,
-              borderLeftWidth: sw,
-              borderRightWidth: sw,
-              borderColor: c,
-            })}
-          />
-        </>
-      );
       break;
     case 'plan':
       content = [0.4, 0.66, 0.86].map((h, i) => (
@@ -263,32 +212,6 @@ export function Icon({ name, size = 22, color, style }: Props) {
       );
       break;
     }
-    case 'search':
-      content = (
-        <>
-          <View
-            style={abs({
-              width: s * 0.58,
-              height: s * 0.58,
-              borderRadius: s,
-              borderWidth: sw,
-              borderColor: c,
-              left: s * 0.1,
-              top: s * 0.1,
-            })}
-          />
-          <View
-            style={bar({
-              width: s * 0.3,
-              height: sw * 1.2,
-              left: s * 0.58,
-              top: s * 0.74,
-              transform: [{ rotate: '45deg' }],
-            })}
-          />
-        </>
-      );
-      break;
     case 'check':
       content = (
         <View
@@ -435,42 +358,6 @@ export function Icon({ name, size = 22, color, style }: Props) {
               borderLeftWidth: sw,
               borderColor: c,
               transform: [{ rotate: '45deg' }],
-            })}
-          />
-        </>
-      );
-      break;
-    case 'bell':
-      content = (
-        <>
-          <View
-            style={abs({
-              width: s * 0.6,
-              height: s * 0.6,
-              left: s * 0.2,
-              top: s * 0.1,
-              borderTopLeftRadius: s * 0.3,
-              borderTopRightRadius: s * 0.3,
-              borderWidth: sw,
-              borderBottomWidth: 0,
-              borderColor: c,
-            })}
-          />
-          <View
-            style={bar({
-              width: s * 0.78,
-              height: sw,
-              left: s * 0.11,
-              top: s * 0.7,
-            })}
-          />
-          <View
-            style={bar({
-              width: s * 0.2,
-              height: s * 0.12,
-              left: s * 0.4,
-              top: s * 0.82,
-              borderRadius: s * 0.1,
             })}
           />
         </>
@@ -863,5 +750,7 @@ export function Icon({ name, size = 22, color, style }: Props) {
     </View>
   );
 }
+
+export { V2_ICON_NAMES };
 
 const styles = StyleSheet.create({ box: { position: 'relative' } });

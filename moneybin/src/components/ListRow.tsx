@@ -20,6 +20,10 @@ interface Props {
   onLongPress?: () => void;
   /** Tapping the title itself does this (e.g. a name opens that person) instead of the row action. */
   onPressTitle?: () => void;
+  /** A custom line under the subtitle (tags). */
+  meta?: React.ReactNode;
+  titleLines?: number;
+  subtitleLines?: number;
   testID?: string;
 }
 
@@ -36,6 +40,9 @@ export function ListRow({
   danger,
   onLongPress,
   onPressTitle,
+  meta,
+  titleLines = 2,
+  subtitleLines = 2,
   testID,
 }: Props) {
   const styles = useStyles(makeStyles);
@@ -52,17 +59,18 @@ export function ListRow({
       <View style={styles.mid}>
         <Text
           style={[styles.title, danger && { color: colors.moneyOut }]}
-          numberOfLines={2}
+          numberOfLines={titleLines}
           onPress={onPressTitle}
           suppressHighlighting
         >
           {title}
         </Text>
         {subtitle ? (
-          <Text style={styles.subtitle} numberOfLines={2}>
+          <Text style={styles.subtitle} numberOfLines={subtitleLines}>
             {subtitle}
           </Text>
         ) : null}
+        {meta ? <View style={styles.meta}>{meta}</View> : null}
       </View>
       {right ? <View style={styles.right}>{right}</View> : null}
       {chevron ? (
@@ -115,6 +123,7 @@ const makeStyles = (c: Palette) =>
     pressed: { opacity: 0.7 },
     left: { marginRight: spacing.md },
     mid: { flex: 1, minWidth: 0 },
+    meta: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 },
     right: { marginLeft: spacing.md, alignItems: 'flex-end' },
     title: { ...type.body, color: c.text },
     subtitle: { ...type.caption, color: c.textMuted, marginTop: 2 },

@@ -122,6 +122,16 @@ export function Screen({
           {isTabRoot && !right ? null : <View style={styles.flex} />}
           {right}
         </View>
+        {title && isTabRoot && title !== 'Money Bin' ? (
+          <Text
+            style={styles.tabTitle}
+            accessibilityRole="header"
+            numberOfLines={1}
+            testID="tab-title"
+          >
+            {title}
+          </Text>
+        ) : null}
         {title && !isTabRoot ? (
           <Text
             style={styles.title}
@@ -237,4 +247,5 @@ const makeStyles = (c: Palette) =>
     },
     pressed: { opacity: 0.7 },
     title: { ...type.title, color: c.text, marginTop: spacing.xs },
+    tabTitle: { ...type.heading, color: c.text, marginTop: spacing.sm },
   });
