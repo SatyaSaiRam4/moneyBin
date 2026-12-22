@@ -16,3 +16,4 @@ node_modules/
 playstore/raw/*.png
 playstore/raw/unused/
 playstore/screenshots/
+playstore/video/
