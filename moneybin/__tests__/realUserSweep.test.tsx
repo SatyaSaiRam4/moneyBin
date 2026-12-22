@@ -101,3 +101,42 @@ test('the raw-key check catches keys and leaves normal text alone', () => {
     expect(RAW_KEY.test(s)).toBe(false);
   }
 });
+
+test.each(['en', 'te'] as const)('every demo payment, person and group page opens cleanly (%s)', async lang => {
+  const h = await renderApp({ language: lang, seenGuides: ['home', 'people', 'groups'] });
+  const txs = (await h.settle(h.api.listTransactions({ limit: 500 }))).items;
+  const persons = await h.settle(h.api.listPersons());
+  const groups = await h.settle(h.api.groups.list({ include_archived: true }));
+  expect(txs.length).toBeGreaterThan(20);
+  const problems: string[] = [];
+  const check = (what: string) => {
+    const text = h.text();
+    if (/This page could not open|Couldn.t load this/.test(text)) {
+      problems.push(`${what}: failed`);
+    }
+    const bad = text.match(/\b(undefined|NaN|null|\[object Object\])\b/);
+    if (bad) {
+      problems.push(`${what}: shows ${bad[0]}`);
+    }
+    const keys = rawKeys(h.tree);
+    if (keys.length) {
+      problems.push(`${what}: raw keys ${[...new Set(keys)].join(', ')}`);
+    }
+  };
+  const open = async (tab: 'home' | 'people', name: RouteName, params: unknown, what: string) => {
+    await h.go(tab, name, params);
+    check(what);
+    await ReactTestRenderer.act(async () => h.nav.resetTab(tab));
+  };
+  for (const x of txs) {
+    await open('home', 'TransactionDetail', { id: x.id }, `payment ${x.id} (${x.kind}/${x.status}/${x.source})`);
+  }
+  for (const p of persons) {
+    await open('people', 'PersonDetail', { id: p.id }, `person ${p.display_name}`);
+  }
+  for (const g of groups) {
+    await open('people', 'GroupDetail', { id: g.id }, `group ${g.name}`);
+  }
+  expect(problems).toEqual([]);
+  await h.unmount();
+}, 300000);
