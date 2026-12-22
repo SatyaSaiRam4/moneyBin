@@ -15,3 +15,4 @@ node_modules/
 # real phone captures (personal data) — never commit
 playstore/raw/*.png
 playstore/raw/unused/
+playstore/screenshots/
