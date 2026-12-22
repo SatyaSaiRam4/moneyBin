@@ -858,7 +858,7 @@ const styles = StyleSheet.create({
   },
   mb: { marginBottom: spacing.md },
   mt: { marginTop: spacing.lg },
-  mtL: { marginTop: spacing.xl },
+  mtL: { marginTop: spacing.lg },
   mtSm: { marginTop: spacing.sm },
   mtXs: { marginTop: spacing.xs },
   row: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' },

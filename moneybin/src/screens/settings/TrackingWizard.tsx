@@ -34,7 +34,7 @@ const COPY: Record<SetupStep, { title: StringKey; glyph: IconName }> = {
 /**
  * Tracking, one hero: "Turn everything on" while something is off, a green check and "All on"
  * when it is all on. Only the steps that are still off are listed. Used by Settings → Tracking
- * and right after sign-up (onboarding passes onDone / onLater).
+ * and right after sign-up (onboarding passes onDone: required permissions gate Continue).
  */
 export function TrackingWizard({
   onDone,
@@ -81,9 +81,9 @@ export function TrackingWizard({
       <View style={styles.hero}>
         <View style={styles.badge}>
           {done ? (
-            <Icon name="check" size={36} color={styles.badgeIcon.color} />
+            <Icon name="check" size={26} color={styles.badgeIcon.color} />
           ) : (
-            <Icon name="bolt" size={36} color={styles.badgeIcon.color} />
+            <Icon name="bolt" size={26} color={styles.badgeIcon.color} />
           )}
         </View>
         {done ? (
@@ -242,15 +242,15 @@ function RequiredPermissions({
 
 const makeStyles = (c: Palette) => ({
   ...StyleSheet.create({
-    hero: { alignItems: 'center', paddingVertical: spacing.xl },
+    hero: { alignItems: 'center', paddingVertical: spacing.md },
     badge: {
-      width: 88,
-      height: 88,
-      borderRadius: 44,
+      width: 56,
+      height: 56,
+      borderRadius: 28,
       backgroundColor: c.accentSoft,
       alignItems: 'center',
       justifyContent: 'center',
-      marginBottom: spacing.xl,
+      marginBottom: spacing.md,
     },
     badgeGlyph: { fontSize: 36, lineHeight: 44 },
     allOn: { ...type.heading, color: c.accent },

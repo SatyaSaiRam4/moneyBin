@@ -179,8 +179,8 @@ const makeStyles = (c: Palette) =>
       flexDirection: 'row',
       flexWrap: 'wrap',
       justifyContent: 'center',
-      marginTop: spacing.xxl,
+      marginTop: spacing.lg,
     },
-    cta: { marginTop: spacing.xxl, alignSelf: 'stretch' },
+    cta: { marginTop: spacing.lg, alignSelf: 'stretch' },
     h1: { ...type.title, color: c.text, marginBottom: spacing.sm },
   });

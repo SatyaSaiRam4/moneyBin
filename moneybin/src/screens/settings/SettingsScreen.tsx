@@ -237,7 +237,7 @@ export function SettingsScreen() {
 const styles = StyleSheet.create({
   profile: { flexDirection: 'row', alignItems: 'center' },
   profileText: { flex: 1, marginLeft: spacing.lg },
-  list: { marginTop: spacing.xl },
+  list: { marginTop: spacing.md },
   primaryTag: { marginTop: spacing.xs },
   signout: {
     minHeight: TOUCH,

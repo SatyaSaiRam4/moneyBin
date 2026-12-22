@@ -456,5 +456,5 @@ const styles = StyleSheet.create({
     shadowRadius: 6,
     shadowOffset: { width: 0, height: 2 },
   },
-  empty: { paddingVertical: spacing.xl, textAlign: 'center' },
+  empty: { paddingVertical: spacing.md, textAlign: 'center' },
 });

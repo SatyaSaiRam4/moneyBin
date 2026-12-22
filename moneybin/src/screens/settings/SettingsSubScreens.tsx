@@ -933,7 +933,7 @@ export function AboutScreen() {
 }
 
 const styles = StyleSheet.create({
-  aboutCard: { paddingHorizontal: spacing.lg, marginTop: spacing.xl },
+  aboutCard: { paddingHorizontal: spacing.lg, marginTop: spacing.md },
   sysCard: { marginBottom: spacing.md },
   flex: { flex: 1 },
   row: { flexDirection: 'row' },
@@ -945,6 +945,6 @@ const styles = StyleSheet.create({
   mtL: { marginTop: spacing.lg },
   mbSm: { marginBottom: spacing.sm },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  center: { alignItems: 'center', paddingVertical: spacing.xxxl },
+  center: { alignItems: 'center', paddingVertical: spacing.xl },
   answer: { paddingHorizontal: spacing.lg, paddingBottom: spacing.md },
 });

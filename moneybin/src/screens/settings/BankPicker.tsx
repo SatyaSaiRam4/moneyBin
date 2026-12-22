@@ -388,7 +388,7 @@ const makeStyles = (c: Palette) =>
     sectionTitle: {
       ...type.bodyStrong,
       color: c.text,
-      marginTop: spacing.xl,
+      marginTop: spacing.md,
     },
     pickedRow: {
       flexDirection: 'row',
