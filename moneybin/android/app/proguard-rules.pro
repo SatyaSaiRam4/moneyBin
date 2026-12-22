@@ -50,3 +50,9 @@
 # Tink's optional key downloader (never used by security-crypto) references these.
 -dontwarn com.google.api.client.http.**
 -dontwarn org.joda.time.**
+# WorkManager's Room database is created by reflection (WorkDatabase_Impl.<init>) during app start-up;
+# without these the release app crashes at launch (found on the emulator smoke test).
+-keep class * extends androidx.room.RoomDatabase { <init>(...); }
+-keep class androidx.work.** { *; }
+-keep class * implements androidx.startup.Initializer { <init>(); }
+-keep class * extends androidx.work.ListenableWorker { <init>(android.content.Context, androidx.work.WorkerParameters); }
