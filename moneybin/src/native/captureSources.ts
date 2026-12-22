@@ -33,13 +33,13 @@ function getNative(): Native | undefined {
 }
 
 /** Defaults used when the native module is missing (iOS, tests, older builds): every source is ON until the user switches it off (email included). */
-const unknown = (kind: SourceKind): SourceState => ({
+const unknown = (_kind: SourceKind): SourceState => ({
   permitted: false,
   enabled: true,
   lastCaptureAt: null,
 });
 
-const clean = (kind: SourceKind, v: Partial<SourceState> | undefined): SourceState => ({
+const clean = (_kind: SourceKind, v: Partial<SourceState> | undefined): SourceState => ({
   permitted: v?.permitted === true,
   enabled: typeof v?.enabled === 'boolean' ? v.enabled : true,
   lastCaptureAt: typeof v?.lastCaptureAt === 'string' ? v.lastCaptureAt : null,

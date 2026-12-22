@@ -14,6 +14,7 @@ import org.json.JSONObject
 object PromptLogic {
   const val MAX_AGE_MS = 60L * 60 * 1000
   const val DUP_WINDOW_MS = 15L * 60 * 1000
+  const val EMAIL_LATE_MS = 6L * 60 * 60 * 1000
   const val LEDGER_KEEP_MS = 24L * 60 * 60 * 1000
   private const val MAX_LEDGER = 80
 
@@ -241,7 +242,22 @@ object PromptLogic {
     val bank = bankOf(e)
     if (bank != null && s.banks.isNotEmpty() && bank !in s.banks) return false
     if (e.channel in s.channels) return false
-    return Math.abs(e.occurredAtMs - s.occurredAtMs) <= DUP_WINDOW_MS
+    val gap = Math.abs(e.occurredAtMs - s.occurredAtMs)
+    return gap <= DUP_WINDOW_MS || emailLate(s, e)
+  }
+
+  /**
+   * The one longer window: a bank e-mail alert up to [EMAIL_LATE_MS] AFTER the bank SMS of the same payment, only with
+   * positive bank / account evidence, and only when no e-mail has been seen for it yet.
+   */
+  fun emailLate(s: Seen, e: Evt): Boolean {
+    if (e.sourceKind != "email") return false
+    if (s.channels.none { it.startsWith("sms:") } || s.channels.any { it.startsWith("email:") }) return false
+    val after = e.occurredAtMs - s.occurredAtMs
+    if (after < 0 || after > EMAIL_LATE_MS) return false
+    val acc = accountOf(e)
+    val bank = bankOf(e)
+    return (acc != null && acc == s.account) || (bank != null && bank in s.banks)
   }
 
   /** REPLACE = a later source brought the name: swap the "who was it?" question for the "what for?" one. */
