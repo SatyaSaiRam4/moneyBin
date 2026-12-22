@@ -4,6 +4,7 @@ export * from './Avatar';
 export * from './DateGroupHeader';
 export * from './SearchBar';
 export * from './Badges';
+export * from './Tag';
 export * from './Button';
 export * from './Card';
 export * from './Charts';

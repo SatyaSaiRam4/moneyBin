@@ -31,7 +31,18 @@ import { Icon, type IconName } from './Icon';
  * BottomSheet in Sheet.tsx, EmptyState / Skeleton in States.tsx.
  */
 
-export type Tone = 'accent' | 'danger' | 'in' | 'out' | 'warn' | 'info';
+export type Tone =
+  | 'accent'
+  | 'danger'
+  | 'in'
+  | 'out'
+  | 'warn'
+  | 'info'
+  | 'violet'
+  | 'teal'
+  | 'rose'
+  | 'slate'
+  | 'gold';
 
 function tonePalette(c: Palette, tone: Tone) {
   switch (tone) {
@@ -43,7 +54,13 @@ function tonePalette(c: Palette, tone: Tone) {
     case 'warn':
       return { bg: c.warningBg, fg: c.warning };
     case 'info':
+    case 'slate':
+    case 'violet':
       return { bg: c.infoBg, fg: c.info };
+    case 'rose':
+      return { bg: c.moneyOutBg, fg: c.moneyOut };
+    case 'gold':
+      return { bg: c.warningBg, fg: c.warning };
     default:
       return { bg: c.accentSoft, fg: c.accent };
   }
