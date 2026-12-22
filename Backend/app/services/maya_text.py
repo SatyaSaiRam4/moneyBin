@@ -281,6 +281,16 @@ def clarify(lang: str, slot: str, choices: list[str]) -> str:
     return _t(lang, "Could you say that once more?", "మరోసారి చెప్పండి.", "ज़रा दोबारा बताइए.")
 
 
+def is_it(lang: str, names: list[str]) -> str:
+    """"Is it Shekar Ad?" (a similar person, never picked without a yes)."""
+    c = _join(lang, names[:3])
+    return _t(lang, f"Is it {c}?", f"{c} నా?", f"क्या यह {c} है?")
+
+
+def someone_new(lang: str) -> str:
+    return _t(lang, "Someone new", "కొత్త వ్యక్తి", "कोई नया")
+
+
 def _join(lang: str, items: list[str]) -> str:
     sep = _t(lang, " or ", " లేదా ", " या ")
     return sep.join(items)

@@ -12,6 +12,7 @@ export function quickPayWords(t: T): Record<string, string> {
     ask_purpose: t('qp.n.askPurpose'),
     name_in: t('qp.n.nameIn', { name: '{name}', amount: '{amount}' }),
     name_out: t('qp.n.nameOut', { name: '{name}', amount: '{amount}' }),
+    ask_person: t('qp.n.askPerson', { name: '{name}' }),
     add_note: t('qp.n.addNote'),
     note_hint: t('qp.n.askPurpose'),
     public: t('qp.n.public'),

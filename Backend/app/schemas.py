@@ -365,6 +365,8 @@ class PaymentNameIn(In):
     transaction_id: Optional[uuid.UUID] = None
     name: str = Field(min_length=1, max_length=100)
     phone: OptStr = Field(None, max_length=30)
+    # "Is it Gangadhar?" -> Yes: that existing person (owner-scoped; another user's person is 404)
+    person_id: Optional[uuid.UUID] = None
 
     @model_validator(mode="after")
     def _one_target(self):

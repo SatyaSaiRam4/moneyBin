@@ -36,6 +36,15 @@ def list_persons(q: Optional[str] = None, limit: int = Query(50, ge=1, le=200), 
     return {"items": items, "total": total, "limit": limit, "offset": offset}
 
 
+@router.get("/names")
+def person_names(user: CurrentUser = Depends(current_user), db: Session = Depends(get_db)):
+    """Names only, for the phone's "Is it Gangadhar?" matcher (kept encrypted on the phone, no amounts):
+    ``{items:[{id, name, aliases:[...]}]}``, at most 2000 people. Cheap: three owner-scoped selects."""
+    from ..services import person_identity
+    rows = person_identity.people_names(db, user.user_id)[:2000]
+    return {"items": [{"id": pid, "name": name, "aliases": aliases[:10]} for pid, name, aliases in rows]}
+
+
 @router.post("", response_model=schemas.PersonOut, status_code=201)
 def create_person(body: schemas.PersonIn, user: CurrentUser = Depends(current_user), db: Session = Depends(get_db)):
     p = Person(owner_id=user.user_id, display_name=body.display_name.strip(), contact_ref=body.contact_ref,

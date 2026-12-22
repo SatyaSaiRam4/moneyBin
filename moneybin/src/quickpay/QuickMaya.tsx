@@ -3,6 +3,10 @@
  * Listens at once ("Munawar" or "Munawar for food"), shows what she heard, proposes "Record this as Munawar?
  * Yes / No" and saves only after Yes
  * (a spoken yes carries the voice safety fields; a tap always works). Then speaks a very short "Done." and closes.
+ * "Is it Gangadhar?": when the alert printed a name that is only SIMILAR to one of the user's people (the phone's
+ * matcher, NameMatch.kt), the card first asks that with big Yes / No buttons (or a spoken yes / no). Yes = that
+ * person; No = the name as printed, a new person. A name the user says that is only similar to someone ("shekar" vs
+ * "Shekar Ad") is asked the same way: one button per person (max 3) + "Someone new".
  * Rendered in the app's single JS runtime, with its own tiny providers, so it never shows the Money Bin screen.
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -36,13 +40,23 @@ type Phase =
   | 'listening'
   | 'working'
   | 'confirm'
+  | 'askPerson'
   | 'type'
   | 'done'
   | 'signedOut'
   | 'error';
 
-/** 'name' = who it was (a sentence may carry the purpose too); 'purpose' = what it was for (named payments, or next). */
-type Stage = 'name' | 'purpose';
+/**
+ * 'person' = "Is it Gangadhar?" (the alert's name is similar to one of the user's people); 'name' = who it was (a
+ * sentence may carry the purpose too); 'purpose' = what it was for (named payments, or next).
+ */
+type Stage = 'person' | 'name' | 'purpose';
+
+/** An existing person the card asks about ("Is it Shekar Ad?"). */
+export interface PersonChoice {
+  person_id: string;
+  person_name: string;
+}
 
 interface Card {
   /** server card (null = the payment is not on the server yet; Yes keeps the words on the phone) */
@@ -50,6 +64,22 @@ interface Card {
   text: string;
   label: string;
   sttConfidence?: number;
+  /** people with a SIMILAR name (max 3): the card asks "Is it …?" before saving */
+  choices?: PersonChoice[];
+}
+
+/** The similar people the server offered on a name card (never more than 3). */
+export function personChoices(action: MayaAction | null): PersonChoice[] {
+  const raw = (action?.fields as Record<string, unknown> | undefined)?.person_choices;
+  if (!Array.isArray(raw)) {
+    return [];
+  }
+  return raw
+    .filter(
+      (c): c is PersonChoice =>
+        !!c && typeof c.person_id === 'string' && typeof c.person_name === 'string',
+    )
+    .slice(0, 3);
 }
 
 export function QuickMaya() {
@@ -113,7 +143,7 @@ function CardBody() {
       if (!api || !key) {
         return;
       }
-      const kind = stageRef.current;
+      const kind = stageRef.current === 'purpose' ? 'purpose' : 'name';
       if (kind === 'name') {
         // never take a sentence for a name: stay on the question
         const pre = parseNamePurpose(text);
@@ -141,6 +171,7 @@ function CardBody() {
             langRef.current,
             text,
           ),
+          choices: kind === 'name' ? personChoices(action) : [],
         };
       } catch (e) {
         if (isSignedOutError(e)) {
@@ -173,7 +204,12 @@ function CardBody() {
       setCard(next);
       setPhase('confirm');
       speechEnd.current = null;
-      await say(tt('qp.say.record', { label: next.label }));
+      const choices = next.choices ?? [];
+      await say(
+        choices.length
+          ? tt('qp.isIt', { name: choices.map(c => c.person_name).join(' / ') })
+          : tt('qp.say.record', { label: next.label }),
+      );
       if (!alive.current || !prefsRef.current.speak) {
         return;
       }
@@ -184,7 +220,14 @@ function CardBody() {
           noSpeechMs: 6000,
         });
         const a = yesNo(r.text);
-        if (a === 'yes') {
+        if (choices.length) {
+          // "Is it Shekar Ad?": yes picks the one person asked about; no = someone new (asked once more)
+          if (a === 'yes' && choices.length === 1) {
+            await confirm(next, 'voice', r.confidence, choices[0]);
+          } else if (a === 'no') {
+            someoneNew(next);
+          }
+        } else if (a === 'yes') {
           await confirm(next, 'voice', r.confidence);
         } else if (a === 'no') {
           await decline(next);
@@ -239,7 +282,13 @@ function CardBody() {
   }, [propose]);
 
   const confirm = useCallback(
-    async (c: Card, source: 'tap' | 'voice', confidence?: number) => {
+    async (
+      c: Card,
+      source: 'tap' | 'voice',
+      confidence?: number,
+      /** "Is it Shekar Ad?" -> that person */
+      pick?: PersonChoice,
+    ) => {
       const api = apiRef.current;
       const key = reqRef.current?.eventKey;
       if (!key) {
@@ -249,7 +298,8 @@ function CardBody() {
       const st = stageRef.current;
       try {
         if (c.action && api) {
-          await api.mayaConfirm(c.action.id, uuid(), undefined, {
+          const changes = pick ? { person_id: pick.person_id } : undefined;
+          await api.mayaConfirm(c.action.id, uuid(), changes, {
             source,
             clientTurnId: uuid(),
             mayaSpeechEndedMsAgo:
@@ -262,18 +312,23 @@ function CardBody() {
             await quickPay.noteResult(key, 'sent', c.label);
           } else {
             const p = parseNamePurpose(c.text);
+            const who = pick?.person_name ?? p.name;
             if (p.purpose) {
-              await quickPay.nameResult(key, 'sent', `${p.name} · ${p.purpose}`, 'none');
+              await quickPay.nameResult(key, 'sent', `${who} · ${p.purpose}`, 'none');
             } else {
               // no purpose came with the name: the notification asks it, and so does Maya, right away
-              await quickPay.nameResult(key, 'sent', p.name, 'purpose');
+              await quickPay.nameResult(key, 'sent', who, 'purpose');
               await askPurposeNext();
               return;
             }
           }
-          setMessage(tt('qp.done', { label: c.label }));
+          setMessage(
+            tt('qp.done', {
+              label: pick ? c.label.replace(parseNamePurpose(c.text).name, pick.person_name) : c.label,
+            }),
+          );
         } else {
-          const more = await keepOnPhone_(key, c.text, st);
+          const more = await keepOnPhone_(key, c.text, st, pick?.person_name);
           if (more) {
             await askPurposeNext();
             return;
@@ -299,7 +354,7 @@ function CardBody() {
           return;
         }
         if (keepOnPhone(e)) {
-          const more = await keepOnPhone_(key, c.text, st);
+          const more = await keepOnPhone_(key, c.text, st, pick?.person_name);
           if (more) {
             await askPurposeNext();
             return;
@@ -321,12 +376,19 @@ function CardBody() {
    * Offline / not uploaded yet: the words stay on the phone and ride with the event. Name stage: the parsed
    * name (and the purpose, if said); purpose stage: the purpose. Returns true when a purpose question follows.
    */
-  const keepOnPhone_ = async (key: string, text: string, st: Stage) => {
+  const keepOnPhone_ = async (
+    key: string,
+    text: string,
+    st: Stage,
+    /** the existing person the user chose ("Is it Shekar Ad?" -> yes): sent by that exact name */
+    chosen?: string,
+  ) => {
     if (st === 'purpose') {
       await quickPay.queueNote(key, text);
       return false;
     }
-    const { name, purpose } = parseNamePurpose(text);
+    const { name: said, purpose } = parseNamePurpose(text);
+    const name = chosen ?? said;
     await quickPay.queueName(key, name);
     if (purpose) {
       await quickPay.queueNote(key, purpose);
@@ -401,6 +463,86 @@ function CardBody() {
     await askPurposeNext();
   };
 
+  /** "Someone new" after "Is it Shekar Ad?": the same card, now "Record this as shekar?" with Yes / No. */
+  const someoneNew = (c: Card) => {
+    const plain = { ...c, choices: [] };
+    setCard(plain);
+    setNeedTap(false);
+    setPhase('confirm');
+  };
+
+  /**
+   * "Is it Gangadhar?" (the alert's name is similar to one of the user's people). Yes = that person, the printed
+   * name is remembered as theirs; No = the name as printed, a new person. Then "What for?" as always. Offline / not
+   * uploaded yet: kept on the phone and sent with the payment.
+   */
+  const answerPerson = async (yes: boolean) => {
+    const r = reqRef.current;
+    const cand = r?.candidate;
+    const key = r?.eventKey;
+    if (!r || !cand || !key) {
+      return;
+    }
+    await speechToText.cancel().catch(() => undefined);
+    const printed = (r.printed || r.who || '').trim();
+    const name = yes ? cand.name : printed;
+    if (!name) {
+      setStage('name');
+      setPhase('type');
+      return;
+    }
+    setPhase('working');
+    try {
+      if (!apiRef.current) {
+        throw new Error('offline');
+      }
+      await apiRef.current.postPaymentName(
+        yes
+          ? { event_key: key, name: printed || cand.name, person_id: cand.id }
+          : { event_key: key, name: printed },
+      );
+      await quickPay.nameResult(key, 'sent', name, 'purpose');
+    } catch (e) {
+      if (isSignedOutError(e)) {
+        setPhase('signedOut');
+        return;
+      }
+      if (e instanceof ApiError && !keepOnPhone(e)) {
+        setMessage(tt('qp.didntCatch'));
+        setPhase('error');
+        return;
+      }
+      await quickPay.queueName(key, name);
+    }
+    if (yes && printed) {
+      await quickPay.addPersonAlias(cand.id, printed);
+    }
+    setReq(q => (q ? { ...q, who: name, candidate: null } : q));
+    await askPurposeNext();
+  };
+
+  const askPersonNow = async (r: QuickRequest) => {
+    setStage('person');
+    setPhase('askPerson');
+    speechEnd.current = null;
+    await say(tt('qp.isIt', { name: r.candidate?.name ?? '' }));
+    if (!alive.current || !prefsRef.current.speak) {
+      return;
+    }
+    try {
+      const heard = await speechToText.listen(langRef.current, {
+        mode: prefsRef.current.online ? 'auto' : 'offline',
+        noSpeechMs: 6000,
+      });
+      const a = yesNo(heard.text);
+      if (a && alive.current && stageRef.current === 'person') {
+        await answerPerson(a === 'yes');
+      }
+    } catch {
+      // no answer: tap Yes / No
+    }
+  };
+
   const decline = useCallback(async (c: Card) => {
     if (c.action && apiRef.current) {
       await apiRef.current.mayaCancel(c.action.id).catch(() => undefined);
@@ -429,7 +571,7 @@ function CardBody() {
       prefsRef.current = { online: p.maya.onlineListening, speak: p.maya.speak };
       apiRef.current = api;
       if (r?.named) {
-        setStage('purpose');
+        setStage(r.candidate ? 'person' : 'purpose');
       }
       if (!r || !r.eventKey) {
         close();
@@ -437,6 +579,14 @@ function CardBody() {
       }
       if (!api) {
         setPhase('signedOut');
+        return;
+      }
+      if (r.named && r.candidate) {
+        if (p.maya.enabled === false) {
+          setPhase('askPerson');
+          return;
+        }
+        askPersonNow(r);
         return;
       }
       if (p.maya.enabled === false) {
@@ -494,7 +644,57 @@ function CardBody() {
           </View>
         ) : null}
 
-        {phase === 'confirm' && card ? (
+        {phase === 'askPerson' && req?.candidate ? (
+          <View>
+            <Text style={s.question}>{t('qp.isIt', { name: req.candidate.name })}</Text>
+            {req.printed || req.who ? (
+              <Text style={s.hint}>{t('qp.printedAs', { name: (req.printed || req.who) as string })}</Text>
+            ) : null}
+            <View style={s.row}>
+              <Pressable
+                style={[s.btn, s.btnPrimary]}
+                onPress={() => answerPerson(true)}
+                accessibilityRole="button"
+                testID="qm-person-yes">
+                <Text style={s.btnPrimaryText}>{t('qp.yes')}</Text>
+              </Pressable>
+              <Pressable
+                style={[s.btn, s.btnGhost]}
+                onPress={() => answerPerson(false)}
+                accessibilityRole="button"
+                testID="qm-person-no">
+                <Text style={s.btnGhostText}>{t('qp.no')}</Text>
+              </Pressable>
+            </View>
+          </View>
+        ) : null}
+
+        {phase === 'confirm' && card && card.choices?.length ? (
+          <View>
+            <Text style={s.question}>
+              {t('qp.isIt', { name: card.choices.map(c => c.person_name).join(' / ') })}
+            </Text>
+            {card.choices.map(c => (
+              <Pressable
+                key={c.person_id}
+                style={[s.btn, s.btnPrimary, s.stack]}
+                onPress={() => confirm(card, 'tap', undefined, c)}
+                accessibilityRole="button"
+                testID={`qm-choice-${c.person_id}`}>
+                <Text style={s.btnPrimaryText}>{t('qp.yesIsIt', { name: c.person_name })}</Text>
+              </Pressable>
+            ))}
+            <Pressable
+              style={[s.btn, s.btnGhost, s.stack]}
+              onPress={() => someoneNew(card)}
+              accessibilityRole="button"
+              testID="qm-someone-new">
+              <Text style={s.btnGhostText}>{t('qp.someoneNew')}</Text>
+            </Pressable>
+          </View>
+        ) : null}
+
+        {phase === 'confirm' && card && !card.choices?.length ? (
           <View>
             <Text style={s.question}>{t('qp.record', { label: card.label })}</Text>
             {needTap ? <Text style={s.hint}>{t('qp.yes')} ↓</Text> : null}
@@ -617,6 +817,7 @@ const styles = (c: ReturnType<typeof useTheme>['colors']) =>
     hint: { color: c.textMuted, fontSize: 14, textAlign: 'center', marginBottom: 8 },
     row: { flexDirection: 'row', gap: 12 },
     btn: { flex: 1, minHeight: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+    stack: { flex: 0, alignSelf: 'stretch', marginBottom: 10, paddingHorizontal: 12 },
     btnPrimary: { backgroundColor: c.accent },
     btnPrimaryText: { color: c.onAccent, fontSize: 17, fontWeight: '600' },
     btnGhost: { borderWidth: 1, borderColor: c.borderStrong },

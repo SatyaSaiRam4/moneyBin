@@ -17,6 +17,7 @@ import {
 } from './captureHealth';
 import { quickPay } from '../native/quickPay';
 import { sendPendingNames, sendPendingNotes } from '../quickpay/noteSender';
+import { syncPeopleNames } from '../quickpay/peopleSync';
 import { readPrefsLite } from '../quickpay/prefsLite';
 
 /** Max events per POST /v1/events/batch (server allows 500; keep requests small). */
@@ -276,6 +277,8 @@ export function startCaptureSync(
       }
       // names / notes given on a payment notification that the server has not confirmed yet
       await sendPendingNames(api, quickPay).catch(() => null);
+      // the user's people (names only) for "Is it Gangadhar?" on the next payment alert
+      await syncPeopleNames(api, quickPay).catch(() => null);
       // notes typed on a payment notification that the server has not confirmed yet
       await readPrefsLite()
         .then(p => sendPendingNotes(api, quickPay, p.language, true))
