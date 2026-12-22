@@ -42,7 +42,15 @@ MAX_RECEIPT_BYTES = 2 * 1024 * 1024  # upload limit; what is STORED is shrunk to
 MAX_VOICE_BYTES = 640 * 1024
 MAX_VOICE_MS = 60_000
 VOICE_TOLERANCE_MS = 1_500  # recorder auto-stop at 60 s can overshoot by a frame or two
-QUOTA_BYTES = 200 * 1024 * 1024
+def _quota_mb() -> int:
+    try:
+        return max(10, min(1024, int(os.getenv("ATTACHMENTS_QUOTA_MB", "").strip() or 200)))
+    except ValueError:
+        return 200
+
+
+# Per person. On Supabase FREE (500 MB for everything) set ATTACHMENTS_QUOTA_MB=50 (docs/OPTIMISATION.md).
+QUOTA_BYTES = _quota_mb() * 1024 * 1024
 RETENTION_CHOICES = (3, 6, 12, 24)
 
 IMAGE_MIMES = {"image/jpeg", "image/png", "image/webp"}

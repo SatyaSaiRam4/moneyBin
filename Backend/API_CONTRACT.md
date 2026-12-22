@@ -410,6 +410,7 @@ keys: `duplicates`, `reconciliation_gaps` (last 5 confirmed imports), `unknown_p
 - Body size: 6 MB (25 MB for `/v1/account/restore`) → 413 `payload_too_large`.
 - Headers on every response: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Strict-Transport-Security`, `Permissions-Policy`, `Cross-Origin-Opener-Policy`; `/v1/*` also `Cache-Control: no-store`; share pages send a strict `Content-Security-Policy`.
 - New error codes: `rate_limited` (now general), `payload_too_large`, `gone`.
+- Compression: answers of 1 KB or more are gzipped when the client sends `Accept-Encoding: gzip` (Android's HTTP stack does this by itself); photos, audio and PDFs are never re-compressed. List pages are capped at `limit` ≤ 200 (categories / category rules ≤ 500).
 
 ---
 
@@ -423,16 +424,16 @@ Files are encrypted at rest (AES-256-GCM, random 96-bit nonce per file, AAD = `o
 `ocr_json` (set by the app, receipts only, ≤ 32 KB): `{total_paise|null, date:"YYYY-MM-DD"|null, merchant|null, gstin|null, items:[{name, amount_paise}], confidence:{total, date, merchant, items: 0..1}}` — the server reads `total_paise`, `date`, `merchant`.
 
 ## Limits & validation
-- receipt: `image/jpeg|png|webp`, ≤ 2 MB. voice: `audio/mp4|m4a|aac`, ≤ 1 MB, ≤ 60 s (duration read from the MP4 `mvhd` box when present, else `duration_ms` is required).
+- receipt: `image/jpeg|png|webp`, ≤ 2 MB uploaded. Stored shrunk: JPEG ≤ 1600 px (busy photos down to 1024 px), quality 70→50, ≤ ~250 KB, all EXIF/metadata removed (a small clean JPEG is kept byte for byte), plus an encrypted 320 px thumbnail. Images over 40 megapixels → 413 `file_too_large`; unreadable → 415. The returned `size_bytes`/`sha256`/`mime_type` describe the stored file. voice: `audio/mp4|m4a|aac`, ≤ 640 KB, ≤ 60 s (duration read from the MP4 `mvhd` box when present, else `duration_ms` is required). The app records 16 kHz / 32 kbps mono AAC (~240 KB a minute).
 - Magic bytes must match the declared type → 415 `unsupported_media_type`. Too big → 413 `file_too_large` (`details.max_bytes`).
-- Per-user quota 200 MB (plaintext bytes) → 413 `quota_exceeded` `{used_bytes, quota_bytes, incoming_bytes}`.
+- Per-user quota `ATTACHMENTS_QUOTA_MB` (default 200 MB; 50 recommended on Supabase FREE) of stored bytes → 413 `quota_exceeded` `{used_bytes, quota_bytes, incoming_bytes}`.
 
 ## Endpoints
 - `POST /v1/attachments` multipart: `file`, `kind`, `transaction_id?`, `transcript?` (voice), `duration_ms?`, `ocr_json?` (JSON string, receipt) → 201 Attachment. New files inherit the vault retention setting.
-- `GET /v1/attachments?transaction_id=&kind=&limit=&offset=` → `[Attachment]` newest first (metadata only).
+- `GET /v1/attachments?transaction_id=&kind=&limit=&offset=` → `[Attachment]` newest first (metadata only; `limit` ≤ 200).
 - `GET /v1/attachments/{id}` → Attachment. Another user's id → 404 (everywhere).
-- `POST /v1/attachments/{id}/link` → `{url:"/v1/attachments/file/{token}", expires_in:300, mime_type}`.
-- `GET /v1/attachments/file/{token}` — **no bearer** (signed token, 5 min) → decrypted bytes with the stored content type, `Cache-Control: no-store`, `Content-Disposition: inline`. Invalid/expired → 410 `gone`; deleted file → 404.
+- `POST /v1/attachments/{id}/link?variant=full|thumb` → `{url:"/v1/attachments/file/{token}", expires_in:300, mime_type, variant}`. `thumb` (receipts only) links the 320 px JPEG thumbnail for lists; voice notes always get the file.
+- `GET /v1/attachments/file/{token}` — **no bearer** (signed token, 5 min) → decrypted bytes with the stored content type (thumbnail: `image/jpeg`; a row without a thumbnail yet serves the full photo), `Cache-Control: no-store`, `ETag` (content hash; `If-None-Match` → 304 without reading the file), `Content-Disposition: inline`. Invalid/expired → 410 `gone`; deleted file → 404.
 - `PATCH /v1/attachments/{id}` `{transaction_id?, transcript?, ocr_json?, retention_months?: 3|6|12|24|null}` → Attachment.
 - `DELETE /v1/attachments/{id}` → 204. `DELETE /v1/attachments?confirm=DELETE&kind=?` → `{deleted}` (delete all).
 - `GET /v1/attachments/usage` → `{used_bytes, quota_bytes, count, by_kind:{receipt:{count,bytes}, voice:{count,bytes}}, retention_months|null, limits:{receipt_max_bytes, voice_max_bytes, voice_max_ms}}`.

@@ -16,3 +16,37 @@
 -dontwarn com.google.mlkit.**
 # MoneyTrack native modules are looked up by name from JS.
 -keep class com.moneybin.media.** { *; }
+
+# ---- R8 (minify + shrinkResources) is ON for release builds: docs/OPTIMISATION.md ----
+# All MoneyTrack Kotlin code: native modules/methods are found by name from JS (@ReactMethod), services,
+# receivers, tiles and workers are named in the manifest or by WorkManager. The app's own code is small;
+# keeping it whole is the safe choice. Shrinking still removes unused library code.
+-keep class com.moneybin.** { *; }
+# React Native: bridge/TurboModule classes are looked up by reflection or from C++ (JNI).
+-keep class com.facebook.react.** { *; }
+-keep class com.facebook.hermes.** { *; }
+-keep class com.facebook.jni.** { *; }
+-keep class com.facebook.soloader.** { *; }
+-keep class com.facebook.fbreact.** { *; }
+-keep class com.facebook.yoga.** { *; }
+-keepclassmembers class * { @com.facebook.proguard.annotations.DoNotStrip *; }
+-keepclassmembers class * { @com.facebook.common.internal.DoNotStrip *; }
+-keepclassmembers class * { native <methods>; }
+-dontwarn com.facebook.**
+# Vosk (offline wake word) talks to libvosk.so through JNA: JNA maps classes/fields by reflection.
+-keep class com.sun.jna.** { *; }
+-keep class * implements com.sun.jna.** { *; }
+-keep class org.vosk.** { *; }
+-dontwarn java.awt.**
+-dontwarn com.sun.jna.**
+# Google Sign-In through Credential Manager (classes picked by name at runtime).
+-keep class androidx.credentials.playservices.** { *; }
+-keep class com.google.android.libraries.identity.googleid.** { *; }
+-dontwarn com.google.android.libraries.identity.googleid.**
+# AndroidX security-crypto (Tink) uses protobuf-lite reflection.
+-keep class com.google.crypto.tink.** { *; }
+-dontwarn com.google.errorprone.annotations.**
+-dontwarn javax.annotation.**
+# Tink's optional key downloader (never used by security-crypto) references these.
+-dontwarn com.google.api.client.http.**
+-dontwarn org.joda.time.**

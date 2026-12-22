@@ -57,7 +57,15 @@ react {
 /**
  * Set this to true to Run Proguard on Release builds to minify the Java bytecode.
  */
-def enableProguardInReleaseBuilds = false
+def enableProguardInReleaseBuilds = (project.findProperty("minify") ?: "true").toString().toBoolean()  // -Pminify=false turns R8 off
+
+/**
+ * Sideload builds only: `./gradlew assembleRelease -PabiSplits=true` also writes one smaller APK per phone
+ * type (arm64-v8a for almost every phone today, armeabi-v7a for old ones) next to the universal APK.
+ * Off by default so `app-release.apk` keeps its name. Play uses the AAB (bundleRelease), which Google
+ * splits per phone by itself, so this setting never affects it.
+ */
+def abiSplits = (project.findProperty("abiSplits") ?: "false").toString().toBoolean()
 
 /**
  * Release signing: credentials come from android/keystore.properties (gitignored).
@@ -104,6 +112,14 @@ android {
             excludes += ["**/x86/libvosk.so", "**/x86_64/libvosk.so"]
         }
     }
+    splits {
+        abi {
+            enable abiSplits
+            reset()
+            include "arm64-v8a", "armeabi-v7a", "x86", "x86_64"
+            universalApk true
+        }
+    }
     signingConfigs {
         debug {
             storeFile file('debug.keystore')
@@ -128,6 +144,7 @@ android {
             // Real release key from keystore.properties; debug key only as a fallback.
             signingConfig hasReleaseKeystore ? signingConfigs.release : signingConfigs.debug
             minifyEnabled enableProguardInReleaseBuilds
+            shrinkResources enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
         }
     }
