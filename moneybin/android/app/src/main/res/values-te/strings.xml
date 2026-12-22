@@ -18,4 +18,9 @@
     <string name="qp_summary">{n} చెల్లింపులకు పేరు కావాలి</string>
     <string name="channel_payment_questions">చెల్లింపు ప్రశ్నలు</string>
     <string name="channel_payment_questions_desc">పేరు లేని చెల్లింపు ఎవరితోనో అడుగుతుంది</string>
+    <string name="share_target_label">Money Bin కి పంపండి</string>
+    <string name="share_added">చెల్లింపు Money Bin లో చేరింది</string>
+    <string name="share_already">ఇది ఇప్పటికే Money Bin లో ఉంది</string>
+    <string name="share_review">Money Bin లో చూడటానికి భద్రపరచబడింది</string>
+    <string name="share_not_understood">ఇందులో చెల్లింపు చదవలేకపోయాను</string>
 </resources>

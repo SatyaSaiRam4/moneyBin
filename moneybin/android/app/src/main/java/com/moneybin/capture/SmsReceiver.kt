@@ -17,6 +17,8 @@ class SmsReceiver : BroadcastReceiver() {
   override fun onReceive(context: Context, intent: Intent) {
     if (intent.action != Telephony.Sms.Intents.SMS_RECEIVED_ACTION) return
     val ctx = context.applicationContext
+    // "Bank SMS" switched off by the user: nothing is read, counted or logged.
+    if (!CaptureSwitches.isEnabled(ctx, CaptureSwitches.SMS)) return
     try {
       val parts = Telephony.Sms.Intents.getMessagesFromIntent(intent) ?: return
       // A long SMS arrives in several parts from the same sender: join them in order.

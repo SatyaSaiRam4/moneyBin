@@ -148,7 +148,7 @@ object TxnParser {
           r("\\bupi\\s*(?:ref(?:erence)?|txn|transaction)?\\.?\\s*(?:no|num(?:ber)?|id)?\\.?\\s*[:.#/\\-]?\\s*(\\d{9,14})\\b"),
           r("\\butr\\s*(?:no|number)?\\.?\\s*[:.#\\-]?\\s*([A-Za-z0-9]{8,30})"),
           r("\\b(?:imps|neft|rtgs)\\s*(?:ref(?:erence)?)?\\.?\\s*(?:no|number|id)?\\.?\\s*[:.#/\\-]?\\s*([A-Za-z0-9]{6,30})"),
-          r("\\bref(?:erence)?\\s*(?:no|num(?:ber)?|id|#)?\\.?\\s*[:.#\\-]?\\s*([A-Za-z0-9]{6,30})"),
+          r("\\bref(?:erence)?\\s*(?:no|num(?:ber)?|id|#)?\\.?\\s*(?:is\\s+)?[:.#\\-]?\\s*([A-Za-z0-9]{6,30})"),
           r("\\b(?:txn|transaction)\\s*(?:id|no|number|ref)\\.?\\s*[:.#\\-]?\\s*([A-Za-z0-9]{4,30})"),
           r("\\brrn\\s*[:.\\-]?\\s*(\\d{6,})"),
       )
@@ -184,6 +184,10 @@ object TxnParser {
 
   fun normalize(raw: String): String =
       raw.replace(' ', ' ').replace('\r', '\n').replace(Regex("[ \\t]+"), " ").replace(Regex(" ?\\n ?"), "\n").trim()
+
+  /** True for requests, reminders, mandates, statements: text that says a payment has NOT happened (yet). */
+  fun isNonTransaction(rawText: String?): Boolean =
+      !rawText.isNullOrBlank() && NON_TRANSACTION.containsMatchIn(OtpClassifier.stripFooters(normalize(rawText)))
 
   fun parse(rawText: String?, ctx: Context = Context()): Result {
     if (rawText.isNullOrBlank()) return Result.NotTransaction

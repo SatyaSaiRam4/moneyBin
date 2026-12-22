@@ -41,4 +41,9 @@
     <string name="qp_summary">{n} payments need a name</string>
     <string name="channel_payment_questions">Payment questions</string>
     <string name="channel_payment_questions_desc">Asks who a payment was with, only when the name is missing</string>
+    <string name="share_target_label">Share to Money Bin</string>
+    <string name="share_added">Payment added to Money Bin</string>
+    <string name="share_already">Already in Money Bin</string>
+    <string name="share_review">Saved for you to check in Money Bin</string>
+    <string name="share_not_understood">Couldn\'t read a payment in this</string>
 </resources>

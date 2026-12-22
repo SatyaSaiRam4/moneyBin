@@ -36,6 +36,7 @@ class MoneyTrackPackage : BaseReactPackage() {
         WakeWordModule.NAME -> WakeWordModule(reactContext)
         AssistantModule.NAME -> AssistantModule(reactContext)
         QuickPayModule.NAME -> QuickPayModule(reactContext)
+        CaptureSourcesModule.NAME -> CaptureSourcesModule(reactContext)
         else -> null
       }
 
@@ -55,6 +56,7 @@ class MoneyTrackPackage : BaseReactPackage() {
             WakeWordModule.NAME to WakeWordModule::class.java.name,
             AssistantModule.NAME to AssistantModule::class.java.name,
             QuickPayModule.NAME to QuickPayModule::class.java.name,
+            CaptureSourcesModule.NAME to CaptureSourcesModule::class.java.name,
         )
         .associate { (name, cls) ->
           name to

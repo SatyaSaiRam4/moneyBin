@@ -18,4 +18,9 @@
     <string name="qp_summary">{n} भुगतान का नाम चाहिए</string>
     <string name="channel_payment_questions">भुगतान के सवाल</string>
     <string name="channel_payment_questions_desc">नाम न होने पर ही पूछता है कि भुगतान किसके साथ था</string>
+    <string name="share_target_label">Money Bin में भेजें</string>
+    <string name="share_added">भुगतान Money Bin में जुड़ गया</string>
+    <string name="share_already">यह पहले से Money Bin में है</string>
+    <string name="share_review">Money Bin में जाँचने के लिए रखा गया</string>
+    <string name="share_not_understood">इसमें भुगतान नहीं पढ़ सका</string>
 </resources>

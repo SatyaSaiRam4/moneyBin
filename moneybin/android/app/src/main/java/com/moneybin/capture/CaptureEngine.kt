@@ -23,6 +23,13 @@ object CaptureEngine {
 
     /** Not a completed transaction, or nothing we could read. */
     object NotUnderstood : Outcome()
+
+    /**
+     * A bank alert / shared receipt that is clearly about a transaction but too thin to read (no amount or no
+     * direction). Kept as a minimal review item: source, bank (if known), time and the amount only when it was
+     * printed. No text, never a transaction.
+     */
+    data class NeedsReview(val event: CapturedEvent) : Outcome()
   }
 
   data class CapturedEvent(
@@ -35,9 +42,20 @@ object CaptureEngine {
       val txnAtMillis: Long?,
       val occurredAtMillis: Long,
       val device: String?,
+      /** A review item (see [Outcome.NeedsReview]): amount may be absent (fields.amountPaise == 0) and direction is unknown. */
+      val reviewOnly: Boolean = false,
   ) {
     /** Wire map, keys exactly as in the event contract. */
-    fun toWire(): Map<String, Any?> =
+    fun toWire(): Map<String, Any?> {
+      val m = baseWire()
+      if (reviewOnly) {
+        if (fields.amountPaise <= 0) m["amount_paise"] = null
+        m["review_only"] = true
+      }
+      return m
+    }
+
+    private fun baseWire(): LinkedHashMap<String, Any?> =
         linkedMapOf(
             "event_key" to eventKey,
             "source" to source,
@@ -123,6 +141,91 @@ object CaptureEngine {
             build(key, "notification", CaptureSources.appSource(packageName), packageName, null, r.fields, postTimeMillis, device))
       }
     }
+  }
+
+  /**
+   * A bank transaction e-mail shown as a notification. [sender] / [subject] are checked FIRST ([EmailAlerts.gate]);
+   * the preview [body] is only read after the sender passed. Mail that asks to click / verify, OTPs, offers and
+   * statements are dropped. Too thin to read (no amount) -> [Outcome.NeedsReview], never a transaction.
+   */
+  fun processEmail(
+      packageName: String,
+      sender: String?,
+      subject: String?,
+      body: () -> String?,
+      postTimeMillis: Long,
+      device: String?,
+  ): Outcome {
+    val gate = EmailAlerts.gate(sender, subject) ?: return Outcome.IgnoredPersonal
+    val text = EmailAlerts.compose(subject, body())
+    if (text.isBlank()) return Outcome.NotUnderstood
+    if (EmailAlerts.looksUnsafe(text)) return Outcome.NotUnderstood
+    val ctx = TxnParser.Context(headerBank = gate.bank, allowUnknownDirection = true, isSms = false)
+    return when (val r = TxnParser.parse(text, ctx)) {
+      is TxnParser.Result.Otp -> Outcome.IgnoredOtp
+      is TxnParser.Result.NotTransaction ->
+          if (EmailAlerts.isAlertWithoutDetails(text)) reviewItem("email", platformOf(gate.bank?.code), packageName, gate.sender, gate.bank, null, postTimeMillis, device, text)
+          else Outcome.NotUnderstood
+      is TxnParser.Result.Parsed -> {
+        val key = sha256("email|${gate.sender.uppercase()}|${TxnParser.normalize(text).lowercase()}|${istDate(postTimeMillis)}")
+        Outcome.Captured(build(key, "email", platformOf(r.fields.bankCode), packageName, gate.sender, r.fields, postTimeMillis, device))
+      }
+    }
+  }
+
+  /**
+   * Text the user shared to Money Bin ("Share" from a payment app / receipt). A deliberate act, so no sender gate, but the
+   * same OTP / request / promo rules. Readable -> a normal event with source "receipt"; not readable -> a review item.
+   */
+  fun processReceipt(packageName: String, text: String?, postTimeMillis: Long, device: String?): Outcome {
+    if (text.isNullOrBlank()) return Outcome.NotUnderstood
+    val n = TxnParser.normalize(text)
+    return when (val r = TxnParser.parse(n, TxnParser.Context(allowUnknownDirection = false))) {
+      is TxnParser.Result.Otp -> Outcome.IgnoredOtp
+      is TxnParser.Result.NotTransaction -> {
+        if (TxnParser.isNonTransaction(n) || EmailAlerts.looksUnsafe(n)) Outcome.NotUnderstood
+        else reviewItem("receipt", platformOfText(n), packageName, null, null, TxnParser.parseAmount(n), postTimeMillis, device, n)
+      }
+      is TxnParser.Result.Parsed -> {
+        val key = sha256("receipt|${n.lowercase()}|${istDate(postTimeMillis)}")
+        Outcome.Captured(build(key, "receipt", platformOf(r.fields.bankCode).let { if (it == "bank") platformOfText(n) else it }, packageName, null, r.fields, postTimeMillis, device))
+      }
+    }
+  }
+
+  /** "phonepe" | "gpay" | "paytm" when the bank code names that app, else "bank". */
+  private fun platformOf(bankCode: String?): String =
+      when (bankCode) {
+        "PHONEPE" -> "phonepe"
+        "GPAY" -> "gpay"
+        "PAYTM" -> "paytm"
+        else -> "bank"
+      }
+
+  private fun platformOfText(t: String): String =
+      when {
+        Regex("phonepe", RegexOption.IGNORE_CASE).containsMatchIn(t) -> "phonepe"
+        Regex("google\\s*pay|gpay", RegexOption.IGNORE_CASE).containsMatchIn(t) -> "gpay"
+        Regex("paytm", RegexOption.IGNORE_CASE).containsMatchIn(t) -> "paytm"
+        else -> "other"
+      }
+
+  private fun reviewItem(
+      source: String,
+      appSource: String,
+      pkg: String,
+      header: String?,
+      bank: SmsSenders.Bank?,
+      amountPaise: Long?,
+      postTimeMillis: Long,
+      device: String?,
+      text: String,
+  ): Outcome {
+    val fields =
+        TxnFields(amountPaise ?: 0L, "unknown", null, null, null, bank?.code, bank?.name, null, null, null, "success", null, null)
+    // The key hashes the text so the same alert is one review item, but the text itself is never kept.
+    val key = sha256("review|$source|$pkg|${TxnParser.normalize(text).lowercase()}|${istDate(postTimeMillis)}")
+    return Outcome.NeedsReview(CapturedEvent(key, source, appSource, pkg, header, fields, null, postTimeMillis, device, reviewOnly = true))
   }
 
   private fun build(

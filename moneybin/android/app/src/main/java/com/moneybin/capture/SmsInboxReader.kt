@@ -73,6 +73,7 @@ object SmsInboxReader {
     val app = ctx.applicationContext
     val out = result()
     if (!hasReadPermission(app)) return out
+    if (!CaptureSwitches.isEnabled(app, CaptureSwitches.SMS)) return out // switched off: read nothing
     out.put("permission", true)
     synchronized(lock) {
       try {
@@ -123,6 +124,7 @@ object SmsInboxReader {
     val app = ctx.applicationContext
     val out = result()
     if (!hasReadPermission(app)) return out
+    if (!CaptureSwitches.isEnabled(app, CaptureSwitches.SMS)) return out // switched off: read nothing
     out.put("permission", true).put("started", started(app))
     synchronized(lock) {
       try {

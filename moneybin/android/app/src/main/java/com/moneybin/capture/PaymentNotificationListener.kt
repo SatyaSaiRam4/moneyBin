@@ -43,6 +43,8 @@ class PaymentNotificationListener : NotificationListenerService() {
     if (!CaptureSources.isAllowed(pkg)) return
     val ctx = applicationContext
     val kind = CaptureSources.sourceKind(pkg)
+    // The user's per-source switch comes before anything is read: a disabled source captures and logs nothing.
+    if (!CaptureSwitches.isEnabledForKind(ctx, kind)) return
     try {
       CaptureDiagnostics.seen(ctx, kind)
       val n = sbn.notification ?: return
@@ -50,7 +52,15 @@ class PaymentNotificationListener : NotificationListenerService() {
       val extras = n.extras ?: return
       val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()
       val outcomes =
-          if (kind == CaptureSources.KIND_SMS) {
+          if (kind == CaptureSources.KIND_EMAIL) {
+            // Title = sender shown by the mail app. The preview text is only read after the sender passed the bank gate.
+            val subject = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()
+            listOf(
+                CaptureEngine.processEmail(pkg, title, subject, {
+                  (extras.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: extras.getCharSequence(Notification.EXTRA_TEXT))
+                      ?.toString()
+                }, sbn.postTime, DEVICE))
+          } else if (kind == CaptureSources.KIND_SMS) {
             // Sender (title) first: the message body is only read for bank / commercial senders.
             CaptureEngine.processSms(pkg, title, sbn.postTime, DEVICE) { smsBodies(extras) }
           } else {
