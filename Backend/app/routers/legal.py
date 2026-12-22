@@ -173,6 +173,13 @@ def delete_html() -> str:
 <div class="box"><b>Without the app</b><p>Email {c} from the email address of your account (or give the phone
 number you sign in with) with the subject "Delete my Money Bin account". We will confirm it is your account and
 delete it within 30 days.</p></div>
+<h2 id="delete-some-data">Delete some of your data (keep your account)</h2>
+<div class="box"><ul>
+<li><b>One payment:</b> open it → <b>More</b> → <b>Delete</b>.</li>
+<li><b>A person and their history:</b> People → open the person → <b>More</b> → <b>Delete</b>.</li>
+<li><b>A bill photo or voice note:</b> open the payment → tap the bin icon next to the file.</li>
+<li><b>Anything else:</b> email {c} saying what to delete; we do it within 30 days.</li>
+</ul><p>Deleted items are removed from our server at once (backups expire within a few weeks).</p></div>
 <h2>What is deleted</h2>
 <p>Everything in your account: payments, people, loans and dues, budgets, goals, categories, bank accounts,
 imports, receipts and voice notes, Maya chats, reminders, settlement links, your signed-in phones, your sign-in
