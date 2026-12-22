@@ -46,12 +46,12 @@ const ROWS = {
     'यह कैसे काम करता है',
   ],
   'v6s.due.get': [
-    'To get = money someone owes you.',
+    'To get = money someone has to give you.',
     'రావాలి = ఎవరైనా మీకు ఇవ్వాల్సిన డబ్బు.',
     'मिलना है = किसी को आपके जो पैसे देने हैं।',
   ],
   'v6s.due.give': [
-    'To give = money you owe someone.',
+    'To give = money you have to give someone.',
     'ఇవ్వాలి = మీరు ఎవరికైనా ఇవ్వాల్సిన డబ్బు.',
     'देना है = आपको किसी को जो पैसे देने हैं।',
   ],
@@ -154,6 +154,26 @@ const ROWS = {
     'People',
     'వ్యక్తులు',
     'लोग',
+  ],
+  'v6s.set.sec.track': [
+    'Tracking and banks',
+    'ట్రాకింగ్, బ్యాంకులు',
+    'ट्रैकिंग और बैंक',
+  ],
+  'v6s.set.sec.look': [
+    'Maya and look',
+    'మాయ, రూపం',
+    'माया और रूप',
+  ],
+  'v6s.set.sec.safe': [
+    'Safety and account',
+    'భద్రత, ఖాతా',
+    'सुरक्षा और खाता',
+  ],
+  'v6s.set.sec.help': [
+    'Help',
+    'సహాయం',
+    'मदद',
   ],
 } as const satisfies Record<string, Row>;
 
