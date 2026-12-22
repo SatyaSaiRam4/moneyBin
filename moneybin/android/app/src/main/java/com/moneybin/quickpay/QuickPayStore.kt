@@ -16,6 +16,7 @@ object QuickPayStore {
   private const val KEY_EVENTS = "events"
   private const val KEY_NOTES = "notes"
   private const val KEY_NAMES = "names"
+  private const val KEY_AWAIT = "await"
   private const val MAX_EVENTS = 40
 
   @Volatile private var prefs: SharedPreferences? = null
@@ -105,6 +106,7 @@ object QuickPayStore {
 
   // ---- notes waiting for the server -------------------------------------------------------------
   fun putNote(ctx: Context, key: String, text: String) {
+    clearAwait(ctx, key) // the purpose is given: nothing more to ask for this payment
     synchronized(lock) {
       val n = obj(ctx, KEY_NOTES)
       n.put(key, JSONObject().put("text", text).put("at", System.currentTimeMillis()))
@@ -124,6 +126,38 @@ object QuickPayStore {
       val n = obj(ctx, KEY_NOTES)
       n.remove(key)
       p(ctx).edit().putString(KEY_NOTES, n.toString()).apply()
+    }
+  }
+
+  // ---- the purpose question that follows a name ----------------------------------------------------
+  /** The payment has its name now (also on the stored event, so the notification can be redrawn with it). */
+  fun setEventName(ctx: Context, key: String, name: String) {
+    synchronized(lock) {
+      val all = obj(ctx, KEY_EVENTS)
+      val o = all.optJSONObject(key) ?: return
+      o.put("person_name", name)
+      p(ctx).edit().putString(KEY_EVENTS, all.toString()).apply()
+    }
+  }
+
+  /** A name was saved without a purpose: the same notification now asks "what for?" until it is answered. */
+  fun putAwait(ctx: Context, key: String) {
+    synchronized(lock) {
+      val n = obj(ctx, KEY_AWAIT)
+      n.put(key, System.currentTimeMillis())
+      p(ctx).edit().putString(KEY_AWAIT, n.toString()).apply()
+    }
+  }
+
+  fun awaiting(ctx: Context, key: String): Boolean = synchronized(lock) { obj(ctx, KEY_AWAIT).has(key) }
+
+  fun clearAwait(ctx: Context, key: String) {
+    synchronized(lock) {
+      val n = obj(ctx, KEY_AWAIT)
+      if (n.has(key)) {
+        n.remove(key)
+        p(ctx).edit().putString(KEY_AWAIT, n.toString()).apply()
+      }
     }
   }
 }

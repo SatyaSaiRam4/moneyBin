@@ -31,7 +31,9 @@ class QuickPayModule(private val ctx: ReactApplicationContext) : ReactContextBas
       val km = ctx.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
       promise.resolve(
           JSONObject().put("eventKey", key).put("line", line).put("hidden", cfg.hideAmounts)
-              .put("locked", km?.isKeyguardLocked == true).toString())
+              .put("locked", km?.isKeyguardLocked == true)
+              .put("named", e?.named == true)
+              .put("who", PromptLogic.cleanName(e?.personName ?: e?.counterparty) ?: JSONObject.NULL).toString())
     } catch (ex: Exception) {
       promise.reject("FAILED", ex)
     }
@@ -67,10 +69,25 @@ class QuickPayModule(private val ctx: ReactApplicationContext) : ReactContextBas
    * (stays on the phone, retried later).
    */
   @ReactMethod
-  fun nameResult(key: String, status: String, label: String?, promise: Promise) {
+  fun nameResult(key: String, status: String, label: String?, next: String?, promise: Promise) {
     try {
       if (status == "sent") QuickPayStore.removeName(ctx, key)
-      PaymentAsk.confirm(ctx, key, label?.takeIf { it.isNotBlank() })
+      val text = label?.takeIf { it.isNotBlank() }
+      when {
+        // the Maya card asks "what for?" next: the SAME notification asks it too (no "✓ saved" line yet)
+        next == "purpose" -> {
+          QuickPayStore.putAwait(ctx, key)
+          PaymentAsk.post(ctx, key)
+        }
+        next == "none" -> {
+          QuickPayStore.clearAwait(ctx, key)
+          PaymentAsk.confirm(ctx, key, text)
+        }
+        // headless sender: keep the purpose question if one is waiting, and a "name · purpose ✓" line as it is
+        QuickPayStore.awaiting(ctx, key) -> PaymentAsk.post(ctx, key)
+        QuickPayStore.notes(ctx).containsKey(key) -> {}
+        else -> PaymentAsk.confirm(ctx, key, text)
+      }
       promise.resolve(null)
     } catch (ex: Exception) {
       promise.reject("FAILED", ex)
@@ -122,7 +139,8 @@ class QuickPayModule(private val ctx: ReactApplicationContext) : ReactContextBas
   fun noteResult(key: String, status: String, label: String?, promise: Promise) {
     try {
       if (status == "sent") QuickPayStore.removeNote(ctx, key)
-      PaymentAsk.confirm(ctx, key, if (status == "sent") label?.takeIf { it.isNotBlank() } else null)
+      val text = if (status == "sent") label?.takeIf { it.isNotBlank() } else null
+      if (text != null) PaymentAsk.confirmNote(ctx, key, text) else PaymentAsk.confirm(ctx, key, null)
       promise.resolve(null)
     } catch (ex: Exception) {
       promise.reject("FAILED", ex)
@@ -135,6 +153,7 @@ class QuickPayModule(private val ctx: ReactApplicationContext) : ReactContextBas
     try {
       QuickPayStore.removeNote(ctx, key)
       QuickPayStore.removeName(ctx, key)
+      QuickPayStore.clearAwait(ctx, key)
       PaymentAsk.cancel(ctx, key)
       promise.resolve(null)
     } catch (ex: Exception) {

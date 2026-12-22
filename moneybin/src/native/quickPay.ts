@@ -6,6 +6,10 @@ export interface QuickRequest {
   line: string;
   hidden: boolean;
   locked: boolean;
+  /** the payment already has a name (printed on the alert, or given earlier): the card asks what it was for */
+  named?: boolean;
+  /** that name, for display (null when nameless) */
+  who?: string | null;
 }
 
 export interface PendingNote {
@@ -26,6 +30,7 @@ type Native = {
     key: string,
     status: 'sent' | 'saved',
     label: string | null,
+    next: string | null,
   ): Promise<void>;
   openApp(): Promise<void>;
   getRequest(): Promise<string | null>;
@@ -83,8 +88,10 @@ export const quickPay = {
     key: string,
     status: 'sent' | 'saved',
     label?: string | null,
+    /** 'purpose' = a "what for?" question follows (the notification asks it too, no ✓ yet); 'none' = all done */
+    next?: 'purpose' | 'none',
   ): Promise<void> {
-    await native?.nameResult(key, status, label ?? null).catch(swallow);
+    await native?.nameResult(key, status, label ?? null, next ?? null).catch(swallow);
   },
   async openApp(): Promise<void> {
     await native?.openApp().catch(swallow);

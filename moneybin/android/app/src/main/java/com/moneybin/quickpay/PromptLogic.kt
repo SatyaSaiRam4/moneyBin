@@ -156,6 +156,25 @@ object PromptLogic {
     return "$verb $amount · ${cleanName(name) ?: name} ✓"
   }
 
+  /** What the notification does once a name is saved (pure, unit-tested). */
+  enum class AfterName { CONFIRM_BOTH, ASK_PURPOSE, CONFIRM_NAME }
+
+  /** Name + purpose said together: one confirmation line; name only: the SAME notification asks "what for?". */
+  fun afterName(purpose: String?, askPurpose: Boolean): AfterName =
+      when {
+        !purpose.isNullOrBlank() -> AfterName.CONFIRM_BOTH
+        askPurpose -> AfterName.ASK_PURPOSE
+        else -> AfterName.CONFIRM_NAME
+      }
+
+  /** The same payment, now with the name the user gave (so [purposeTitle] / [Evt.named] see it). */
+  fun withName(e: Evt, name: String?): Evt =
+      if (name.isNullOrBlank() || e.named) e else e.copy(personName = name)
+
+  /** `Got ₹500 · Munawar · books ✓` */
+  fun namedNoteTitle(e: Evt, w: Words, hideAmounts: Boolean, name: String, purpose: String): String =
+      namedTitle(e, w, hideAmounts, (cleanName(name) ?: name) + " · " + (cleanName(purpose) ?: purpose))
+
   /** Lock-screen version: no names, no amounts. */
   fun publicTitle(w: Words): String = w.publicTitle
 

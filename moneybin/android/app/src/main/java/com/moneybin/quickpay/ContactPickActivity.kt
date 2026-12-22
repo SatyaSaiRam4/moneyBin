@@ -49,7 +49,7 @@ class ContactPickActivity : Activity() {
             if (c.moveToFirst()) {
               val name = c.getString(0)?.trim().orEmpty()
               val number = c.getString(1)?.trim()
-              if (name.isNotEmpty()) NameActions.save(applicationContext, key, name, number)
+              if (name.isNotEmpty()) NameActions.save(applicationContext, key, name, number, fromContact = true)
             }
           }
         } catch (e: Exception) {
