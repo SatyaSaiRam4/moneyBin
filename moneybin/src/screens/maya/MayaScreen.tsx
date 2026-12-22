@@ -271,15 +271,10 @@ export function MayaScreen({ params }: { params?: MayaParams }) {
         >
           {empty ? (
             <View style={styles.emptyWrap} testID="maya-empty">
-              <Pressable
-                onPress={maya.listen}
-                accessibilityRole="button"
-                accessibilityLabel={t('maya.mic.a11yTalk')}
-                hitSlop={12}
-                testID="maya-hero"
-              >
+              {/* Decorative: the mic in the composer is the one "Talk to Maya" button. */}
+              <View testID="maya-hero" importantForAccessibility="no-hide-descendants">
                 <MayaAvatar state={phase} size={96} />
-              </Pressable>
+              </View>
               <Text style={styles.emptyLine} accessibilityRole="header">
                 {t('mq.empty')}
               </Text>

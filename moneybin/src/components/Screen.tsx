@@ -116,10 +116,21 @@ export function Screen({
               hitSlop={6}
               testID="screen-back"
             >
-              <Icon name="chevronLeft" size={20} color={colors.text} />
+              <Icon name="chevronLeft" size={18} color={colors.text} />
             </Pressable>
           ) : null}
-          {isTabRoot && !right ? null : <View style={styles.flex} />}
+          {title && !isTabRoot ? (
+            // One header everywhere: round back button · Title (22/28) · optional right action.
+            <Text
+              style={[styles.title, styles.flex]}
+              accessibilityRole="header"
+              numberOfLines={2}
+            >
+              {title}
+            </Text>
+          ) : isTabRoot && !right ? null : (
+            <View style={styles.flex} />
+          )}
           {right}
         </View>
         {title && isTabRoot && title !== 'Money Bin' ? (
@@ -128,15 +139,6 @@ export function Screen({
             accessibilityRole="header"
             numberOfLines={1}
             testID="tab-title"
-          >
-            {title}
-          </Text>
-        ) : null}
-        {title && !isTabRoot ? (
-          <Text
-            style={styles.title}
-            accessibilityRole="header"
-            numberOfLines={3}
           >
             {title}
           </Text>
@@ -239,13 +241,17 @@ const makeStyles = (c: Palette) =>
       minHeight: TOUCH,
     },
     back: {
-      width: TOUCH,
-      height: TOUCH,
-      marginLeft: -spacing.sm,
+      width: 40,
+      height: 40,
+      borderRadius: 20,
+      borderWidth: 1,
+      borderColor: c.border,
+      backgroundColor: c.surface,
+      marginRight: spacing.md,
       alignItems: 'center',
       justifyContent: 'center',
     },
     pressed: { opacity: 0.7 },
-    title: { ...type.title, color: c.text, marginTop: spacing.xs },
-    tabTitle: { ...type.heading, color: c.text, marginTop: spacing.sm },
+    title: { ...type.title, color: c.text },
+    tabTitle: { ...type.title, color: c.text, marginTop: spacing.sm },
   });
