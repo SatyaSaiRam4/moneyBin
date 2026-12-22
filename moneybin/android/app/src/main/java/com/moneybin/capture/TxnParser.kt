@@ -130,11 +130,11 @@ object TxnParser {
   private val YOU_PAID_NAME =
       r("\\byou\\s+(?:paid|sent)\\s+([^.!:\\n₹\\d]{2,40}?)\\s+(?:(?:rs\\.?|inr|₹)\\s*)?[\\d,]+")
   private val SENT_TO_NAME_AMOUNT =
-      r("\\b(?:sent|paid)\\s+to\\s+([^.!:\\n₹\\d]{2,40}?)\\s+(?:rs\\.?|inr|₹)\\s*[\\d,]+")
+      r("\\b(?:sent|paid|transferred)\\s+to\\s+([^.!:\\n₹\\d]{2,40}?)\\s+(?:rs\\.?|inr|₹)\\s*[\\d,]+")
   private val ACTOR_PAID_YOU = r("(?:^|[.!:\\n]\\s+)([^.!:\\n]+?)\\s+(?:has\\s+)?(?:paid|sent|transferred)\\s+(?:(?:(?:rs\\.?|inr|₹)\\s*)?[\\d,]+(?:\\.\\d+)?\\s+to\\s+)?your?\\b")
 
   private const val STOP =
-      "(?=\\s+(?:on|via|using|ref|refno|reference|upi|utr|for|at|is|has|was|and|successful|successfully|failed|pending|avl|avbl|avail|bal|balance|txn|by|info|imps|neft|rtgs|if|not|dated|credited|debited|received|sent|from|to)\\b|\\s+-\\s|[,;:!()\\[\\]\\n|]|\\.(?:\\s|$)|\\.(?=[A-Z][a-z])|-(?=[A-Z][a-z]|[A-Z]{2,}\\b)|\\s*$)"
+      "(?=\\s+(?:on|via|using|ref|refno|reference|upi|utr|for|at|is|has|was|and|successful|successfully|failed|pending|avl|avbl|avail|bal|balance|txn|by|info|imps|neft|rtgs|if|not|dated|credited|debited|received|sent|from|to|in|into)\\b|\\s+-\\s|[,;:!()\\[\\]\\n|]|\\.(?:\\s|$)|\\.(?=[A-Z][a-z])|-(?=[A-Z][a-z]|[A-Z]{2,}\\b)|\\s*$)"
   private val TO_PARTY = r("\\bto\\s+(?:vpa\\s+)?(.+?)$STOP")
   private val FROM_PARTY = r("\\bfrom\\s+(?:vpa\\s+)?(.+?)$STOP")
   private val AT_PARTY = r("\\bat\\s+(.+?)$STOP")
