@@ -1,6 +1,6 @@
 import { BRAND } from '../../theme/brand';
 import React, { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import {
   PAY_CATEGORIES,
   RECEIVE_CATEGORIES,
@@ -15,9 +15,7 @@ import {
   BigActionButton,
   Card,
   Chip,
-  IconTile,
-  Tag,
-  EmptyState,
+  Icon,
   ListRow,
   PrimaryButton,
   QueryView,
@@ -31,11 +29,8 @@ import {
   TextField,
 } from '../../components';
 import { RegularPaymentsScreen } from './RegularPaymentsScreen';
-import {
-  DuesExplainerCard,
-  dueSourceKey,
-  HowThisWorks,
-} from './DuesExplainer';
+import { DueChips, DueInfoLine, dueFromKey } from './DuesExplainer';
+import { formatDate } from '../../utils/date';
 import type { StringKey } from '../../i18n';
 import { useNav } from '../../navigation/NavContext';
 import type { ScreenProps } from '../../navigation/routes';
@@ -49,35 +44,64 @@ type Tab = 'receive' | 'pay';
 
 export function MoneyScreen({ params }: ScreenProps<'Money'>) {
   const t = useT();
+  const money = useMoneyText();
+  const { colors } = useTheme();
   const [tab, setTab] = useState<Tab>(
     params?.tab === 'pay' ? 'pay' : 'receive',
   );
+  const [adding, setAdding] = useState(false);
+  const recv = useQuery(api => api.getMoneyToReceive({ status: 'active' }), []);
+  const give = useQuery(api => api.getMoneyToPay({ status: 'active' }), []);
   if (params?.tab === 'regular') {
     return <RegularPaymentsScreen />;
   }
   return (
-    <Screen back title={t('mn.title')}>
-      <SegmentedControl<Tab>
-        accessibilityLabel={t('mn.a11y')}
-        value={tab}
-        onChange={setTab}
-        options={[
-          { value: 'receive', label: t('mn.tab.receive') },
-          { value: 'pay', label: t('mn.tab.pay') },
-        ]}
+    <Screen
+      back
+      title={t('mn.title')}
+      right={
+        <Pressable
+          onPress={() => setAdding(true)}
+          accessibilityRole="button"
+          accessibilityLabel={t('v6s.due.add')}
+          style={[styles.headAdd, { backgroundColor: colors.accent }]}
+          testID={`money-add-${tab}`}
+        >
+          <Icon name="plus" size={16} color="#FFFFFF" />
+          <Text style={styles.headAddText}>{t('v6s.due.add')}</Text>
+        </Pressable>
+      }
+    >
+      <DueChips
+        get={recv.data?.total_outstanding_paise ?? 0}
+        give={give.data?.total_outstanding_paise ?? 0}
+        money={money}
+        onGet={() => setTab('receive')}
+        onGive={() => setTab('pay')}
       />
-      <DuesExplainerCard />
-      <MoneyTab key={tab} side={tab} />
+      <DueInfoLine />
+      <View style={styles.tabs}>
+        <SegmentedControl<Tab>
+          accessibilityLabel={t('mn.a11y')}
+          value={tab}
+          onChange={setTab}
+          options={[
+            { value: 'receive', label: t('mn.tab.receive') },
+            { value: 'pay', label: t('mn.tab.pay') },
+          ]}
+        />
+      </View>
+      <MoneyTab key={tab} side={tab} onAdd={() => setAdding(true)} />
+      <AddMoneySheet side={tab} visible={adding} onClose={() => setAdding(false)} />
     </Screen>
   );
 }
 
-function MoneyTab({ side }: { side: 'receive' | 'pay' }) {
+function MoneyTab({ side, onAdd }: { side: 'receive' | 'pay'; onAdd: () => void }) {
   const t = useT();
   const money = useMoneyText();
   const { colors } = useTheme();
   const [completed, setCompleted] = useState(false);
-  const [adding, setAdding] = useState(false);
   const [open, setOpen] = useState<MoneyListItem | null>(null);
   const status = completed ? 'all' : 'active';
   const list = useQuery<MoneyReceive | MoneyPay>(
@@ -101,8 +125,9 @@ function MoneyTab({ side }: { side: 'receive' | 'pay' }) {
       {side === 'pay' ? (
         <Section style={styles.mt}>
           <Row
+            compact
             icon="calendar"
-          tone="warn"
+            tone="warn"
             title={t('mn.reg.open')}
             onPress={() => nav.push('Regular')}
             testID="money-regular"
@@ -112,35 +137,6 @@ function MoneyTab({ side }: { side: 'receive' | 'pay' }) {
       <QueryView query={list}>
         {d => (
           <>
-            <Card style={styles.mt}>
-              <View style={styles.row}>
-                <IconTile
-                  icon={side === 'receive' ? 'arrowIn' : 'arrowOut'}
-                  tone={side === 'receive' ? 'in' : 'out'}
-                />
-                <View style={[styles.flex, styles.sumText]}>
-                  <Text style={[type.title, { color: side === 'receive' ? colors.moneyIn : colors.moneyOut }]}>
-                    {t(side === 'receive' ? 'mn.recv.total' : 'mn.pay.total', {
-                      amount: money(d.total_outstanding_paise),
-                    })}
-                  </Text>
-                  {d.overdue_paise > 0 ? (
-                    <Text style={[type.caption, { color: colors.moneyOut }]}>
-                      {t('mn.late', { amount: money(d.overdue_paise) })}
-                    </Text>
-                  ) : null}
-                </View>
-              </View>
-              <HowThisWorks />
-            </Card>
-            <PrimaryButton
-              icon="plus"
-              label={t('v6s.due.add')}
-              onPress={() => setAdding(true)}
-              style={styles.mt}
-              testID={`money-add-${side}`}
-            />
-
             {mine.map(s => (
               <Card key={s.id} style={styles.mt}>
                 <Text style={[type.bodyStrong, { color: colors.text }]}>
@@ -185,24 +181,39 @@ function MoneyTab({ side }: { side: 'receive' | 'pay' }) {
               </Card>
             ))}
 
-            {d.items.length === 0 ? (
-              <EmptyState
-                icon={side === 'receive' ? 'arrowIn' : 'arrowOut'}
-                title={t(side === 'receive' ? 'mn.recv.empty.title' : 'mn.pay.empty.title')}
-              />
-            ) : (
-              <Card padded={false} style={[styles.mt, styles.listCard]}>
-                {d.items.map((i, k) => (
-                  <MoneyRow
-                    key={i.id}
-                    item={i}
-                    side={side}
-                    divider={k < d.items.length - 1}
-                    onPress={() => setOpen(i)}
-                  />
-                ))}
-              </Card>
-            )}
+            <View testID="dues-list">
+            <Card padded={false} style={[styles.mt, styles.listCard]}>
+              {d.items.map(i => (
+                <MoneyRow
+                  key={i.id}
+                  item={i}
+                  side={side}
+                  divider
+                  onPress={() => setOpen(i)}
+                />
+              ))}
+              {d.items.length === 0 ? (
+                <Text
+                  style={[type.caption, styles.emptyRow, { color: colors.textMuted }]}
+                  testID="dues-empty"
+                >
+                  {t('dd.empty')}
+                </Text>
+              ) : null}
+              <Pressable
+                onPress={onAdd}
+                accessibilityRole="button"
+                accessibilityLabel={t('v6s.due.add')}
+                style={styles.addRow}
+                testID="money-add-row"
+              >
+                <Icon name="plus" size={16} color={colors.accent} />
+                <Text style={[type.bodyStrong, { color: colors.accent }]}>
+                  {t('v6s.due.add')}
+                </Text>
+              </Pressable>
+            </Card>
+            </View>
 
             {'refunds' in d && d.refunds.length ? (
               <>
@@ -226,7 +237,6 @@ function MoneyTab({ side }: { side: 'receive' | 'pay' }) {
         style={styles.mtSm}
         testID="money-toggle-completed"
       />
-      <AddMoneySheet side={side} visible={adding} onClose={() => setAdding(false)} />
       <DetailSheet item={open} onClose={() => setOpen(null)} />
     </View>
   );
@@ -247,20 +257,20 @@ function MoneyRow({
   const money = useMoneyText();
   const { colors } = useTheme();
   const bits = [
+    t(dueFromKey(item)),
+    item.expected_date ? t('dd.due', { d: formatDate(item.expected_date) }) : null,
     item.reason,
-    item.expected_date ? t('mn.item.due', { date: item.expected_date }) : null,
     item.received_paise > 0
       ? t(side === 'receive' ? 'mn.item.received' : 'mn.item.paid', {
           amount: money(item.received_paise),
         })
       : null,
-    t(dueSourceKey(item)),
   ].filter(Boolean);
   return (
     <ListRow
       title={item.person_name}
-      subtitle={bits.length ? bits.join(' · ') : null}
-      left={<Avatar name={item.person_name} size={40} />}
+      subtitle={bits.join(' · ')}
+      left={<Avatar name={item.person_name} size={36} />}
       right={
         <View style={styles.rowRight}>
           <Text
@@ -271,11 +281,6 @@ function MoneyRow({
           >
             {money(item.remaining_paise)}
           </Text>
-          <Tag
-            tone={side === 'receive' ? 'in' : 'out'}
-            icon={side === 'receive' ? 'arrowIn' : 'arrowOut'}
-            label={t(side === 'receive' ? 'v6s.tag.get.a' : 'v6s.tag.give.a')}
-          />
           {item.status === 'overdue' ? (
             <Badge label={t('mn.status.overdue')} tone="out" />
           ) : item.status !== 'open' ? (
@@ -493,10 +498,28 @@ export function AddMoneySheet({
 
 const styles = StyleSheet.create({
   gap: { width: spacing.sm },
-  listCard: { paddingHorizontal: spacing.lg },
+  listCard: { paddingHorizontal: spacing.md },
+  tabs: { marginTop: spacing.sm },
+  headAdd: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    height: 36,
+    paddingHorizontal: spacing.md,
+    borderRadius: 18,
+  },
+  headAddText: { ...type.button, color: '#FFFFFF', fontSize: 14 },
+  emptyRow: { paddingVertical: spacing.md, textAlign: 'center' },
+  addRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.xs,
+    height: 44,
+  },
   rowRight: { alignItems: 'flex-end', gap: spacing.xxs },
   sumText: { marginLeft: spacing.md },
-  mt: { marginTop: spacing.lg },
+  mt: { marginTop: spacing.md },
   tipRow: { flexDirection: 'row', alignItems: 'center', marginTop: spacing.md },
   mtSm: { marginTop: spacing.sm },
   row: { flexDirection: 'row', alignItems: 'center' },

@@ -97,10 +97,7 @@ export function Onboarding({
               <Text style={styles.h1} accessibilityRole="header">
                 {t('v4.tracking')}
               </Text>
-              <TrackingWizard
-                onDone={() => setStep('banks')}
-                onLater={() => setStep('banks')}
-              />
+              <TrackingWizard onDone={() => setStep('banks')} />
             </>
           ) : null}
           {step === 'banks' ? <BanksStep onDone={() => onFinish(null)} /> : null}

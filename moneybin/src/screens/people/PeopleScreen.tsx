@@ -1,12 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { Obligation } from '../../api/types';
 import {
   Avatar,
   Badge,
   Chip,
   ErrorState,
-  IconTile,
+  Icon,
   LoadingSkeleton,
   EmptyState,
   Screen,
@@ -14,6 +14,7 @@ import {
   Tag,
 } from '../../components';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ConfirmSheet } from '../shared/Pickers';
 import { useNav } from '../../navigation/NavContext';
 import { useT } from '../../state/PrefsContext';
 import { useQuery } from '../../state/useQuery';
@@ -28,7 +29,9 @@ import {
 import { GroupsSection, PeopleGroupsToggle } from '../groups/GroupsSection';
 import { useMoneyText } from '../insights/widgets';
 import { AddPersonSheet } from './AddPersonSheet';
-import { DueSourceHint } from './DuesExplainer';
+import { DueChips, DueInfoLine } from './DuesExplainer';
+import { useMutate } from '../../state/useQuery';
+import type { Person } from '../../api/types';
 
 export { AddPersonSheet };
 
@@ -83,6 +86,26 @@ export function NetBadge({ pos }: { pos?: NetPosition }) {
     );
   }
   return <Badge tone="neutral" label={t('people.badge.clear')} />;
+}
+
+/** Lowercase, collapsed spaces: "Munawar  Gait" and "munawar gait" are the same name. */
+export const normName = (n: string) => n.trim().toLowerCase().replace(/\s+/g, ' ');
+
+/** The first group of 2+ people whose normalised names are identical (null when none). */
+export function findDuplicatePeople(persons: Person[]): Person[] | null {
+  const by = new Map<string, Person[]>();
+  persons.forEach(p => {
+    const k = normName(p.display_name);
+    if (k) {
+      by.set(k, [...(by.get(k) ?? []), p]);
+    }
+  });
+  for (const g of by.values()) {
+    if (g.length > 1) {
+      return g;
+    }
+  }
+  return null;
 }
 
 /** "Today" / "Yesterday" / "12 Dec" for the grey line under a name. */
@@ -159,6 +182,12 @@ export function PeopleScreen() {
     () => buildPeopleRows(persons.data ?? [], positions, last, filter),
     [persons.data, positions, last, filter],
   );
+  const dup = useMemo(
+    () => (debounced ? null : findDuplicatePeople(persons.data ?? [])),
+    [persons.data, debounced],
+  );
+  const [merging, setMerging] = useState(false);
+  const mutate = useMutate();
   const pendingQ = questions.data?.length ?? 0;
 
 
@@ -210,61 +239,42 @@ export function PeopleScreen() {
           </Text>
         </Pressable>
       ) : null}
-      <View style={styles.statsRow}>
-        <Pressable
-          onPress={() => nav.push('Money')}
-          accessibilityRole="button"
-          accessibilityLabel={t('v4.mn.a11y', {
-            a: money(totals.receive),
-            b: money(totals.pay),
-          })}
-          testID="people-money-row"
-          style={[
-            styles.stat,
-            { backgroundColor: colors.moneyInBg, borderColor: colors.border },
-          ]}
+      {dup ? (
+        <View
+          style={[styles.dup, { backgroundColor: colors.warningBg, borderColor: colors.warning }]}
+          testID="people-dup"
         >
-          <IconTile icon="arrowIn" tone="in" />
-          <Text style={[type.caption, styles.statLabel, { color: colors.moneyIn }]}>
-            {t('v4.mn.get')}
+          <Icon name="merge" size={16} color={colors.warning} />
+          <Text style={[type.caption, styles.flex, { color: colors.warning }]}>
+            {t('pp.dup', { n: dup.length })}
           </Text>
-          <Text
-            style={[styles.statNum, { color: colors.moneyIn }]}
-            numberOfLines={1}
+          <Pressable
+            onPress={() => setMerging(true)}
+            accessibilityRole="button"
+            accessibilityLabel={t('pp.merge')}
+            testID="people-dup-merge"
+            hitSlop={8}
           >
-            {money(totals.receive)}
-          </Text>
-        </Pressable>
-        <Pressable
-          onPress={() => nav.push('Money', { tab: 'pay' })}
-          accessibilityRole="button"
-          accessibilityLabel={`${t('v4.mn.owe')} ${money(totals.pay)}`}
-          testID="people-to-give"
-          style={[
-            styles.stat,
-            { backgroundColor: colors.moneyOutBg, borderColor: colors.border },
-          ]}
-        >
-          <IconTile icon="arrowOut" tone="out" />
-          <Text style={[type.caption, styles.statLabel, { color: colors.moneyOut }]}>
-            {t('v4.mn.owe')}
-          </Text>
-          <Text
-            style={[styles.statNum, { color: colors.moneyOut }]}
-            numberOfLines={1}
-          >
-            {money(totals.pay)}
-          </Text>
-        </Pressable>
-      </View>
-      <DueSourceHint testID="people-due-hint" />
+            <Text style={[type.button, { color: colors.warning }]}>{t('pp.merge')} ›</Text>
+          </Pressable>
+        </View>
+      ) : null}
+      <DueChips
+          get={totals.receive}
+          give={totals.pay}
+          money={money}
+          onGet={() => nav.push('Money')}
+          onGive={() => nav.push('Money', { tab: 'pay' })}
+          ids={['people-money-row', 'people-to-give']}
+        />
+      <DueInfoLine testID="people-due-hint" />
       <SearchBar
         value={q}
         onChangeText={setQ}
         placeholder={t('up.search')}
         testID="people-search"
       />
-      <View style={styles.chips}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll} contentContainerStyle={styles.chips}>
         {(
           [
             ['all', 'up.filter.all'],
@@ -280,7 +290,7 @@ export function PeopleScreen() {
             />
           </View>
         ))}
-      </View>
+      </ScrollView>
       {persons.loading ? (
         <LoadingSkeleton hero={false} rows={6} />
       ) : persons.error && !persons.data ? (
@@ -370,6 +380,23 @@ export function PeopleScreen() {
           })}
         </View>
       )}
+      {dup ? (
+        <ConfirmSheet
+          visible={merging}
+          onClose={() => setMerging(false)}
+          title={t('person.mergeQ', { other: dup[1].display_name, name: dup[0].display_name })}
+          body={t('person.mergeBody', { other: dup[1].display_name, name: dup[0].display_name })}
+          confirmLabel={t('person.mergeOk')}
+          onConfirm={async () => {
+            setMerging(false);
+            await mutate(x => x.mergePersons(dup[0].id, dup[1].id), {
+              success: t('person.merged', { other: dup[1].display_name, name: dup[0].display_name }),
+            });
+            persons.refetch();
+            obligations.refetch();
+          }}
+        />
+      ) : null}
       <AddFab onPress={() => setAdding(true)} label={t('up.addFab')} />
       <AddPersonSheet
         visible={adding}
@@ -383,7 +410,8 @@ export function PeopleScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  chips: { flexDirection: 'row', marginTop: spacing.md, marginBottom: spacing.sm },
+  chipScroll: { flexGrow: 0 },
+  chips: { flexDirection: 'row', marginTop: spacing.sm, marginBottom: spacing.xs },
   chipGap: { marginRight: spacing.sm, marginBottom: spacing.sm },
   icon: { marginRight: spacing.sm },
   banner: {
@@ -393,28 +421,28 @@ const styles = StyleSheet.create({
     borderRadius: radii.md,
     padding: spacing.md,
     minHeight: MIN_TOUCH,
-    marginBottom: spacing.md,
+    marginBottom: spacing.sm,
   },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    minHeight: 64,
-    paddingVertical: spacing.sm,
+    minHeight: 56,
+    paddingVertical: spacing.xs,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   mid: { marginHorizontal: spacing.md },
   amtBox: { alignItems: 'flex-end', maxWidth: 130 },
   amtNum: { ...type.bodyStrong },
-  statsRow: { flexDirection: 'row', gap: spacing.md, marginBottom: spacing.xs },
-  stat: {
-    flex: 1,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: 20,
-    padding: spacing.md,
-    minHeight: 112,
+  dup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    borderWidth: 1,
+    borderRadius: radii.md,
+    paddingHorizontal: spacing.md,
+    height: 40,
+    marginBottom: spacing.sm,
   },
-  statLabel: { marginTop: spacing.sm, fontWeight: '700' },
-  statNum: { ...type.amount, fontSize: 22, lineHeight: 28 },
   fab: {
     position: 'absolute',
     right: spacing.lg,

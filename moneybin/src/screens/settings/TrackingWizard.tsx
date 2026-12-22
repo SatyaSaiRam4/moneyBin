@@ -3,21 +3,25 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import {
   Icon,
+  IconTile,
   PrimaryButton,
+  Tag,
   Row,
   Section,
   TextButton,
 } from '../../components';
 import type { StringKey } from '../../i18n';
 import {
+  REQUIRED_STEPS,
   SETUP_STEPS,
+  requiredOn,
   useTrackingSetup,
   type SetupDeps,
   type SetupStep,
   type TrackingSetup,
 } from '../../services/trackingSetup';
 import { usePrefs } from '../../state/PrefsContext';
-import { spacing, type, useStyles } from '../../theme';
+import { spacing, type, useStyles, useTheme } from '../../theme';
 import type { Palette } from '../../theme';
 
 const COPY: Record<SetupStep, { title: StringKey; glyph: IconName }> = {
@@ -34,14 +38,11 @@ const COPY: Record<SetupStep, { title: StringKey; glyph: IconName }> = {
  */
 export function TrackingWizard({
   onDone,
-  onLater,
   deps,
   setup: given,
 }: {
   /** Shown as "Continue" (onboarding). */
   onDone?: () => void;
-  /** Shown as "Do this later" (onboarding). */
-  onLater?: () => void;
   deps?: SetupDeps;
   /** Share one setup state with the caller. */
   setup?: TrackingSetup;
@@ -64,6 +65,10 @@ export function TrackingWizard({
         ) : null}
       </View>
     );
+  }
+
+  if (onDone) {
+    return <RequiredPermissions setup={s} onDone={onDone} />;
   }
 
   const off = SETUP_STEPS.filter(k => !s.status[k]);
@@ -145,24 +150,93 @@ export function TrackingWizard({
         </Text>
       ) : null}
 
-      {onDone ? (
-        <PrimaryButton
-          label={t('common.continue')}
-          variant={s.allOn ? 'primary' : 'soft'}
-          onPress={onDone}
-          style={styles.mt}
-          testID="setup-continue"
-        />
-      ) : null}
-      {onLater && !s.allOn ? (
-        <TextButton
-          label={t('setup.later')}
-          onPress={onLater}
-          style={styles.later}
-          testID="setup-later"
-        />
-      ) : null}
     </>
+  );
+}
+
+const WHY: Record<SetupStep, StringKey> = {
+  alerts: 'perm.why.alerts',
+  sms: 'perm.why.sms',
+  access: 'perm.why.access',
+  battery: 'perm.why.battery',
+};
+
+/**
+ * Onboarding: the permissions tracking cannot work without are REQUIRED. Each line has a plain
+ * reason and "Allow"; once the phone has said no for good, "Open settings". Continue stays off until
+ * every required one is on. (Optional ones, like keeping the app running, can be skipped.)
+ */
+function RequiredPermissions({
+  setup: s,
+  onDone,
+}: {
+  setup: TrackingSetup;
+  onDone: () => void;
+}) {
+  const { t } = usePrefs();
+  const { colors } = useTheme();
+  const styles = useStyles(makeStyles);
+  const ok = requiredOn(s.status);
+  return (
+    <View testID="setup-required">
+      {SETUP_STEPS.map(k => {
+        const req = REQUIRED_STEPS.includes(k);
+        const on = s.status[k];
+        const blocked = !on && s.tried.has(k);
+        return (
+          <View key={k} style={styles.perm} testID={`setup-step-${k}`}>
+            <IconTile icon={COPY[k].glyph} tone={on ? 'in' : req ? 'warn' : 'slate'} />
+            <View style={styles.permMid}>
+              <View style={styles.permHead}>
+                <Text style={[type.bodyStrong, styles.permTitle, { color: colors.text }]}>
+                  {t(COPY[k].title)}
+                </Text>
+                <Tag
+                  tone={req ? 'warn' : 'neutral'}
+                  label={t(req ? 'perm.required' : 'perm.optional')}
+                  testID={`setup-tag-${k}`}
+                />
+              </View>
+              <Text style={[type.caption, { color: colors.textMuted }]}>
+                {t(WHY[k])}
+              </Text>
+            </View>
+            {on ? (
+              <Tag tone="in" icon="check" label={t('setup.isOn')} />
+            ) : blocked ? (
+              <TextButton
+                label={t('perm.openSettings')}
+                disabled={s.running}
+                onPress={() => s.openSettings(k)}
+                testID={`setup-settings-${k}`}
+              />
+            ) : (
+              <TextButton
+                label={t('perm.allow')}
+                disabled={s.running}
+                onPress={() => s.doStep(k)}
+                testID={`setup-do-${k}`}
+              />
+            )}
+          </View>
+        );
+      })}
+      <Text style={styles.caption} testID="setup-why">
+        {t('v4.privacyLine')}
+      </Text>
+      {!ok ? (
+        <Text style={styles.caption} testID="setup-need-all">
+          {t('perm.needAll')}
+        </Text>
+      ) : null}
+      <PrimaryButton
+        label={t('common.continue')}
+        disabled={!ok}
+        onPress={onDone}
+        style={styles.mt}
+        testID="setup-continue"
+      />
+    </View>
   );
 }
 
@@ -187,8 +261,11 @@ const makeStyles = (c: Palette) => ({
       textAlign: 'center',
       marginTop: spacing.md,
     },
-    mt: { marginTop: spacing.xl },
-    later: { alignSelf: 'center', marginTop: spacing.sm },
+    mt: { marginTop: spacing.lg },
+    perm: { flexDirection: 'row', alignItems: 'center', minHeight: 60, paddingVertical: spacing.sm },
+    permMid: { flex: 1, marginHorizontal: spacing.md },
+    permHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+    permTitle: { flexShrink: 1 },
   }),
   badgeIcon: { color: c.accent },
 });

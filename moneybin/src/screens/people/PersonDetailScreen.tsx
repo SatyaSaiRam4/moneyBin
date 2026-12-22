@@ -15,7 +15,6 @@ import {
   Chip,
   ErrorState,
   Icon,
-  IconTile,
   InfoNote,
   ListRow,
   LoadingSkeleton,
@@ -53,7 +52,7 @@ import {
   ObligationSheet,
 } from './PersonDetailParts';
 import { AddMoneySheet } from './MoneyScreen';
-import { HowThisWorks } from './DuesExplainer';
+import { DueChips, DueInfoLine } from './DuesExplainer';
 import { PersonAccuracySection } from './PersonAccuracy';
 import { PersonProfileExtras } from './PersonProfileExtras';
 import {
@@ -303,20 +302,12 @@ function PersonPage({ id }: { id: string }) {
           </Text>
         ) : null}
         <View style={styles.tones}>
-          <View style={[styles.tone, { backgroundColor: colors.moneyInBg }]} testID="person-to-get">
-            <IconTile icon="arrowIn" tone="in" />
-            <Text style={[type.caption, { color: colors.moneyIn }]}>{t('v6s.tag.get.a')}</Text>
-            <Text style={[type.bodyStrong, { color: colors.moneyIn }]}>
-              {money(s.receivable_outstanding_paise)}
-            </Text>
-          </View>
-          <View style={[styles.tone, { backgroundColor: colors.moneyOutBg }]} testID="person-to-give">
-            <IconTile icon="arrowOut" tone="out" />
-            <Text style={[type.caption, { color: colors.moneyOut }]}>{t('v6s.tag.give.a')}</Text>
-            <Text style={[type.bodyStrong, { color: colors.moneyOut }]}>
-              {money(s.payable_outstanding_paise)}
-            </Text>
-          </View>
+          <DueChips
+            get={s.receivable_outstanding_paise}
+            give={s.payable_outstanding_paise}
+            money={money}
+            ids={['person-to-get', 'person-to-give']}
+          />
         </View>
         <PrimaryButton
           icon="plus"
@@ -326,7 +317,7 @@ function PersonPage({ id }: { id: string }) {
           style={styles.addDue}
           testID="person-add-due"
         />
-        <HowThisWorks testID="person-dues-how" />
+        <DueInfoLine line="dd.line" testID="person-dues-how" />
       </View>
       </Card>
 
@@ -984,9 +975,9 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   heroCard: { marginBottom: spacing.lg },
   hero: { alignItems: 'center', gap: spacing.xs },
-  tones: { flexDirection: 'row', gap: spacing.md, marginTop: spacing.md, alignSelf: 'stretch' },
+  tones: { marginTop: spacing.sm, alignSelf: 'stretch' },
   tone: { flex: 1, borderRadius: 16, padding: spacing.md, gap: spacing.xxs },
-  addDue: { alignSelf: 'stretch', marginTop: spacing.md },
+  addDue: { alignSelf: 'stretch', marginTop: spacing.sm, minHeight: 44 },
   heroTap: { alignItems: 'center', gap: spacing.sm },
   center: { textAlign: 'center' },
   actions: { flexDirection: 'row', marginBottom: spacing.lg },
