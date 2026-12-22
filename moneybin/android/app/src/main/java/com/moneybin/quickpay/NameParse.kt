@@ -27,7 +27,24 @@ object NameParse {
   private val TRAIL_VERB = Regex("\\s+(?:ఇచ్చాను|పంపాను|చెల్లించాను|दिया|दिए|दिये|भेजा|भेजे)$")
   private val ARTICLES = Regex("^(?:the|a|an|my|some|his|her|our|your)\\s+", RegexOption.IGNORE_CASE)
   private val EN_MARKERS = setOf("for", "about", "regarding")
-  private val POSTPOS = setOf("కి", "కు", "ను", "को", "से", "ki", "ko")
+  private val POSTPOS = setOf("కి", "కు", "ను", "को", "से", "ने", "ki", "ko")
+  // "Shekhar sent on rupee": a verb of giving / receiving AFTER the name ends the name; the words after it are dropped
+  // unless they hold a purpose marker ("for X" / కోసం / के लिए).
+  private val VERBS =
+      setOf(
+          "sent", "send", "sends", "paid", "pays", "pay", "gave", "give", "gives", "transferred", "transfer",
+          "received", "got", "పంపాడు", "పంపింది", "ఇచ్చాడు", "ఇచ్చింది", "ఇచ్చాను", "పంపాను", "చెల్లించాను",
+          "भेजा", "भेजे", "दिया", "दिए", "दिये")
+  private val AUX = setOf("has", "have", "had")
+  private val PAY_BRANDS =
+      setOf("amazon", "google", "phone", "samsung", "apple", "airtel", "jio", "whatsapp", "bhim", "mobikwik")
+  // amounts are never part of a name or a purpose: 500, ₹500, rs.500, 500/-, "one rupee", "500 rs", "on rupee"
+  private val AMOUNT_RE = Regex("^(?:₹|rs\\.?|inr)?[0-9][0-9,]*(?:\\.[0-9]+)?(?:/-|rs\\.?|₹)?$")
+  private val AMOUNT_WORDS =
+      setOf(
+          "₹", "rs", "rs.", "inr", "rupee", "rupees", "rupaye", "rupaya", "rupay", "rupiya", "on", "one", "two",
+          "three", "four", "five", "six", "seven", "eight", "nine", "ten", "hundred", "thousand", "lakh",
+          "lakhs", "రూపాయి", "రూపాయలు", "रुपये", "रुपए", "रुपया", "रूपये")
   private val WS = Regex("\\s+")
 
   private fun indicMarker(t: List<String>): Pair<Int, Int> {
@@ -42,6 +59,49 @@ object NameParse {
     return -1 to 0
   }
 
+  private fun key(tk: String): String = tk.lowercase().trim(',', '.', '!', '?')
+
+  private fun isAmount(tk: String): Boolean {
+    val k = key(tk)
+    return k in AMOUNT_WORDS || AMOUNT_RE.matches(k)
+  }
+
+  /** (name end, index after the verb) of the first giving / receiving verb after the first word, else null. */
+  private fun verbAt(t: List<String>): Pair<Int, Int>? {
+    for (i in 1 until t.size) {
+      val k = key(t[i])
+      if (k in VERBS && !((k == "pay" || k == "pays") && key(t[i - 1]) in PAY_BRANDS)) {
+        val start = if (i > 1 && key(t[i - 1]) in AUX) i - 1 else i
+        return start to i + 1
+      }
+    }
+    return null
+  }
+
+  private data class Marked(val head: List<String>, val rest: List<String>, val kind: String?)
+
+  /** Name words, purpose words and marker kind ("en" / "indic" / null) around the first "for / about" marker. */
+  private fun splitMarker(tokens: List<String>): Marked {
+    val en = tokens.indexOfFirst { key(it) in EN_MARKERS }
+    if (en >= 0) return Marked(tokens.subList(0, en), tokens.subList(en + 1, tokens.size), "en")
+    val (m, len) = indicMarker(tokens)
+    if (m < 0) return Marked(tokens, emptyList(), null)
+    val after = tokens.subList(m + len, tokens.size)
+    val head = tokens.subList(0, m)
+    for (j in 1 until head.size) {
+      if (head[j] in POSTPOS) return Marked(head.subList(0, j), head.subList(j + 1, head.size), "indic")
+    }
+    return Marked(head, after, "indic") // "X కోసం <purpose>": it follows the marker
+  }
+
+  private fun trimAmounts(words: List<String>): List<String> {
+    var a = 0
+    var b = words.size
+    while (a < b && isAmount(words[a])) a++
+    while (b > a && isAmount(words[b - 1])) b--
+    return words.subList(a, b)
+  }
+
   fun split(text: String?): Parsed {
     var t = (text ?: "").replace(WS, " ").trim()
     t = t.replace(Regex("[.,!?।]+$"), "").trim()
@@ -52,29 +112,28 @@ object NameParse {
     }
     t = TRAIL_VERB.replaceFirst(t, "")
     val tokens = if (t.isEmpty()) emptyList() else t.split(" ")
-    var head = tokens
-    var rest: List<String> = emptyList()
-    val en = tokens.indexOfFirst { it.lowercase().trim(',') in EN_MARKERS }
-    if (en >= 0) {
-      head = tokens.subList(0, en)
-      rest = tokens.subList(en + 1, tokens.size)
-    } else {
-      val (m, len) = indicMarker(tokens)
-      if (m >= 0) {
-        val after = tokens.subList(m + len, tokens.size)
-        head = tokens.subList(0, m)
-        var split = false
-        for (j in 1 until head.size) {
-          if (head[j] in POSTPOS) {
-            rest = head.subList(j + 1, head.size)
-            head = head.subList(0, j)
-            split = true
-            break
-          }
-        }
-        if (!split) rest = after // "X కోసం <purpose>": it follows the marker
+    val verb = verbAt(tokens)
+    var head: List<String>
+    var rest: List<String>
+    if (verb == null) {
+      val s = splitMarker(tokens)
+      head = s.head
+      rest = s.rest
+    } else { // "Ravi sent 500 for rent": the name ends at the verb
+      val pre = splitMarker(tokens.subList(0, verb.first))
+      head = pre.head
+      rest = pre.rest
+      if (pre.kind == null) {
+        val post = splitMarker(tokens.subList(verb.second, tokens.size))
+        rest =
+            when {
+              post.kind == null -> emptyList() // "Shekhar sent on rupee": no purpose in it
+              post.kind == "indic" && trimAmounts(post.rest).isEmpty() -> post.head // "రవి పంపాడు పుస్తకాల కోసం"
+              else -> post.rest
+            }
       }
     }
+    head = trimAmounts(head) // "రవి 500 పంపాడు", "राम ने 500 भेजे"
     if (head.size > 1 && head.last() in POSTPOS) head = head.dropLast(1)
     var name = head.joinToString(" ").trimEnd(' ', '.', ',', '!', '?').trim()
     var purpose = rest.joinToString(" ").trim()
@@ -83,7 +142,9 @@ object NameParse {
       if (p2 == purpose) break
       purpose = p2
     }
-    purpose = purpose.trim(' ', '.', ',', '!', '?')
+    purpose =
+        if (purpose.isEmpty()) ""
+        else trimAmounts(purpose.trim(' ', '.', ',', '!', '?').split(" ")).joinToString(" ").trim(' ', '.', ',', '!', '?')
     if (name.isEmpty()) return Parsed("", null, Error.EMPTY)
     if (name.split(" ").size > MAX_NAME_WORDS || name.length > MAX_NAME_CHARS) return Parsed("", null, Error.LONG)
     if (name == name.lowercase() && name != name.uppercase()) {

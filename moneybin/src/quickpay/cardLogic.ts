@@ -41,7 +41,25 @@ const LEAD_PATTERNS = [
 const TRAIL_VERB = /\s+(?:ఇచ్చాను|పంపాను|చెల్లించాను|दिया|दिए|दिये|भेजा|भेजे)$/;
 const ARTICLES = /^(?:the|a|an|my|some|his|her|our|your)\s+/i;
 const EN_MARKERS = new Set(['for', 'about', 'regarding']);
-const POSTPOS = new Set(['కి', 'కు', 'ను', 'को', 'से', 'ki', 'ko']);
+const POSTPOS = new Set(['కి', 'కు', 'ను', 'को', 'से', 'ने', 'ki', 'ko']);
+// "Shekhar sent on rupee": a verb of giving / receiving AFTER the name ends the name; the words after it are dropped
+// unless they hold a purpose marker ("for X" / కోసం / के लिए).
+const VERBS = new Set([
+  'sent', 'send', 'sends', 'paid', 'pays', 'pay', 'gave', 'give', 'gives', 'transferred', 'transfer',
+  'received', 'got', 'పంపాడు', 'పంపింది', 'ఇచ్చాడు', 'ఇచ్చింది', 'ఇచ్చాను', 'పంపాను', 'చెల్లించాను',
+  'भेजा', 'भेजे', 'दिया', 'दिए', 'दिये',
+]);
+const AUX = new Set(['has', 'have', 'had']);
+const PAY_BRANDS = new Set([
+  'amazon', 'google', 'phone', 'samsung', 'apple', 'airtel', 'jio', 'whatsapp', 'bhim', 'mobikwik',
+]);
+// amounts are never part of a name or a purpose: 500, ₹500, rs.500, 500/-, "one rupee", "500 rs", "on rupee"
+const AMOUNT_RE = /^(?:₹|rs\.?|inr)?[0-9][0-9,]*(?:\.[0-9]+)?(?:\/-|rs\.?|₹)?$/;
+const AMOUNT_WORDS = new Set([
+  '₹', 'rs', 'rs.', 'inr', 'rupee', 'rupees', 'rupaye', 'rupaya', 'rupay', 'rupiya', 'on', 'one', 'two',
+  'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'hundred', 'thousand', 'lakh',
+  'lakhs', 'రూపాయి', 'రూపాయలు', 'रुपये', 'रुपए', 'रुपया', 'रूपये',
+]);
 export const MAX_NAME_WORDS = 6;
 export const MAX_NAME_CHARS = 40;
 
@@ -63,6 +81,61 @@ function indicMarker(tokens: string[]): [number, number] {
   return [-1, 0];
 }
 
+function key(tk: string): string {
+  return tk.toLowerCase().replace(/^[,.!?]+|[,.!?]+$/g, '');
+}
+
+function isAmount(tk: string): boolean {
+  const k = key(tk);
+  return AMOUNT_WORDS.has(k) || AMOUNT_RE.test(k);
+}
+
+/** [name end, index after the verb] of the first giving / receiving verb after the first word, else null. */
+function verbAt(tokens: string[]): [number, number] | null {
+  for (let i = 1; i < tokens.length; i++) {
+    const k = key(tokens[i]);
+    if (VERBS.has(k) && !((k === 'pay' || k === 'pays') && PAY_BRANDS.has(key(tokens[i - 1])))) {
+      const start = i > 1 && AUX.has(key(tokens[i - 1])) ? i - 1 : i;
+      return [start, i + 1];
+    }
+  }
+  return null;
+}
+
+type MarkerKind = 'en' | 'indic' | null;
+
+/** [name words, purpose words, marker kind] around the first "for / about" marker. */
+function splitMarker(tokens: string[]): [string[], string[], MarkerKind] {
+  const en = tokens.findIndex(tk => EN_MARKERS.has(key(tk)));
+  if (en >= 0) {
+    return [tokens.slice(0, en), tokens.slice(en + 1), 'en'];
+  }
+  const [m, len] = indicMarker(tokens);
+  if (m < 0) {
+    return [tokens, [], null];
+  }
+  const after = tokens.slice(m + len);
+  const head = tokens.slice(0, m);
+  for (let j = 1; j < head.length; j++) {
+    if (POSTPOS.has(head[j])) {
+      return [head.slice(0, j), head.slice(j + 1), 'indic']; // "X కి <purpose> కోసం"
+    }
+  }
+  return [head, after, 'indic']; // "X కోసం <purpose>": it follows the marker
+}
+
+function trimAmounts(words: string[]): string[] {
+  let a = 0;
+  let b = words.length;
+  while (a < b && isAmount(words[a])) {
+    a++;
+  }
+  while (b > a && isAmount(words[b - 1])) {
+    b--;
+  }
+  return words.slice(a, b);
+}
+
 export interface NameSplit {
   name: string;
   purpose: string | null;
@@ -71,7 +144,8 @@ export interface NameSplit {
 }
 
 /**
- * One sentence -> name + purpose: "I paid to Munawar for the books purchase" → Munawar / "books purchase".
+ * One sentence -> name + purpose: "I paid to Munawar for the books purchase" → Munawar / "books purchase";
+ * "Shekhar sent on rupee" → Shekhar (a verb after the name ends it; amounts are never kept).
  * Same rules (and the same shared corpus, __tests__/data/name_split_corpus.json) as the server's
  * `parse_name_purpose` and the phone's `NameParse.split`. Keep the three in sync.
  */
@@ -89,31 +163,26 @@ export function parseNamePurpose(text: string): NameSplit {
   }
   t = t.replace(TRAIL_VERB, '');
   const tokens = t ? t.split(' ') : [];
-  let head = tokens;
-  let rest: string[] = [];
-  const en = tokens.findIndex(tk => EN_MARKERS.has(tk.toLowerCase().replace(/^,+|,+$/g, '')));
-  if (en >= 0) {
-    head = tokens.slice(0, en);
-    rest = tokens.slice(en + 1);
+  const verb = verbAt(tokens);
+  let head: string[];
+  let rest: string[];
+  if (verb === null) {
+    [head, rest] = splitMarker(tokens);
   } else {
-    const [m, len] = indicMarker(tokens);
-    if (m >= 0) {
-      const after = tokens.slice(m + len);
-      head = tokens.slice(0, m);
-      let split = false;
-      for (let j = 1; j < head.length; j++) {
-        if (POSTPOS.has(head[j])) {
-          rest = head.slice(j + 1);
-          head = head.slice(0, j);
-          split = true;
-          break;
-        }
-      }
-      if (!split) {
-        rest = after; // "X కోసం <purpose>": it follows the marker
+    // "Ravi sent 500 for rent": the name ends at the verb
+    let kind: MarkerKind;
+    [head, rest, kind] = splitMarker(tokens.slice(0, verb[0]));
+    if (kind === null) {
+      let beforeM: string[];
+      [beforeM, rest, kind] = splitMarker(tokens.slice(verb[1]));
+      if (kind === null) {
+        rest = []; // "Shekhar sent on rupee": no purpose in it
+      } else if (kind === 'indic' && trimAmounts(rest).length === 0) {
+        rest = beforeM; // "రవి పంపాడు పుస్తకాల కోసం"
       }
     }
   }
+  head = trimAmounts(head); // "రవి 500 పంపాడు", "राम ने 500 भेजे"
   if (head.length > 1 && POSTPOS.has(head[head.length - 1])) {
     head = head.slice(0, -1);
   }
@@ -126,7 +195,10 @@ export function parseNamePurpose(text: string): NameSplit {
     }
     purpose = p2;
   }
-  purpose = purpose.replace(/^[\s.,!?]+|[\s.,!?]+$/g, '');
+  const edges = /^[\s.,!?]+|[\s.,!?]+$/g;
+  purpose = purpose
+    ? trimAmounts(purpose.replace(edges, '').split(' ')).join(' ').replace(edges, '')
+    : '';
   if (!name) {
     return { name: '', purpose: null, error: 'empty' };
   }

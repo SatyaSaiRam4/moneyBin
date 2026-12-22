@@ -180,6 +180,84 @@
   "error": null
  },
  {
+  "input": "Shekhar sent on rupee",
+  "name": "Shekhar",
+  "purpose": null,
+  "error": null
+ },
+ {
+  "input": "Gangadhar send",
+  "name": "Gangadhar",
+  "purpose": null,
+  "error": null
+ },
+ {
+  "input": "Ravi sent 500 for rent",
+  "name": "Ravi",
+  "purpose": "rent",
+  "error": null
+ },
+ {
+  "input": "Munawar paid me 1 rupee for books",
+  "name": "Munawar",
+  "purpose": "books",
+  "error": null
+ },
+ {
+  "input": "Sita gave",
+  "name": "Sita",
+  "purpose": null,
+  "error": null
+ },
+ {
+  "input": "Ramesh has sent ₹10",
+  "name": "Ramesh",
+  "purpose": null,
+  "error": null
+ },
+ {
+  "input": "రవి 500 పంపాడు",
+  "name": "రవి",
+  "purpose": null,
+  "error": null
+ },
+ {
+  "input": "राम ने 500 भेजे",
+  "name": "राम",
+  "purpose": null,
+  "error": null
+ },
+ {
+  "input": "ravi kumar sent one rupee for tea",
+  "name": "Ravi Kumar",
+  "purpose": "tea",
+  "error": null
+ },
+ {
+  "input": "Amazon Pay for groceries",
+  "name": "Amazon Pay",
+  "purpose": "groceries",
+  "error": null
+ },
+ {
+  "input": "రవి పంపాడు పుస్తకాల కోసం",
+  "name": "రవి",
+  "purpose": "పుస్తకాల",
+  "error": null
+ },
+ {
+  "input": "राम ने किताबों के लिए 500 दिए",
+  "name": "राम",
+  "purpose": "किताबों",
+  "error": null
+ },
+ {
+  "input": "Suresh transferred 2000 rupees",
+  "name": "Suresh",
+  "purpose": null,
+  "error": null
+ },
+ {
   "input": "I paid for books",
   "name": null,
   "purpose": null,

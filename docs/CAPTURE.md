@@ -141,6 +141,14 @@ python scripts/merge_duplicate_events.py --owner <profile-uuid>            # dry
 python scripts/merge_duplicate_events.py --owner <profile-uuid> --apply    # really merges (safe to re-run)
 ```
 
+**Names said as sentences** (server `parse_name_purpose`, app `parseNamePurpose`, phone `NameParse.split`; one shared corpus `name_split_corpus.json`): a verb of giving / receiving after the name ends it ("Shekhar sent on rupee" → Shekhar, "Ravi sent 500 for rent" → Ravi / rent, "రవి 500 పంపాడు" → రవి, "राम ने 500 भेजे" → राम); words after the verb are dropped unless they hold "for X" / కోసం / के लिए, and amounts are never part of a name or purpose. People saved as sentences before this fix:
+
+```
+cd Backend
+python scripts/repair_sentence_names.py --owner <profile-uuid>            # dry run (default): lists renames / merges
+python scripts/repair_sentence_names.py --owner <profile-uuid> --apply    # renames; a merge is only proposed (do it in the app)
+```
+
 **Phone message guard** (`DupGuard`, in `CaptureQueue.enqueue`): the event key hashes text + day (SMS) or post time (alerts), so a re-read across midnight or a re-posted notification could arrive under a second key and, as "same channel twice", become a second payment. The guard compares the parsed FIELDS (channel, package, sender, direction, amount, reference, name, bank, account, balance, printed time; no text is stored): anchored messages (reference / balance / printed time) are the same message whenever re-read, unanchored ones within 2 minutes.
 
 **Phone** (`PromptLogic.decide`, JVM-tested): a ledger (encrypted, 24 h, 80 entries) of payments with their event keys, references, account, channels, "named" and "notified" flags. Every sighting is recorded, also those that never notify. Match rule = the server's (key, references equal/never different, 15 min + channel not yet seen). Outcomes: first sighting of a nameless fresh payment → notify; a sighting that brings the name → cancel the nameless notification; anything else → nothing. A name given by the user marks the entry named, so later sightings stay quiet.

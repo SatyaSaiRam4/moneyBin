@@ -97,7 +97,19 @@ _LEAD_RES = [re.compile(p, re.I) for p in _LEAD_PATTERNS]
 _TRAIL_VERB = re.compile(r"\s+(?:ఇచ్చాను|పంపాను|చెల్లించాను|दिया|दिए|दिये|भेजा|भेजे)$")
 _ARTICLES = re.compile(r"^(?:the|a|an|my|some|his|her|our|your)\s+", re.I)
 _EN_MARKERS = {"for", "about", "regarding"}
-_POSTPOS = {"కి", "కు", "ను", "को", "से", "ki", "ko"}
+_POSTPOS = {"కి", "కు", "ను", "को", "से", "ने", "ki", "ko"}
+# "Shekhar sent on rupee": a verb of giving / receiving AFTER the name ends the name; the words after it are dropped
+# unless they hold a purpose marker ("for X" / కోసం / के लिए).
+_VERBS = {"sent", "send", "sends", "paid", "pays", "pay", "gave", "give", "gives", "transferred", "transfer",
+          "received", "got", "పంపాడు", "పంపింది", "ఇచ్చాడు", "ఇచ్చింది", "ఇచ్చాను", "పంపాను", "చెల్లించాను",
+          "भेजा", "भेजे", "दिया", "दिए", "दिये"}
+_AUX = {"has", "have", "had"}
+_PAY_BRANDS = {"amazon", "google", "phone", "samsung", "apple", "airtel", "jio", "whatsapp", "bhim", "mobikwik"}
+# amounts are never part of a name or a purpose: 500, ₹500, rs.500, 500/-, "one rupee", "500 rs", "on rupee"
+_AMOUNT_RE = re.compile(r"^(?:₹|rs\.?|inr)?[0-9][0-9,]*(?:\.[0-9]+)?(?:/-|rs\.?|₹)?$")
+_AMOUNT_WORDS = {"₹", "rs", "rs.", "inr", "rupee", "rupees", "rupaye", "rupaya", "rupay", "rupiya", "on", "one", "two",
+                 "three", "four", "five", "six", "seven", "eight", "nine", "ten", "hundred", "thousand", "lakh",
+                 "lakhs", "రూపాయి", "రూపాయలు", "रुपये", "रुपए", "रुपया", "रूपये"}
 MAX_NAME_WORDS = 6
 MAX_NAME_CHARS = 40
 
@@ -115,6 +127,49 @@ def _indic_marker(tokens: list[str]) -> Optional[tuple[int, int]]:
     return None
 
 
+def _key(tk: str) -> str:
+    return tk.lower().strip(",.!?")
+
+
+def _is_amount(tk: str) -> bool:
+    k = _key(tk)
+    return k in _AMOUNT_WORDS or bool(_AMOUNT_RE.match(k))
+
+
+def _verb_at(tokens: list[str]) -> Optional[tuple[int, int]]:
+    """(name end, index after the verb) of the first giving / receiving verb after the first word, else None."""
+    for i in range(1, len(tokens)):
+        k = _key(tokens[i])
+        if k in _VERBS and not (k in ("pay", "pays") and _key(tokens[i - 1]) in _PAY_BRANDS):
+            start = i - 1 if i > 1 and _key(tokens[i - 1]) in _AUX else i
+            return start, i + 1
+    return None
+
+
+def _split_marker(tokens: list[str]) -> tuple[list[str], list[str], Optional[str]]:
+    """(name words, purpose words, marker kind "en" / "indic" / None) around the first "for / about" marker."""
+    for i, tk in enumerate(tokens):
+        if _key(tk) in _EN_MARKERS:
+            return tokens[:i], tokens[i + 1:], "en"
+    m = _indic_marker(tokens)
+    if m is None:
+        return tokens, [], None
+    after = tokens[m[0] + m[1]:]
+    head = tokens[:m[0]]
+    for j, tk in enumerate(head):                             # "X కి <purpose> కోసం": the purpose sits before the marker
+        if tk in _POSTPOS and j > 0:
+            return head[:j], head[j + 1:], "indic"
+    return head, after, "indic"                               # "X కోసం <purpose>": it follows the marker
+
+
+def _trim_amounts(words: list[str]) -> list[str]:
+    while words and _is_amount(words[0]):
+        words = words[1:]
+    while words and _is_amount(words[-1]):
+        words = words[:-1]
+    return words
+
+
 def parse_name_purpose(text: str) -> tuple[str, Optional[str], Optional[str]]:
     """One sentence -> (name, purpose, error). error is None, "empty" (no name) or "long" (too long to be a name:
     never store a sentence as a person's name)."""
@@ -128,22 +183,18 @@ def parse_name_purpose(text: str) -> tuple[str, Optional[str], Optional[str]]:
             break
     t = _TRAIL_VERB.sub("", t)
     tokens = t.split(" ") if t else []
-    head, rest = tokens, []
-    for i, tk in enumerate(tokens):
-        if tk.lower().strip(",") in _EN_MARKERS:
-            head, rest = tokens[:i], tokens[i + 1:]
-            break
-    else:
-        m = _indic_marker(tokens)
-        if m is not None:
-            after = tokens[m[0] + m[1]:]
-            head, rest = tokens[:m[0]], []
-            for j, tk in enumerate(head):                     # "X కి <purpose> కోసం": the purpose sits before the marker
-                if tk in _POSTPOS and j > 0:
-                    head, rest = head[:j], head[j + 1:]
-                    break
-            else:
-                rest = after                                  # "X కోసం <purpose>": it follows the marker
+    verb = _verb_at(tokens)
+    if verb is None:
+        head, rest, _ = _split_marker(tokens)
+    else:                                                     # "Ravi sent 500 for rent": the name ends at the verb
+        head, rest, kind = _split_marker(tokens[:verb[0]])
+        if kind is None:
+            before_m, rest, kind = _split_marker(tokens[verb[1]:])
+            if kind is None:
+                rest = []                                     # "Shekhar sent on rupee": no purpose in it
+            elif kind == "indic" and not _trim_amounts(rest):
+                rest = before_m                               # "రవి పంపాడు పుస్తకాల కోసం"
+    head = _trim_amounts(head)                                # "రవి 500 పంపాడు", "राम ने 500 भेजे"
     if len(head) > 1 and head[-1] in _POSTPOS:
         head = head[:-1]
     name = re.sub(r"[\s.,!?]+$", "", " ".join(head)).strip()
@@ -153,7 +204,7 @@ def parse_name_purpose(text: str) -> tuple[str, Optional[str], Optional[str]]:
         if p2 == purpose:
             break
         purpose = p2
-    purpose = purpose.strip(" .,!?")
+    purpose = " ".join(_trim_amounts(purpose.strip(" .,!?").split(" "))).strip(" .,!?") if purpose else ""
     if not name:
         return "", None, "empty"
     if len(name.split(" ")) > MAX_NAME_WORDS or len(name) > MAX_NAME_CHARS:
@@ -161,6 +212,11 @@ def parse_name_purpose(text: str) -> tuple[str, Optional[str], Optional[str]]:
     if name == name.lower() and name != name.upper():
         name = " ".join(w[:1].upper() + w[1:] for w in name.split(" "))
     return name, (purpose[:MAX_PURPOSE] if purpose else None), None
+
+
+def looks_like_sentence(name: str) -> bool:
+    """A saved name holding a giving / receiving verb after its first word ("Shekhar sent on rupee")."""
+    return _verb_at(re.sub(r"\s+", " ", (name or "").strip()).split(" ")) is not None
 
 
 def split_name_purpose(text: str) -> tuple[str, Optional[str]]:
