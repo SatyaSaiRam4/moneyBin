@@ -125,6 +125,7 @@ class WakeWordService : Service() {
     var cfg = WakeConfig.read(this)
     var cfgAt = 0L
     var lastWake = 0L
+    var pausedLogged = false
     try {
       while (running) {
         val now = System.currentTimeMillis()
@@ -134,6 +135,8 @@ class WakeWordService : Service() {
           if (!cfg.enabled) break
         }
         if (held || inCall() || quiet(cfg)) {
+          if (rec != null || !pausedLogged) android.util.Log.i("MoneyBinWake", "paused: held=$held call=${inCall()} night=${quiet(cfg)}")
+          pausedLogged = true
           // release the microphone completely while paused
           rec?.let { try { it.stop(); it.release() } catch (_: Exception) {} }
           rec = null
@@ -143,21 +146,37 @@ class WakeWordService : Service() {
           continue
         }
         if (rec == null) {
-          rec = AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(minBuf, frame * 8))
+          rec = AudioRecord(MediaRecorder.AudioSource.MIC, rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(minBuf, frame * 8))
           if (rec.state != AudioRecord.STATE_INITIALIZED) {
             rec.release(); rec = null
             Thread.sleep(3000)
             continue
           }
           rec.startRecording()
+          pausedLogged = false
+          android.util.Log.i("MoneyBinWake", "mic open, state=${rec.recordingState}")
         }
         val n = rec.read(buf, 0, frame)
         if (n <= 0) { Thread.sleep(50); continue }
+        // Many phones deliver the microphone very quietly (measured peak ~0.02 on the owner's phone):
+        // boost it 6x with clipping so the recogniser hears normal-level speech.
+        for (i in 0 until n) buf[i] = (buf[i] * GAIN).coerceIn(-32768, 32767).toShort()
         var sum = 0.0
         for (i in 0 until n) { val v = buf[i] / 32768.0; sum += v * v }
         val open = gate.feed(sqrt(sum / n))
         if (!open) {
-          if (wasOpen) { engine.reset(); wasOpen = false; segFrames = 0 }
+          if (wasOpen) {
+            // the speaker stopped: ask the recogniser for its final answer BEFORE clearing it
+            val done = if (segFrames * 30 <= MAX_SEGMENT_MS) engine.finish() else null
+            if (done != null && now - lastWake > 4000) {
+              android.util.Log.i("MoneyBinWake", "wake phrase heard")
+              lastWake = now
+              engine.reset(); wasOpen = false; segFrames = 0
+              onHeard()
+              continue
+            }
+            engine.reset(); wasOpen = false; segFrames = 0
+          }
           preroll.addLast(buf.copyOf(n))
           while (preroll.size > gate.prerollFrames) preroll.removeFirst()
           continue
@@ -173,6 +192,7 @@ class WakeWordService : Service() {
         heard = heard ?: engine.accept(buf, n)
         // a wake phrase is short: a long sentence that merely ends up matching is ignored (false-accept guard)
         if (heard != null && segFrames * 30 > MAX_SEGMENT_MS) heard = null
+        if (heard != null) android.util.Log.i("MoneyBinWake", "wake phrase heard")
         if (heard != null && now - lastWake > 4000) {
           lastWake = now
           engine.reset()
@@ -241,6 +261,7 @@ class WakeWordService : Service() {
     const val CH_LISTEN = "wake_listening"
     const val CH_HEARD = "wake_heard"
     private const val MAX_SEGMENT_MS = 3000
+    private const val GAIN = 6
     private const val ID_LISTEN = 7710
     private const val ID_HEARD = 7711
     @Volatile var isRunning = false

@@ -14,6 +14,9 @@ interface WakeWordEngine {
   /** Feed audio; returns the recognised text when the wake phrase was heard, else null. */
   fun accept(pcm: ShortArray, len: Int): String?
 
+  /** The speaker stopped: flush the recogniser and return the text if it was the wake phrase, else null. */
+  fun finish(): String? = null
+
   /** Forget the audio heard so far (called when the energy gate closes). */
   fun reset()
 

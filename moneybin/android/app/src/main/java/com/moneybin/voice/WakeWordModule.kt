@@ -80,7 +80,8 @@ class WakeWordModule(private val ctx: ReactApplicationContext) : ReactContextBas
       promise.reject("MODEL_MISSING", "Download the wake-word model first")
       return
     }
-    WakeConfig.write(ctx, WakeConfig.read(ctx).copy(enabled = true, lastError = ""))
+    // turning it on means "listen now": an old saved night rule (the previous default) must not silently mute it
+    WakeConfig.write(ctx, WakeConfig.read(ctx).copy(enabled = true, lastError = "", quietEnabled = false))
     try {
       WakeWordService.start(ctx)
       promise.resolve(true)

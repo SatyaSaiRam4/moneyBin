@@ -43,6 +43,16 @@ class VoskWakeEngine(private val modelDir: File) : WakeWordEngine {
     return if (WakePhrase.match(text, requirePrefix = true) != null) text else null
   }
 
+  override fun finish(): String? {
+    val r = rec ?: return null
+    return try {
+      val text = JSONObject(r.finalResult).optString("text")
+      if (text.isNotBlank() && WakePhrase.match(text, requirePrefix = true) != null) text else null
+    } catch (_: Throwable) {
+      null
+    }
+  }
+
   override fun reset() {
     try {
       rec?.reset()
