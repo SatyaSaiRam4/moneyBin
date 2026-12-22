@@ -52,10 +52,11 @@ describe('screens', () => {
     await h.unmount();
   }, 30000);
 
-  test('People tab uses the same two-chip strip and one hint line', async () => {
+  test('People tab uses ONE combined filter (no two-chip strip) and one hint line', async () => {
     const h = await renderApp({}, 'light');
     await h.go('people', 'People');
-    expect(has(h, 'due-chips')).toBe(true);
+    expect(has(h, 'due-chips')).toBe(false);
+    expect(has(h, 'people-filter')).toBe(true);
     expect(has(h, 'people-due-hint')).toBe(true);
     await h.unmount();
   }, 30000);

@@ -28,8 +28,8 @@ test('Home hero: the tint covers the whole card (top and bottom 0), no partial l
   await h.unmount();
 }, 30000);
 
-test('density tokens: rows 58 / 48', () => {
-  expect([ROW_HEIGHT, ROW_HEIGHT_COMPACT]).toEqual([58, 48]);
+test('density tokens: rows 60 / 52', () => {
+  expect([ROW_HEIGHT, ROW_HEIGHT_COMPACT]).toEqual([60, 52]);
 });
 
 const BASE = {
@@ -39,7 +39,7 @@ const BASE = {
   splits: [], needs_review: false,
 } as unknown as Transaction;
 
-test('TxnRow: name and amount share a line; purpose and tags share the next', async () => {
+test('TxnRow: left column name + purpose; right column amount + "time · source"', async () => {
   let tree!: ReactTestRenderer.ReactTestRenderer;
   await ReactTestRenderer.act(async () => {
     tree = ReactTestRenderer.create(
@@ -48,15 +48,17 @@ test('TxnRow: name and amount share a line; purpose and tags share the next', as
       </PrefsProvider>,
     );
   });
-  const top = tree.root.findByProps({ testID: 'txn-top-line' });
-  const sub = tree.root.findByProps({ testID: 'txn-sub-line' });
+  const left = tree.root.findByProps({ testID: 'txn-left' });
+  const right = tree.root.findByProps({ testID: 'txn-right' });
   const txt = (n: ReactTestRenderer.ReactTestInstance) =>
     n.findAll(x => (x.type as unknown) === 'Text').map(x => String(x.props.children).replace(/,/g, '')).join('|');
-  expect(txt(top)).toContain('Munawar');
-  expect(txt(top)).toContain('250');
-  expect(txt(sub)).toContain('books');
-  expect(txt(sub)).toContain('PhonePe');
-  expect(sub.findAllByProps({ testID: 'txn-time-tag' }).length).toBeGreaterThan(0);
+  expect(txt(left)).toContain('Munawar');
+  expect(txt(left)).toContain('books');
+  expect(txt(left)).not.toContain('250');
+  expect(txt(left)).not.toContain('PhonePe');
+  expect(txt(right)).toContain('250');
+  expect(txt(right)).toContain('PhonePe');
+  expect(txt(right)).toMatch(/\d:\d\d/);
 });
 
 async function openPersonPayment() {
@@ -89,12 +91,13 @@ test('detail: When and From sit side by side; no duplicated "Added by you"', asy
   await h.unmount();
 }, 30000);
 
-test('detail: voice + photo buttons side by side; history card links to the person page', async () => {
+test('detail: voice + photo buttons side by side; no history card, one "All payments with" link', async () => {
   const { h, tx } = await openPersonPayment();
   expect(h.has('add-receipt')).toBe(true);
   expect(h.has('add-voice-note')).toBe(true);
-  expect(byId(h, 'detail-history').length).toBeGreaterThan(0);
-  await h.press('detail-history-all');
+  expect(byId(h, 'detail-history')).toHaveLength(0);
+  expect(h.text()).toContain(`All payments with ${tx.person_name}`);
+  await h.press('detail-all-with');
   const stack = h.nav.stacks.home;
   const top = stack[stack.length - 1] as { name: string; params?: { id?: string } };
   expect(top.name).toBe('PersonDetail');

@@ -52,7 +52,7 @@ describe.each([pearl, night])('palette %# contrast', p => {
 test('the page is white and the light theme is the default', () => {
   expect(pearl.bg).toBe('#FFFFFF');
   expect(pearl.surface2).toBe('#F5F6F8');
-  expect(pearl.border).toBe('#E8EBEF');
+  expect(pearl.border).toBe('#DDE2E9');
   expect(pearl.text).toBe('#111827');
   expect(DEFAULT_PREFS.theme).toBe('light');
 });

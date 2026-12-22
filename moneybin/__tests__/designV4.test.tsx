@@ -36,15 +36,15 @@ const ratio = (a: string, b: string) => {
 };
 
 test('tokens follow the premium spec', () => {
-  expect([SCREEN_PAD, SECTION_GAP, ROW_HEIGHT, ROW_HEIGHT_COMPACT, TILE]).toEqual([16, 16, 58, 48, 40]);
-  expect(radii.xl).toBe(20);
+  expect([SCREEN_PAD, SECTION_GAP, ROW_HEIGHT, ROW_HEIGHT_COMPACT, TILE]).toEqual([16, 16, 60, 52, 40]);
+  expect(radii.xl).toBe(16);
   expect(radii.tile).toBe(12);
   expect(BUTTON_HEIGHT).toBe(56);
   expect(TOUCH).toBeGreaterThanOrEqual(48);
-  expect([type.display.fontSize, type.title.fontSize, type.heading.fontSize]).toEqual([34, 28, 20]);
+  expect([type.display.fontSize, type.title.fontSize, type.heading.fontSize]).toEqual([34, 22, 20]);
   expect(type.body.fontSize).toBe(17);
   expect(type.caption.fontSize).toBeGreaterThanOrEqual(13);
-  expect(pearl.border).toBe('#E8EBEF');
+  expect(pearl.border).toBe('#DDE2E9');
 });
 
 test('text, muted and accent colours keep contrast ≥ 4.5 on the card and tile, light and dark', () => {

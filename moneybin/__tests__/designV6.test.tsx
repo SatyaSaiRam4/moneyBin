@@ -110,24 +110,23 @@ const BASE: Transaction = {
 };
 
 describe('payment row', () => {
-  test('name, purpose line, time tag and source tag are separate', async () => {
+  test('name, purpose line, and "time · source" on the right are separate', async () => {
     const tree = await render(<TxnRow t={BASE} />);
     const t = texts(tree);
     expect(t).toContain('Munawar');
     expect(t).toContain('books');
-    expect(t).toContain('3:20 PM');
-    expect(t).toContain('PhonePe');
+    expect(t).toContain('3:20 PM · PhonePe');
     // the purpose line holds the purpose only
     const purposeLine = tree.root
       .findAll(n => (n.type as unknown) === 'Text' && n.props.children === 'books')
       .map(n => n.props.children);
     expect(purposeLine).toEqual(['books']);
-    expect(tree.root.findAllByProps({ testID: 'txn-time-tag' }).length).toBeGreaterThan(0);
-    expect(tree.root.findAllByProps({ testID: 'txn-source-tag' }).length).toBeGreaterThan(0);
+    expect(tree.root.findAllByProps({ testID: 'txn-meta' }).length).toBeGreaterThan(0);
+    expect(tree.root.findAllByProps({ testID: 'txn-source-dot' }).length).toBeGreaterThan(0);
   });
   test('showSource={false} hides the source tag; Got for money in', async () => {
     const tree = await render(<TxnRow t={{ ...BASE, direction: 'in' }} showSource={false} />);
-    expect(tree.root.findAllByProps({ testID: 'txn-source-tag' })).toHaveLength(0);
+    expect(tree.root.findAllByProps({ testID: 'txn-source-dot' })).toHaveLength(0);
     // direction shows as the arrow + colour on the amount, no extra word
     expect(texts(tree)).not.toContain('Got');
   });

@@ -10,7 +10,7 @@ jest.useFakeTimers();
 test('Home: one hero, three actions, no floating button, at most 6 recent payments, no ⓘ', async () => {
   const h = await renderApp({}, 'light');
   expect(h.has('fab')).toBe(false);
-  for (const id of ['home-add', 'home-tile-owes', 'home-ask']) {
+  for (const id of ['home-add', 'home-tile-owes', 'home-add-due']) {
     expect(h.has(id)).toBe(true);
   }
   expect(h.text()).toContain('Left over');

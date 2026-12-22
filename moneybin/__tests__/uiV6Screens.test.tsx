@@ -41,20 +41,20 @@ describe('To get / To give explainer', () => {
     expect(dueSourceKey({ category: 'loan', origin_transaction_id: null })).toBe('v6s.src.loan');
   });
 
-  test('Dues screen: compact — chips, one info line, tabs, list, header + row Add due, no explainer card', async () => {
+  test('Dues screen: compact — ONE segmented To get ₹ / To give ₹ control, one info line, list, ONE Add due', async () => {
     const h = await renderApp({}, 'light');
     await h.go('people', 'Money');
     expect(has(h, 'dues-explainer')).toBe(false);
-    expect(has(h, 'due-chips')).toBe(true);
-    expect(has(h, 'dues-chip-get')).toBe(true);
-    expect(has(h, 'dues-chip-give')).toBe(true);
-    expect(h.text()).toMatch(/To get\s*₹/);
-    expect(h.text()).toMatch(/To give\s*₹/);
+    expect(has(h, 'due-chips')).toBe(false); // the old summary strip is gone (it duplicated the tabs)
+    expect(has(h, 'dues-tab-receive')).toBe(true);
+    expect(has(h, 'dues-tab-pay')).toBe(true);
+    expect(h.text()).toMatch(/To get\s*\S*\s*₹/);
+    expect(h.text()).toMatch(/To give\s*\S*\s*₹/);
     expect(h.text()).toContain("You or Maya add these. SMS payments don't create them.");
     expect(h.text()).not.toContain('They do NOT become To get or To give by themselves');
     expect(has(h, 'dues-list')).toBe(true);
     expect(has(h, 'money-add-receive')).toBe(true); // header button
-    expect(has(h, 'money-add-row')).toBe(true); // last row of the list
+    expect(has(h, 'money-add-row')).toBe(false); // no second Add at the list end
     expect(h.text()).toContain('Add due');
     // the "i" opens the details sheet
     await h.press('dues-how');
@@ -64,11 +64,13 @@ describe('To get / To give explainer', () => {
 });
 
 describe('People tab', () => {
-  test('summary cards and coloured To get / To give tags on rows, with the source hint', async () => {
+  test('ONE combined filter with the totals, coloured To get / To give tags on rows, with the source hint', async () => {
     const h = await renderApp({}, 'light');
     await h.go('people', 'People');
     expect(has(h, 'people-money-row')).toBe(true);
-    expect(has(h, 'people-to-give')).toBe(true);
+    expect(has(h, 'people-filter-owe')).toBe(true);
+    expect(has(h, 'people-filter-iowe')).toBe(true);
+    expect(has(h, 'people-to-give')).toBe(false);
     expect(has(h, 'people-due-hint')).toBe(true);
     expect(h.text()).toMatch(/To get ₹|To give ₹/);
     await h.unmount();

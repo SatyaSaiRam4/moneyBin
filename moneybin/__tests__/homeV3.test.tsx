@@ -27,8 +27,11 @@ test('quick actions go to the right tabs; the Add action opens a payment', async
   expect(stack[stack.length - 1].name).toBe('Money');
   expect(h.text()).toContain('To get');
   await h.press('tab-home');
-  await h.press('home-ask');
-  expect(h.nav.tab).toBe('maya');
+  // the third tile adds a due (Maya has her own tab, so no duplicate Maya tile)
+  await h.press('home-add-due');
+  const s2 = h.nav.stacks[h.nav.tab];
+  expect(s2[s2.length - 1].name).toBe('Money');
+  expect(h.has('money-save')).toBe(true);
   await h.press('tab-home');
   await h.press('home-add');
   expect(h.nav.addPayment).not.toBeNull();
