@@ -27,7 +27,7 @@ const opt = <T>(v: T | undefined): T | null => (v === undefined ? null : v);
 export function toEventIn(e: CapturedEvent): EventIn {
   return {
     event_key: e.event_key,
-    source: e.source === 'sms' ? 'sms' : 'notification',
+    source: e.source ?? 'notification',
     app_source: e.app_source,
     package_name: e.package_name,
     sender_header: opt(e.sender_header),
@@ -47,6 +47,7 @@ export function toEventIn(e: CapturedEvent): EventIn {
     kind_hint: opt(e.kind_hint),
     device: opt(e.device),
     parser_version: e.parser_version,
+    ...(e.review_only ? { review_only: true } : {}),
     ...(e.purpose ? { purpose: e.purpose } : {}),
     ...(e.person_name ? { person_name: e.person_name } : {}),
     ...(e.person_phone ? { person_phone: e.person_phone } : {}),

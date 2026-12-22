@@ -41,7 +41,7 @@ export function SourcesSection({ t }: { t: Transaction }) {
           <Row
             key={s.id}
             compact
-            icon={s.source === 'sms' ? 'mail' : 'phone'}
+            icon={s.source === 'sms' || s.source === 'email' ? 'mail' : 'phone'}
             title={label(s)}
             subtitle={formatDateTime(s.created_at)}
             right={

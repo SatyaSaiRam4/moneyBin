@@ -74,7 +74,7 @@ describe('uploadEvents', () => {
     const events = [ev(1), ev(2, { amount_paise: 0 }), ev(3), ev(4)];
     const api = {
       postEvents: jest.fn(async (b: EventIn[]) => {
-        if (b.some(x => x.amount_paise <= 0)) {
+        if (b.some(x => (x.amount_paise ?? 0) <= 0)) {
           throw new ApiError('validation_error', 'bad amount', 422);
         }
         return ok(b.length);

@@ -4,14 +4,19 @@ import { externalActivity } from './externalActivity';
 /** Parsed payment event from the native capture queue (never raw message text). */
 export type CapturedEvent = {
   event_key: string;
-  /** 'sms' = a bank SMS shown by a messaging app; 'notification' = a payment/bank app alert. */
-  source: 'notification' | 'sms';
+  /**
+   * 'sms' = a bank SMS; 'notification' = a payment/bank app alert; 'email' = a bank e-mail shown as a notification;
+   * 'receipt' = text the user shared to the app.
+   */
+  source: 'notification' | 'sms' | 'email' | 'receipt';
   /** Payment platform (not the app that showed the alert). */
   app_source: 'phonepe' | 'gpay' | 'paytm' | 'bank' | 'other';
   /** Package that posted the notification (e.g. the SMS app). */
   package_name: string;
   sender_header?: string | null;
-  amount_paise: number;
+  /** null only for a review item (`review_only`). */
+  amount_paise: number | null;
+  review_only?: boolean;
   /** 'unknown' = a bank SMS with an amount but no clear in/out words (needs a look). */
   direction: 'in' | 'out' | 'unknown';
   counterparty_raw: string | null;

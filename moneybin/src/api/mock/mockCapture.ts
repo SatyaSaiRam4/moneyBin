@@ -74,12 +74,16 @@ export function routeEvent(
   accountId: UUID | null;
   newAccount: boolean;
 } {
+  if (e.review_only && e.amount_paise == null) {
+    // an alert about a payment with no amount: a review item only (a notification on the server), never a transaction
+    return { unsure: true, accountId: null, newAccount: false };
+  }
   if (e.direction === 'unknown') {
     db.unsureEvents = db.unsureEvents ?? [];
     db.unsureEvents.push({
       id: uuid(),
       occurred_at: e.occurred_at,
-      amount_paise: e.amount_paise,
+      amount_paise: e.amount_paise ?? 0,
       bank_name: e.bank_name ?? bankNameFor(e.bank_code),
       account_suffix: e.account_suffix ?? null,
       counterparty_raw: e.counterparty_raw ?? null,

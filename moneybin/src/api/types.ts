@@ -36,7 +36,9 @@ export type TxnSource =
   | 'notification'
   | 'csv_import'
   | 'pdf_import'
-  | 'sms';
+  | 'sms'
+  | 'email'
+  | 'receipt';
 export type AppSource =
   | 'phonepe'
   | 'gpay'
@@ -474,11 +476,14 @@ export interface ImportMapping {
 
 export interface EventIn {
   event_key: string;
-  source: 'notification' | 'sms';
+  source: 'notification' | 'sms' | 'email' | 'receipt';
   app_source: AppSource;
   package_name?: string;
   sender_header?: string | null;
-  amount_paise: number;
+  /** null only for a review item (an alert about a payment with no amount). */
+  amount_paise: number | null;
+  /** Too thin to read: kept for a look, never a transaction on its own. */
+  review_only?: boolean;
   /** 'unknown' only for bank SMS without clear in/out words (kept for a look). */
   direction: Direction | 'unknown';
   counterparty_raw?: string | null;

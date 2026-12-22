@@ -55,6 +55,10 @@ import { SignInWaysScreen } from '../screens/settings/SignInWaysScreen';
 import { YourPhonesScreen } from '../screens/settings/YourPhonesScreen';
 import { SettingsScreen } from '../screens/settings/SettingsScreen';
 import {
+  EmailGuideScreen,
+  EmailTrackingScreen,
+} from '../screens/settings/EmailTrackingScreen';
+import {
   BankAccountsScreen,
   TrackingCheckScreen,
 } from '../screens/settings/TrackingScreens';
@@ -120,6 +124,8 @@ export const SCREENS: ScreenMap = {
   NotificationSettings: NotificationSettingsScreen,
   TrackingCheck: TrackingCheckScreen,
   BankAccounts: BankAccountsScreen,
+  EmailTracking: EmailTrackingScreen,
+  EmailGuide: EmailGuideScreen,
   Consents: ConsentsScreen,
   Help: HelpScreen,
   About: AboutScreen,

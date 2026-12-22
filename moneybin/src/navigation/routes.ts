@@ -63,6 +63,9 @@ export interface RouteParams {
   // Phase 1A: capture diagnostics and accounts found from bank SMS
   TrackingCheck: undefined;
   BankAccounts: undefined;
+  // multi-source capture: bank e-mail alerts (notification based) and their set-up guide
+  EmailTracking: undefined;
+  EmailGuide: undefined;
   Consents: undefined;
   Help: { type?: 'missing_payment' | 'bug' | 'feedback' | 'other' } | undefined;
   About: undefined;

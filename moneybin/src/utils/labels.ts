@@ -44,6 +44,8 @@ export const SOURCE_LABELS: Record<TxnSource, string> = {
   csv_import: 'CSV import',
   pdf_import: 'PDF statement',
   sms: 'SMS',
+  email: 'Bank email',
+  receipt: 'Shared receipt',
 };
 
 /** Kinds allowed for a direction (used by the kind picker). */
