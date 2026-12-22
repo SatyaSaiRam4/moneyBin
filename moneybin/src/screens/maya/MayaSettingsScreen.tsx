@@ -493,7 +493,7 @@ export function MayaSettingsScreen() {
               : t('mv.wake.agree')
           }
           onPress={turnOnWake}
-          loading={pct !== null}
+          disabled={pct !== null}
           style={styles.gap}
           testID="wake-agree"
         />

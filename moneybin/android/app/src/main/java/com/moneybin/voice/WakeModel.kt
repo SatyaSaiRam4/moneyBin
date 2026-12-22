@@ -67,6 +67,7 @@ object WakeModel {
       if (conn.responseCode != 200) throw java.io.IOException("HTTP ${conn.responseCode}")
       val total = conn.contentLengthLong.coerceAtLeast(1)
       var read = 0L
+      var lastPct = -1
       val md = MessageDigest.getInstance("SHA-256")
       val hashed = DigestInputStream(conn.inputStream, md)
       ZipInputStream(hashed.buffered()).use { zin ->
@@ -85,9 +86,14 @@ object WakeModel {
                   out.write(buf, 0, n)
                   read += n
                   if (read > MAX_UNPACKED_BYTES) throw java.io.IOException("model too large")
+                  // smooth progress (every 1%), not just once per file: big model files took minutes
+                  val pct = ((read * 100) / (total * 13 / 10)).toInt().coerceIn(0, 99)
+                  if (pct != lastPct) {
+                    lastPct = pct
+                    progress(pct)
+                  }
                 }
               }
-              progress(((read * 100) / (total * 13 / 10)).toInt().coerceIn(0, 99))
             }
           }
           e = zin.nextEntry
