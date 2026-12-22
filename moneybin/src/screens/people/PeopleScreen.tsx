@@ -6,6 +6,7 @@ import {
   Badge,
   ErrorState,
   Icon,
+  IconButton,
   LoadingSkeleton,
   EmptyState,
   Screen,
@@ -14,7 +15,6 @@ import {
   Tag,
   TextButton,
 } from '../../components';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ConfirmSheet } from '../shared/Pickers';
 import { useNav } from '../../navigation/NavContext';
 import { useT } from '../../state/PrefsContext';
@@ -116,39 +116,6 @@ function shortDay(iso: string) {
   return h === 'Today' || h === 'Yesterday' ? h : formatDate(iso);
 }
 
-/** Round-cornered "＋ Add person" button floating above the tab bar. */
-export function AddFab({
-  onPress,
-  label,
-  testID = 'people-add',
-}: {
-  onPress: () => void;
-  label: string;
-  testID?: string;
-}) {
-  const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      testID={testID}
-      style={({ pressed }) => [
-        styles.fab,
-        {
-          backgroundColor: colors.gold,
-          bottom: 96 + Math.max(insets.bottom, spacing.md),
-          opacity: pressed ? 0.85 : 1,
-          shadowColor: colors.shadow,
-        },
-      ]}
-    >
-      <Text style={[type.button, { color: colors.onGold }]}>{label}</Text>
-    </Pressable>
-  );
-}
-
 export function PeopleScreen() {
   const t = useT();
   const nav = useNav();
@@ -192,13 +159,33 @@ export function PeopleScreen() {
   const pendingQ = questions.data?.length ?? 0;
 
 
-  const toggle = <PeopleGroupsToggle value={section} onChange={setSection} />;
+  // Tab toolbar: People | Groups on the LEFT, ONE round "+" on the RIGHT (add a person, or start a
+  // group on the Groups side). No big "People" title and no second floating add button.
+  const toggle = (
+    <PeopleGroupsToggle value={section} onChange={setSection} inline />
+  );
+  const [creatingGroup, setCreatingGroup] = useState(false);
+  const addBtn =
+    section === 'groups' ? (
+      <IconButton
+        icon="plus"
+        onPress={() => setCreatingGroup(true)}
+        accessibilityLabel={t('grp.list.new')}
+        testID="groups-new"
+      />
+    ) : (
+      <IconButton
+        icon="plus"
+        onPress={() => setAdding(true)}
+        accessibilityLabel={t('people.add')}
+        testID="people-add"
+      />
+    );
 
   if (section === 'groups') {
     return (
-      <Screen title={t('people.title')}>
-        {toggle}
-        <GroupsSection />
+      <Screen title={t('people.title')} toolbarLeft={toggle} right={addBtn}>
+        <GroupsSection creating={creatingGroup} onCreating={setCreatingGroup} />
       </Screen>
     );
   }
@@ -206,7 +193,8 @@ export function PeopleScreen() {
   return (
     <Screen
       title={t('people.title')}
-      fabSpace
+      toolbarLeft={toggle}
+      right={addBtn}
       refreshing={persons.refreshing}
       onRefresh={() => {
         persons.refetch();
@@ -215,7 +203,6 @@ export function PeopleScreen() {
         questions.refetch();
       }}
     >
-      {toggle}
       {pendingQ > 0 ? (
         // Home owns the big "to answer" banner; here it is only a tiny tag.
         <Pressable
@@ -402,10 +389,6 @@ export function PeopleScreen() {
           }}
         />
       ) : null}
-      {rows.length > 0 || persons.loading ? (
-        // One add button: the FAB, except when the empty state already shows its own "Add".
-        <AddFab onPress={() => setAdding(true)} label={t('up.addFab')} />
-      ) : null}
       <AddPersonSheet
         visible={adding}
         initialName={debounced}
@@ -459,19 +442,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     height: 40,
     marginBottom: spacing.sm,
-  },
-  fab: {
-    position: 'absolute',
-    right: spacing.lg,
-    minHeight: MIN_TOUCH,
-    paddingHorizontal: spacing.xl,
-    borderRadius: radii.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-    elevation: 4,
-    shadowOpacity: 0.2,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 2 },
   },
   empty: { paddingVertical: spacing.md, textAlign: 'center' },
 });

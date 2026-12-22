@@ -61,6 +61,12 @@ interface Props {
   topBar?: React.ReactNode;
   /** Show a search icon in the tab app bar (tab first screens only). */
   onSearch?: () => void;
+  /**
+   * Tab first screens only: the LEFT side of the slim tab toolbar under the app bar (a segmented
+   * switch, the month switcher…). `right` fills its RIGHT side (round bordered icon buttons).
+   * Tab roots never draw a big title: the tab bar already says where you are.
+   */
+  toolbarLeft?: React.ReactNode;
 }
 
 export function Screen({
@@ -77,6 +83,7 @@ export function Screen({
   fabSpace = false,
   topBar,
   onSearch,
+  toolbarLeft,
 }: Props) {
   const styles = useStyles(makeStyles);
   const { colors } = useTheme();
@@ -98,53 +105,56 @@ export function Screen({
     (fabSpace ? FAB_SPACE : 0) +
     insets.bottom;
 
-  const header =
-    isTabRoot || title || onBack || right ? (
-      <View style={styles.header}>
-        {isTabRoot ? (
-          <AppBar title={title ?? ''} onSearch={onSearch} />
-        ) : (
-          topBar
-        )}
-        <View style={isTabRoot && !right ? undefined : styles.headerRow}>
-          {onBack ? (
-            <Pressable
-              onPress={onBack}
-              accessibilityRole="button"
-              accessibilityLabel={t('common.back')}
-              style={({ pressed }) => [styles.back, pressed && styles.pressed]}
-              hitSlop={6}
-              testID="screen-back"
-            >
-              <Icon name="chevronLeft" size={18} color={colors.text} />
-            </Pressable>
-          ) : null}
-          {title && !isTabRoot ? (
-            // One header everywhere: round back button · Title (22/28) · optional right action.
-            <Text
-              style={[styles.title, styles.flex]}
-              accessibilityRole="header"
-              numberOfLines={2}
-            >
-              {title}
-            </Text>
-          ) : isTabRoot && !right ? null : (
-            <View style={styles.flex} />
-          )}
-          {right}
+  const header = isTabRoot ? (
+    // Every tab looks the same: app bar (logo · search · bell · you), then ONE slim toolbar row —
+    // the tab's own switch on the LEFT, its round icon buttons on the RIGHT. No big tab title.
+    <View style={styles.header}>
+      <AppBar onSearch={onSearch} />
+      {toolbarLeft || right ? (
+        <View style={styles.toolbar} testID="tab-toolbar">
+          <View style={styles.toolbarLeft}>{toolbarLeft}</View>
+          {right ? <View style={styles.toolbarRight}>{right}</View> : null}
         </View>
-        {title && isTabRoot && title !== 'Money Bin' ? (
+      ) : null}
+    </View>
+  ) : title || onBack || right || toolbarLeft ? (
+    <View style={styles.header}>
+      {topBar}
+      <View style={styles.headerRow}>
+        {onBack ? (
+          <Pressable
+            onPress={onBack}
+            accessibilityRole="button"
+            accessibilityLabel={t('common.back')}
+            style={({ pressed }) => [styles.back, pressed && styles.pressed]}
+            hitSlop={6}
+            testID="screen-back"
+          >
+            <Icon name="chevronLeft" size={18} color={colors.text} />
+          </Pressable>
+        ) : null}
+        {title ? (
+          // One header everywhere: round back button · Title (22/28) · optional right action.
           <Text
-            style={styles.tabTitle}
+            style={[styles.title, styles.flex]}
             accessibilityRole="header"
-            numberOfLines={1}
-            testID="tab-title"
+            numberOfLines={2}
           >
             {title}
           </Text>
-        ) : null}
+        ) : (
+          <View style={styles.flex} />
+        )}
+        {right}
       </View>
-    ) : null;
+      {toolbarLeft ? (
+        // Shown outside a tab (e.g. a screen opened on its own): the switch goes under the title.
+        <View style={styles.toolbar}>
+          <View style={styles.toolbarLeft}>{toolbarLeft}</View>
+        </View>
+      ) : null}
+    </View>
+  ) : null;
 
   return (
     <KeyboardAvoidingView
@@ -253,5 +263,17 @@ const makeStyles = (c: Palette) =>
     },
     pressed: { opacity: 0.7 },
     title: { ...type.title, color: c.text },
-    tabTitle: { ...type.title, color: c.text, marginTop: spacing.sm },
+    toolbar: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      minHeight: TOUCH,
+      marginTop: spacing.sm,
+      gap: spacing.sm,
+    },
+    toolbarLeft: { flex: 1, minWidth: 0 },
+    toolbarRight: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+    },
   });
