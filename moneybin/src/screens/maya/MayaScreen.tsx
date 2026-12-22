@@ -38,7 +38,7 @@ import { useData } from '../../state/DataContext';
 import { usePrefs, useT } from '../../state/PrefsContext';
 import { useSession } from '../../state/SessionContext';
 import { useMutate, useQuery } from '../../state/useQuery';
-import { radii, spacing, type, useStyles, useTheme } from '../../theme';
+import { radii, spacing, toneColors, type, useStyles, useTheme } from '../../theme';
 import type { Palette } from '../../theme';
 import { formatPaise } from '../../utils/money';
 import { AI_CONSENT_VERSION } from '../ai/aiShared';
@@ -450,8 +450,8 @@ const makeStyles = (c: Palette) =>
       paddingHorizontal: spacing.lg,
       borderRadius: radii.pill,
       borderWidth: 1,
-      borderColor: c.border,
-      backgroundColor: c.surface,
+      borderColor: toneColors(c, 'teal').line,
+      backgroundColor: toneColors(c, 'teal').bg,
     },
     fine: { color: c.textMuted, marginTop: spacing.md },
     pressed: { opacity: 0.7 },
