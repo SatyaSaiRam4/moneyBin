@@ -26,7 +26,7 @@ export function TxnRow({
   const tr = useT();
   const title = txnTitle(t);
   const unnamed = !t.person_name && !t.counterparty_raw;
-  const purpose = t.note || t.category_name || tr(`ui.kind.${t.kind}`);
+  const purpose = t.purpose || t.note || t.category_name || tr(`ui.kind.${t.kind}`);
   const meta = [
     showDate ?? formatTime(t.occurred_at),
     t.app_source ? APP_LABELS[t.app_source] : null,

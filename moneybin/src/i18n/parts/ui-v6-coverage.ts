@@ -6,6 +6,21 @@
 type Row = readonly [en: string, te: string, hi: string];
 
 const ROWS = {
+  'cov2.out': ['Out', 'వెళ్ళేవి', 'जाने वाले'],
+  'cov2.in': ['In', 'వచ్చేవి', 'आने वाले'],
+  'cov2.above': ['above {amt}', '{amt} పైన', '{amt} से ऊपर'],
+  'cov2.manual': [
+    'No SMS? Add it yourself',
+    'SMS రాలేదా? మీరే జోడించండి',
+    'SMS नहीं आया? खुद जोड़ें',
+  ],
+  'cov2.missTitle': ['Missed a payment?', 'పేమెంట్ మిస్ అయిందా?', 'पेमेंट छूट गया?'],
+  'cov2.missSub': [
+    "If your bank doesn't send an SMS, add the payment by hand.",
+    'బ్యాంక్ SMS పంపకపోతే, పేమెంట్‌ను మీరే జోడించండి.',
+    'अगर बैंक SMS नहीं भेजता, तो पेमेंट खुद जोड़ें।',
+  ],
+  'cov2.add': ['Add payment', 'పేమెంట్ జోడించు', 'पेमेंट जोड़ें'],
   'cov.title': ['Banks you use', 'మీరు వాడే బ్యాంకులు', 'आप जो बैंक इस्तेमाल करते हैं'],
   'cov.sub': [
     'Pick your banks to see when they send SMS alerts.',

@@ -6,7 +6,14 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { BankPolicy, BankPolicySet } from '../../api/bankTypes';
-import { Avatar, Badge, Chip, EmptyState, Icon, SearchBar } from '../../components';
+import {
+  Avatar,
+  Badge,
+  Chip,
+  EmptyState,
+  Icon,
+  SearchBar,
+} from '../../components';
 import type { TFunction } from '../../i18n';
 import { usePrefs } from '../../state/PrefsContext';
 import { useSession } from '../../state/SessionContext';
@@ -23,8 +30,18 @@ import type { Palette } from '../../theme';
 import { formatPaise } from '../../utils/money';
 
 const MONTH_KEYS = [
-  'ui.month.1', 'ui.month.2', 'ui.month.3', 'ui.month.4', 'ui.month.5', 'ui.month.6',
-  'ui.month.7', 'ui.month.8', 'ui.month.9', 'ui.month.10', 'ui.month.11', 'ui.month.12',
+  'ui.month.1',
+  'ui.month.2',
+  'ui.month.3',
+  'ui.month.4',
+  'ui.month.5',
+  'ui.month.6',
+  'ui.month.7',
+  'ui.month.8',
+  'ui.month.9',
+  'ui.month.10',
+  'ui.month.11',
+  'ui.month.12',
 ] as const;
 
 /** "1 January 2027" in the user's language. */
@@ -85,7 +102,11 @@ export function productLine(t: TFunction, p: BankPolicy): string | null {
 
 export function statusBadge(t: TFunction, p: BankPolicy) {
   const tone =
-    p.status === 'verified' ? 'in' : p.status === 'rbi_fallback' ? 'neutral' : 'warning';
+    p.status === 'verified'
+      ? 'in'
+      : p.status === 'rbi_fallback'
+      ? 'neutral'
+      : 'warning';
   const label =
     p.status === 'verified'
       ? t('cov.badge.verified')
@@ -101,24 +122,49 @@ export function statusBadge(t: TFunction, p: BankPolicy) {
   );
 }
 
-/** The two limit lines of a bank (plain words, no sentences). */
+/** A bank's two limits side by side: money OUT (red) and money IN (green), then when it starts and what to do. */
 export function LimitLines({ bank }: { bank: BankPolicy }) {
   const { t } = usePrefs();
+  const { colors } = useTheme();
   const styles = useStyles(makeStyles);
   const prod = productLine(t, bank);
   return (
     <View>
-      <Text style={styles.line}>
-        {t('cov.out', { amt: money(bank.out_threshold_paise) })}
-      </Text>
-      <Text style={styles.line}>
-        {t('cov.in', { amt: money(bank.in_threshold_paise) })}
-      </Text>
+      <View style={styles.limits}>
+        <View style={[styles.limit, { backgroundColor: colors.moneyOutBg }]}>
+          <Icon name="arrowUp" size={14} color={colors.moneyOut} />
+          <View style={styles.limitText}>
+            <Text style={[styles.limitLabel, { color: colors.moneyOut }]}>
+              {t('cov2.out')}
+            </Text>
+            <Text style={styles.limitValue}>
+              {t('cov2.above', { amt: money(bank.out_threshold_paise) })}
+            </Text>
+          </View>
+        </View>
+        <View style={[styles.limit, { backgroundColor: colors.moneyInBg }]}>
+          <Icon name="arrowDown" size={14} color={colors.moneyIn} />
+          <View style={styles.limitText}>
+            <Text style={[styles.limitLabel, { color: colors.moneyIn }]}>
+              {t('cov2.in')}
+            </Text>
+            <Text style={styles.limitValue}>
+              {t('cov2.above', { amt: money(bank.in_threshold_paise) })}
+            </Text>
+          </View>
+        </View>
+      </View>
       {prod ? <Text style={styles.faint}>{prod}</Text> : null}
       <Text style={styles.faint}>
         {startLabel(t, bank)}
         {bank.status === 'rbi_fallback' ? ` · ${t('cov.rbiNote')}` : ''}
       </Text>
+      <View style={styles.manual}>
+        <Icon name="plus" size={12} color={colors.accent} />
+        <Text style={[styles.manualText, { color: colors.accent }]}>
+          {t('cov2.manual')}
+        </Text>
+      </View>
     </View>
   );
 }
@@ -138,7 +184,12 @@ export function useBankChoices() {
       const ids = await loadSelectedIds(api ?? null, userId);
       if (alive) {
         setSet(p.set);
-        setOffline(p.source !== 'server' && !!api && api.mode === 'real' && p.source === 'bundled');
+        setOffline(
+          p.source !== 'server' &&
+            !!api &&
+            api.mode === 'real' &&
+            p.source === 'bundled',
+        );
         setSelected(ids);
         setReady(true);
       }
@@ -147,7 +198,15 @@ export function useBankChoices() {
       alive = false;
     };
   }, [api, userId]);
-  return { api: api ?? null, userId, set, offline, selected, setSelected, ready };
+  return {
+    api: api ?? null,
+    userId,
+    set,
+    offline,
+    selected,
+    setSelected,
+    ready,
+  };
 }
 
 export function BankPicker({
@@ -170,7 +229,11 @@ export function BankPicker({
   );
   const toggle = useCallback(
     (id: string) =>
-      onChange(selected.includes(id) ? selected.filter(x => x !== id) : [...selected, id]),
+      onChange(
+        selected.includes(id)
+          ? selected.filter(x => x !== id)
+          : [...selected, id],
+      ),
     [onChange, selected],
   );
   return (
@@ -260,13 +323,35 @@ const makeStyles = (c: Palette) =>
       paddingVertical: spacing.md,
       minHeight: 72,
     },
-    divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border },
+    divider: {
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: c.border,
+    },
     pressed: { opacity: 0.7 },
     mid: { flex: 1, marginHorizontal: spacing.md },
     right: { alignItems: 'flex-end' },
     check: { marginTop: spacing.sm },
     name: { ...type.bodyStrong, color: c.text, marginBottom: spacing.xxs },
-    line: { ...type.small, color: c.text },
+    limits: { flexDirection: 'row', gap: spacing.sm },
+    limit: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.xs,
+      borderRadius: radii.lg,
+      paddingVertical: spacing.sm,
+      paddingHorizontal: spacing.sm,
+    },
+    limitText: { flex: 1 },
+    limitLabel: { ...type.caption, fontWeight: '700' },
+    limitValue: { ...type.small, color: c.text },
+    manual: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.xs,
+      marginTop: spacing.xs,
+    },
+    manualText: { ...type.caption, fontWeight: '600' },
     faint: { ...type.caption, color: c.textMuted, marginTop: spacing.xxs },
     note: { ...type.caption, color: c.textMuted, marginTop: spacing.md },
   });

@@ -92,8 +92,9 @@ function Detail({ t }: { t: Transaction }) {
   const appLabel = useAppLabel();
   const [sheet, setSheet] = useState<SheetName>(null);
   const [more, setMore] = useState(false);
-  const [note, setNote] = useState(t.note ?? '');
-  useEffect(() => setNote(t.note ?? ''), [t.note]);
+  const shownNote = t.note ?? t.purpose ?? '';
+  const [note, setNote] = useState(shownNote);
+  useEffect(() => setNote(shownNote), [shownNote]);
 
   const patch = (
     p: Parameters<typeof api.updateTransaction>[1],
@@ -236,7 +237,7 @@ function Detail({ t }: { t: Transaction }) {
         right={undefined}
         testID="detail-note"
       />
-      {note !== (t.note ?? '') ? (
+      {note !== shownNote ? (
         <BigActionButton
           label={tr('detail.savePurpose')}
           glyph="check"

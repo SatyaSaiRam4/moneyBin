@@ -19,8 +19,8 @@ describe('Banks you use', () => {
     let txt = h.text();
     expect(txt).toContain('Banks you use');
     expect(txt).toContain('Canara Bank');
-    expect(txt).toContain('Out: above ₹200');
-    expect(txt).toContain('In: above ₹500');
+    expect(txt).toContain('Out above ₹200');
+    expect(txt).toContain('In above ₹500');
     expect(txt).toContain('From 1 January 2027');
     expect(txt).toContain('Verified');
     expect(txt).toContain('RBI rule');
@@ -111,8 +111,8 @@ describe('Tracking coverage card', () => {
     await h.go('settings', 'SetupTracking');
     const txt = h.text();
     expect(txt).toContain('Canara Bank');
-    expect(txt).toContain('Out: above ₹200');
-    expect(txt).toContain('In: above ₹500');
+    expect(txt).toContain('Out above ₹200');
+    expect(txt).toContain('In above ₹500');
     await h.unmount();
   }, 30000);
 });
