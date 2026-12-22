@@ -363,6 +363,7 @@ export function TransactionsScreen({ params }: ScreenProps<'Transactions'>) {
                         {out > 0 && !prefs.privacyMode ? (
                           <Text
                             style={[type.caption, { color: colors.textMuted }]}
+                            numberOfLines={1}
                           >
                             {tr('tx.daySpent', {
                               amount: formatPaise(out, { decimals: 'never' }),
