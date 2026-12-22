@@ -59,6 +59,22 @@ class Choice(BaseModel):
     value: Any = None
 
 
+class SourceState(BaseModel):
+    model_config = {"extra": "forbid"}
+    permitted: bool
+    enabled: bool
+    last_capture_at: Optional[UTCDateTime] = None
+
+
+class CaptureState(BaseModel):
+    """What the phone knows about its tracking sources (the server cannot see permissions). Flags and a time only:
+    never message, notification or email text."""
+    model_config = {"extra": "forbid"}
+    sms: Optional[SourceState] = None
+    payments: Optional[SourceState] = None
+    email: Optional[SourceState] = None
+
+
 class ChatIn(BaseModel):
     text: str = Field(min_length=1, max_length=500)
     conversation_id: Optional[uuid.UUID] = None
@@ -67,6 +83,7 @@ class ChatIn(BaseModel):
     client_turn_id: Optional[str] = Field(None, min_length=8, max_length=64)
     stt: Optional[Stt] = None
     choice: Optional[Choice] = None
+    capture_state: Optional[CaptureState] = None
 
 
 class ProposalOut(BaseModel):
@@ -388,7 +405,7 @@ def chat(body: ChatIn, user: CurrentUser = Depends(current_user), db: Session = 
 
     # ---- 4. no-model path for confident commands
     if _fast_path_on() and (parsed.route in ("fast", "local", "clarify") or multi and len(multi) > 1):
-        ctx = maya_fast.new_context(db, owner, today, conv)
+        ctx = maya_fast.new_context(db, owner, today, conv, _capture_state(body))
         if parsed.intent == "cancel_pending":
             n = db.execute(update(MayaAction).where(MayaAction.owner_id == owner, MayaAction.id == uuid.UUID(
                 last_meta["proposal_id"])).where(MayaAction.status == "proposed").values(
@@ -434,7 +451,8 @@ def chat(body: ChatIn, user: CurrentUser = Depends(current_user), db: Session = 
     _count_request(db, owner)
     try:
         result, clients = maya.run_llm(db, owner, question, parsed=parsed, history=hist, lang=lang,
-                                       conversation_id=conv, context_tx=context_tx, last_meta=last_meta)
+                                       conversation_id=conv, context_tx=context_tx, last_meta=last_meta,
+                                       capture_state=_capture_state(body))
     except gemini.GeminiError as exc:
         db.rollback()  # drops any half-made proposals
         reason = "timeout" if str(exc) == "deadline" else "unreachable"
@@ -449,6 +467,13 @@ def chat(body: ChatIn, user: CurrentUser = Depends(current_user), db: Session = 
     _supersede(db, owner, conv, result.proposals)
     reply_id = persist(result)
     return out(result, result.reply, message_id=reply_id)
+
+
+def _capture_state(body: ChatIn) -> Optional[dict]:
+    if body.capture_state is None:
+        return None
+    d = body.capture_state.model_dump(mode="json")
+    return {k: v for k, v in d.items() if v is not None}
 
 
 def _stt_min_conf() -> float:

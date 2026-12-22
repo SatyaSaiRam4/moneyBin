@@ -692,6 +692,29 @@ everything else needs `Authorization: Bearer <access token>`. Two endpoints that
 - `POST /v1/notifications/{id}/read` → the notification with `read_at` set (idempotent; 404 for another user's id).
 - `GET /v1/questions/{id}/suggestions` → `{suggestions: [...]}` the people the answer may be, same shape as the `suggestions` field of a question (read-only; 404 for another user's id).
 
+## Bank coverage (SMS-alert limits and tracking coverage)
+
+All need login. A bank's limit says when the bank is *expected* to send an SMS; it never decides what is recorded
+(a valid payment of any amount is accepted). Money is integer paise; "above" means strictly greater. A policy is
+`active` only when its `effective_date` is on or before today (IST); an unconfirmed date is never active.
+`status`: `verified` (bank-specific, confirmed), `rbi_fallback` ("RBI rule, not bank-specific": above Rs 500 SMS
+required for covered electronic banking transactions from 1 Jan 2027; at or below depends on the bank; not a delivery
+guarantee), `unconfirmed` (limit known, start date not confirmed).
+
+- `GET /v1/banks?q=` : `{version, banks: [Bank]}`, searched by name or abbreviation.
+- `GET /v1/banks/policy?since_version=N` : the whole current set when newer than N, else
+  `{version, changed: false, banks: []}`. The app caches it and falls back to its bundled copy when offline.
+- `GET /v1/me/banks` / `PUT /v1/me/banks {bank_ids: []}` : the profile's selected banks (replace; unknown id -> 422).
+- `GET /v1/events/coverage` : `{last_capture_at, min_in_paise, min_out_paise, by_source: {sms|notification|email|
+  receipt|statement|manual: {count, last_capture_at, min_in_paise, min_out_paise}}}` from the profile's own payments.
+  The minimums are "smallest seen", never a bank limit.
+- Maya chat accepts an optional `capture_state: {sms|payments|email: {permitted, enabled, last_capture_at}}` (flags and a
+  time only; unknown keys -> 422). Policies are updated with `Backend/scripts/import_bank_policies.py` (validates,
+  publishes a new `policy_set_version`); there is no public admin endpoint.
+
+Bank = `{id, name, short_names, kind, products: [{product, out_threshold_paise, in_threshold_paise}],
+out_threshold_paise, in_threshold_paise, effective_date|null, status, source_note, active}`.
+
 <!-- ENDPOINT-INDEX:BEGIN -->
 | Method | Path | Login |
 |---|---|---|
@@ -757,6 +780,8 @@ everything else needs `Authorization: Bearer <access token>`. Two endpoints that
 | POST | `/v1/auth/resend-code` | public |
 | POST | `/v1/auth/signup` | public |
 | POST | `/v1/auth/verify-email` | public |
+| GET | `/v1/banks` | bearer |
+| GET | `/v1/banks/policy` | bearer |
 | GET | `/v1/budgets` | bearer |
 | POST | `/v1/budgets` | bearer |
 | GET | `/v1/budgets/alerts` | bearer |
@@ -780,6 +805,7 @@ everything else needs `Authorization: Bearer <access token>`. Two endpoints that
 | GET | `/v1/emergency-fund` | bearer |
 | POST | `/v1/emergency-fund` | bearer |
 | POST | `/v1/events/batch` | bearer |
+| GET | `/v1/events/coverage` | bearer |
 | POST | `/v1/events/name` | bearer |
 | POST | `/v1/events/note` | bearer |
 | GET | `/v1/events/unsure` | bearer |
@@ -837,6 +863,8 @@ everything else needs `Authorization: Bearer <access token>`. Two endpoints that
 | GET | `/v1/maya/warmup` | public |
 | GET | `/v1/me` | bearer |
 | PATCH | `/v1/me` | bearer |
+| GET | `/v1/me/banks` | bearer |
+| PUT | `/v1/me/banks` | bearer |
 | GET | `/v1/money/pay` | bearer |
 | GET | `/v1/money/receive` | bearer |
 | GET | `/v1/net-worth` | bearer |

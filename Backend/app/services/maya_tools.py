@@ -26,8 +26,9 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..errors import AppError
-from ..models import Account, Category, MayaAction, Obligation, Person, SettlementAllocation, Transaction
-from . import ai_tools, analytics, finance, ledger
+from ..models import (Account, Category, DeviceToken, MayaAction, Obligation, Person, SettlementAllocation, Transaction,
+                      UserBank)
+from . import ai_tools, analytics, bank_policy, coverage as coverage_svc, finance, ledger
 from .ai_tools import ToolContext, ToolError, inr, match_category, match_persons, nice_date, tx_view
 from .common import audit, find_or_create_person, get_owned, parse_bound, tx_snapshot
 from .planning_db import learn_category
@@ -58,6 +59,8 @@ class MayaContext(ToolContext):
     navigate: Optional[dict] = None
     tool_ms: float = 0.0
     persist: bool = True  # False in pure unit tests: proposals are returned but not stored
+    # what the phone says about its tracking sources: {sms|payments|email: {permitted, enabled, last_capture_at}}
+    capture_state: Optional[dict] = None
 
 
 # ---------------- argument models ----------------
@@ -208,6 +211,26 @@ class RepaymentArgs(Args):
 
 class NavArgs(Args):
     screen: Screen
+
+class BankPolicyArgs(Args):
+    bank: Optional[str] = Field(None, max_length=60)
+
+
+class TrackingStatusArgs(Args):
+    kind: Optional[Literal["sms", "payments", "email"]] = None
+
+
+class UntrackedArgs(Args):
+    amount_rupees: Optional[float] = Field(None, gt=0, le=MAX_RUPEES)
+    direction: Literal["in", "out"] = "out"
+    from_: DateStr = Field(None, alias="from")
+    to: DateStr = None
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True, populate_by_name=True)
+
+    @field_validator("from_", "to")
+    @classmethod
+    def _valid_dates(cls, v: Optional[str]) -> Optional[str]:
+        return _check_date(v)
 
 
 # ---------------- pure money helpers ----------------
@@ -432,6 +455,89 @@ def open_screen(ctx: MayaContext, a: NavArgs) -> dict:
     return {"ok": True, "opening": a.screen}
 
 
+# ---------------- tracking coverage tools (read-only; policy figures, counts and times only) ----------------
+def _bank_card(p: dict, today: date) -> dict:
+    o = bank_policy.to_out(p, today)
+    return {"id": o["id"], "name": o["name"], "status": o["status"], "active": o["active"],
+            "effective_date": o["effective_date"], "out_threshold_paise": o["out_threshold_paise"],
+            "in_threshold_paise": o["in_threshold_paise"], "out": inr(o["out_threshold_paise"]),
+            "in": inr(o["in_threshold_paise"]), "bank_specific": o["status"] != "rbi_fallback"}
+
+
+def _my_policies(ctx: MayaContext) -> list[dict]:
+    version = bank_policy.ensure_seeded(ctx.db)
+    ids = {r for r in ctx.db.execute(select(UserBank.bank_id).where(UserBank.owner_id == ctx.owner_id)).scalars()}
+    return [p for p in bank_policy.policies(ctx.db, version) if p["bank_id"] in ids]
+
+
+def bank_policy_tool(ctx: MayaContext, a: BankPolicyArgs) -> dict:
+    version = bank_policy.ensure_seeded(ctx.db)
+    if a.bank:
+        rows = bank_policy.search(bank_policy.policies(ctx.db, version), a.bank)[:1]
+    else:
+        rows = _my_policies(ctx)
+    return {"policy_version": version, "none_selected": not rows and not a.bank,
+            "banks": [_bank_card(p, ctx.today) for p in rows],
+            "note": "RBI-rule rows are not bank-specific; SMS delivery is never guaranteed."}
+
+
+_SOURCE_OF = {"sms": "sms", "payments": "payments", "email": "email"}
+
+
+def _source_states(ctx: MayaContext) -> dict:
+    cs = ctx.capture_state if isinstance(ctx.capture_state, dict) else {}
+    out = {}
+    for k in ("sms", "payments", "email"):
+        s = cs.get(k)
+        if not isinstance(s, dict):
+            out[k] = {"state": "unknown", "last_capture_at": None}
+        else:
+            state = "needs_permission" if not s.get("permitted") else ("on" if s.get("enabled") else "off")
+            out[k] = {"state": state, "last_capture_at": s.get("last_capture_at")}
+    return out
+
+
+def tracking_status(ctx: MayaContext, a: TrackingStatusArgs) -> dict:
+    cov = coverage_svc.coverage(ctx.db, ctx.owner_id)
+    auto = {k: v for k, v in cov["by_source"].items() if k != "manual" and v["last_capture_at"]}
+    last_src = max(auto, key=lambda k: auto[k]["last_capture_at"]) if auto else None
+    device = ctx.db.execute(select(DeviceToken.id).where(
+        DeviceToken.owner_id == ctx.owner_id, DeviceToken.capture_enabled.is_(True),
+        DeviceToken.revoked_at.is_(None)).limit(1)).first() is not None
+    return {"kind": a.kind, "known": isinstance(ctx.capture_state, dict), "sources": _source_states(ctx),
+            "last_capture_at": cov["last_capture_at"], "last_source": last_src,
+            "counts": {k: v["count"] for k, v in cov["by_source"].items()}, "phone_bound_for_capture": device}
+
+
+def explain_untracked(ctx: MayaContext, a: UntrackedArgs) -> dict:
+    res: dict[str, Any] = {"direction": a.direction, "sources": _source_states(ctx),
+                           "state_known": isinstance(ctx.capture_state, dict)}
+    banks = _my_policies(ctx)
+    res["none_selected"] = not banks
+    if a.amount_rupees is None:
+        return {**res, "amount": None, "found": [], "banks": []}
+    paise = rupees_to_paise(a.amount_rupees)
+    window = RangeArgs.model_validate({"from": a.from_ or ctx.today.isoformat(), "to": a.to or a.from_ or
+                                       ctx.today.isoformat()})
+    start, end, _label = _resolve_range(ctx, window)
+    txs = ctx.db.execute(select(Transaction).where(
+        Transaction.owner_id == ctx.owner_id, Transaction.merged_into_id.is_(None),
+        Transaction.amount_paise == paise, Transaction.occurred_at >= start, Transaction.occurred_at < end)
+        .order_by(Transaction.occurred_at.desc()).limit(3)).scalars().all()
+    res.update(amount_paise=paise, amount=inr(paise), window={"from": window.from_, "to": window.to},
+               found=[{"ref": ctx.evidence.tx_ref(t.id), "occurred_at": t.occurred_at.isoformat(),
+                       "source": coverage_svc.source_group(t.source), "amount_paise": int(t.amount_paise)}
+                      for t in txs])
+    cards = []
+    for p in banks:
+        e = bank_policy.sms_expectation(p, a.direction, paise, ctx.today)
+        cards.append({"id": p["bank_id"], "name": p["name"], "status": p["status"], "state": e["state"],
+                      "threshold_paise": e["threshold_paise"], "threshold": inr(e["threshold_paise"]),
+                      "effective_date": e["effective_date"]})
+    res["banks"] = cards
+    return res
+
+
 # ---------------- proposals (confirm-before-mutate) ----------------
 class AmbiguousTx(ToolError):
     """Several payments match: the caller asks the user which one (never guesses)."""
@@ -648,6 +754,20 @@ REGISTRY: dict[str, ToolSpec] = {s.name: s for s in [
                    "direction": {"type": "string", "enum": ["receivable", "payable"],
                                  "description": "receivable = who owes ME; payable = whom I owe"},
                    "due": {"type": "string", "enum": ["this_week", "overdue"]}})),
+    ToolSpec("bank_policy", "read", BankPolicyArgs, bank_policy_tool,
+             "The SMS-alert limits of the user's chosen banks (or one named bank): outgoing / incoming limit, start "
+             "date, whether it is verified or only the RBI rule. A limit says when a bank is expected to send an SMS; "
+             "it never decides what is recorded.",
+             _obj({"bank": {"type": "string", "description": "optional bank name or abbreviation"}})),
+    ToolSpec("tracking_status", "read", TrackingStatusArgs, tracking_status,
+             "Whether SMS / payment-app / email tracking is on (as reported by the phone), plus the last captured "
+             "payment time and counts per source.",
+             _obj({"kind": {"type": "string", "enum": ["sms", "payments", "email"]}})),
+    ToolSpec("explain_untracked", "read", UntrackedArgs, explain_untracked,
+             "Why a payment of a given amount may not have been captured: looks for it in the user's records and "
+             "checks the chosen banks' SMS limits and the tracking state. Never certain.",
+             _obj({"amount_rupees": {"type": "number"}, "direction": {"type": "string", "enum": ["in", "out"]},
+                   **_RANGE})),
     ToolSpec("budgets", "read", NoArgs, budgets, "Budgets with limit, spent and remaining.", _obj({})),
     ToolSpec("safe_to_spend", "read", NoArgs, safe_to_spend, "Safe amount to spend per day this month.", _obj({})),
     ToolSpec("recurring", "read", NoArgs, recurring, "Recurring bills and subscriptions.", _obj({})),

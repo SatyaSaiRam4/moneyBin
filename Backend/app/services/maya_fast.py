@@ -9,7 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Optional
 
-from . import ai_assistant, maya_nlu, maya_text as TX, maya_tools
+from . import ai_assistant, maya_coverage, maya_nlu, maya_text as TX, maya_tools
 from .ai_tools import Evidence
 
 
@@ -111,6 +111,17 @@ def run_parsed(ctx: maya_tools.MayaContext, parsed: maya_nlu.Parsed, lang: str) 
     if parsed.intent == "split":
         args.setdefault("people", [])
     res = maya_tools.run(ctx, tool, args)
+    if intent in maya_coverage.INTENTS and "error" not in res:
+        kind_state = ((res.get("sources") or {}).get(res.get("kind") or "sms") or {}).get("state")
+        if (intent == "bank_limit" and not res.get("banks")) or (intent == "explain_untracked" and
+                                                                  res.get("none_selected")) or (
+                intent == "tracking_state" and kind_state != "on"):
+            ctx.navigate = ctx.navigate or {"screen": "TrackingCheck"}
+        reply = maya_coverage.reply(lang, intent, res)
+        answer, flags = ai_assistant.check_answer(reply, ctx.evidence, False)
+        return TurnResult(reply=answer or TX.not_found(lang), tools_used=list(ctx.evidence.tools_used),
+                          navigate=ctx.navigate, flags=flags, tool_ms=ctx.tool_ms, route="fast", intent=intent,
+                          meta={"intent": intent, "tool": tool, "args": args})
     err = _tool_error(lang, res, parsed)
     if err:
         return err
@@ -157,6 +168,6 @@ def run_parsed(ctx: maya_tools.MayaContext, parsed: maya_nlu.Parsed, lang: str) 
                       llm_ms=0.0, llm_calls=0)
 
 
-def new_context(db, owner_id, today, conversation_id=None) -> maya_tools.MayaContext:
+def new_context(db, owner_id, today, conversation_id=None, capture_state=None) -> maya_tools.MayaContext:
     return maya_tools.MayaContext(db=db, owner_id=owner_id, evidence=Evidence(), include_notes=True, today=today,
-                                  wrap_untrusted=True, conversation_id=conversation_id)
+                                  wrap_untrusted=True, conversation_id=conversation_id, capture_state=capture_state)
