@@ -23,7 +23,6 @@
          Google Play: restricted permission, declare "SMS-based money management". -->
     <uses-permission android:name="android.permission.READ_SMS" />
     <!-- "Is tracking working?" offers (never forces) the system "don't optimise battery" dialog. -->
-    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
     <!-- Package visibility (Android 11+) for the system pickers we launch. -->
     <queries>

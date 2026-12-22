@@ -253,15 +253,11 @@ class NotificationCaptureModule(private val ctx: ReactApplicationContext) :
     }
   }
 
-  /** Offer the system "don't optimise battery" dialog; falls back to the list, then app details. */
+  /** Open the phone's battery-optimisation list (no special permission: Play policy), else the app's details page. */
   @ReactMethod
   fun openBatterySettings(promise: Promise) {
     val attempts =
         listOf(
-            {
-              Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
-                  .setData(Uri.parse("package:" + ctx.packageName))
-            },
             { Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS) },
             { Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).setData(Uri.parse("package:" + ctx.packageName)) },
         )
