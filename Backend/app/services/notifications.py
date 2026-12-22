@@ -251,7 +251,7 @@ def on_transaction(db: Session, owner: uuid.UUID, tx: Transaction) -> list[Notif
 
 def on_ingest(db: Session, owner: uuid.UUID, created: Iterable[Transaction],
               unsure: Iterable[SourceEvent] = (), new_accounts: int = 0,
-              auto_accounts: Iterable[Account] = ()) -> int:
+              auto_accounts: Iterable[Account] = (), review_items: Iterable[SourceEvent] = ()) -> int:
     """Called by ``POST /events/batch`` after the events are stored. Never breaks ingestion."""
     from . import questions
 
@@ -269,6 +269,14 @@ def on_ingest(db: Session, owner: uuid.UUID, created: Iterable[Transaction],
                                params={"amount_paise": p.get("amount_paise"), "counterparty": p.get("counterparty_raw")},
                                entity_type="question", entity_id=q.id, action_needed=True)
                     count += int(n is not None)
+            for se in review_items:  # an e-mail alert with no amount: tell the user, create nothing
+                p = se.payload or {}
+                n = notify(db, owner, "tracking_problem", dedupe_key=f"evt:{se.id}:email_review",
+                           title_key="notif.email_review.title", body_key="notif.email_review.body",
+                           params={"source": se.source, "bank_name": p.get("bank_name"),
+                                   "occurred_at": p.get("occurred_at")},
+                           entity_type="source_event", entity_id=se.id)
+                count += int(n is not None)
             for acc in auto_accounts:  # added without asking: informational, with a "Not mine" action
                 n = notify(db, owner, "new_bank_account", dedupe_key=f"acct:{acc.id}:added",
                            title_key="notif.account_added.title", body_key="notif.account_added.body",

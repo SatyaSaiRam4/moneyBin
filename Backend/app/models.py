@@ -36,12 +36,12 @@ KINDS = (
     "shared_expense", "purchase", "refund", "investment", "card_payment",
     "fee", "unclassified",
 )
-SOURCES = ("manual", "notification", "csv_import", "pdf_import", "sms")
+SOURCES = ("manual", "notification", "csv_import", "pdf_import", "sms", "email", "receipt")
 APP_SOURCES = ("phonepe", "gpay", "paytm", "bank", "cash", "other")
 ACCOUNT_TYPES = ("bank", "wallet", "cash", "credit_card")
 ACCOUNT_CONFIRMATION_STATES = ("confirmed", "pending", "rejected")
 ACCOUNT_PROMPT_STATES = ("new", "later")
-SOURCE_EVENT_STATES = ("unsure", "skipped", "ignored")
+SOURCE_EVENT_STATES = ("unsure", "skipped", "ignored", "review")
 OBLIGATION_DIRECTIONS = ("receivable", "payable")
 OBLIGATION_STATES = ("open", "settled", "written_off", "disputed")
 OBLIGATION_CATEGORIES = (
@@ -310,7 +310,7 @@ class SourceEvent(Base):
     __tablename__ = "source_events"
     __table_args__ = (
         UniqueConstraint("owner_id", "event_key", name="uq_source_events_owner_event_key"),
-        CheckConstraint("state IS NULL OR state IN ('unsure', 'skipped', 'ignored')", name="ck_source_events_state"),
+        CheckConstraint("state IS NULL OR state IN ('unsure', 'skipped', 'ignored', 'review')", name="ck_source_events_state"),
         Index("ix_source_events_owner_bank_suffix", "owner_id", "bank_code", "account_suffix"),
     )
     id: Mapped[uuid.UUID] = _pk()
@@ -323,7 +323,8 @@ class SourceEvent(Base):
     payload: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
     transaction_id: Mapped[Optional[uuid.UUID]] = mapped_column(ForeignKey("transactions.id", ondelete="SET NULL"))
     # Phase 1A: account evidence for later assignment; state = why no transaction is linked
-    # (unsure = direction unknown, skipped = account rejected / tracking off, ignored = user dismissed)
+    # (unsure = direction unknown, skipped = account rejected / tracking off, ignored = user dismissed,
+    # review = an alert about a transaction with no amount: a review item only)
     bank_code: Mapped[Optional[str]] = mapped_column(String(20))
     account_suffix: Mapped[Optional[str]] = mapped_column(String(6))
     state: Mapped[Optional[str]] = mapped_column(String(20))

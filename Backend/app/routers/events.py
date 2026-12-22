@@ -84,6 +84,7 @@ def ingest_batch(body: schemas.EventsBatchIn, request: Request, user: CurrentUse
     seen: set = set()
     created_txs: list[Transaction] = []
     unsure_events: list[SourceEvent] = []
+    review_items: list[SourceEvent] = []
     auto_accounts: list = []
 
     def emit(tx):
@@ -110,6 +111,9 @@ def ingest_batch(body: schemas.EventsBatchIn, request: Request, user: CurrentUse
             auto_accounts.append(res.auto_account)
         if res.skipped:
             counts["skipped"] += 1
+        elif res.review_item:
+            counts["needs_review"] += 1
+            review_items.append(se)
         elif res.unsure:
             counts["needs_review"] += 1
             unsure_events.append(se)
@@ -124,7 +128,8 @@ def ingest_batch(body: schemas.EventsBatchIn, request: Request, user: CurrentUse
             emit(extra)
 
     # Phase 2: alerts + "who was this?" questions + repayment suggestions (best effort, deduplicated)
-    notifications.on_ingest(db, owner, created_txs, unsure_events, counts["new_accounts"], auto_accounts)
+    notifications.on_ingest(db, owner, created_txs, unsure_events, counts["new_accounts"], auto_accounts,
+                            review_items)
     db.commit()
     for tx in out:
         db.refresh(tx)
@@ -161,7 +166,7 @@ def list_unsure(user: CurrentUser = Depends(current_user), db: Session = Depends
 def resolve_unsure(eid: uuid.UUID, body: schemas.UnsureResolveIn, user: CurrentUser = Depends(current_user),
                    db: Session = Depends(get_db)):
     se = _unsure(db, user.user_id, eid)
-    ev = schemas.EventIn.model_validate({**se.payload, "direction": body.direction})
+    ev = capture.resolution_event(se, body.direction)
     res = capture.ingest(db, user.user_id, ev, se)
     if res.tx is None:
         raise conflict("this account is not tracked")

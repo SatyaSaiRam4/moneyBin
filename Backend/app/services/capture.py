@@ -44,7 +44,7 @@ MERGE_WINDOW = timedelta(minutes=15)
 NEAREST_MARGIN_S = 60
 DUPLICATE_WINDOW = timedelta(minutes=10)  # near-duplicates outside the merge rule -> review
 SELF_TRANSFER_WINDOW = timedelta(minutes=30)
-CAPTURE_SOURCES = ("notification", "sms")
+CAPTURE_SOURCES = ("notification", "sms", "email", "receipt")
 ENRICHABLE = ("counterparty_raw", "reference", "upi_id", "channel")
 
 
@@ -58,6 +58,7 @@ class Outcome:
     new_account: bool = False
     auto_account: Optional[Account] = None  # added without asking (bank SMS): tell the user, offer "Not mine"
     review: bool = False
+    review_item: bool = False  # an alert with no amount: surfaced as a review item, never a transaction
     extra: list[Transaction] = field(default_factory=list)
 
 
@@ -164,6 +165,41 @@ def _accounts_compatible(tx: Transaction, assign: Optional[Account]) -> bool:
     return tx.account_id is None or assign is None or tx.account_id == assign.id
 
 
+def _seen_accounts(db: Session, tx: Transaction) -> tuple[set[str], set[str]]:
+    """(bank codes, account suffixes) this payment has been seen with: its account and every source event."""
+    banks: set[str] = set()
+    suffixes: set[str] = set()
+    if tx.account_id is not None:
+        a = db.get(Account, tx.account_id)
+        if a is not None:
+            if a.bank_code:
+                banks.add(a.bank_code)
+            if a.masked_suffix:
+                suffixes.add(a.masked_suffix)
+    for code, suffix in db.execute(select(SourceEvent.bank_code, SourceEvent.account_suffix).join(
+            TransactionSource, TransactionSource.source_event_id == SourceEvent.id).where(
+            TransactionSource.transaction_id == tx.id)).all():
+        if code:
+            banks.add(code)
+        if suffix:
+            suffixes.add(suffix)
+    return banks, suffixes
+
+
+def _banks_compatible(db: Session, tx: Transaction, ev: schemas.EventIn) -> bool:
+    """An e-mail / receipt / bank-app alert may name the bank or the account without a confirmed account: two different
+    banks, or two different account numbers, are never one payment, even when the amount and the minute are equal."""
+    code = normalize_code(ev.bank_code)
+    if not code and not ev.account_suffix:
+        return True
+    banks, suffixes = _seen_accounts(db, tx)
+    if code and banks and code not in banks:
+        return False
+    if ev.account_suffix and suffixes and ev.account_suffix not in suffixes:
+        return False
+    return True
+
+
 def _find_same_ref(db: Session, owner: uuid.UUID, ref: str) -> list[Transaction]:
     rows = list(db.execute(select(Transaction).where(
         Transaction.owner_id == owner, Transaction.reference.is_not(None),
@@ -195,7 +231,7 @@ def _window_candidates(db: Session, owner: uuid.UUID, ev: schemas.EventIn, ref: 
             continue
         if ref and t.reference and normalize_ref(t.reference) != ref:
             continue  # conflicting references -> different payments
-        if not _accounts_compatible(t, assign):
+        if not _accounts_compatible(t, assign) or not _banks_compatible(db, t, ev):
             continue
         if key in _source_keys(db, t):
             continue  # same channel twice is two messages -> two payments
@@ -246,6 +282,11 @@ def _enrich(db: Session, tx: Transaction, ev: schemas.EventIn, ref: Optional[str
         # a later source brought the name: the "who was it?" centre item is answered (the phone cancels its own)
         notifications.close_for_transaction(db, tx.owner_id, tx.id, types=("unknown_counterparty",))
     return filled
+
+
+def resolution_event(se: SourceEvent, direction: str) -> schemas.EventIn:
+    """The stored event with the user's answer: a review item that had its amount printed becomes a normal event."""
+    return schemas.EventIn.model_validate({**(se.payload or {}), "direction": direction, "review_only": False})
 
 
 def _kind_for(ev: schemas.EventIn) -> str:
@@ -319,6 +360,12 @@ def _ingest(db: Session, owner: uuid.UUID, ev: schemas.EventIn, se: SourceEvent,
     if m.state == "rejected" or (m.assign is not None and not m.assign.tracking_enabled):
         se.state = "skipped"
         out.skipped = True
+        return out
+    if ev.review_only:
+        # clearly about a transaction, but too thin to read: a review item (no amount) or, when the amount was printed,
+        # the normal "money in or out?" question. Never a transaction on its own.
+        se.state = "unsure" if ev.amount_paise else "review"
+        out.unsure, out.review_item = bool(ev.amount_paise), not ev.amount_paise
         return out
     if ev.direction == "unknown":
         se.state = "unsure"

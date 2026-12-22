@@ -31,7 +31,7 @@ Kind = Literal[
     "repayment_made", "gift_given", "gift_received", "shared_expense", "purchase", "refund",
     "investment", "card_payment", "fee", "unclassified",
 ]
-Source = Literal["manual", "notification", "csv_import", "pdf_import", "sms"]
+Source = Literal["manual", "notification", "csv_import", "pdf_import", "sms", "email", "receipt"]
 AppSource = Literal["phonepe", "gpay", "paytm", "bank", "cash", "other"]
 AccountType = Literal["bank", "wallet", "cash", "credit_card"]
 ObligationDirection = Literal["receivable", "payable"]
@@ -315,10 +315,13 @@ def _last4(v):
 
 class EventIn(In):
     event_key: str = Field(min_length=1, max_length=300)
-    source: Literal["notification", "sms"] = "notification"
+    # notification = payment / bank app alert; sms = bank SMS; email = bank transaction e-mail shown as a notification;
+    # receipt = text the user shared to the app
+    source: Literal["notification", "sms", "email", "receipt"] = "notification"
     app_source: Optional[AppSource] = None
     package_name: Optional[str] = Field(None, max_length=200)
-    amount_paise: Paise
+    # None only for a review item (``review_only``): an alert that was clearly about a transaction but had no amount
+    amount_paise: Optional[Paise] = None
     # "unknown": a bank SMS whose direction could not be read -> kept for the user to decide
     direction: Literal["out", "in", "unknown"]
     counterparty_raw: Optional[str] = Field(None, max_length=500)
@@ -344,6 +347,16 @@ class EventIn(In):
     # "Who was it?" given on the phone (notification Name / Contact / Maya) before this event was uploaded
     person_name: OptStr = Field(None, max_length=100)
     person_phone: OptStr = Field(None, max_length=30)
+    # A minimal review item: source, bank (if known) and time; never a transaction until the user completes it.
+    review_only: bool = False
+
+    @model_validator(mode="after")
+    def _amount_unless_review(self):
+        if self.amount_paise is None and not self.review_only:
+            raise ValueError("amount_paise is required")
+        if self.review_only and self.direction != "unknown":
+            raise ValueError("a review item has an unknown direction")
+        return self
 
 
 class PaymentNameIn(In):

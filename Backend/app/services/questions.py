@@ -193,7 +193,7 @@ def _apply_direction(db: Session, owner: uuid.UUID, q: PendingQuestion, a: Answe
     se = db.get(SourceEvent, q.source_event_id) if q.source_event_id else None
     if se is None or se.state != "unsure":
         raise conflict("this message was already handled")
-    ev = schemas.EventIn.model_validate({**se.payload, "direction": a.direction})
+    ev = capture.resolution_event(se, a.direction)
     res = capture.ingest(db, owner, ev, se)
     if res.tx is None:
         raise conflict("this account is not tracked")
